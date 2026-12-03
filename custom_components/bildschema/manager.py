@@ -89,7 +89,10 @@ def _shrink_image(raw: bytes, max_side: int = 1024) -> tuple[bytes, str]:
         Image = None  # noqa: N806
     if Image is not None:
         try:
-            img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw)))
+            src = Image.open(io.BytesIO(raw))
+            if getattr(src, "is_animated", False):
+                return _shrink_animated(src, raw)
+            img = ImageOps.exif_transpose(src)
             img.thumbnail((max_side, max_side))
             if img.mode not in ("RGB", "RGBA"):
                 img = img.convert("RGBA")
@@ -108,6 +111,28 @@ def _shrink_image(raw: bytes, max_side: int = 1024) -> tuple[bytes, str]:
     if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
         return raw, "webp"
     raise HomeAssistantError("Unsupported picture format")
+
+
+def _shrink_animated(src, raw: bytes, max_side: int = 800) -> tuple[bytes, str]:
+    """Moving pictures keep every frame. Small ones are kept exactly as they are; big ones are
+    scaled down frame by frame and saved as GIF (which every browser, also on old TVs, can show)."""
+    import io  # noqa: PLC0415
+
+    from PIL import ImageSequence  # noqa: PLC0415
+
+    scale = min(1.0, max_side / max(src.size))
+    if scale >= 1 and raw[:4] == b"GIF8" and len(raw) <= 8 * 1024 * 1024:
+        return raw, "gif"
+    size = (max(1, round(src.size[0] * scale)), max(1, round(src.size[1] * scale)))
+    frames, durations = [], []
+    for frame in ImageSequence.Iterator(src):
+        rgba = frame.convert("RGBA")
+        frames.append(rgba.resize(size) if size != src.size else rgba)
+        durations.append(int(frame.info.get("duration", src.info.get("duration", 100)) or 100))
+    out = io.BytesIO()
+    frames[0].save(out, "GIF", save_all=True, append_images=frames[1:], duration=durations,
+                   loop=src.info.get("loop", 0), disposal=2, optimize=False)
+    return out.getvalue(), "gif"
 
 
 def _ms(value: datetime) -> int:
@@ -244,6 +269,16 @@ class BildschemaManager:
         raw = await self._read_media(media_id, refresh_token_id)
         if len(raw) > 25 * 1024 * 1024:
             raise HomeAssistantError(tr(self.hass, "Filen är för stor (max {mb} MB)", mb=25))
+        data, ext = await self.hass.async_add_executor_job(_shrink_image, raw)
+        image = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80]}
+        path = self.image_dir / f"{image['id']}.{ext}"
+        await self.hass.async_add_executor_job(path.write_bytes, data)
+        self.images.append(image)
+        await self.async_save()
+        return image
+
+    async def async_add_image_bytes(self, raw: bytes, name: str) -> dict[str, Any]:
+        """An uploaded picture file (used for moving GIFs, which the panel can't shrink itself)."""
         data, ext = await self.hass.async_add_executor_job(_shrink_image, raw)
         image = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80]}
         path = self.image_dir / f"{image['id']}.{ext}"

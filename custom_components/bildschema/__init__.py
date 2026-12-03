@@ -18,7 +18,7 @@ from .i18n import tr
 from .manager import BildschemaManager, _norm
 from .server import DisplayServer
 from .screens import ScreenControl
-from .sound import SoundScheduler, SoundView, UploadSoundView
+from .sound import SoundScheduler, SoundView, UploadImageView, UploadSoundView
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -35,6 +35,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not hass.data.get(f"{DOMAIN}_sound_view"):
         hass.http.register_view(SoundView())
         hass.http.register_view(UploadSoundView())
+        hass.http.register_view(UploadImageView())
         hass.data[f"{DOMAIN}_sound_view"] = True
     sounds.start()
     screens.start()

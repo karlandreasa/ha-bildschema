@@ -30,6 +30,7 @@ _LOGGER = logging.getLogger(__name__)
 
 SOUND_API = "/api/bildschema/sound"
 MAX_UPLOAD = 50 * 1024 * 1024
+MAX_IMAGE_UPLOAD = 30 * 1024 * 1024
 PLAN_EVERY = timedelta(seconds=20)
 PLAN_AHEAD = timedelta(seconds=90)
 LATE_OK = timedelta(seconds=5)       # a cue this late still plays (e.g. just after a restart)
@@ -199,3 +200,37 @@ class UploadSoundView(HomeAssistantView):
         finally:
             await hass.async_add_executor_job(lambda: tmp.unlink(missing_ok=True))
         return self.json({"sound": sound})
+
+
+class UploadImageView(HomeAssistantView):
+    """Upload of picture files (multipart, field "file"); admins only. Moving GIFs keep their animation."""
+
+    url = "/api/bildschema/upload_image"
+    name = "api:bildschema:upload_image"
+    requires_auth = True
+
+    async def post(self, request: web.Request) -> web.Response:
+        hass = request.app[KEY_HASS]
+        user = request.get("hass_user")
+        if user is None or not user.is_admin:
+            return self.json_message("Admin only", status_code=403)
+        mgr = hass.data.get(DOMAIN, {}).get("manager")
+        if mgr is None:
+            return self.json_message("Not loaded", status_code=503)
+        reader = await request.multipart()
+        field = await reader.next()
+        while field is not None and field.name != "file":
+            field = await reader.next()
+        if field is None:
+            return self.json_message("No file", status_code=400)
+        chunks, size = [], 0
+        while chunk := await field.read_chunk(256 * 1024):
+            size += len(chunk)
+            if size > MAX_IMAGE_UPLOAD:
+                return self.json_message(tr(hass, "Filen är för stor (max {mb} MB)", mb=MAX_IMAGE_UPLOAD // 1048576), status_code=413)
+            chunks.append(chunk)
+        try:
+            image = await mgr.async_add_image_bytes(b"".join(chunks), Path(field.filename or "").stem)
+        except HomeAssistantError as err:
+            return self.json_message(str(err), status_code=400)
+        return self.json({"image": image})

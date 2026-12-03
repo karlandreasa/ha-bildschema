@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.11";
+const VERSION = "0.0.12";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -1264,10 +1264,23 @@ class BildschemaPanel extends HTMLElement {
     let last = null;
     for (const file of files) {
       try {
-        const data = await shrink(file);
-        const res = await this._ws("upload_image", { name: file.name.replace(/\.[^.]+$/, ""), data });
-        this._apply(res, false);
-        last = res.image.id;
+        if (/^image\/(gif|webp|apng)$/i.test(file.type) || /\.(gif|webp|apng)$/i.test(file.name)) {
+          // Possibly moving: a canvas would keep only the first frame, so the file goes as it is
+          // and Home Assistant keeps the animation (shrinking it only if it is very big).
+          const body = new FormData();
+          body.append("file", file, file.name);
+          const r = await this._hass.fetchWithAuth("/api/bildschema/upload_image", { method: "POST", body });
+          let json = {};
+          try { json = await r.json(); } catch (_e) { /* not json */ }
+          if (!r.ok) throw new Error(json.message || `HTTP ${r.status}`);
+          this._apply(await this._ws("get"), false);
+          last = json.image.id;
+        } else {
+          const data = await shrink(file);
+          const res = await this._ws("upload_image", { name: file.name.replace(/\.[^.]+$/, ""), data });
+          this._apply(res, false);
+          last = res.image.id;
+        }
       } catch (err) {
         this._toast(`${file.name}: ${err.message || T("Bilden kunde inte läsas.")}`, true);
       }
