@@ -6,7 +6,7 @@ Gör händelserna i en kalender (t.ex. Google Kalender) till en bild-tidslinje s
 
 ## Så fungerar det
 
-1. **Rutiner** (fliken *Bildschema* i sidomenyn): skapa en rutin, t.ex. *Morgonrutin*, och lägg till moment med rubrik, längd i minuter och bild. Bilder laddas upp direkt i panelen och sparas i ett bildbibliotek.
+1. **Rutiner** (fliken *Bildschema* i sidomenyn): skapa en rutin, t.ex. *Morgonrutin*, och lägg till moment med rubrik, längd i minuter och bild. Bilder laddas upp direkt i panelen eller väljs ur HA:s mediebibliotek, och sparas i ett eget bildbibliotek.
 2. **Kalender**: välj vilken kalender som styr (t.ex. Google Kalender, synkad via Home Assistant). Fliken visar en veckokalender där varje rutin ritas ut med den **sluttid den faktiskt får**. En händelse som **heter samma sak som en rutin** visar den rutinen. Rutinen startar när händelsen börjar, och momentens längd bestämmer när den slutar. Välj en rutin och klicka i kalendern: du ser direkt när den slutar och kan lägga in den, en gång eller upprepat: varje dag, varje vardag, varje vecka, varannan vecka, varje månad eller anpassat (var N:e dag/vecka/månad, valda veckodagar, slutdatum eller antal gånger). Klicka på en händelse för att ta bort den.
 3. **Visning**: helskärmssidan har en **egen liten webbserver** (standard `http://<HA-adress>:8124/`) och kräver ingen inloggning i Home Assistant. HTTPS och åtkomstnyckel är valbart.
 
@@ -32,7 +32,7 @@ Det finns inbyggda ljud, och du kan ladda upp egna klipp, även ur videofiler. M
 
 Under *Visning* lägger du till skärmar som slås på och får helskärmssidan ett valfritt antal minuter före en rutin, och som kan stängas av när rutinen är klar. Du kan välja vilka rutiner som gäller för varje skärm.
 
-- **LG-tv (webOS)**: kräver HA:s integration *LG webOS TV*. Tv:n väcks (även med Wake-on-LAN om du fyller i MAC-adressen) och sidan öppnas i tv:ns webbläsare. Slå på *Quick Start+* och *Slå på via Wi-Fi* i tv:n.
+- **LG-tv (webOS)**: kräver HA:s integration *LG webOS TV*. Tv:n väcks (även med Wake-on-LAN om du fyller i MAC-adressen) och sidan öppnas i tv:ns webbläsare. Slå på *Quick Start+* och *Slå på via Wi-Fi* i tv:n. Vid avstängning stängs webbläsaren och tv:n byter till vald ingång (standard HDMI 1) så att den startar där nästa gång.
 - **Raspberry Pi**: HA loggar in via SSH (med en egen nyckel som du lägger in på Pi:n med ett kommando som visas i panelen, eller med lösenord) och startar Chromium i kioskläge. Den kan också väcka skärmen och slå på eller stänga av tv:n via HDMI-CEC (paketet `cec-utils`). Fungerar med Raspberry Pi OS med skrivbord, både Wayland och X11.
 
 När ingen rutin visas är sidan helt svart (kan stängas av under *Visning → Utseende*).

@@ -6,7 +6,7 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
 
 ## How it works
 
-1. **Routines** (the *Visual schedule* tab in the sidebar): make a routine, e.g. *Morning routine*, and add steps with a title, length in minutes and a picture. Pictures are uploaded right in the panel and kept in a picture library.
+1. **Routines** (the *Visual schedule* tab in the sidebar): make a routine, e.g. *Morning routine*, and add steps with a title, length in minutes and a picture. Pictures are uploaded right in the panel or picked from HA's media library, and kept in a picture library of their own.
 2. **Calendar**: choose the calendar in control (e.g. Google Calendar, synced through Home Assistant). The tab shows a week calendar where each routine is drawn with **the end time it will actually get**. An event **with the same name as a routine** shows that routine. The routine starts when the event begins, and the steps' lengths decide when it ends. Choose a routine and click in the calendar: you see right away when it ends and can add it once or repeating: every day, every weekday, every week, every other week, every month or custom (every N days/weeks/months, chosen weekdays, an end date or a number of times). Click an event to delete it.
 3. **Display**: the full-screen page has its **own small web server** (default `http://<HA address>:8124/`) and needs no Home Assistant login. HTTPS and an access key are optional.
 
@@ -32,7 +32,7 @@ There are built-in sounds, and you can upload your own clips, even from video fi
 
 Under *Display* you add screens that are turned on and given the full-screen page any number of minutes before a routine, and that can be turned off when the routine is done. You choose which routines apply to each screen.
 
-- **LG TV (webOS)**: needs HA's *LG webOS TV* integration. The TV is woken (with Wake-on-LAN too if you fill in the MAC address) and the page opens in the TV's browser. Turn on *Quick Start+* and *Turn on via Wi-Fi* on the TV.
+- **LG TV (webOS)**: needs HA's *LG webOS TV* integration. The TV is woken (with Wake-on-LAN too if you fill in the MAC address) and the page opens in the TV's browser. Turn on *Quick Start+* and *Turn on via Wi-Fi* on the TV. When turning off, the browser is closed and the TV switches to the chosen input (HDMI 1 by default) so it starts there next time.
 - **Raspberry Pi**: HA signs in over SSH (with its own key, which you add on the Pi with a command shown in the panel, or with a password) and starts Chromium in kiosk mode. It can also wake the screen and turn the TV on or off with HDMI-CEC (the `cec-utils` package). Works with Raspberry Pi OS with desktop, both Wayland and X11.
 
 When no routine is shown, the page is completely black (can be turned off under *Display → Appearance*).

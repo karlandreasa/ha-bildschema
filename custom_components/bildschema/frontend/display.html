@@ -263,6 +263,31 @@
       big.el.style.marginLeft = (-bw / 2) + "px";
     }
     fitCols();
+    fitHeight();
+  }
+
+  /** The big picture is at most 16:10. If that leaves room over (e.g. a screen standing on its
+      side), everything is centred vertically instead of the picture growing tall. */
+  function fitHeight() {
+    var app = $("app"), now = $("now");
+    now.style.height = "";
+    setFlex(now, "1 1 0px");
+    setPack(app, "");
+    if (!big.el) return;
+    var box = byClass(big.el, "box");
+    if (!box) return;
+    var extra = big.el.offsetHeight - box.offsetHeight;
+    var want = big.el.offsetWidth / 1.6 + extra;
+    if (want < now.offsetHeight - 2) {
+      setFlex(now, "0 0 auto");
+      now.style.height = want + "px";
+      setPack(app, "center");
+    }
+  }
+  function setFlex(el, v) { el.style.webkitFlex = v; el.style.msFlex = v; el.style.flex = v; }
+  function setPack(el, v) {
+    el.style.webkitJustifyContent = v; el.style.justifyContent = v;
+    el.style.webkitBoxPack = v === "center" ? "center" : "";
   }
   /** One text size for the whole row (the size the narrowest column allows), also used for
       the title and time at the bottom, so every heading has the same size all the time. */

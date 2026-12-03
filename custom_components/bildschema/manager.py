@@ -79,6 +79,37 @@ def _find_ffmpeg(hass: HomeAssistant) -> str | None:
     return shutil.which("ffmpeg")
 
 
+def _shrink_image(raw: bytes, max_side: int = 1024) -> tuple[bytes, str]:
+    """Big photos are shrunk (like uploads in the panel); without Pillow the file is kept as it is."""
+    import io  # noqa: PLC0415
+
+    try:
+        from PIL import Image, ImageOps  # noqa: PLC0415
+    except ImportError:
+        Image = None  # noqa: N806
+    if Image is not None:
+        try:
+            img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw)))
+            img.thumbnail((max_side, max_side))
+            if img.mode not in ("RGB", "RGBA"):
+                img = img.convert("RGBA")
+            out = io.BytesIO()
+            img.save(out, "WEBP", quality=85)
+            return out.getvalue(), "webp"
+        except Exception:  # noqa: BLE001 – fall back to the original file
+            pass
+    head = raw[:12]
+    if head.startswith(b"\xff\xd8"):
+        return raw, "jpg"
+    if head.startswith(b"\x89PNG"):
+        return raw, "png"
+    if head.startswith(b"GIF8"):
+        return raw, "gif"
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return raw, "webp"
+    raise HomeAssistantError("Unsupported picture format")
+
+
 def _ms(value: datetime) -> int:
     return int(value.timestamp() * 1000)
 
@@ -206,6 +237,54 @@ class BildschemaManager:
         self.images.append(image)
         await self.async_save()
         return image
+
+    async def async_import_media(self, media_id: str, name: str, refresh_token_id: str | None) -> dict[str, Any]:
+        """Copy a picture from Home Assistant's media library into Bildschema's own picture library
+        (the display page has no HA login, so it can't read the media library itself)."""
+        raw = await self._read_media(media_id, refresh_token_id)
+        if len(raw) > 25 * 1024 * 1024:
+            raise HomeAssistantError(tr(self.hass, "Filen är för stor (max {mb} MB)", mb=25))
+        data, ext = await self.hass.async_add_executor_job(_shrink_image, raw)
+        image = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80]}
+        path = self.image_dir / f"{image['id']}.{ext}"
+        await self.hass.async_add_executor_job(path.write_bytes, data)
+        self.images.append(image)
+        await self.async_save()
+        return image
+
+    async def _read_media(self, media_id: str, refresh_token_id: str | None) -> bytes:
+        prefix = "media-source://media_source/"
+        if media_id.startswith(prefix):
+            # Local media folders: read the file directly.
+            dir_id, _, rel = media_id[len(prefix):].partition("/")
+            base = self.hass.config.media_dirs.get(dir_id)
+            if base:
+                base_path = Path(base).resolve()
+                path = (base_path / rel).resolve()
+                if base_path in path.parents and await self.hass.async_add_executor_job(path.is_file):
+                    return await self.hass.async_add_executor_job(path.read_bytes)
+        # Any other media source (e.g. a photo integration): resolve it and download it.
+        from homeassistant.components import media_source  # noqa: PLC0415
+        from homeassistant.components.http.auth import async_sign_path  # noqa: PLC0415
+        from homeassistant.helpers.aiohttp_client import async_get_clientsession  # noqa: PLC0415
+        from homeassistant.helpers.network import get_url  # noqa: PLC0415
+
+        try:
+            play = await media_source.async_resolve_media(self.hass, media_id, None)
+        except Exception as err:  # noqa: BLE001
+            raise HomeAssistantError(tr(self.hass, "Bilden kunde inte hämtas: {err}", err=err)) from err
+        url = play.url
+        if url.startswith("/"):
+            url = get_url(self.hass, allow_external=False, allow_cloud=False, prefer_external=False) + async_sign_path(
+                self.hass, url, timedelta(minutes=5), refresh_token_id=refresh_token_id
+            )
+        session = async_get_clientsession(self.hass, verify_ssl=False)
+        try:
+            async with session.get(url, timeout=30) as resp:
+                resp.raise_for_status()
+                return await resp.read()
+        except Exception as err:  # noqa: BLE001
+            raise HomeAssistantError(tr(self.hass, "Bilden kunde inte hämtas: {err}", err=err)) from err
 
     # ------------------------------------------------------------------ sounds
     def sound_list(self) -> list[dict[str, Any]]:

@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.6";
+const VERSION = "0.0.7";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -181,8 +181,20 @@ const EN = {
   "Senast automatiskt": "Last automatic run",
   "Tv i köket": "Kitchen TV",
   "Ta bort skärmen?": "Remove the screen?",
-  "Arbetar …": "Working …",
   "Klart.": "Done.",
+  "Från Home Assistant": "From Home Assistant",
+  "Tillbaka": "Back",
+  "Media": "Media",
+  "Hämtar bilden …": "Fetching the picture …",
+  "Inga bilder här.": "No pictures here.",
+  "Bilden kopieras in i Bildschema (förminskad), så att helskärmssidan kan visa den utan inloggning.": "The picture is copied into Bildschema (shrunk), so the full-screen page can show it without a login.",
+  "Byt till ingång innan tv:n stängs av": "Switch to this input before the TV turns off",
+  "– byt inte –": "– don't switch –",
+  "Vänta lite – förra åtgärden pågår fortfarande.": "Wait a moment – the previous action is still running.",
+  "Sparar …": "Saving …",
+  "Sparat {0}": "Saved {0}",
+  "Inställningarna är sparade.": "The settings are saved.",
+  "Arbetar … det kan ta upp till en minut.": "Working … this can take up to a minute.",
   "Som rutinen": "As the routine",
   "Ladda upp ett eget ljudklipp": "Upload your own sound clip",
   "Gäller alla moment. Tryck på högtalaren vid ett moment för att välja annat för just det momentet.": "Applies to all steps. Tap the speaker next to a step to choose something else for just that step.",
@@ -204,6 +216,7 @@ const STEP_KINDS = ["start", "warn", "stop"];
 const CUE_LABEL = { start: "När ett moment börjar", warn: "Innan ett moment slutar", stop: "När ett moment slutar", done: "När rutinen är klar" };
 const DEFAULT_SOUND = { start: "builtin:pling", warn: "builtin:dubbelpling", stop: "builtin:tick", done: "builtin:klart" };
 const DEFAULT_TEXT = { start: "Nu är det dags för {moment}", warn: "{sekunder} sekunder kvar av {moment}", stop: "{moment} är klart", done: "Bra jobbat! {rutin} är klar." };
+const isImage = (c) => c.media_class === "image" || String(c.media_content_type || "").startsWith("image/");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Math.random().toString(16).slice(2, 14);
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -285,6 +298,7 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .tile { position: relative; border: 2px solid var(--divider-color); border-radius: 10px; height: 110px; background: center / contain no-repeat;
   background-origin: content-box; padding: 6px; cursor: pointer; }
 .tile.on { border-color: var(--primary-color); }
+.tile.folder { display: flex; align-items: center; justify-content: center; font-size: 40px; }
 .tile .del { position: absolute; top: 2px; right: 2px; background: var(--card-background-color); border-radius: 50%; }
 .tile .name { position: absolute; left: 4px; right: 4px; bottom: 2px; font-size: 11px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: color-mix(in srgb, var(--card-background-color) 80%, transparent); }
@@ -295,8 +309,10 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
   word-break: break-all; }
 .err { color: var(--error-color, #c62828); }
 .ok { color: var(--success-color, #2e7d32); }
-.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #323232; color: #fff; padding: 10px 18px; border-radius: 8px;
-  z-index: 20; font-size: 14px; }
+#toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.toast { background: #323232; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.3); max-width: 90vw; }
+.toast.bad { background: #b71c1c; }
+.saved { color: var(--success-color, #2e7d32); font-size: 14px; }
 .calbar { margin-bottom: 4px; }
 .wkname { font-weight: 500; }
 label.inl { display: flex; align-items: center; gap: 6px; font-size: 14px; }
@@ -408,16 +424,26 @@ class BildschemaPanel extends HTMLElement {
     this._screensSaved = false;
   }
 
+  /** The page is redrawn often; toasts live in their own layer so a redraw doesn't remove them. */
+  _layers() {
+    if (!this._appEl) {
+      this.shadowRoot.innerHTML = `<style>${CSS}</style><div id="app"></div><div id="toasts"></div>`;
+      this._appEl = this.shadowRoot.getElementById("app");
+      this._toastEl = this.shadowRoot.getElementById("toasts");
+    }
+  }
+
   _toast(text, err = false) {
+    this._layers();
     const t = document.createElement("div");
-    t.className = "toast"; if (err) t.style.background = "#b71c1c";
+    t.className = "toast" + (err ? " bad" : "");
     t.textContent = text;
-    this.shadowRoot.appendChild(t);
-    setTimeout(() => t.remove(), err ? 6000 : 2500);
+    this._toastEl.appendChild(t);
+    setTimeout(() => t.remove(), err ? 7000 : 3000);
   }
 
   async _do(fn) {
-    if (this._busy) return;
+    if (this._busy) { this._toast(T("Vänta lite – förra åtgärden pågår fortfarande.")); return; }
     this._busy = true;
     try { return await fn(); } catch (err) { this._toast(err.message || String(err), true); } finally { this._busy = false; }
   }
@@ -427,15 +453,15 @@ class BildschemaPanel extends HTMLElement {
 
   // ------------------------------------------------------------ render
   _render() {
-    const root = this.shadowRoot;
     if (!this._hass) return;
+    this._layers();
+    const root = this._appEl;
     const tabs = [["routines", T("Rutiner")], ["calendar", T("Kalender")], ["display", T("Visning")]];
     let body = "";
     if (this._error) body = `<div class="card err">${esc(this._error)}</div>`;
     else if (!this._data) body = `<div class="card muted">…</div>`;
     else body = this._tab === "routines" ? this._renderRoutines() : this._tab === "calendar" ? this._renderCalendar() : this._renderDisplay();
-    root.innerHTML = `<style>${CSS}</style>
-      <div class="top"><ha-menu-button></ha-menu-button><h1>${esc(T("Bildschema"))}</h1>
+    root.innerHTML = `<div class="top"><ha-menu-button></ha-menu-button><h1>${esc(T("Bildschema"))}</h1>
         <nav class="tabs">${tabs.map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${this._tab === k ? "on" : ""}">${esc(l)}</button>`).join("")}</nav></div>
       <main>${body}
         <footer class="muted">Bildschema ${VERSION} · <a href="https://servand.se" target="_blank" rel="noreferrer">SERVAND.se</a></footer>
@@ -515,11 +541,69 @@ class BildschemaPanel extends HTMLElement {
       <div class="row">
         <label class="btn primary" style="display:inline-block">${esc(this._uploading ? T("Laddar upp …") : T("Ladda upp bilder"))}
           <input type="file" accept="image/*" multiple data-f="upload" style="display:none"></label>
+        <button class="btn ${this._picker.media ? "primary" : ""}" data-act="mediabrowse">${esc(T("Från Home Assistant"))}</button>
         <button class="btn" data-act="choose" data-id="">${esc(T("Ingen bild"))}</button>
         <span style="flex:1"></span><button class="btn" data-act="closepicker">${esc(T("Stäng"))}</button>
       </div>
-      ${tiles ? `<div class="gallery">${tiles}</div>` : `<p class="muted">${esc(T("Inga bilder ännu – ladda upp några."))}</p>`}
+      ${this._picker.media ? this._renderMedia()
+        : tiles ? `<div class="gallery">${tiles}</div>` : `<p class="muted">${esc(T("Inga bilder ännu – ladda upp några."))}</p>`}
     </div></div>`;
+  }
+
+  // ------------------------------------------------------------ Home Assistant's media library
+  _renderMedia() {
+    const m = this._picker.media;
+    if (m.error) return `<p class="err">${esc(m.error)}</p>`;
+    if (!m.node) return `<p class="muted">…</p>`;
+    const kids = (m.node.children || []).filter((c) => c.can_expand || isImage(c));
+    const tiles = kids.map((c, i) => c.can_expand
+      ? `<div class="tile folder" data-act="mediaopen" data-n="${i}"><span>📁</span><div class="name">${esc(c.title)}</div></div>`
+      : `<div class="tile mimg" data-act="mediapick" data-n="${i}" data-mid="${esc(c.media_content_id)}" ${c.thumbnail ? `style="background-image:url('${esc(c.thumbnail)}')"` : ""}>
+          <div class="name">${esc(c.title)}</div></div>`).join("");
+    return `<div class="row" style="margin-top:12px">
+        ${m.stack.length ? `<button class="btn small" data-act="mediaback">◀ ${esc(T("Tillbaka"))}</button>` : ""}
+        <b>${esc(m.node.title || T("Media"))}</b>${m.importing ? `<span class="muted">${esc(T("Hämtar bilden …"))}</span>` : ""}</div>
+      ${tiles ? `<div class="gallery">${tiles}</div>` : `<p class="muted">${esc(T("Inga bilder här."))}</p>`}
+      <p class="muted">${esc(T("Bilden kopieras in i Bildschema (förminskad), så att helskärmssidan kan visa den utan inloggning."))}</p>`;
+  }
+
+  async _mediaOpen(id) {
+    const m = this._picker.media;
+    try {
+      m.node = await this._hass.callWS(id ? { type: "media_source/browse_media", media_content_id: id } : { type: "media_source/browse_media" });
+      m.error = null;
+    } catch (err) {
+      m.error = err.message || String(err);
+    }
+    this._render();
+    this._mediaThumbs();
+  }
+
+  /** Local pictures have no thumbnail; ask HA for a signed address for each one shown. */
+  async _mediaThumbs() {
+    const tiles = [...this.shadowRoot.querySelectorAll(".tile.mimg")].filter((t) => !t.style.backgroundImage).slice(0, 80);
+    await Promise.all(tiles.map(async (t) => {
+      try {
+        const res = await this._hass.callWS({ type: "media_source/resolve_media", media_content_id: t.dataset.mid });
+        t.style.backgroundImage = `url('${res.url}')`;
+      } catch (_e) { /* no preview */ }
+    }));
+  }
+
+  async _mediaPick(child) {
+    const m = this._picker.media, step = this._picker.step;
+    m.importing = true; this._render();
+    try {
+      const res = await this._ws("import_media", { media_content_id: child.media_content_id, name: (child.title || "").replace(/\.[^.]+$/, "") });
+      this._apply(res, false);
+      const r = this._routine;
+      if (r?.steps[step]) { r.steps[step].image = res.image.id; this._dirty = true; }
+      this._picker = null;
+    } catch (err) {
+      m.importing = false;
+      this._toast(err.message || String(err), true);
+    }
+    this._render();
   }
 
   _displayUrl() {
@@ -578,7 +662,8 @@ class BildschemaPanel extends HTMLElement {
         ${chk("require_key", "Kräv åtkomstnyckel i adressen")}
         ${s.require_key ? `<div class="row"><button class="btn" data-act="newkey">${esc(T("Ny nyckel"))}</button></div>` : `<p class="muted">${esc(T("Utan nyckel kan alla i nätverket som når porten se sidan."))}</p>`}
       </div>
-      <div class="actions"><button class="btn primary" data-act="savesettings">${esc(T("Spara inställningar"))}</button></div>`;
+      <div class="actions"><button class="btn primary" data-act="savesettings" ${this._savingSettings ? "disabled" : ""}>${esc(this._savingSettings ? T("Sparar …") : T("Spara inställningar"))}</button>
+        ${this._savedAt ? `<span class="saved">✓ ${esc(T("Sparat {0}", this._savedAt))}</span>` : ""}</div>`;
   }
 
   // ------------------------------------------------------------ events
@@ -617,6 +702,19 @@ class BildschemaPanel extends HTMLElement {
       case "startnow": this._startNow(); break;
       case "stopnow": this._do(async () => { this._apply(await this._ws("stop_now"), false); this._render(); }); break;
       case "pick": this._picker = { step: i }; this._render(); break;
+      case "mediabrowse":
+        if (this._picker.media) { this._picker.media = null; this._render(); break; }
+        this._picker.media = { stack: [], node: null };
+        this._render(); this._mediaOpen(null); break;
+      case "mediaopen": {
+        const m = this._picker.media, c = m.node.children.filter((x) => x.can_expand || isImage(x))[Number(el.dataset.n)];
+        m.stack.push(m.node.media_content_id); m.node = null; this._render(); this._mediaOpen(c.media_content_id); break;
+      }
+      case "mediaback": { const m = this._picker.media; const prev = m.stack.pop(); m.node = null; this._render(); this._mediaOpen(prev || null); break; }
+      case "mediapick": {
+        const m = this._picker.media; if (m.importing) break;
+        this._mediaPick(m.node.children.filter((x) => x.can_expand || isImage(x))[Number(el.dataset.n)]); break;
+      }
       case "closepicker": this._picker = null; this._render(); break;
       case "choose": {
         e.stopPropagation();
@@ -923,7 +1021,14 @@ class BildschemaPanel extends HTMLElement {
         specific = `<div class="grid2">
           <label class="field">${esc(T("Tv (LG webOS-integrationen)"))}<select data-scr="${i}" data-k="entity"><option value="">${esc(T("– välj –"))}</option>
             ${players.map((x) => `<option value="${esc(x.entity_id)}" ${x.entity_id === sc.entity ? "selected" : ""}>${esc(x.attributes.friendly_name || x.entity_id)}</option>`).join("")}</select></label>
-          ${f("mac", "MAC-adress för Wake-on-LAN (valfritt)", 'placeholder="AA:BB:CC:DD:EE:FF"')}</div>
+          ${f("mac", "MAC-adress för Wake-on-LAN (valfritt)", 'placeholder="AA:BB:CC:DD:EE:FF"')}
+          <label class="field">${esc(T("Byt till ingång innan tv:n stängs av"))}<select data-scr="${i}" data-k="off_source">
+            ${(() => {
+              const list = (this._hass.states[sc.entity]?.attributes.source_list || []);
+              const cur = sc.off_source == null ? (list.find((x) => /^hdmi\s*-?1$/i.test(x)) || "HDMI 1") : sc.off_source;
+              const opts = [["", T("– byt inte –")]].concat((list.includes(cur) || !cur ? list : [cur, ...list]).map((x) => [x, x]));
+              return opts.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("");
+            })()}</select></label></div>
           <p class="muted">${esc(T("Slå på \"Quick Start+\" och \"Slå på via Wi-Fi\" (eller \"Mobil-tv på\") i tv:ns inställningar så att den kan väckas."))}</p>`;
       } else {
         const key = this._data.ssh_public_key;
@@ -989,11 +1094,10 @@ class BildschemaPanel extends HTMLElement {
     const sc = this._settings.screens[i];
     if (!sc) return;
     const send = { ...sc, minutes_before: Number(sc.minutes_before) || 0, port: Number(sc.port) || 22 };
-    this._toast(T("Arbetar …"));
-    this._do(async () => {
-      const res = await this._ws("test_screen", { screen: send, action });
-      this._toast(res.text || T("Klart."));
-    });
+    this._toast(T("Arbetar … det kan ta upp till en minut."));
+    this._ws("test_screen", { screen: send, action })
+      .then((res) => this._toast(res.text || T("Klart.")))
+      .catch((err) => this._toast(err.message || String(err), true));
   }
 
   // ------------------------------------------------------------ actions
@@ -1039,7 +1143,14 @@ class BildschemaPanel extends HTMLElement {
     const s = this._settings;
     const send = { screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: !!s.show_total, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), https: !!s.https, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
-    this._do(async () => { this._screensSaved = true; this._apply(await this._ws("save_settings", { settings: send }), false); this._toast(T("Sparat.")); this._render(); });
+    this._savingSettings = true; this._render();
+    await this._do(async () => {
+      this._screensSaved = true;
+      this._apply(await this._ws("save_settings", { settings: send }), false);
+      this._savedAt = new Date().toLocaleTimeString(LANG === "sv" ? "sv-SE" : undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      this._toast(T("Inställningarna är sparade."));
+    });
+    this._savingSettings = false; this._render();
   }
 
   async _upload(files) {

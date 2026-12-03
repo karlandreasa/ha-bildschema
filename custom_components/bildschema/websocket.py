@@ -73,6 +73,7 @@ SCREEN = vol.Schema(
         vol.Optional("turn_off", default=False): bool,
         vol.Optional("entity", default=""): vol.Any(None, str),
         vol.Optional("mac", default=""): vol.Any(None, str),
+        vol.Optional("off_source"): vol.Any(None, str),
         vol.Optional("host", default=""): str,
         vol.Optional("port", default=22): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
         vol.Optional("username", default=""): str,
@@ -121,6 +122,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_delete_sound,
         ws_test_sound,
         ws_test_screen,
+        ws_import_media,
         ws_ssh_key,
         ws_start_now,
         ws_stop_now,
@@ -265,6 +267,19 @@ async def ws_test_screen(hass, connection, msg) -> None:
         connection.send_error(msg["id"], "failed", str(err))
         return
     connection.send_result(msg["id"], {"text": text})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "bildschema/import_media", vol.Required("media_content_id"): str, vol.Optional("name", default=""): str}
+)
+@websocket_api.async_response
+async def ws_import_media(hass, connection, msg) -> None:
+    async def run():
+        image = await _mgr(hass).async_import_media(msg["media_content_id"], msg["name"], connection.refresh_token_id)
+        return {"image": image, **_payload(hass, connection)}
+
+    await _run(connection, msg, run(), hass)
 
 
 @websocket_api.require_admin

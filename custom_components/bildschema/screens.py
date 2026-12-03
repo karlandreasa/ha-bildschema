@@ -96,6 +96,18 @@ def _is_input(source: str) -> bool:
     return any(word in low for word in ("hdmi", "av ", "component", "komponent", "antenn", "antenna", "live tv", "tv-"))
 
 
+def _pick_source(sources: list[str], wanted: str | None) -> str | None:
+    """The chosen input, or HDMI 1 by default; "" means "don't change input"."""
+    if wanted == "":
+        return None
+    if wanted and wanted in sources:
+        return wanted
+    for source in sources:
+        if source.replace(" ", "").lower() in ("hdmi1", "hdmi-1"):
+            return source
+    return next((s for s in sources if "hdmi" in s.lower()), None)
+
+
 class ScreenControl:
     """Turns screens on (with the display page) and off, on schedule or when testing."""
 
@@ -227,6 +239,8 @@ class ScreenControl:
         if not entity:
             raise HomeAssistantError(tr(self.hass, "Välj tv:n (LG webOS) först"))
         if action == "off":
+            if self._is_on(entity):
+                await self._webos_leave_browser(entity, screen.get("off_source"))
             await self.hass.services.async_call("media_player", "turn_off", {"entity_id": entity}, blocking=True)
             return tr(self.hass, "Avstängd")
         url = self.display_url()
@@ -269,6 +283,26 @@ class ScreenControl:
         if last_err is not None:
             raise HomeAssistantError(tr(self.hass, "Tv:n öppnade inte webbläsaren: {err}", err=last_err))
         raise HomeAssistantError(tr(self.hass, "Tv:n står kvar på {source}. Öppna webbläsaren på tv:n en gång för hand och försök igen.", source=source or "?"))
+
+    async def _webos_leave_browser(self, entity: str, wanted: str | None) -> None:
+        """Close the web browser and switch to an input (e.g. HDMI 1), so the TV starts there next time."""
+        try:
+            await self.hass.services.async_call(
+                "webostv", "command",
+                {"entity_id": entity, "command": "system.launcher/close", "payload": {"id": WEBOS_BROWSER}},
+                blocking=True,
+            )
+        except Exception as err:  # noqa: BLE001 – the browser may not be open
+            _LOGGER.debug("Closing the webOS browser: %s", err)
+        state = self.hass.states.get(entity)
+        sources = list((state.attributes.get("source_list") if state else None) or [])
+        source = _pick_source(sources, wanted)
+        if source:
+            try:
+                await self.hass.services.async_call("media_player", "select_source", {"entity_id": entity, "source": source}, blocking=True)
+                await asyncio.sleep(3)  # let the TV switch before it turns off, so it remembers the input
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("Selecting %s on %s: %s", source, entity, err)
 
     async def _webos_launch(self, entity: str, url: str, legacy: bool) -> None:
         if legacy:
