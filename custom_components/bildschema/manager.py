@@ -436,6 +436,7 @@ class BildschemaManager:
             "theme": self.settings.get("theme", "dark"),
             "idle_black": bool(self.settings.get("idle_black", True)),
             "show_seconds": bool(self.settings.get("show_seconds", True)),
+            "show_total": bool(self.settings.get("show_total", True)),
             "error": self._events_error,
         }
 

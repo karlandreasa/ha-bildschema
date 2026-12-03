@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.4";
+const VERSION = "0.0.5";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -70,6 +70,7 @@ const EN = {
   "Mörkt": "Dark",
   "Ljust": "Light",
   "Visa sekunder på klockan": "Show seconds on the clock",
+  "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")": "Show the step's total time at the bottom (e.g. \"/ 20:00\")",
   "Visa rutinen så här många minuter före start": "Show the routine this many minutes before it starts",
   "Visa rutinen så här många minuter efter att den är klar": "Show the routine this many minutes after it is done",
   "Spara inställningar": "Save settings",
@@ -564,6 +565,7 @@ class BildschemaPanel extends HTMLElement {
         <label class="field">${esc(T("Tema"))}<select data-s="theme"><option value="dark" ${s.theme === "dark" ? "selected" : ""}>${esc(T("Mörkt"))}</option><option value="light" ${s.theme === "light" ? "selected" : ""}>${esc(T("Ljust"))}</option></select></label>
         ${chk("idle_black", "Svart skärm när ingen rutin visas")}
         ${chk("show_seconds", "Visa sekunder på klockan")}
+        ${chk("show_total", "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")")}
         <label class="field">${esc(T("Visa rutinen så här många minuter före start"))}<input type="number" min="0" data-s="lead_minutes" value="${esc(s.lead_minutes)}"></label>
         <label class="field">${esc(T("Visa rutinen så här många minuter efter att den är klar"))}<input type="number" min="0" data-s="linger_minutes" value="${esc(s.linger_minutes)}"></label>
       </div>
@@ -1035,7 +1037,7 @@ class BildschemaPanel extends HTMLElement {
 
   async _saveSettings() {
     const s = this._settings;
-    const send = { screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
+    const send = { screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: s.show_total !== false, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), https: !!s.https, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
     this._do(async () => { this._screensSaved = true; this._apply(await this._ws("save_settings", { settings: send }), false); this._toast(T("Sparat.")); this._render(); });
   }

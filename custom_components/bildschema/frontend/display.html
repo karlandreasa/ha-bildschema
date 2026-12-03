@@ -376,7 +376,8 @@
       for (i = 0; i < current; i++) start += r.steps[i].minutes * 60000;
       var slen = s.minutes * 60000, sel = now - start;
       big.bar.style.width = (Math.min(1, sel / slen) * 100).toFixed(2) + "%";
-      setText(big.left, mmss(sel) + " / " + mmss(slen) + " · " + f(L.left, mmss(slen - sel)));
+      var shown = state.show_total === false ? mmss(sel) : mmss(sel) + " / " + mmss(slen);
+      setText(big.left, shown + " · " + f(L.left, mmss(slen - sel)));
     } else if (mode === "pending") {
       big.bar.style.width = "0%";
       var txt = f(L.starts, hhmm(r.start)) + " · " + f(L.inn, relative(r.start - now));
