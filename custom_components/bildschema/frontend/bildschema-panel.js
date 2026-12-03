@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.17";
+const VERSION = "0.0.18";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -242,6 +242,21 @@ function previewInset(where, v) {
   return where === "big" ? "top:5%;left:5%;right:5%;bottom:15%;" : "top:6%;left:6%;right:6%;bottom:6%;";
 }
 
+/** New pictures start centred and filling the box (cropped, proportions kept). */
+const DEFAULT_VIEW = { fit: "cover", x: 50, y: 50, zoom: 1 };
+function setStepImage(step, id) {
+  if (step.image !== id && id) {
+    step.view = { row: { ...DEFAULT_VIEW }, big: { ...DEFAULT_VIEW } };
+    step.still = 0;
+  }
+  step.image = id;
+}
+/** The framing differs from the default (shown by a blue ⛶). */
+function ownView(step) {
+  const diff = (v) => v && (v.fit !== DEFAULT_VIEW.fit || v.x !== 50 || v.y !== 50 || Number(v.zoom) !== 1);
+  return !!(step.still || diff(step.view?.row) || diff(step.view?.big));
+}
+
 /** Same picture framing as on the display page. */
 function viewCss(v) {
   v = v || {};
@@ -344,7 +359,8 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .tile.on { border-color: var(--primary-color); }
 .warnbox { border-left: 4px solid var(--warning-color, #f57c00); }
 .stillbox { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
-.vblocks { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+.vblocks { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; justify-content: center; }
+.vblock { display: flex; flex-direction: column; align-items: center; }
 .vprev { position: relative; overflow: hidden; border-radius: 10px; border: 2px solid var(--divider-color); background: #1c232b; cursor: crosshair; touch-action: none; max-width: 100%; }
 .vimg { position: absolute; pointer-events: none; }
 .vglass { position: absolute; inset: -12%; background: center / cover no-repeat; filter: blur(22px) saturate(1.5) brightness(0.72); pointer-events: none; }
@@ -580,7 +596,7 @@ class BildschemaPanel extends HTMLElement {
           <input data-f="title" data-i="${i}" value="${esc(s.title)}" placeholder="${esc(T("Rubrik"))}">
           <input data-f="minutes" data-i="${i}" type="number" min="0.5" step="0.5" value="${esc(s.minutes)}" title="${esc(T("Minuter"))}">
           <div class="row" style="flex-wrap:nowrap;gap:2px">
-            <button class="icon crop ${s.view || s.still ? "on" : ""}" data-act="stepview" data-i="${i}" title="${esc(T("Bildutsnitt"))}" ${img ? "" : "disabled"}>⛶</button>
+            <button class="icon crop ${ownView(s) ? "on" : ""}" data-act="stepview" data-i="${i}" title="${esc(T("Bildutsnitt"))}" ${img ? "" : "disabled"}>⛶</button>
             <button class="icon spk ${this._hasOwnSound(s) ? "on" : ""}" data-act="stepsound" data-i="${i}" title="${esc(T("Ljud för det här momentet"))}">${this._hasOwnSound(s) ? "🔊" : "🔈"}</button></div>
           <div class="row" style="flex-wrap:nowrap">
             <button class="icon" data-act="up" data-i="${i}" title="${esc(T("Flytta upp"))}" ${i === 0 ? "disabled" : ""}>▲</button>
@@ -789,7 +805,7 @@ class BildschemaPanel extends HTMLElement {
       const res = await this._ws("import_media", { media_content_id: child.media_content_id, name: (child.title || "").replace(/\.[^.]+$/, "") });
       this._apply(res, false);
       const r = this._routine;
-      if (r?.steps[step]) { r.steps[step].image = res.image.id; this._dirty = true; }
+      if (r?.steps[step]) { setStepImage(r.steps[step], res.image.id); this._dirty = true; }
       this._picker = null;
     } catch (err) {
       m.importing = false;
@@ -915,7 +931,7 @@ class BildschemaPanel extends HTMLElement {
       case "choose": {
         e.stopPropagation();
         if (e.target.closest(".del")) return;
-        r.steps[this._picker.step].image = el.dataset.id || null;
+        setStepImage(r.steps[this._picker.step], el.dataset.id || null);
         this._picker = null; changed(); break;
       }
       case "delimg":
@@ -947,7 +963,7 @@ class BildschemaPanel extends HTMLElement {
       case "stepsound": this._stepModal = i; this._render(); break;
       case "stepview": this._viewModal = i; this._render(); this._stillPreview(); break;
       case "closeview": this._viewModal = null; this._render(); break;
-      case "viewreset": { const st = r.steps[this._viewModal]; if (st.view) { delete st.view[el.dataset.vt]; if (!Object.keys(st.view).length) st.view = null; } this._dirty = true; this._render(); break; }
+      case "viewreset": { const st = r.steps[this._viewModal]; st.view = { ...(st.view || {}), [el.dataset.vt]: { ...DEFAULT_VIEW } }; this._dirty = true; this._render(); this._stillPreview(); break; }
       case "closestep": this._stepModal = null; this._render(); break;
       case "resetstep": { const st = r.steps[this._stepModal]; if (st) { st.sound = null; this._dirty = true; } this._render(); break; }
       case "playsound": { const x = this._data.sounds.find((y) => y.id === el.dataset.id); if (x) try { new Audio(x.url).play(); } catch (_e) {} break; }
@@ -1396,7 +1412,7 @@ class BildschemaPanel extends HTMLElement {
     this._uploading = false;
     // A single upload goes straight onto the step.
     if (files.length === 1 && last && this._picker && this._routine) {
-      this._routine.steps[this._picker.step].image = last;
+      setStepImage(this._routine.steps[this._picker.step], last);
       this._picker = null; this._dirty = true;
     }
     this._render();
