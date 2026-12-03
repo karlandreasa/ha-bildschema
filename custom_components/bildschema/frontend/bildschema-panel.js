@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.10";
+const VERSION = "0.0.11";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -283,11 +283,12 @@ main { padding: 16px; max-width: 1200px; margin: 0 auto; }
   font: inherit; border-radius: 8px; cursor: pointer; }
 .list button.item.on { background: color-mix(in srgb, var(--primary-color) 16%, transparent); font-weight: 600; }
 .list button.item small { display: block; color: var(--secondary-text-color); font-weight: 400; }
-button.btn { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--divider-color); cursor: pointer;
+.btn { display: inline-block; text-decoration: none; line-height: 1.3; user-select: none; font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--divider-color); cursor: pointer;
   background: var(--card-background-color); color: var(--primary-text-color); }
-button.btn.primary { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: var(--primary-color); }
-button.btn.danger { color: var(--error-color, #c62828); }
-button.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: var(--primary-color); }
+.btn.danger { color: var(--error-color, #c62828); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn:hover:not(:disabled) { filter: brightness(0.96); }
 button.icon { border: 0; background: none; color: inherit; cursor: pointer; padding: 6px; border-radius: 6px; font-size: 16px; line-height: 1; }
 button.icon:hover { background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); }
 button.icon:disabled { opacity: .25; cursor: default; }
@@ -379,7 +380,7 @@ label.check.inl2 { margin: 0 12px 6px 0; }
 .sublabel { font-size: 13px; color: var(--secondary-text-color); margin: 4px 0 6px; }
 .players { max-height: 200px; overflow: auto; border: 1px solid var(--divider-color); border-radius: 8px; padding: 6px 10px; }
 .players label.check { margin-bottom: 6px; }
-button.btn.small { padding: 5px 10px; font-size: 13px; }
+.btn.small { padding: 5px 10px; font-size: 13px; }
 .soundlist .snd { border-bottom: 1px solid var(--divider-color); padding: 2px 0; flex-wrap: nowrap; }
 code { font-size: 13px; padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); }
 footer { text-align: center; padding: 8px 0 24px; }
@@ -636,7 +637,7 @@ class BildschemaPanel extends HTMLElement {
     return `<div class="modal" data-act="closepicker"><div class="card" data-stop="1">
       <h2>${esc(T("Välj bild"))}</h2>
       <div class="row">
-        <label class="btn primary" style="display:inline-block">${esc(this._uploading ? T("Laddar upp …") : T("Ladda upp bilder"))}
+        <label class="btn primary">⤒ ${esc(this._uploading ? T("Laddar upp …") : T("Ladda upp bilder"))}
           <input type="file" accept="image/*" multiple data-f="upload" style="display:none"></label>
         <button class="btn ${this._picker.media ? "primary" : ""}" data-act="mediabrowse">${esc(T("Från Home Assistant"))}</button>
         <button class="btn" data-act="choose" data-id="">${esc(T("Ingen bild"))}</button>
@@ -739,7 +740,7 @@ class BildschemaPanel extends HTMLElement {
         <div class="sublabel">${esc(T("Ljudfiler"))}</div>
         <div class="soundlist">${this._data.sounds.map((x) => `<div class="row snd"><button class="icon" data-act="playsound" data-id="${esc(x.id)}">▶</button><span style="flex:1">${esc(x.name)}</span>
           ${x.builtin ? `<span class="muted">${esc(T("inbyggt"))}</span>` : `<button class="icon" data-act="delsound" data-id="${esc(x.id)}" title="${esc(T("Ta bort"))}">✕</button>`}</div>`).join("")}</div>
-        <div class="actions"><label class="btn" style="display:inline-block">${esc(this._uploading === "lib" ? T("Laddar upp …") : T("Ladda upp ljudklipp"))}<input type="file" accept="audio/*,video/*" multiple data-f="uploadsound" style="display:none"></label></div>
+        <div class="actions"><label class="btn">⤒ ${esc(this._uploading === "lib" ? T("Laddar upp …") : T("Ladda upp ljudklipp"))}<input type="file" accept="audio/*,video/*" multiple data-f="uploadsound" style="display:none"></label></div>
         <p class="muted">${esc(T("AirPlay 2: använd Music Assistant (öppen källkod) eller Apple TV-integrationen för HomePod. Sonos fungerar direkt. Music Assistant hanterar även Chromecast, Snapcast och Squeezebox."))}</p>
       </div>
       <div class="card"><h2>${esc(T("Utseende"))}</h2>
