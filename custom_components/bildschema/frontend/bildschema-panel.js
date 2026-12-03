@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.14";
+const VERSION = "0.0.15";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -188,6 +188,8 @@ const EN = {
   "Försök nu": "Try now",
   "Anslutningen till Home Assistant bröts": "The connection to Home Assistant was lost",
   "Bildutsnitt": "Picture framing",
+  "Starta om Home Assistant för att slutföra uppdateringen.": "Restart Home Assistant to finish the update.",
+  "Panelen är version {0} men Home Assistant kör fortfarande {1}. Det går inte att spara säkert förrän efter omstarten.": "The panel is version {0} but Home Assistant still runs {1}. Saving is not safe until after the restart.",
   "Rörlig bild: den rör sig bara när momentet är aktivt. Övrig tid visas den här bildrutan:": "Moving picture: it only moves while the step is active. The rest of the time this frame is shown:",
   "Bildruta {0} av {1}": "Frame {0} of {1}",
   "Bildutsnitt för \"{0}\"": "Picture framing for \"{0}\"",
@@ -331,6 +333,7 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .tile { position: relative; border: 2px solid var(--divider-color); border-radius: 10px; height: 110px; background: center / contain no-repeat;
   background-origin: content-box; padding: 6px; cursor: pointer; }
 .tile.on { border-color: var(--primary-color); }
+.warnbox { border-left: 4px solid var(--warning-color, #f57c00); }
 .stillbox { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
 .vblocks { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
 .vprev { position: relative; overflow: hidden; border-radius: 10px; border: 2px solid var(--divider-color); background: #1c232b; cursor: crosshair; touch-action: none; max-width: 100%; }
@@ -535,6 +538,11 @@ class BildschemaPanel extends HTMLElement {
         <div class="actions"><button class="btn primary" data-act="retryload">${esc(T("Försök nu"))}</button></div></div>`;
     } else if (!this._data) body = `<div class="card muted">…</div>`;
     else body = this._tab === "routines" ? this._renderRoutines() : this._tab === "calendar" ? this._renderCalendar() : this._renderDisplay();
+    // After an update the panel file is new at once, but HA runs the old code until it is restarted.
+    if (this._data && this._data.version && this._data.version !== VERSION) {
+      body = `<div class="card warnbox"><b>${esc(T("Starta om Home Assistant för att slutföra uppdateringen."))}</b>
+        <div class="muted">${esc(T("Panelen är version {0} men Home Assistant kör fortfarande {1}. Det går inte att spara säkert förrän efter omstarten.", VERSION, this._data.version))}</div></div>` + body;
+    }
     root.innerHTML = `<div class="top"><ha-menu-button></ha-menu-button><h1>${esc(T("Bildschema"))}</h1>
         <nav class="tabs">${tabs.map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${this._tab === k ? "on" : ""}">${esc(l)}</button>`).join("")}</nav></div>
       <main>${body}
@@ -1294,7 +1302,7 @@ class BildschemaPanel extends HTMLElement {
       steps: r.steps.map((s) => ({
         id: s.id, title: s.title || "", minutes: Number(s.minutes) || 0, image: s.image || null,
         view: s.view && Object.keys(s.view).length ? s.view : null,
-        still: Number(s.still) || 0,
+        ...(Number(s.still) > 0 ? { still: Number(s.still) } : {}),
         sound: this._hasOwnSound(s) ? {
           own_targets: !!s.sound.own_targets, players: s.sound.players || [], browser: !!s.sound.browser, volume: s.sound.volume ?? null,
           cues: Object.fromEntries(STEP_KINDS.map((k) => {
