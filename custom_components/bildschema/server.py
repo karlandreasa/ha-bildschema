@@ -59,6 +59,7 @@ class DisplayServer:
         app.router.add_get("/state", self._state)
         app.router.add_get("/image/{image_id}", self._image)
         app.router.add_get("/sound/{sound_id}", self._sound)
+        app.router.add_get("/still/{image_id}/{frame}", self._still)
         runner = web.AppRunner(app, access_log=None)
         await runner.setup()
         try:
@@ -107,7 +108,9 @@ class DisplayServer:
         key = request.query.get("k", "")
         suffix = f"?k={quote(key)}" if key else ""
         state = await self.manager.async_display_state(
-            lambda image_id: f"image/{image_id}{suffix}", lambda sound_id: f"sound/{sound_id}{suffix}"
+            lambda image_id: f"image/{image_id}{suffix}",
+            lambda sound_id: f"sound/{sound_id}{suffix}",
+            lambda image_id, frame: f"still/{image_id}/{frame}{suffix}",
         )
         state["version"] = VERSION
         state["boot"] = self.boot
@@ -120,6 +123,18 @@ class DisplayServer:
         if path is None or not await self.hass.async_add_executor_job(path.is_file):
             raise web.HTTPNotFound()
         # Picture ids never change content, so they can be cached for a long time.
+        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=604800, immutable"})
+
+    async def _still(self, request: web.Request) -> web.StreamResponse:
+        if not self._allowed(request):
+            return self._forbidden()
+        try:
+            frame = int(request.match_info["frame"])
+        except ValueError as err:
+            raise web.HTTPNotFound() from err
+        path = await self.manager.async_still_path(request.match_info["image_id"], frame)
+        if path is None:
+            raise web.HTTPNotFound()
         return web.FileResponse(path, headers={"Cache-Control": "public, max-age=604800, immutable"})
 
     async def _sound(self, request: web.Request) -> web.StreamResponse:

@@ -321,10 +321,12 @@
     return st;
   }
 
-  function boxHtml(step, where) {
+  function boxHtml(step, where, moving) {
     var v = (step.view && step.view[where]) || null;
+    // A moving picture only moves while its step is active; otherwise its still frame is shown.
+    var url = moving || !step.still ? step.image : step.still;
     var img = step.image
-      ? '<div class="img' + (v && v.fit === "cover" ? " fill" : "") + '" style="background-image:url(\'' + esc(step.image) + '\');' + viewStyle(v) + '"></div>'
+      ? '<div class="img' + (v && v.fit === "cover" ? " fill" : "") + '" style="background-image:url(\'' + esc(url) + '\');' + viewStyle(v) + '"></div>'
       : '<div class="noimg flex">' + esc(step.title) + "</div>";
     return '<div class="box">' + img + '<div class="dur">' + esc(dur(step.minutes)) + "</div></div>";
   }
@@ -341,7 +343,7 @@
       var s = r.steps[i], g = s.minutes;
       html += '<div class="col flex' + (i === 0 ? " first" : "") + (i === n - 1 ? " last" : "") +
         '" style="-webkit-box-flex:' + g + ";-webkit-flex:" + g + " 1 0px;-ms-flex:" + g + " 1 0px;flex:" + g + ' 1 0px">' +
-        boxHtml(s, "row") +
+        boxHtml(s, "row", false) +
         '<div class="timer"><div class="name">' + esc(s.title) + '</div><div class="bar"><i></i></div><div class="elapsed"></div></div></div>';
     }
     var row = $("row");
@@ -350,13 +352,13 @@
     for (var k = 0; k < row.childNodes.length; k++) {
       var el = row.childNodes[k];
       if (el.nodeType !== 1) continue;
-      cols.push({ el: el, bar: el.getElementsByTagName("i")[0], elapsed: byClass(el, "elapsed") });
+      cols.push({ el: el, bar: el.getElementsByTagName("i")[0], elapsed: byClass(el, "elapsed"), img: byClass(el, "img"), step: r.steps[cols.length], moving: false });
     }
     big = { key: null };
   }
 
   function buildBig(mode, step) {
-    var content = mode === "finished" ? '<div class="box"><div class="noimg flex">&#10003;</div></div>' : boxHtml(step, "big");
+    var content = mode === "finished" ? '<div class="box"><div class="noimg flex">&#10003;</div></div>' : boxHtml(step, "big", mode === "running");
     var now = $("now");
     now.innerHTML = '<div class="big flex ' + mode + '">' + content +
       '<div class="head flex"><div class="name">' + esc(mode === "finished" ? L.done : step.title) + '</div><div class="left"></div></div>' +
@@ -404,6 +406,10 @@
       var isCur = el >= 0 && el < len;
       if (isCur) current = i;
       setClass(col.el, "current", isCur);
+      if (col.img && col.step.still && col.moving !== isCur) {
+        col.moving = isCur;
+        col.img.style.backgroundImage = "url('" + (isCur ? col.step.image : col.step.still) + "')";
+      }
       setClass(col.el, "done", el >= len);
       setText(col.elapsed, el <= 0 ? "0:00" : (el >= len ? mmss(len) : mmss(el)));
       t0 += len;

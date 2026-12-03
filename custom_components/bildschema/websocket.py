@@ -53,6 +53,7 @@ STEP = vol.Schema(
         vol.Optional("image"): vol.Any(None, str),
         vol.Optional("sound"): vol.Any(None, STEP_SOUND),
         vol.Optional("view"): vol.Any(None, {vol.Optional("row"): VIEW, vol.Optional("big"): VIEW}),
+        vol.Optional("still"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0))),
     }
 )
 SOUND = vol.Schema(
@@ -133,6 +134,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_test_sound,
         ws_test_screen,
         ws_import_media,
+        ws_frame,
         ws_ssh_key,
         ws_start_now,
         ws_stop_now,
@@ -288,6 +290,18 @@ async def ws_import_media(hass, connection, msg) -> None:
     async def run():
         image = await _mgr(hass).async_import_media(msg["media_content_id"], msg["name"], connection.refresh_token_id)
         return {"image": image, **_payload(hass, connection)}
+
+    await _run(connection, msg, run(), hass)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "bildschema/frame", vol.Required("image_id"): str, vol.Required("frame"): vol.Coerce(int)}
+)
+@websocket_api.async_response
+async def ws_frame(hass, connection, msg) -> None:
+    async def run():
+        return {"url": await _mgr(hass).async_still_data_url(msg["image_id"], msg["frame"])}
 
     await _run(connection, msg, run(), hass)
 

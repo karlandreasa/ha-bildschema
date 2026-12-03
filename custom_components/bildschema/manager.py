@@ -135,6 +135,35 @@ def _shrink_animated(src, raw: bytes, max_side: int = 800) -> tuple[bytes, str]:
     return out.getvalue(), "gif"
 
 
+def _count_frames(path: Path) -> int:
+    try:
+        from PIL import Image  # noqa: PLC0415
+
+        with Image.open(path) as img:
+            return int(getattr(img, "n_frames", 1) or 1)
+    except Exception:  # noqa: BLE001
+        return 1
+
+
+def _make_still(src: Path, dest: Path | None, frame: int, max_side: int | None) -> bytes:
+    import io  # noqa: PLC0415
+
+    from PIL import Image  # noqa: PLC0415
+
+    with Image.open(src) as img:
+        frame = max(0, min(frame, int(getattr(img, "n_frames", 1) or 1) - 1))
+        img.seek(frame)
+        still = img.convert("RGBA")
+    if max_side:
+        still.thumbnail((max_side, max_side))
+    out = io.BytesIO()
+    still.save(out, "WEBP", quality=88)
+    data = out.getvalue()
+    if dest is not None:
+        dest.write_bytes(data)
+    return data
+
+
 def _ms(value: datetime) -> int:
     return int(value.timestamp() * 1000)
 
@@ -172,6 +201,16 @@ class BildschemaManager:
             self.settings["key"] = secrets.token_urlsafe(12)
         await self.hass.async_add_executor_job(self.image_dir.mkdir, 0o755, True, True)
         await self.hass.async_add_executor_job(self.sound_dir.mkdir, 0o755, True, True)
+        # Pictures from older versions: find out which ones move.
+        changed = False
+        for image in self.images:
+            if "frames" not in image and (path := self.image_path(image["id"])):
+                image["frames"] = await self.hass.async_add_executor_job(_count_frames, path)
+                changed = True
+        if changed:
+            await self._store.async_save(
+                {"routines": self.routines, "images": self.images, "sounds": self.sounds, "settings": self.settings, "override": self.override}
+            )
 
     async def async_save(self) -> None:
         await self._store.async_save(
@@ -259,6 +298,7 @@ class BildschemaManager:
         image = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80]}
         path = self.image_dir / f"{image['id']}.{image['ext']}"
         await self.hass.async_add_executor_job(path.write_bytes, raw)
+        image["frames"] = await self.hass.async_add_executor_job(_count_frames, path)
         self.images.append(image)
         await self.async_save()
         return image
@@ -273,6 +313,7 @@ class BildschemaManager:
         image = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80]}
         path = self.image_dir / f"{image['id']}.{ext}"
         await self.hass.async_add_executor_job(path.write_bytes, data)
+        image["frames"] = await self.hass.async_add_executor_job(_count_frames, path)
         self.images.append(image)
         await self.async_save()
         return image
@@ -283,6 +324,7 @@ class BildschemaManager:
         image = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80]}
         path = self.image_dir / f"{image['id']}.{ext}"
         await self.hass.async_add_executor_job(path.write_bytes, data)
+        image["frames"] = await self.hass.async_add_executor_job(_count_frames, path)
         self.images.append(image)
         await self.async_save()
         return image
@@ -388,8 +430,37 @@ class BildschemaManager:
             for step in routine.get("steps", []):
                 if step.get("image") == image_id:
                     step["image"] = None
-        await self.hass.async_add_executor_job(lambda: path.unlink(missing_ok=True))
+        def remove() -> None:
+            path.unlink(missing_ok=True)
+            for still in self.image_dir.glob(f"{image_id}.still*"):
+                still.unlink(missing_ok=True)
+
+        await self.hass.async_add_executor_job(remove)
         await self.async_save()
+
+    # ------------------------------------------------------------------ still frames of moving pictures
+    def frames(self, image_id: str | None) -> int:
+        image = next((i for i in self.images if i["id"] == image_id), None)
+        return int((image or {}).get("frames") or 1)
+
+    async def async_still_path(self, image_id: str, frame: int) -> Path | None:
+        """A still picture of one frame of a moving picture (made once, then kept)."""
+        src = self.image_path(image_id)
+        if src is None:
+            return None
+        frame = max(0, min(int(frame), self.frames(image_id) - 1))
+        dest = self.image_dir / f"{image_id}.still{frame}.webp"
+        if not await self.hass.async_add_executor_job(dest.exists):
+            await self.hass.async_add_executor_job(_make_still, src, dest, frame, None)
+        return dest
+
+    async def async_still_data_url(self, image_id: str, frame: int) -> str:
+        """A small preview of one frame, for the panel."""
+        src = self.image_path(image_id)
+        if src is None:
+            raise HomeAssistantError(tr(self.hass, "Bilden finns inte"))
+        data = await self.hass.async_add_executor_job(_make_still, src, None, int(frame), 360)
+        return "data:image/webp;base64," + base64.b64encode(data).decode()
 
     # ------------------------------------------------------------------ calendar
     async def async_get_events(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
@@ -478,7 +549,10 @@ class BildschemaManager:
         return [i for i in out if i["end"] > i["start"]]
 
     async def async_display_state(
-        self, image_url: Callable[[str], str], sound_url: Callable[[str], str] | None = None
+        self,
+        image_url: Callable[[str], str],
+        sound_url: Callable[[str], str] | None = None,
+        still_url: Callable[[str, int], str] | None = None,
     ) -> dict[str, Any]:
         events = await self._async_display_events()
         now = dt_util.utcnow()
@@ -517,6 +591,9 @@ class BildschemaManager:
                         "title": s.get("title", ""),
                         "minutes": float(s.get("minutes") or 0),
                         "image": image_url(s["image"]) if s.get("image") and self.image_path(s["image"]) else None,
+                        # Moving pictures only move while their step is active; otherwise this still is shown.
+                        "still": still_url(s["image"], int(s.get("still") or 0))
+                        if still_url and s.get("image") and self.frames(s["image"]) > 1 else None,
                         "view": s.get("view") or None,
                     }
                     for s in routine.get("steps", [])

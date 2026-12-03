@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.13";
+const VERSION = "0.0.14";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -188,6 +188,8 @@ const EN = {
   "Försök nu": "Try now",
   "Anslutningen till Home Assistant bröts": "The connection to Home Assistant was lost",
   "Bildutsnitt": "Picture framing",
+  "Rörlig bild: den rör sig bara när momentet är aktivt. Övrig tid visas den här bildrutan:": "Moving picture: it only moves while the step is active. The rest of the time this frame is shown:",
+  "Bildruta {0} av {1}": "Frame {0} of {1}",
   "Bildutsnitt för \"{0}\"": "Picture framing for \"{0}\"",
   "Klicka eller dra i bilden för att välja vilken del som ska synas. Proportionerna gäller en liggande 1080p-skärm.": "Click or drag in the picture to choose which part shows. The proportions are those of a landscape 1080p screen.",
   "I raden": "In the row",
@@ -329,6 +331,7 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .tile { position: relative; border: 2px solid var(--divider-color); border-radius: 10px; height: 110px; background: center / contain no-repeat;
   background-origin: content-box; padding: 6px; cursor: pointer; }
 .tile.on { border-color: var(--primary-color); }
+.stillbox { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
 .vblocks { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
 .vprev { position: relative; overflow: hidden; border-radius: 10px; border: 2px solid var(--divider-color); background: #1c232b; cursor: crosshair; touch-action: none; max-width: 100%; }
 .vimg { position: absolute; inset: 0; pointer-events: none; }
@@ -557,7 +560,7 @@ class BildschemaPanel extends HTMLElement {
           <input data-f="title" data-i="${i}" value="${esc(s.title)}" placeholder="${esc(T("Rubrik"))}">
           <input data-f="minutes" data-i="${i}" type="number" min="0.5" step="0.5" value="${esc(s.minutes)}" title="${esc(T("Minuter"))}">
           <div class="row" style="flex-wrap:nowrap;gap:2px">
-            <button class="icon crop ${s.view ? "on" : ""}" data-act="stepview" data-i="${i}" title="${esc(T("Bildutsnitt"))}" ${img ? "" : "disabled"}>⛶</button>
+            <button class="icon crop ${s.view || s.still ? "on" : ""}" data-act="stepview" data-i="${i}" title="${esc(T("Bildutsnitt"))}" ${img ? "" : "disabled"}>⛶</button>
             <button class="icon spk ${this._hasOwnSound(s) ? "on" : ""}" data-act="stepsound" data-i="${i}" title="${esc(T("Ljud för det här momentet"))}">${this._hasOwnSound(s) ? "🔊" : "🔈"}</button></div>
           <div class="row" style="flex-wrap:nowrap">
             <button class="icon" data-act="up" data-i="${i}" title="${esc(T("Flytta upp"))}" ${i === 0 ? "disabled" : ""}>▲</button>
@@ -634,8 +637,32 @@ class BildschemaPanel extends HTMLElement {
       <h2>⛶ ${esc(T("Bildutsnitt för \"{0}\"", step.title || T("moment {0}", i + 1)))}</h2>
       <p class="muted" style="margin-top:0">${esc(T("Klicka eller dra i bilden för att välja vilken del som ska synas. Proportionerna gäller en liggande 1080p-skärm."))}</p>
       <div class="vblocks">${block("row", "I raden")}${block("big", "Stora bilden längst ner")}</div>
+      ${(img.frames || 1) > 1 ? `<div class="stillbox">
+        <div class="sublabel">${esc(T("Rörlig bild: den rör sig bara när momentet är aktivt. Övrig tid visas den här bildrutan:"))}</div>
+        <div class="row" style="align-items:center;gap:14px">
+          <img id="stillprev" alt="" style="height:120px;max-width:240px;object-fit:contain;border-radius:8px;border:1px solid var(--divider-color);background:#1c232b">
+          <div style="flex:1;min-width:200px">
+            <input type="range" min="0" max="${img.frames - 1}" step="1" data-still="1" value="${Math.min(step.still || 0, img.frames - 1)}" style="width:100%">
+            <div class="muted" id="stilllabel">${esc(T("Bildruta {0} av {1}", (Math.min(step.still || 0, img.frames - 1)) + 1, img.frames))}</div>
+          </div></div></div>` : ""}
       <div class="actions"><button class="btn primary" data-act="closeview">${esc(T("Klar"))}</button></div>
     </div></div>`;
+  }
+
+  /** Show the chosen still frame (fetched from HA, small) – debounced while dragging the slider. */
+  _stillPreview() {
+    const r = this._routine, step = r?.steps[this._viewModal];
+    const img = step && this._img(step.image);
+    if (!img || (img.frames || 1) < 2) return;
+    clearTimeout(this._stillTimer);
+    const frame = Math.min(step.still || 0, img.frames - 1);
+    this._stillTimer = setTimeout(async () => {
+      try {
+        const res = await this._ws("frame", { image_id: img.id, frame });
+        const el = this.shadowRoot.getElementById("stillprev");
+        if (el && (this._routine?.steps[this._viewModal]?.still || 0) === frame) el.src = res.url;
+      } catch (_e) { /* no preview */ }
+    }, 120);
   }
 
   _viewObj(where) {
@@ -663,7 +690,7 @@ class BildschemaPanel extends HTMLElement {
   _viewPointer(e) {
     const prev = e.target.closest?.(".vprev");
     if (e.type === "pointerdown" && prev) { this._drag = prev.dataset.vt; prev.setPointerCapture?.(e.pointerId); }
-    if (e.type === "pointerup" || e.type === "pointercancel") { if (this._drag) { this._drag = null; this._render(); } return; }
+    if (e.type === "pointerup" || e.type === "pointercancel") { if (this._drag) { this._drag = null; this._render(); this._stillPreview(); } return; }
     if (!this._drag) return;
     const box = this.shadowRoot.querySelector(`.vprev[data-vt="${this._drag}"]`).getBoundingClientRect();
     const v = this._viewObj(this._drag);
@@ -894,7 +921,7 @@ class BildschemaPanel extends HTMLElement {
       case "savesettings": this._saveSettings(); break;
       case "preview": this._previewSound(el.dataset.scope, el.dataset.cue); break;
       case "stepsound": this._stepModal = i; this._render(); break;
-      case "stepview": this._viewModal = i; this._render(); break;
+      case "stepview": this._viewModal = i; this._render(); this._stillPreview(); break;
       case "closeview": this._viewModal = null; this._render(); break;
       case "viewreset": { const st = r.steps[this._viewModal]; if (st.view) { delete st.view[el.dataset.vt]; if (!Object.keys(st.view).length) st.view = null; } this._dirty = true; this._render(); break; }
       case "closestep": this._stepModal = null; this._render(); break;
@@ -926,6 +953,16 @@ class BildschemaPanel extends HTMLElement {
   _input(e) {
     const t = e.target, f = t.dataset.f;
     if (t.dataset.view) { const v = this._viewObj(t.dataset.view); v[t.dataset.k] = t.dataset.k === "zoom" ? Number(t.value) : t.value; this._viewPaint(t.dataset.view); return; }
+    if (t.dataset.still) {
+      const step = this._routine.steps[this._viewModal], img = this._img(step.image);
+      step.still = Number(t.value);
+      const lbl = this.shadowRoot.getElementById("stilllabel");
+      if (lbl) lbl.textContent = T("Bildruta {0} av {1}", step.still + 1, img.frames);
+      this._dirty = true;
+      for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
+      this._stillPreview();
+      return;
+    }
     if (t.dataset.scr !== undefined && t.type !== "checkbox" && t.tagName !== "SELECT") { this._screenChange(t, false); return; }
     const r = this._routine;
     if (t.dataset.scope && ((t.dataset.cue && ["text", "seconds"].includes(t.dataset.k)) || t.dataset.snd === "volume")) { this._soundChange(t, false); return; }
@@ -953,7 +990,7 @@ class BildschemaPanel extends HTMLElement {
     const t = e.target;
     if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
     if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
-    if (t.dataset.view) { this._render(); return; }
+    if (t.dataset.view) { this._render(); this._stillPreview(); return; }
     if (t.dataset.f === "uploadsound") { this._uploadSounds([...t.files]); t.value = ""; return; }
     if (t.dataset.k === "upload" && t.dataset.scope) { this._uploadSounds([...t.files], t.dataset.scope, t.dataset.cue); t.value = ""; return; }
     if (t.dataset.scope && (t.dataset.snd === "player" || t.dataset.snd === "browser" || t.dataset.snd === "own_targets" || t.dataset.k === "mode" || t.dataset.k === "sound")) { this._soundChange(t, true); return; }
@@ -1257,6 +1294,7 @@ class BildschemaPanel extends HTMLElement {
       steps: r.steps.map((s) => ({
         id: s.id, title: s.title || "", minutes: Number(s.minutes) || 0, image: s.image || null,
         view: s.view && Object.keys(s.view).length ? s.view : null,
+        still: Number(s.still) || 0,
         sound: this._hasOwnSound(s) ? {
           own_targets: !!s.sound.own_targets, players: s.sound.players || [], browser: !!s.sound.browser, volume: s.sound.volume ?? null,
           cues: Object.fromEntries(STEP_KINDS.map((k) => {
