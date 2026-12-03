@@ -19,11 +19,28 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
 - Before the start the routine is shown with a countdown, after the end with ✓ Done (times set under *Display*). Otherwise the clock and the next routine are shown.
 - Everything scales to the window – from a phone in landscape to a 720p/1080p TV. Tap once for full screen.
 
+## Sound
+
+Each routine can play a sound or read text aloud **when a step starts**, **any number of seconds before a step ends**, **when a step ends** and **when the routine is done**. There are built-in sounds, and you can upload your own (mp3, wav, ogg, m4a).
+
+- **Home Assistant speakers**: Sonos works directly. AirPlay 2 works through Music Assistant (open source) or the Apple TV integration (HomePod). Music Assistant also handles Chromecast, Snapcast and Squeezebox. Speakers that support *announce* (e.g. Sonos and Music Assistant) pause the music and resume it after the sound. HA plays the sounds, so they are heard even when no display is on. Reading aloud on speakers needs a TTS engine (chosen under *Display*).
+- **In the browser**: the sounds can also play on the full-screen page, where the browser's own speech synthesis reads the text aloud. Browsers only play sound after a tap on the screen. Chromium in kiosk mode can be started with `--autoplay-policy=no-user-gesture-required`.
+
+## Built to stay on around the clock
+
+The full-screen page works on old smart TVs, phones and a Raspberry Pi in kiosk mode. It reloads itself when HA or the integration has restarted, after a longer outage, every six hours when no routine is shown, and if something went wrong in the page. It only reloads when the server answers, so it never gets stuck on an error page. Example for a Raspberry Pi:
+
+```
+chromium-browser --kiosk --noerrdialogs --autoplay-policy=no-user-gesture-required http://<HA address>:8124/
+```
+
 ## Installation
 
 Add the repository `https://github.com/karlandreasa/ha-bildschema` in Home Assistant's marketplace (or copy `custom_components/bildschema` to `config/custom_components/`), restart and add the **Bildschema** integration under *Settings → Devices & services*.
 
 Google Calendar is added with Home Assistant's own *Google Calendar* integration. To add and delete events from the panel it needs read and write access.
+
+**Signed out of Google after a few days?** Then the Google project is in *Testing* mode, where the sign-in expires after 7 days. Open Google Cloud Console → *APIs & Services* → *OAuth consent screen* → *Audience* and choose **Publish app** (no review is needed for your own use). Then sign in once more in HA. Bildschema shows a notification in HA if the calendar stops answering, and the display keeps going with the events it has already fetched (up to 3 days ahead).
 
 ## Services
 

@@ -18,7 +18,11 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from homeassistant.components import persistent_notification
+
 from .const import (
+    BUILTIN_SOUNDS,
+    CALENDAR_ALERT_SECONDS,
     DEFAULT_SETTINGS,
     DISPLAY_LOOKAHEAD_HOURS,
     DISPLAY_LOOKBACK_HOURS,
@@ -26,6 +30,9 @@ from .const import (
     IMAGE_DIR,
     IMAGE_TYPES,
     MAX_IMAGE_BYTES,
+    MAX_SOUND_BYTES,
+    SOUND_DIR,
+    SOUND_TYPES,
     STORAGE_KEY,
     STORAGE_VERSION,
 )
@@ -73,6 +80,10 @@ class BildschemaManager:
         self.settings: dict[str, Any] = dict(DEFAULT_SETTINGS)
         self.override: dict[str, Any] | None = None  # {"routine": id, "start": epoch seconds}
         self.image_dir = Path(hass.config.path(IMAGE_DIR))
+        self.sounds: list[dict[str, Any]] = []
+        self.sound_dir = Path(hass.config.path(SOUND_DIR))
+        self.builtin_dir = Path(__file__).parent / "sounds"
+        self._calendar_failing_since: float | None = None
         self._events: list[dict[str, Any]] = []
         self._events_at = 0.0
         self._events_error: str | None = None
@@ -84,15 +95,23 @@ class BildschemaManager:
         data = await self._store.async_load() or {}
         self.routines = data.get("routines", [])
         self.images = data.get("images", [])
+        self.sounds = data.get("sounds", [])
         self.settings = {**DEFAULT_SETTINGS, **data.get("settings", {})}
         self.override = data.get("override")
         if not self.settings.get("key"):
             self.settings["key"] = secrets.token_urlsafe(12)
         await self.hass.async_add_executor_job(self.image_dir.mkdir, 0o755, True, True)
+        await self.hass.async_add_executor_job(self.sound_dir.mkdir, 0o755, True, True)
 
     async def async_save(self) -> None:
         await self._store.async_save(
-            {"routines": self.routines, "images": self.images, "settings": self.settings, "override": self.override}
+            {
+                "routines": self.routines,
+                "images": self.images,
+                "sounds": self.sounds,
+                "settings": self.settings,
+                "override": self.override,
+            }
         )
         self._events_at = 0  # routines/calendar may have changed: refresh matches
         for listener in list(self._listeners):
@@ -107,6 +126,7 @@ class BildschemaManager:
         return {
             "routines": copy.deepcopy(self.routines),
             "images": copy.deepcopy(self.images),
+            "sounds": self.sound_list(),
             "settings": dict(self.settings),
             "override": self.override,
             "server": dict(self.server_status),
@@ -148,26 +168,66 @@ class BildschemaManager:
             return None
         return self.image_dir / f"{image['id']}.{image['ext']}"
 
-    async def async_add_image(self, name: str, data_url: str) -> dict[str, Any]:
+    def _decode(self, data_url: str, types: dict[str, str], max_bytes: int) -> tuple[str, bytes]:
         try:
             header, payload = data_url.split(",", 1)
             mime = header.split(":", 1)[1].split(";", 1)[0].lower()
         except (ValueError, IndexError) as err:
-            raise HomeAssistantError(tr(self.hass, "Bilden kunde inte läsas")) from err
-        if mime not in IMAGE_TYPES:
+            raise HomeAssistantError(tr(self.hass, "Filen kunde inte läsas")) from err
+        if mime not in types:
             raise HomeAssistantError(tr(self.hass, "Filtypen stöds inte"))
         try:
             raw = base64.b64decode(payload, validate=True)
         except (binascii.Error, ValueError) as err:
-            raise HomeAssistantError(tr(self.hass, "Bilden kunde inte läsas")) from err
-        if len(raw) > MAX_IMAGE_BYTES:
-            raise HomeAssistantError(tr(self.hass, "Bilden är för stor (max {mb} MB)", mb=MAX_IMAGE_BYTES // 1048576))
-        image = {"id": _new_id(), "ext": IMAGE_TYPES[mime], "name": (name or "").strip()[:80]}
+            raise HomeAssistantError(tr(self.hass, "Filen kunde inte läsas")) from err
+        if len(raw) > max_bytes:
+            raise HomeAssistantError(tr(self.hass, "Filen är för stor (max {mb} MB)", mb=max_bytes // 1048576))
+        return types[mime], raw
+
+    async def async_add_image(self, name: str, data_url: str) -> dict[str, Any]:
+        ext, raw = self._decode(data_url, IMAGE_TYPES, MAX_IMAGE_BYTES)
+        image = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80]}
         path = self.image_dir / f"{image['id']}.{image['ext']}"
         await self.hass.async_add_executor_job(path.write_bytes, raw)
         self.images.append(image)
         await self.async_save()
         return image
+
+    # ------------------------------------------------------------------ sounds
+    def sound_list(self) -> list[dict[str, Any]]:
+        sv = (self.hass.config.language or "").lower().startswith("sv")
+        out = [{"id": sid, "name": names[0] if sv else names[1], "builtin": True} for sid, names in BUILTIN_SOUNDS.items()]
+        out += [{"id": s["id"], "name": s["name"], "builtin": False} for s in self.sounds]
+        return out
+
+    def sound_path(self, sound_id: str | None) -> Path | None:
+        if not sound_id:
+            return None
+        if sound_id in BUILTIN_SOUNDS:
+            return self.builtin_dir / BUILTIN_SOUNDS[sound_id][2]
+        sound = next((s for s in self.sounds if s["id"] == sound_id), None)
+        return self.sound_dir / f"{sound['id']}.{sound['ext']}" if sound else None
+
+    async def async_add_sound(self, name: str, data_url: str) -> dict[str, Any]:
+        ext, raw = self._decode(data_url, SOUND_TYPES, MAX_SOUND_BYTES)
+        sound = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80] or ext}
+        path = self.sound_dir / f"{sound['id']}.{sound['ext']}"
+        await self.hass.async_add_executor_job(path.write_bytes, raw)
+        self.sounds.append(sound)
+        await self.async_save()
+        return sound
+
+    async def async_delete_sound(self, sound_id: str) -> None:
+        path = self.sound_path(sound_id)
+        if path is None or sound_id in BUILTIN_SOUNDS:
+            raise HomeAssistantError(tr(self.hass, "Ljudet finns inte"))
+        self.sounds = [s for s in self.sounds if s["id"] != sound_id]
+        for routine in self.routines:
+            for cue in (routine.get("sound") or {}).get("cues", {}).values():
+                if cue.get("sound") == sound_id:
+                    cue["sound"] = "builtin:pling"
+        await self.hass.async_add_executor_job(lambda: path.unlink(missing_ok=True))
+        await self.async_save()
 
     async def async_delete_image(self, image_id: str) -> None:
         path = self.image_path(image_id)
@@ -225,11 +285,26 @@ class BildschemaManager:
                 now - timedelta(hours=DISPLAY_LOOKBACK_HOURS), now + timedelta(hours=DISPLAY_LOOKAHEAD_HOURS)
             )
             self._events_error = None
+            if self._calendar_failing_since is not None:
+                self._calendar_failing_since = None
+                persistent_notification.async_dismiss(self.hass, "bildschema_calendar")
         except HomeAssistantError as err:
             # Keep showing what we had if the calendar is briefly unreachable.
             self._events_error = str(err)
             if not self.settings.get("calendar"):
                 self._events = []
+                return self._events
+            first = self._calendar_failing_since
+            if first is None:
+                self._calendar_failing_since = time.monotonic()
+            elif time.monotonic() - first > CALENDAR_ALERT_SECONDS and first > 0:
+                self._calendar_failing_since = -1.0  # notified; don't repeat until it works again
+                persistent_notification.async_create(
+                    self.hass,
+                    tr(self.hass, "Bildschema kan inte läsa kalendern ({err}). Om det är Google Kalender: logga in igen under Inställningar → Enheter och tjänster, och kontrollera att Google-projektet är publicerat (\"In production\"), annars går inloggningen ut efter 7 dagar.", err=err),
+                    title=tr(self.hass, "Bildschema"),
+                    notification_id="bildschema_calendar",
+                )
         return self._events
 
     # ------------------------------------------------------------------ schedule
@@ -252,7 +327,9 @@ class BildschemaManager:
             inst["end"] = inst["start"] + timedelta(minutes=self.total_minutes(inst["routine"]))
         return [i for i in out if i["end"] > i["start"]]
 
-    async def async_display_state(self, image_url: Callable[[str], str]) -> dict[str, Any]:
+    async def async_display_state(
+        self, image_url: Callable[[str], str], sound_url: Callable[[str], str] | None = None
+    ) -> dict[str, Any]:
         events = await self._async_display_events()
         now = dt_util.utcnow()
         lead = timedelta(minutes=float(self.settings.get("lead_minutes") or 0))
@@ -294,13 +371,28 @@ class BildschemaManager:
                     for s in routine.get("steps", [])
                     if float(s.get("minutes") or 0) > 0
                 ],
+                "sound": browser_sound(routine),
             }
+
+        def browser_sound(routine: dict[str, Any]) -> dict[str, Any] | None:
+            cfg = routine.get("sound") or {}
+            if not cfg.get("browser") or sound_url is None:
+                return None
+            cues = {}
+            for kind, cue in (cfg.get("cues") or {}).items():
+                if cue.get("mode") == "sound" and self.sound_path(cue.get("sound")):
+                    cues[kind] = {"mode": "sound", "url": sound_url(cue["sound"]), "seconds": cue.get("seconds", 10)}
+                elif cue.get("mode") == "tts" and cue.get("text"):
+                    cues[kind] = {"mode": "tts", "text": cue["text"], "seconds": cue.get("seconds", 10)}
+            return {"cues": cues} if cues else None
 
         return {
             "now": _ms(now),
             "time_zone": self.hass.config.time_zone,
             "routine": routine_json(current) if current else None,
             "next": {"name": nxt["routine"].get("name", ""), "start": _ms(nxt["start"])} if nxt else None,
+            # The display computes local time from this, so old browsers without time zone support work too.
+            "utc_offset": int((dt_util.now().utcoffset() or timedelta()).total_seconds()),
             "theme": self.settings.get("theme", "dark"),
             "show_seconds": bool(self.settings.get("show_seconds", True)),
             "error": self._events_error,

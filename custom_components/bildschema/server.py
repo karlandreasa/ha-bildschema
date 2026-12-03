@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hmac
+import secrets
 import json
 import logging
 import ssl
@@ -13,7 +14,7 @@ from aiohttp import web
 
 from homeassistant.core import HomeAssistant
 
-from .const import VERSION
+from .const import SOUND_MIME, VERSION
 from .i18n import is_swedish, tr
 from .manager import BildschemaManager
 
@@ -29,6 +30,8 @@ class DisplayServer:
         self._runner: web.AppRunner | None = None
         self._config: tuple | None = None
         self._html: str | None = None
+        # Changes on every start of HA/the integration; open displays reload when they see a new value.
+        self.boot = secrets.token_hex(6)
 
     def _wanted(self) -> tuple:
         s = self.manager.settings
@@ -55,6 +58,7 @@ class DisplayServer:
         app.router.add_get("/", self._display)
         app.router.add_get("/state", self._state)
         app.router.add_get("/image/{image_id}", self._image)
+        app.router.add_get("/sound/{sound_id}", self._sound)
         runner = web.AppRunner(app, access_log=None)
         await runner.setup()
         try:
@@ -93,7 +97,7 @@ class DisplayServer:
         if self._html is None:
             self._html = await self.hass.async_add_executor_job(DISPLAY_HTML.read_text, "utf-8")
         lang = "sv" if is_swedish(self.hass) else "en"
-        boot = json.dumps({"lang": lang, "key": request.query.get("k", ""), "version": VERSION})
+        boot = json.dumps({"lang": lang, "key": request.query.get("k", ""), "version": VERSION, "boot": self.boot})
         html = self._html.replace("/*BOOT*/null", boot).replace('lang="sv"', f'lang="{lang}"')
         return web.Response(text=html, content_type="text/html", charset="utf-8", headers={"Cache-Control": "no-store"})
 
@@ -102,7 +106,11 @@ class DisplayServer:
             return self._forbidden()
         key = request.query.get("k", "")
         suffix = f"?k={quote(key)}" if key else ""
-        state = await self.manager.async_display_state(lambda image_id: f"image/{image_id}{suffix}")
+        state = await self.manager.async_display_state(
+            lambda image_id: f"image/{image_id}{suffix}", lambda sound_id: f"sound/{sound_id}{suffix}"
+        )
+        state["version"] = VERSION
+        state["boot"] = self.boot
         return web.json_response(state, headers={"Cache-Control": "no-store"})
 
     async def _image(self, request: web.Request) -> web.StreamResponse:
@@ -113,6 +121,15 @@ class DisplayServer:
             raise web.HTTPNotFound()
         # Picture ids never change content, so they can be cached for a long time.
         return web.FileResponse(path, headers={"Cache-Control": "public, max-age=604800, immutable"})
+
+    async def _sound(self, request: web.Request) -> web.StreamResponse:
+        if not self._allowed(request):
+            return self._forbidden()
+        path = self.manager.sound_path(request.match_info["sound_id"])
+        if path is None or not await self.hass.async_add_executor_job(path.is_file):
+            raise web.HTTPNotFound()
+        mime = SOUND_MIME.get(path.suffix.lstrip("."), "application/octet-stream")
+        return web.FileResponse(path, headers={"Content-Type": mime, "Cache-Control": "public, max-age=86400"})
 
 
 def _make_ssl(cert: str, key: str) -> ssl.SSLContext:

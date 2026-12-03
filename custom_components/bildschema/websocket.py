@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS
 
-from .const import DOMAIN, VERSION
+from .const import CUES, DOMAIN, VERSION
 
 IMAGE_API = "/api/bildschema/image"
 
@@ -28,16 +28,34 @@ STEP = vol.Schema(
         vol.Optional("image"): vol.Any(None, str),
     }
 )
+CUE = vol.Schema(
+    {
+        vol.Optional("mode", default="off"): vol.In(["off", "sound", "tts"]),
+        vol.Optional("sound"): vol.Any(None, str),
+        vol.Optional("text", default=""): vol.All(str, vol.Length(max=300)),
+        vol.Optional("seconds"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3600)),
+    }
+)
+SOUND = vol.Schema(
+    {
+        vol.Optional("players", default=[]): [str],
+        vol.Optional("browser", default=False): bool,
+        vol.Optional("volume"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100))),
+        vol.Optional("cues", default={}): {vol.In(CUES): CUE},
+    }
+)
 ROUTINE = vol.Schema(
     {
         vol.Optional("id"): vol.Any(None, str),
         vol.Required("name"): vol.All(str, vol.Length(min=1, max=120)),
         vol.Optional("steps", default=[]): [STEP],
+        vol.Optional("sound"): vol.Any(None, SOUND),
     }
 )
 SETTINGS = vol.Schema(
     {
         vol.Optional("calendar"): vol.Any(None, str),
+        vol.Optional("tts_engine"): vol.Any(None, str),
         vol.Optional("port"): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
         vol.Optional("https"): bool,
         vol.Optional("cert_file"): str,
@@ -67,6 +85,9 @@ def async_register(hass: HomeAssistant) -> None:
         ws_new_key,
         ws_upload_image,
         ws_delete_image,
+        ws_upload_sound,
+        ws_delete_sound,
+        ws_test_sound,
         ws_start_now,
         ws_stop_now,
     ):
@@ -81,6 +102,8 @@ def _payload(hass: HomeAssistant, connection) -> dict[str, Any]:
         image["url"] = async_sign_path(
             hass, f"{IMAGE_API}/{image['id']}", timedelta(days=1), refresh_token_id=connection.refresh_token_id
         )
+    for sound in data["sounds"]:
+        sound["url"] = f"/api/bildschema/sound/{sound['id']}"
     data["version"] = VERSION
     return data
 
@@ -163,6 +186,48 @@ async def ws_start_now(hass, connection, msg) -> None:
 @websocket_api.async_response
 async def ws_stop_now(hass, connection, msg) -> None:
     await _run(connection, msg, _mgr(hass).async_stop_now(), hass)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "bildschema/upload_sound", vol.Optional("name", default=""): str, vol.Required("data"): str}
+)
+@websocket_api.async_response
+async def ws_upload_sound(hass, connection, msg) -> None:
+    async def upload():
+        sound = await _mgr(hass).async_add_sound(msg["name"], msg["data"])
+        return {"sound": sound, **_payload(hass, connection)}
+
+    await _run(connection, msg, upload(), hass)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bildschema/delete_sound", vol.Required("sound_id"): str})
+@websocket_api.async_response
+async def ws_delete_sound(hass, connection, msg) -> None:
+    await _run(connection, msg, _mgr(hass).async_delete_sound(msg["sound_id"]), hass)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "bildschema/test_sound",
+        vol.Required("players"): [str],
+        vol.Required("cue"): CUE,
+        vol.Optional("volume"): vol.Any(None, vol.Coerce(float)),
+        vol.Optional("routine", default=""): str,
+    }
+)
+@websocket_api.async_response
+async def ws_test_sound(hass, connection, msg) -> None:
+    async def test():
+        await hass.data[DOMAIN]["sounds"].async_test(msg["players"], msg["cue"], msg.get("volume"), msg["routine"])
+        return {"ok": True}
+
+    try:
+        await _run(connection, msg, test(), hass)
+    except Exception as err:  # noqa: BLE001 – e.g. a speaker that refuses the URL
+        connection.send_error(msg["id"], "failed", str(err))
 
 
 class ImageView(HomeAssistantView):

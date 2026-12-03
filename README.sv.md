@@ -19,11 +19,28 @@ Gör händelserna i en kalender (t.ex. Google Kalender) till en bild-tidslinje s
 - Före start visas rutinen med nedräkning, efter slut med ✓ Klart (tider ställs in under *Visning*). Annars visas klockan och nästa rutin.
 - Allt skalas efter fönstret – fungerar från liggande mobil till 720p/1080p-tv. Tryck en gång för helskärm.
 
+## Ljud
+
+Varje rutin kan spela ljud eller läsa upp text **när ett moment börjar**, **ett valfritt antal sekunder innan ett moment slutar**, **när ett moment slutar** och **när rutinen är klar**. Det finns inbyggda ljud, och du kan ladda upp egna (mp3, wav, ogg, m4a).
+
+- **Högtalare i Home Assistant**: Sonos fungerar direkt. AirPlay 2 fungerar via Music Assistant (öppen källkod) eller Apple TV-integrationen (HomePod). Music Assistant hanterar även Chromecast, Snapcast och Squeezebox. Högtalare med stöd för *utrop* (t.ex. Sonos och Music Assistant) pausar musiken och fortsätter efter ljudet. Ljuden spelas av HA, så de hörs även när ingen skärm är på. Uppläsning på högtalare kräver en TTS-tjänst (väljs under *Visning*).
+- **I webbläsaren**: ljuden kan också spelas på helskärmssidan, och uppläsning görs då av webbläsarens egen talsyntes. Webbläsare spelar bara ljud efter ett tryck på skärmen. Chromium i kioskläge kan startas med `--autoplay-policy=no-user-gesture-required`.
+
+## Tålig för att stå på dygnet runt
+
+Helskärmssidan fungerar i gamla smart-tv-apparater, telefoner och Raspberry Pi i kioskläge. Den laddar om sig själv när HA eller integrationen startats om, efter ett längre avbrott, var sjätte timme när ingen rutin visas och om något gått fel i sidan. Den laddar bara om när servern svarar, så den fastnar aldrig på en felsida. Exempel för Raspberry Pi:
+
+```
+chromium-browser --kiosk --noerrdialogs --autoplay-policy=no-user-gesture-required http://<HA-adress>:8124/
+```
+
 ## Installation
 
 Lägg till förrådet `https://github.com/karlandreasa/ha-bildschema` i Home Assistants marknadsplats (eller kopiera `custom_components/bildschema` till `config/custom_components/`), starta om och lägg till integrationen **Bildschema** under *Inställningar → Enheter och tjänster*.
 
 Google Kalender läggs till med Home Assistants egen integration *Google Calendar*. För att kunna lägga in och ta bort händelser från panelen måste den ha läs- och skrivbehörighet.
+
+**Blir du utloggad från Google efter några dagar?** Då står Google-projektet i läget *Testing*, och då går inloggningen ut efter 7 dagar. Öppna Google Cloud Console → *APIs & Services* → *OAuth consent screen* → *Audience* och välj **Publish app** (ingen granskning behövs för eget bruk). Logga sedan in en gång till i HA. Bildschema visar en avisering i HA om kalendern slutar svara, och skärmen fortsätter med de händelser den redan hämtat (upp till 3 dygn framåt).
 
 ## Tjänster
 
