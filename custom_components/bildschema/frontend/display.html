@@ -406,9 +406,10 @@
       var isCur = el >= 0 && el < len;
       if (isCur) current = i;
       setClass(col.el, "current", isCur);
-      if (col.img && col.step.still && col.moving !== isCur) {
-        col.moving = isCur;
-        col.img.style.backgroundImage = "url('" + (isCur ? col.step.image : col.step.still) + "')";
+      var move = isCur && state.animate_row !== false;
+      if (col.img && col.step.still && col.moving !== move) {
+        col.moving = move;
+        col.img.style.backgroundImage = "url('" + (move ? col.step.image : col.step.still) + "')";
       }
       setClass(col.el, "done", el >= len);
       setText(col.elapsed, el <= 0 ? "0:00" : (el >= len ? mmss(len) : mmss(el)));

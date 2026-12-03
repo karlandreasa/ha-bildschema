@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.15";
+const VERSION = "0.0.16";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -71,6 +71,7 @@ const EN = {
   "Ljust": "Light",
   "Visa sekunder på klockan": "Show seconds on the clock",
   "Tona ner avklarade moment": "Dim finished steps",
+  "Rörliga bilder rör sig även i raden (annars bara i den stora rutan)": "Moving pictures also move in the row (otherwise only in the big box)",
   "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")": "Show the step's total time at the bottom (e.g. \"/ 20:00\")",
   "Visa rutinen så här många minuter före start": "Show the routine this many minutes before it starts",
   "Visa rutinen så här många minuter efter att den är klar": "Show the routine this many minutes after it is done",
@@ -233,6 +234,13 @@ const STEP_KINDS = ["start", "warn", "stop"];
 const CUE_LABEL = { start: "När ett moment börjar", warn: "Innan ett moment slutar", stop: "När ett moment slutar", done: "När rutinen är klar" };
 const DEFAULT_SOUND = { start: "builtin:pling", warn: "builtin:dubbelpling", stop: "builtin:tick", done: "builtin:klart" };
 const DEFAULT_TEXT = { start: "Nu är det dags för {moment}", warn: "{sekunder} sekunder kvar av {moment}", stop: "{moment} är klart", done: "Bra jobbat! {rutin} är klar." };
+/** Where the picture sits inside its box on the display page (1080p): "whole picture" leaves
+    a margin, and in the big box also room for the time at the bottom; "fill" uses the whole box. */
+function previewInset(where, v) {
+  if ((v || {}).fit === "cover") return "top:0;left:0;right:0;bottom:0;";
+  return where === "big" ? "top:5%;left:5%;right:5%;bottom:15%;" : "top:6%;left:6%;right:6%;bottom:6%;";
+}
+
 /** Same picture framing as on the display page. */
 function viewCss(v) {
   v = v || {};
@@ -337,7 +345,9 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .stillbox { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
 .vblocks { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
 .vprev { position: relative; overflow: hidden; border-radius: 10px; border: 2px solid var(--divider-color); background: #1c232b; cursor: crosshair; touch-action: none; max-width: 100%; }
-.vimg { position: absolute; inset: 0; pointer-events: none; }
+.vimg { position: absolute; pointer-events: none; }
+.vdur { position: absolute; left: 0; right: 0; bottom: 0; height: 9%; min-height: 14px; display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 12px; color: #f3f5f7; background: rgba(28, 35, 43, 0.75); pointer-events: none; }
 .vdot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #fff; background: var(--primary-color); box-shadow: 0 0 0 1px #000; pointer-events: none; }
 .pbox { overflow: hidden; }
 .pbox .vimg { position: absolute; inset: 2px; }
@@ -633,7 +643,8 @@ class BildschemaPanel extends HTMLElement {
       const h = 220, w = Math.round(Math.min(560, h * ratios[where]));
       return `<div class="vblock"><div class="sublabel">${esc(T(label))}</div>
         <div class="vprev" data-vt="${where}" style="width:${w}px;height:${Math.round(w / ratios[where])}px">
-          <div class="vimg" style="background-image:url('${esc(img.url)}');${viewCss(v)}"></div>
+          <div class="vimg" style="background-image:url('${esc(img.url)}');${previewInset(where, v)}${viewCss(v)}"></div>
+          <div class="vdur">${esc(dur(step.minutes))}</div>
           <div class="vdot" style="left:${v.x}%;top:${v.y}%"></div></div>
         <div class="row" style="margin-top:8px">
           <select data-view="${where}" data-k="fit"><option value="contain" ${v.fit !== "cover" ? "selected" : ""}>${esc(T("Hela bilden"))}</option>
@@ -687,7 +698,7 @@ class BildschemaPanel extends HTMLElement {
     const v = this._viewObj(where);
     const im = prev.querySelector(".vimg");
     const url = im.style.backgroundImage;
-    im.setAttribute("style", `${viewCss(v)}`);
+    im.setAttribute("style", `${previewInset(where, v)}${viewCss(v)}`);
     im.style.backgroundImage = url;
     const dot = prev.querySelector(".vdot");
     dot.style.left = `${v.x}%`; dot.style.top = `${v.y}%`;
@@ -828,6 +839,7 @@ class BildschemaPanel extends HTMLElement {
         ${chk("idle_black", "Svart skärm när ingen rutin visas")}
         ${chk("show_seconds", "Visa sekunder på klockan")}
         ${chk("dim_done", "Tona ner avklarade moment")}
+        ${chk("animate_row", "Rörliga bilder rör sig även i raden (annars bara i den stora rutan)")}
         ${chk("show_total", "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")")}
         <label class="field">${esc(T("Visa rutinen så här många minuter före start"))}<input type="number" min="0" data-s="lead_minutes" value="${esc(s.lead_minutes)}"></label>
         <label class="field">${esc(T("Visa rutinen så här många minuter efter att den är klar"))}<input type="number" min="0" data-s="linger_minutes" value="${esc(s.linger_minutes)}"></label>
@@ -1338,7 +1350,7 @@ class BildschemaPanel extends HTMLElement {
 
   async _saveSettings() {
     const s = this._settings;
-    const send = { screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: !!s.show_total, dim_done: s.dim_done !== false, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
+    const send = { screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), https: !!s.https, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
     this._savingSettings = true; this._render();
     await this._do(async () => {

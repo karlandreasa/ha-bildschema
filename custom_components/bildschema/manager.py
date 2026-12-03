@@ -630,6 +630,7 @@ class BildschemaManager:
             "show_seconds": bool(self.settings.get("show_seconds", True)),
             "show_total": bool(self.settings.get("show_total", False)),
             "dim_done": bool(self.settings.get("dim_done", True)),
+            "animate_row": bool(self.settings.get("animate_row", True)),
             "error": self._events_error,
         }
 
