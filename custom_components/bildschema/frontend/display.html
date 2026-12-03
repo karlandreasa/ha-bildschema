@@ -37,6 +37,12 @@
   #clock .sec { font-size: 0.45em; color: #9aa4ae; margin-left: 0.15em; vertical-align: 0.95em; }
   #title { font-size: 3rem; color: #9aa4ae; margin-top: 0.6rem; min-height: 1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   body.idle #clock { font-size: 26rem; margin-top: 12rem; }
+  /* Bigger than a phone: half-size clock during a routine, more room for the pictures. */
+  body.large #clock { font-size: 6.5rem; }
+  body.large #title { font-size: 2.4rem; margin-top: 0.3rem; }
+  body.large .box { height: 28rem; }
+  body.large.idle #clock { font-size: 26rem; }
+  body.large.idle #title { font-size: 4.5rem; }
   body.idle #title { font-size: 4.5rem; margin-top: 3rem; white-space: normal; }
 
   /* ---------------- the row of steps */
@@ -71,16 +77,16 @@
   #now { position: relative; -webkit-box-flex: 1; -webkit-flex: 1 1 0; -ms-flex: 1 1 0; flex: 1 1 0; min-height: 0; }
   .big { position: absolute; top: 0; bottom: 0; left: 50%; -webkit-flex-direction: column; -ms-flex-direction: column; flex-direction: column; -webkit-box-orient: vertical; }
   .big .box { -webkit-box-flex: 1; -webkit-flex: 1 1 0; -ms-flex: 1 1 0; flex: 1 1 0; height: auto; min-height: 0; border-color: #ffc94d; font-size: 1rem; }
-  .big .box .img { opacity: 1; left: 5%; top: 5%; right: 5%; bottom: 7rem; }
+  .big .box .img { opacity: 1; left: 5%; top: 5%; right: 5%; bottom: 5.5rem; }
   .big .box .noimg { font-size: 6rem; color: #f3f5f7; }
-  .big .box .dur { font-size: 4rem; }
-  .big .head { margin-top: 1rem; -webkit-box-align: baseline; -webkit-align-items: baseline; align-items: baseline;
+  .big .box .dur { font-size: 3.2rem; }
+  .big .head { margin-top: 0.8rem; -webkit-box-align: baseline; -webkit-align-items: baseline; align-items: baseline;
     -webkit-box-pack: justify; -webkit-justify-content: space-between; justify-content: space-between; }
-  .big .name { font-weight: 800; font-size: 5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+  .big .name { font-weight: 800; font-size: 3.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
     -webkit-box-flex: 1; -webkit-flex: 1 1 auto; -ms-flex: 1 1 auto; flex: 1 1 auto; margin-right: 2rem; }
-  .big .left { font-variant-numeric: tabular-nums; font-size: 4.2rem; font-weight: 700; white-space: nowrap; }
-  .big .bar { height: 4rem; border-radius: 2rem; margin-top: 1rem; }
-  .big .bar i { border-radius: 2rem; }
+  .big .left { font-variant-numeric: tabular-nums; font-size: 2.8rem; font-weight: 700; white-space: nowrap; }
+  .big .bar { height: 2.6rem; border-radius: 1.3rem; margin-top: 0.8rem; }
+  .big .bar i { border-radius: 1.3rem; }
   .big.pending .box, .big.finished .box { border-color: #2c3640; }
   .big .badge { color: #ffc94d; }
   .big.finished .noimg { font-size: 14rem; color: #4caf7a; }
@@ -246,6 +252,8 @@
     var h = window.innerHeight || document.documentElement.clientHeight;
     unit = Math.max(2, Math.min(h / 100, w * 0.006));
     document.documentElement.style.fontSize = unit + "px";
+    // A phone in landscape is at most ~430 px high; anything larger counts as a big screen.
+    setClass(document.body, "large", Math.min(w, h) >= 500);
     if (big.el) {
       var bw = Math.min(w * 0.7, unit * 90);
       big.el.style.width = bw + "px";
