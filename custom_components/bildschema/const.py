@@ -1,7 +1,7 @@
 """Constants for the Bildschema integration."""
 
 DOMAIN = "bildschema"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1
@@ -11,13 +11,8 @@ IMAGE_DIR = "bildschema_images"
 MAX_IMAGE_BYTES = 4 * 1024 * 1024
 IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 
-# Uploaded sounds are kept here; built-in sounds ship in the integration's "sounds" folder.
+# Uploaded sounds are kept here (not in /media, so they don't show up among your music); built-in sounds ship in the integration's "sounds" folder.
 SOUND_DIR = "bildschema_sounds"
-MAX_SOUND_BYTES = 4 * 1024 * 1024
-SOUND_TYPES = {
-    "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/wav": "wav", "audio/x-wav": "wav", "audio/wave": "wav",
-    "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "aac", "audio/flac": "flac",
-}
 SOUND_MIME = {"mp3": "audio/mpeg", "wav": "audio/wav", "ogg": "audio/ogg", "m4a": "audio/mp4", "aac": "audio/aac", "flac": "audio/flac"}
 # id -> (Swedish name, English name, file)
 BUILTIN_SOUNDS = {
@@ -53,6 +48,8 @@ DISPLAY_LOOKAHEAD_HOURS = 72
 DEFAULT_SETTINGS = {
     "calendar": None,
     "tts_engine": None,
+    "screens": [],
+    "idle_black": True,
     "port": DEFAULT_PORT,
     "https": False,
     "cert_file": DEFAULT_CERT,

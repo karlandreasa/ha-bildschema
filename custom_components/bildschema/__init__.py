@@ -17,7 +17,8 @@ from .const import DOMAIN, PANEL_COMPONENT, PANEL_ICON, PANEL_TITLE, PANEL_URL_P
 from .i18n import tr
 from .manager import BildschemaManager, _norm
 from .server import DisplayServer
-from .sound import SoundScheduler, SoundView
+from .screens import ScreenControl
+from .sound import SoundScheduler, SoundView, UploadSoundView
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -25,15 +26,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await manager.async_load()
     server = DisplayServer(hass, manager)
     sounds = SoundScheduler(hass, manager)
-    hass.data[DOMAIN] = {"manager": manager, "server": server, "sounds": sounds}
+    screens = ScreenControl(hass, manager)
+    hass.data[DOMAIN] = {"manager": manager, "server": server, "sounds": sounds, "screens": screens}
 
     await _async_register_panel(hass)
     websocket.async_register(hass)
     await server.async_apply()
     if not hass.data.get(f"{DOMAIN}_sound_view"):
         hass.http.register_view(SoundView())
+        hass.http.register_view(UploadSoundView())
         hass.data[f"{DOMAIN}_sound_view"] = True
     sounds.start()
+    screens.start()
 
     async def _start(call: ServiceCall) -> None:
         wanted = _norm(call.data["routine"])
@@ -56,6 +60,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     data = hass.data.pop(DOMAIN, None)
     if data:
         data["sounds"].stop()
+        data["screens"].stop()
         await data["server"].async_stop()
     frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
     return True

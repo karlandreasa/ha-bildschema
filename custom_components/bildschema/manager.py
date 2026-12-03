@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import copy
 import logging
 import secrets
+import shutil
 import time
 import uuid
 from datetime import date, datetime, timedelta
@@ -30,13 +32,13 @@ from .const import (
     IMAGE_DIR,
     IMAGE_TYPES,
     MAX_IMAGE_BYTES,
-    MAX_SOUND_BYTES,
     SOUND_DIR,
-    SOUND_TYPES,
+    SOUND_MIME,
     STORAGE_KEY,
     STORAGE_VERSION,
 )
 from .i18n import tr
+from .sound_cues import cue_times, fill
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,6 +65,18 @@ def _to_dt(value: Any) -> datetime | None:
             parsed = parsed.replace(tzinfo=dt_util.get_default_time_zone())
         return dt_util.as_local(parsed)
     return None
+
+
+def _find_ffmpeg(hass: HomeAssistant) -> str | None:
+    try:
+        from homeassistant.components.ffmpeg import get_ffmpeg_manager  # noqa: PLC0415
+
+        binary = get_ffmpeg_manager(hass).binary
+        if binary and shutil.which(binary):
+            return shutil.which(binary)
+    except Exception:  # noqa: BLE001 – the ffmpeg integration is not loaded
+        pass
+    return shutil.which("ffmpeg")
 
 
 def _ms(value: datetime) -> int:
@@ -208,11 +222,33 @@ class BildschemaManager:
         sound = next((s for s in self.sounds if s["id"] == sound_id), None)
         return self.sound_dir / f"{sound['id']}.{sound['ext']}" if sound else None
 
-    async def async_add_sound(self, name: str, data_url: str) -> dict[str, Any]:
-        ext, raw = self._decode(data_url, SOUND_TYPES, MAX_SOUND_BYTES)
-        sound = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80] or ext}
-        path = self.sound_dir / f"{sound['id']}.{sound['ext']}"
-        await self.hass.async_add_executor_job(path.write_bytes, raw)
+    async def async_import_sound(self, src: Path, name: str) -> dict[str, Any]:
+        """Add an uploaded clip. With ffmpeg it is converted to mp3 with an even loudness
+        (any audio or video format works); without ffmpeg only common audio formats are kept as they are."""
+        sound_id = _new_id()
+        ffmpeg = await self.hass.async_add_executor_job(_find_ffmpeg, self.hass)
+        try:
+            if ffmpeg:
+                dest = self.sound_dir / f"{sound_id}.mp3"
+                proc = await asyncio.create_subprocess_exec(
+                    ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", str(src), "-vn", "-t", "600",
+                    "-ac", "2", "-ar", "44100", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+                    "-codec:a", "libmp3lame", "-b:a", "160k", str(dest),
+                    stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
+                )
+                _, err = await asyncio.wait_for(proc.communicate(), 120)
+                if proc.returncode != 0 or not await self.hass.async_add_executor_job(dest.exists):
+                    await self.hass.async_add_executor_job(lambda: dest.unlink(missing_ok=True))
+                    raise HomeAssistantError(tr(self.hass, "Ljudet kunde inte konverteras: {err}", err=(err or b"").decode(errors="replace").strip()[-300:]))
+                ext = "mp3"
+            else:
+                ext = src.suffix.lower().lstrip(".")
+                if ext not in SOUND_MIME:
+                    raise HomeAssistantError(tr(self.hass, "Filtypen stöds inte utan ffmpeg (använd mp3, wav, ogg eller m4a)"))
+                await self.hass.async_add_executor_job(shutil.copyfile, src, self.sound_dir / f"{sound_id}.{ext}")
+        except asyncio.TimeoutError as err:
+            raise HomeAssistantError(tr(self.hass, "Ljudet kunde inte konverteras: {err}", err="timeout")) from err
+        sound = {"id": sound_id, "ext": ext, "name": (name or "").strip()[:80] or ext}
         self.sounds.append(sound)
         await self.async_save()
         return sound
@@ -371,20 +407,24 @@ class BildschemaManager:
                     for s in routine.get("steps", [])
                     if float(s.get("minutes") or 0) > 0
                 ],
-                "sound": browser_sound(routine),
+                "cues": browser_sound(inst),
             }
 
-        def browser_sound(routine: dict[str, Any]) -> dict[str, Any] | None:
-            cfg = routine.get("sound") or {}
-            if not cfg.get("browser") or sound_url is None:
+        def browser_sound(inst: dict[str, Any]) -> list[dict[str, Any]] | None:
+            """Cues for the display page, as offsets from the routine's start (texts already filled in)."""
+            if sound_url is None:
                 return None
-            cues = {}
-            for kind, cue in (cfg.get("cues") or {}).items():
+            out = []
+            for item in cue_times(inst["routine"], inst["start"]):
+                cue = item["cue"]
+                if not item["browser"]:
+                    continue
+                at = int((item["at"] - inst["start"]).total_seconds() * 1000)
                 if cue.get("mode") == "sound" and self.sound_path(cue.get("sound")):
-                    cues[kind] = {"mode": "sound", "url": sound_url(cue["sound"]), "seconds": cue.get("seconds", 10)}
+                    out.append({"at": at, "key": f"{item['index']}{item['kind']}", "mode": "sound", "url": sound_url(cue["sound"])})
                 elif cue.get("mode") == "tts" and cue.get("text"):
-                    cues[kind] = {"mode": "tts", "text": cue["text"], "seconds": cue.get("seconds", 10)}
-            return {"cues": cues} if cues else None
+                    out.append({"at": at, "key": f"{item['index']}{item['kind']}", "mode": "tts", "text": fill(cue["text"], dict(item["values"]))})
+            return out or None
 
         return {
             "now": _ms(now),
@@ -394,6 +434,7 @@ class BildschemaManager:
             # The display computes local time from this, so old browsers without time zone support work too.
             "utc_offset": int((dt_util.now().utcoffset() or timedelta()).total_seconds()),
             "theme": self.settings.get("theme", "dark"),
+            "idle_black": bool(self.settings.get("idle_black", True)),
             "show_seconds": bool(self.settings.get("show_seconds", True)),
             "error": self._events_error,
         }

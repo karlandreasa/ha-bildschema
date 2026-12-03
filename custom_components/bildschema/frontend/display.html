@@ -92,6 +92,10 @@
   #hint.show { opacity: 0.9; }
   body.idle #row, body.idle #now { display: none; }
 
+  /* ---------------- black screen when no routine is shown */
+  body.idle.black, body.idle.black.light { background: #000; cursor: none; }
+  body.idle.black #app { visibility: hidden; }
+
   /* ---------------- light theme */
   body.light { background: #f4f6f8; color: #182028; }
   body.light #clock .sec, body.light #title, body.light .box .noimg, body.light .timer .elapsed, body.light #hint { color: #5d6873; }
@@ -312,6 +316,7 @@
     var r = state && state.routine;
     if (!r || !r.steps || !r.steps.length) {
       setClass(document.body, "idle", true);
+      setClass(document.body, "black", !!(state && state.idle_black));
       sig = null; cols = []; big = { key: null };
       var t = L.nothing, n = state && state.next;
       if (n) {
@@ -324,6 +329,7 @@
       return;
     }
     setClass(document.body, "idle", false);
+    setClass(document.body, "black", false);
     var key = JSON.stringify([r.id, r.start, r.steps]);
     if (key !== sig) { sig = key; build(r); layout(); }
     setText($("title"), r.name + (r.manual ? " · " + L.manual : ""));
@@ -368,34 +374,11 @@
   /* ---------------------------------------------------------- sound in the browser */
   var audioCache = {}, firedCues = {}, soundSig = null, needUnlock = false;
 
-  /** Same cues as on the HA speakers: (time, cue, step index, text values). */
-  function cueTimes(r) {
-    var on = (r.sound && r.sound.cues) || {}, out = [], t = r.start, n = r.steps.length;
-    for (var i = 0; i < n; i++) {
-      var len = r.steps[i].minutes * 60000, end = t + len, last = i === n - 1;
-      var v = { step: r.steps[i].title, next: last ? "" : r.steps[i + 1].title, routine: r.name, seconds: "" };
-      if (on.start) out.push([t + (i > 0 && on.stop ? 3000 : 0), "start", i, v]);
-      if (on.warn) {
-        var secs = Math.max(1, on.warn.seconds || 10);
-        if (len > secs * 1000) out.push([end - secs * 1000, "warn", i, { step: v.step, next: v.next, routine: v.routine, seconds: secs }]);
-      }
-      if (on.stop && !(last && on.done)) out.push([end, "stop", i, v]);
-      if (last && on.done) out.push([end, "done", i, v]);
-      t = end;
-    }
-    return out;
-  }
-
-  function fill(text, v) {
-    var map = { moment: v.step, step: v.step, nasta: v.next, "nästa": v.next, next: v.next, sekunder: v.seconds, seconds: v.seconds, rutin: v.routine, routine: v.routine };
-    return String(text || "").replace(/\{([^}]+)\}/g, function (m, k) { return map.hasOwnProperty(k) ? map[k] : m; });
-  }
-
-  function playCue(cue, v) {
+  function playCue(cue) {
     try {
       if (cue.mode === "tts") {
         if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-        var u = new SpeechSynthesisUtterance(fill(cue.text, v));
+        var u = new SpeechSynthesisUtterance(cue.text);
         u.lang = L.speech;
         window.speechSynthesis.speak(u);
         return;
@@ -408,24 +391,24 @@
     } catch (e) { /* no audio support */ }
   }
 
+  /** The server sends each cue as an offset from the routine's start (same cues as on the HA speakers). */
   function sounds(r, now) {
-    if (!r.sound || !r.sound.cues) return;
-    var list = cueTimes(r);
-    var key0 = r.id + "|" + r.start + "|";
+    var list = r.cues;
+    if (!list || !list.length) return;
+    var key0 = r.id + "|" + r.start + "|", i;
     if (soundSig !== key0) {
       // A new run (or the page just loaded): cues already passed stay silent.
       soundSig = key0;
-      for (var j = 0; j < list.length; j++) if (list[j][0] <= now - 3000) firedCues[key0 + list[j][2] + list[j][1]] = 1;
-      for (var c in r.sound.cues) if (r.sound.cues[c].url && !audioCache[r.sound.cues[c].url]) {
-        audioCache[r.sound.cues[c].url] = new Audio(r.sound.cues[c].url);
-        audioCache[r.sound.cues[c].url].preload = "auto";
+      for (i = 0; i < list.length; i++) {
+        if (r.start + list[i].at <= now - 3000) firedCues[key0 + list[i].key] = 1;
+        if (list[i].url && !audioCache[list[i].url]) { audioCache[list[i].url] = new Audio(list[i].url); audioCache[list[i].url].preload = "auto"; }
       }
     }
-    for (var i = 0; i < list.length; i++) {
-      var k = key0 + list[i][2] + list[i][1];
-      if (firedCues[k] || now < list[i][0]) continue;
+    for (i = 0; i < list.length; i++) {
+      var k = key0 + list[i].key, at = r.start + list[i].at;
+      if (firedCues[k] || now < at) continue;
       firedCues[k] = 1;
-      if (now - list[i][0] < 5000) playCue(r.sound.cues[list[i][1]], list[i][3]);
+      if (now - at < 5000) playCue(list[i]);
     }
   }
 

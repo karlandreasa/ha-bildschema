@@ -20,20 +20,30 @@ from .const import CUES, DOMAIN, VERSION
 
 IMAGE_API = "/api/bildschema/image"
 
+CUE = vol.Schema(
+    {
+        vol.Optional("mode", default="off"): vol.In(["off", "sound", "tts", "inherit"]),
+        vol.Optional("sound"): vol.Any(None, str),
+        vol.Optional("text", default=""): vol.All(str, vol.Length(max=300)),
+        vol.Optional("seconds"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3600)),
+    }
+)
+STEP_SOUND = vol.Schema(
+    {
+        vol.Optional("own_targets", default=False): bool,
+        vol.Optional("players", default=[]): [str],
+        vol.Optional("browser", default=False): bool,
+        vol.Optional("volume"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100))),
+        vol.Optional("cues", default={}): {vol.In(["start", "warn", "stop"]): CUE},
+    }
+)
 STEP = vol.Schema(
     {
         vol.Optional("id"): vol.Any(None, str),
         vol.Optional("title", default=""): vol.All(str, vol.Length(max=120)),
         vol.Required("minutes"): vol.All(vol.Coerce(float), vol.Range(min=0, max=24 * 60)),
         vol.Optional("image"): vol.Any(None, str),
-    }
-)
-CUE = vol.Schema(
-    {
-        vol.Optional("mode", default="off"): vol.In(["off", "sound", "tts"]),
-        vol.Optional("sound"): vol.Any(None, str),
-        vol.Optional("text", default=""): vol.All(str, vol.Length(max=300)),
-        vol.Optional("seconds"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3600)),
+        vol.Optional("sound"): vol.Any(None, STEP_SOUND),
     }
 )
 SOUND = vol.Schema(
@@ -52,10 +62,32 @@ ROUTINE = vol.Schema(
         vol.Optional("sound"): vol.Any(None, SOUND),
     }
 )
+SCREEN = vol.Schema(
+    {
+        vol.Required("id"): str,
+        vol.Optional("name", default=""): str,
+        vol.Required("type"): vol.In(["webos", "pi"]),
+        vol.Optional("enabled", default=True): bool,
+        vol.Optional("routines", default=[]): [str],
+        vol.Optional("minutes_before", default=2): vol.All(vol.Coerce(float), vol.Range(min=0, max=120)),
+        vol.Optional("turn_off", default=False): bool,
+        vol.Optional("entity", default=""): vol.Any(None, str),
+        vol.Optional("mac", default=""): vol.Any(None, str),
+        vol.Optional("host", default=""): str,
+        vol.Optional("port", default=22): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
+        vol.Optional("username", default=""): str,
+        vol.Optional("auth", default="key"): vol.In(["key", "password"]),
+        vol.Optional("password", default=""): str,
+        vol.Optional("cec", default=False): bool,
+        vol.Optional("screen_power", default=True): bool,
+    }
+)
 SETTINGS = vol.Schema(
     {
         vol.Optional("calendar"): vol.Any(None, str),
         vol.Optional("tts_engine"): vol.Any(None, str),
+        vol.Optional("screens"): [SCREEN],
+        vol.Optional("idle_black"): bool,
         vol.Optional("port"): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
         vol.Optional("https"): bool,
         vol.Optional("cert_file"): str,
@@ -85,9 +117,10 @@ def async_register(hass: HomeAssistant) -> None:
         ws_new_key,
         ws_upload_image,
         ws_delete_image,
-        ws_upload_sound,
         ws_delete_sound,
         ws_test_sound,
+        ws_test_screen,
+        ws_ssh_key,
         ws_start_now,
         ws_stop_now,
     ):
@@ -104,6 +137,8 @@ def _payload(hass: HomeAssistant, connection) -> dict[str, Any]:
         )
     for sound in data["sounds"]:
         sound["url"] = f"/api/bildschema/sound/{sound['id']}"
+    data["screen_status"] = dict(hass.data[DOMAIN]["screens"].last)
+    data["ssh_public_key"] = hass.data[DOMAIN]["screens"].public_key
     data["version"] = VERSION
     return data
 
@@ -189,19 +224,6 @@ async def ws_stop_now(hass, connection, msg) -> None:
 
 
 @websocket_api.require_admin
-@websocket_api.websocket_command(
-    {vol.Required("type"): "bildschema/upload_sound", vol.Optional("name", default=""): str, vol.Required("data"): str}
-)
-@websocket_api.async_response
-async def ws_upload_sound(hass, connection, msg) -> None:
-    async def upload():
-        sound = await _mgr(hass).async_add_sound(msg["name"], msg["data"])
-        return {"sound": sound, **_payload(hass, connection)}
-
-    await _run(connection, msg, upload(), hass)
-
-
-@websocket_api.require_admin
 @websocket_api.websocket_command({vol.Required("type"): "bildschema/delete_sound", vol.Required("sound_id"): str})
 @websocket_api.async_response
 async def ws_delete_sound(hass, connection, msg) -> None:
@@ -228,6 +250,32 @@ async def ws_test_sound(hass, connection, msg) -> None:
         await _run(connection, msg, test(), hass)
     except Exception as err:  # noqa: BLE001 – e.g. a speaker that refuses the URL
         connection.send_error(msg["id"], "failed", str(err))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "bildschema/test_screen", vol.Required("screen"): SCREEN, vol.Required("action"): vol.In(["on", "off", "test"])}
+)
+@websocket_api.async_response
+async def ws_test_screen(hass, connection, msg) -> None:
+    try:
+        text = await hass.data[DOMAIN]["screens"].async_run(msg["screen"], msg["action"])
+    except Exception as err:  # noqa: BLE001 – shown in the panel
+        connection.send_error(msg["id"], "failed", str(err))
+        return
+    connection.send_result(msg["id"], {"text": text})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bildschema/ssh_key"})
+@websocket_api.async_response
+async def ws_ssh_key(hass, connection, msg) -> None:
+    try:
+        key = await hass.data[DOMAIN]["screens"].async_public_key()
+    except Exception as err:  # noqa: BLE001
+        connection.send_error(msg["id"], "failed", str(err))
+        return
+    connection.send_result(msg["id"], {"key": key})
 
 
 class ImageView(HomeAssistantView):

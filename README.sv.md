@@ -21,10 +21,21 @@ Gör händelserna i en kalender (t.ex. Google Kalender) till en bild-tidslinje s
 
 ## Ljud
 
-Varje rutin kan spela ljud eller läsa upp text **när ett moment börjar**, **ett valfritt antal sekunder innan ett moment slutar**, **när ett moment slutar** och **när rutinen är klar**. Det finns inbyggda ljud, och du kan ladda upp egna (mp3, wav, ogg, m4a).
+Varje rutin kan spela ljud eller läsa upp text **när ett moment börjar**, **ett valfritt antal sekunder innan ett moment slutar**, **när ett moment slutar** och **när rutinen är klar**. Inställningarna för rutinen gäller alla moment. Med **högtalarsymbolen** vid ett moment väljer du andra ljud, texter och högtalare för just det momentet.
+
+Det finns inbyggda ljud, och du kan ladda upp egna klipp, även ur videofiler. Med ffmpeg (finns i Home Assistant OS) konverteras de till mp3 med jämn ljudnivå. Klippen sparas i `config/bildschema_sounds/` och syns alltså inte bland din musik i HA:s mediabibliotek.
 
 - **Högtalare i Home Assistant**: Sonos fungerar direkt. AirPlay 2 fungerar via Music Assistant (öppen källkod) eller Apple TV-integrationen (HomePod). Music Assistant hanterar även Chromecast, Snapcast och Squeezebox. Högtalare med stöd för *utrop* (t.ex. Sonos och Music Assistant) pausar musiken och fortsätter efter ljudet. Ljuden spelas av HA, så de hörs även när ingen skärm är på. Uppläsning på högtalare kräver en TTS-tjänst (väljs under *Visning*).
 - **I webbläsaren**: ljuden kan också spelas på helskärmssidan, och uppläsning görs då av webbläsarens egen talsyntes. Webbläsare spelar bara ljud efter ett tryck på skärmen. Chromium i kioskläge kan startas med `--autoplay-policy=no-user-gesture-required`.
+
+## Skärmar som startas automatiskt
+
+Under *Visning* lägger du till skärmar som slås på och får helskärmssidan ett valfritt antal minuter före en rutin, och som kan stängas av när rutinen är klar. Du kan välja vilka rutiner som gäller för varje skärm.
+
+- **LG-tv (webOS)**: kräver HA:s integration *LG webOS TV*. Tv:n väcks (även med Wake-on-LAN om du fyller i MAC-adressen) och sidan öppnas i tv:ns webbläsare. Slå på *Quick Start+* och *Slå på via Wi-Fi* i tv:n.
+- **Raspberry Pi**: HA loggar in via SSH (med en egen nyckel som du lägger in på Pi:n med ett kommando som visas i panelen, eller med lösenord) och startar Chromium i kioskläge. Den kan också väcka skärmen och slå på eller stänga av tv:n via HDMI-CEC (paketet `cec-utils`). Fungerar med Raspberry Pi OS med skrivbord, både Wayland och X11.
+
+När ingen rutin visas är sidan helt svart (kan stängas av under *Visning → Utseende*).
 
 ## Tålig för att stå på dygnet runt
 

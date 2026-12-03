@@ -21,10 +21,21 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
 
 ## Sound
 
-Each routine can play a sound or read text aloud **when a step starts**, **any number of seconds before a step ends**, **when a step ends** and **when the routine is done**. There are built-in sounds, and you can upload your own (mp3, wav, ogg, m4a).
+Each routine can play a sound or read text aloud **when a step starts**, **any number of seconds before a step ends**, **when a step ends** and **when the routine is done**. The routine's settings apply to all steps. With the **speaker symbol** next to a step you choose other sounds, texts and speakers for just that step.
+
+There are built-in sounds, and you can upload your own clips, even from video files. With ffmpeg (included in Home Assistant OS) they are converted to mp3 with an even loudness. The clips are kept in `config/bildschema_sounds/`, so they don't show up among your music in HA's media library.
 
 - **Home Assistant speakers**: Sonos works directly. AirPlay 2 works through Music Assistant (open source) or the Apple TV integration (HomePod). Music Assistant also handles Chromecast, Snapcast and Squeezebox. Speakers that support *announce* (e.g. Sonos and Music Assistant) pause the music and resume it after the sound. HA plays the sounds, so they are heard even when no display is on. Reading aloud on speakers needs a TTS engine (chosen under *Display*).
 - **In the browser**: the sounds can also play on the full-screen page, where the browser's own speech synthesis reads the text aloud. Browsers only play sound after a tap on the screen. Chromium in kiosk mode can be started with `--autoplay-policy=no-user-gesture-required`.
+
+## Screens that start automatically
+
+Under *Display* you add screens that are turned on and given the full-screen page any number of minutes before a routine, and that can be turned off when the routine is done. You choose which routines apply to each screen.
+
+- **LG TV (webOS)**: needs HA's *LG webOS TV* integration. The TV is woken (with Wake-on-LAN too if you fill in the MAC address) and the page opens in the TV's browser. Turn on *Quick Start+* and *Turn on via Wi-Fi* on the TV.
+- **Raspberry Pi**: HA signs in over SSH (with its own key, which you add on the Pi with a command shown in the panel, or with a password) and starts Chromium in kiosk mode. It can also wake the screen and turn the TV on or off with HDMI-CEC (the `cec-utils` package). Works with Raspberry Pi OS with desktop, both Wayland and X11.
+
+When no routine is shown, the page is completely black (can be turned off under *Display → Appearance*).
 
 ## Built to stay on around the clock
 

@@ -7,6 +7,8 @@ so they sound even when no display is open.
 from __future__ import annotations
 
 import logging
+import tempfile
+from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Any, Callable
 
@@ -22,58 +24,16 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SOUND_MIME
 from .i18n import is_swedish, tr
+from .sound_cues import cue_times, fill
 
 _LOGGER = logging.getLogger(__name__)
 
 SOUND_API = "/api/bildschema/sound"
+MAX_UPLOAD = 50 * 1024 * 1024
 PLAN_EVERY = timedelta(seconds=20)
 PLAN_AHEAD = timedelta(seconds=90)
 LATE_OK = timedelta(seconds=5)       # a cue this late still plays (e.g. just after a restart)
-START_AFTER_STOP = timedelta(seconds=3)
 MEDIA_ANNOUNCE = 1048576             # MediaPlayerEntityFeature.MEDIA_ANNOUNCE
-
-
-def fill(text: str, values: dict[str, Any]) -> str:
-    """{moment}/{step}, {nasta}/{next}, {sekunder}/{seconds}, {rutin}/{routine}."""
-    aliases = {"moment": "step", "nasta": "next", "nästa": "next", "sekunder": "seconds", "rutin": "routine"}
-    for sv, en in aliases.items():
-        values.setdefault(sv, values.get(en, ""))
-    out = text or ""
-    for key, value in values.items():
-        out = out.replace("{" + key + "}", str(value))
-    return out
-
-
-def cue_times(routine: dict[str, Any], start: datetime) -> list[tuple[datetime, str, int, dict[str, Any]]]:
-    """(when, cue, step index, text values) for every enabled cue of one run of a routine."""
-    cfg = (routine.get("sound") or {}).get("cues") or {}
-    on = {k: c for k, c in cfg.items() if c.get("mode") in ("sound", "tts")}
-    steps = [s for s in routine.get("steps", []) if float(s.get("minutes") or 0) > 0]
-    out = []
-    t = start
-    for i, step in enumerate(steps):
-        length = timedelta(minutes=float(step["minutes"]))
-        end = t + length
-        last = i == len(steps) - 1
-        values = {
-            "step": step.get("title", ""),
-            "next": steps[i + 1].get("title", "") if not last else "",
-            "routine": routine.get("name", ""),
-        }
-        if "start" in on:
-            # When a step's end is also announced, the next start waits a moment.
-            delay = START_AFTER_STOP if (i > 0 and "stop" in on) else timedelta()
-            out.append((t + delay, "start", i, values))
-        if "warn" in on:
-            secs = max(1, int(on["warn"].get("seconds") or 10))
-            if length.total_seconds() > secs:
-                out.append((end - timedelta(seconds=secs), "warn", i, {**values, "seconds": secs}))
-        if "stop" in on and not (last and "done" in on):
-            out.append((end, "stop", i, values))
-        if last and "done" in on:
-            out.append((end, "done", i, values))
-        t = end
-    return out
 
 
 class SoundScheduler:
@@ -117,27 +77,21 @@ class SoundScheduler:
                 del self._fired[key]
         for inst in self.manager._instances(events):  # noqa: SLF001
             routine = inst["routine"]
-            if not (routine.get("sound") or {}).get("players"):
-                continue
-            for when, cue, index, values in cue_times(routine, inst["start"]):
-                key = f"{routine['id']}|{inst['start'].timestamp():.0f}|{index}|{cue}"
+            for item in cue_times(routine, inst["start"]):
+                if not item["players"]:
+                    continue
+                key = f"{routine['id']}|{inst['start'].timestamp():.0f}|{item['index']}|{item['kind']}"
                 if key in self._timers or key in self._fired:
                     continue
-                if now - LATE_OK <= when <= now + PLAN_AHEAD:
-                    self._timers[key] = async_track_point_in_utc_time(
-                        self.hass, self._fire_cb(key, routine["id"], cue, values), max(when, now)
-                    )
+                if now - LATE_OK <= item["at"] <= now + PLAN_AHEAD:
+                    self._timers[key] = async_track_point_in_utc_time(self.hass, self._fire_cb(key, item), max(item["at"], now))
 
-    def _fire_cb(self, key: str, routine_id: str, cue: str, values: dict[str, Any]):
+    def _fire_cb(self, key: str, item: dict[str, Any]):
         @callback
         def _fire(_now: datetime) -> None:
             self._timers.pop(key, None)
             self._fired[key] = dt_util.utcnow()
-            routine = self.manager.routine(routine_id)
-            if not routine:
-                return
-            cfg = routine.get("sound") or {}
-            self.hass.async_create_task(self.async_play(cfg.get("players") or [], (cfg.get("cues") or {}).get(cue) or {}, cfg.get("volume"), values))
+            self.hass.async_create_task(self.async_play(item["players"], item["cue"], item["volume"], dict(item["values"])))
 
         return _fire
 
@@ -204,3 +158,44 @@ class SoundView(HomeAssistantView):
             raise web.HTTPNotFound()
         mime = SOUND_MIME.get(path.suffix.lstrip("."), "application/octet-stream")
         return web.FileResponse(path, headers={"Content-Type": mime, "Cache-Control": "public, max-age=86400"})
+
+
+class UploadSoundView(HomeAssistantView):
+    """Upload of sound clips (multipart, field "file"), streamed to disk; admins only."""
+
+    url = "/api/bildschema/upload_sound"
+    name = "api:bildschema:upload_sound"
+    requires_auth = True
+
+    async def post(self, request: web.Request) -> web.Response:
+        hass = request.app[KEY_HASS]
+        user = request.get("hass_user")
+        if user is None or not user.is_admin:
+            return self.json_message("Admin only", status_code=403)
+        mgr = hass.data.get(DOMAIN, {}).get("manager")
+        if mgr is None:
+            return self.json_message("Not loaded", status_code=503)
+        reader = await request.multipart()
+        field = await reader.next()
+        while field is not None and field.name != "file":
+            field = await reader.next()
+        if field is None:
+            return self.json_message("No file", status_code=400)
+        name = Path(field.filename or "clip").stem
+        suffix = Path(field.filename or "").suffix.lower()[:8]
+        tmp = Path(await hass.async_add_executor_job(lambda: tempfile.mkstemp(suffix=suffix, dir=mgr.sound_dir)[1]))
+        size = 0
+        try:
+            with await hass.async_add_executor_job(tmp.open, "wb") as out:
+                while chunk := await field.read_chunk(256 * 1024):
+                    size += len(chunk)
+                    if size > MAX_UPLOAD:
+                        return self.json_message(tr(hass, "Filen är för stor (max {mb} MB)", mb=MAX_UPLOAD // 1048576), status_code=413)
+                    await hass.async_add_executor_job(out.write, chunk)
+            try:
+                sound = await mgr.async_import_sound(tmp, name)
+            except HomeAssistantError as err:
+                return self.json_message(str(err), status_code=400)
+        finally:
+            await hass.async_add_executor_job(lambda: tmp.unlink(missing_ok=True))
+        return self.json({"sound": sound})

@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -142,7 +142,6 @@ const EN = {
   "På helskärmssidan läser webbläsaren själv upp texten. Webbläsare spelar bara ljud efter att någon tryckt på skärmen en gång. I kioskläge (t.ex. Chromium på Raspberry Pi) kan du starta med --autoplay-policy=no-user-gesture-required.": "On the full-screen page the browser reads the text aloud itself. Browsers only play sound after someone has tapped the screen once. In kiosk mode (e.g. Chromium on a Raspberry Pi) you can start with --autoplay-policy=no-user-gesture-required.",
   "Ljudfiler": "Sound files",
   "inbyggt": "built in",
-  "Ladda upp ljud (mp3, wav, ogg, m4a)": "Upload sounds (mp3, wav, ogg, m4a)",
   "AirPlay 2: använd Music Assistant (öppen källkod) eller Apple TV-integrationen för HomePod. Sonos fungerar direkt. Music Assistant hanterar även Chromecast, Snapcast och Squeezebox.": "AirPlay 2: use Music Assistant (open source) or the Apple TV integration for HomePod. Sonos works directly. Music Assistant also handles Chromecast, Snapcast and Squeezebox.",
   "Ta bort ljudet? Rutiner som använder det får \"Pling\" i stället.": "Delete the sound? Routines using it get \"Ding\" instead.",
   "Filen kunde inte läsas.": "The file could not be read.",
@@ -150,12 +149,57 @@ const EN = {
   "{sekunder} sekunder kvar av {moment}": "{seconds} seconds left of {step}",
   "{moment} är klart": "{step} is done",
   "Bra jobbat! {rutin} är klar.": "Well done! {routine} is finished.",
+  "Svart skärm när ingen rutin visas": "Black screen when no routine is shown",
+  "Skärmar som startas automatiskt": "Screens that start automatically",
+  "Slår på skärmen och öppnar helskärmssidan när en rutin snart börjar. Glöm inte att spara inställningarna.": "Turns the screen on and opens the full-screen page when a routine is about to start. Don't forget to save the settings.",
+  "LG-tv (webOS)": "LG TV (webOS)",
+  "Raspberry Pi (SSH)": "Raspberry Pi (SSH)",
+  "Tv (LG webOS-integrationen)": "TV (LG webOS integration)",
+  "– välj –": "– choose –",
+  "MAC-adress för Wake-on-LAN (valfritt)": "MAC address for Wake-on-LAN (optional)",
+  "Slå på \"Quick Start+\" och \"Slå på via Wi-Fi\" (eller \"Mobil-tv på\") i tv:ns inställningar så att den kan väckas.": "Turn on \"Quick Start+\" and \"Turn on via Wi-Fi\" (or \"Mobile TV On\") in the TV's settings so it can be woken.",
+  "Adress (t.ex. 192.168.1.50)": "Address (e.g. 192.168.1.50)",
+  "Användarnamn": "User name",
+  "SSH-port": "SSH port",
+  "Inloggning": "Sign-in",
+  "SSH-nyckel (rekommenderas)": "SSH key (recommended)",
+  "Lösenord": "Password",
+  "Kör det här en gång på Raspberry Pi:n (som samma användare) så att Home Assistant får logga in:": "Run this once on the Raspberry Pi (as the same user) so Home Assistant may sign in:",
+  "Kopiera": "Copy",
+  "Väck skärmen (och släck den vid avstängning)": "Wake the screen (and blank it when turning off)",
+  "Slå på/stäng av tv:n via HDMI-CEC": "Turn the TV on/off with HDMI-CEC",
+  "Raspberry Pi OS med skrivbord och Chromium. För HDMI-CEC behövs paketet cec-utils.": "Raspberry Pi OS with desktop and Chromium. HDMI-CEC needs the cec-utils package.",
+  "Aktiv": "Active",
+  "Starta": "Start",
+  "minuter före rutinen": "minutes before the routine",
+  "Stäng av när rutinen är klar (efter visningstiden)": "Turn off when the routine is done (after the display time)",
+  "Rutiner (inga valda = alla)": "Routines (none chosen = all)",
+  "Testa anslutning": "Test connection",
+  "Slå på och visa sidan": "Turn on and show the page",
+  "Stäng av": "Turn off",
+  "Senast automatiskt": "Last automatic run",
+  "Tv i köket": "Kitchen TV",
+  "Ta bort skärmen?": "Remove the screen?",
+  "Arbetar …": "Working …",
+  "Klart.": "Done.",
+  "Som rutinen": "As the routine",
+  "Ladda upp ett eget ljudklipp": "Upload your own sound clip",
+  "Gäller alla moment. Tryck på högtalaren vid ett moment för att välja annat för just det momentet.": "Applies to all steps. Tap the speaker next to a step to choose something else for just that step.",
+  "Ljud för \"{0}\"": "Sound for \"{0}\"",
+  "moment {0}": "step {0}",
+  "Egna högtalare för det här momentet": "Own speakers for this step",
+  "Klar": "Done",
+  "Allt som rutinen": "All as the routine",
+  "Ljud för det här momentet": "Sound for this step",
+  "Uppladdat: {0}": "Uploaded: {0}",
+  "Ladda upp ljudklipp": "Upload sound clips",
 };
 function T(sv, ...args) {
   const s = LANG === "sv" ? sv : (EN[sv] ?? sv);
   return s.replace(/\{(\d)\}/g, (_, i) => args[i]);
 }
 const CUE_KINDS = ["start", "warn", "stop", "done"];
+const STEP_KINDS = ["start", "warn", "stop"];
 const CUE_LABEL = { start: "När ett moment börjar", warn: "Innan ett moment slutar", stop: "När ett moment slutar", done: "När rutinen är klar" };
 const DEFAULT_SOUND = { start: "builtin:pling", warn: "builtin:dubbelpling", stop: "builtin:tick", done: "builtin:klart" };
 const DEFAULT_TEXT = { start: "Nu är det dags för {moment}", warn: "{sekunder} sekunder kvar av {moment}", stop: "{moment} är klart", done: "Bra jobbat! {rutin} är klar." };
@@ -223,7 +267,7 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
 .steps { display: flex; flex-direction: column; gap: 6px; }
-.step { display: grid; grid-template-columns: 56px 1fr 90px auto; gap: 8px; align-items: center; }
+.step { display: grid; grid-template-columns: 56px 1fr 90px 40px auto; gap: 8px; align-items: center; }
 .thumb { width: 56px; height: 56px; border-radius: 8px; border: 1px dashed var(--divider-color); background: center / contain no-repeat;
   cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--secondary-text-color); font-size: 22px; }
 .thumb.has { border-style: solid; }
@@ -280,6 +324,12 @@ label.inl { display: flex; align-items: center; gap: 6px; font-size: 14px; }
 .nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--error-color, #e53935); pointer-events: none; }
 .daypick { margin: -2px 0 12px; gap: 4px 10px; } .daypick label { display: flex; align-items: center; gap: 3px; font-size: 14px; }
 .endbox { padding: 4px 8px 12px; } #dend { font-size: 20px; font-weight: 600; }
+.scr { border: 1px solid var(--divider-color); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-top: 10px; }
+:host([narrow]) .grid2 { grid-template-columns: 1fr; }
+.url.small { font-size: 12px; }
+label.check.inl2 { margin: 0 12px 6px 0; }
+.spk { font-size: 20px; opacity: .55; } .spk.on { opacity: 1; }
 .cues { display: flex; flex-direction: column; gap: 10px; }
 .cue { padding: 8px 10px; border: 1px solid var(--divider-color); border-radius: 10px; }
 .cuelabel { font-size: 14px; font-weight: 500; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -351,7 +401,10 @@ class BildschemaPanel extends HTMLElement {
       this._dirty = false;
       if (!this._routines.find((r) => r.id === this._sel)) this._sel = this._routines[0]?.id ?? null;
     }
+    const keepScreens = this._settings?.screens;
     this._settings = clone(data.settings);
+    if (keepScreens && !this._screensSaved) this._settings.screens = keepScreens;
+    this._screensSaved = false;
   }
 
   _toast(text, err = false) {
@@ -386,7 +439,7 @@ class BildschemaPanel extends HTMLElement {
       <main>${body}
         <footer class="muted">Bildschema ${VERSION} · <a href="https://servand.se" target="_blank" rel="noreferrer">SERVAND.se</a></footer>
       </main>
-      ${this._picker ? this._renderPicker() : ""}${this._tab === "calendar" ? this._renderCalModal() : ""}`;
+      ${this._picker ? this._renderPicker() : ""}${this._stepModal != null && this._tab === "routines" ? this._renderStepSound() : ""}${this._tab === "calendar" ? this._renderCalModal() : ""}`;
     const menu = root.querySelector("ha-menu-button");
     if (menu) { menu.hass = this._hass; menu.narrow = this._narrow; }
   }
@@ -405,6 +458,7 @@ class BildschemaPanel extends HTMLElement {
           <div class="thumb ${img ? "has" : ""}" data-act="pick" data-i="${i}" title="${esc(T("Välj bild"))}" ${img ? `style="background-image:url('${esc(img.url)}')"` : ""}>${img ? "" : "🖼"}</div>
           <input data-f="title" data-i="${i}" value="${esc(s.title)}" placeholder="${esc(T("Rubrik"))}">
           <input data-f="minutes" data-i="${i}" type="number" min="0.5" step="0.5" value="${esc(s.minutes)}" title="${esc(T("Minuter"))}">
+          <button class="icon spk ${this._hasOwnSound(s) ? "on" : ""}" data-act="stepsound" data-i="${i}" title="${esc(T("Ljud för det här momentet"))}">${this._hasOwnSound(s) ? "🔊" : "🔈"}</button>
           <div class="row" style="flex-wrap:nowrap">
             <button class="icon" data-act="up" data-i="${i}" title="${esc(T("Flytta upp"))}" ${i === 0 ? "disabled" : ""}>▲</button>
             <button class="icon" data-act="down" data-i="${i}" title="${esc(T("Flytta ner"))}" ${i === r.steps.length - 1 ? "disabled" : ""}>▼</button>
@@ -416,7 +470,7 @@ class BildschemaPanel extends HTMLElement {
         <label class="field">${esc(T("Namn"))}<input data-f="name" value="${esc(r.name)}"></label>
         <div class="muted" id="hintname" style="margin:-4px 0 14px">${T("Rutinen startar när en händelse i kalendern som heter <b>{0}</b> börjar.", esc(r.name))}</div>
         <h2>${esc(T("Moment"))}</h2>
-        <div class="step muted" style="font-size:12px"><span></span><span>${esc(T("Rubrik"))}</span><span>${esc(T("Minuter"))}</span><span></span></div>
+        <div class="step muted" style="font-size:12px"><span></span><span>${esc(T("Rubrik"))}</span><span>${esc(T("Minuter"))}</span><span></span><span></span></div>
         <div class="steps">${steps}</div>
         <div class="actions" style="margin-top:8px"><button class="btn" data-act="addstep">${esc(T("+ Lägg till moment"))}</button>
           <span class="muted" id="total">${esc(T("Totalt {0}", dur(this._total(r))))}</span></div>
@@ -503,15 +557,17 @@ class BildschemaPanel extends HTMLElement {
         <div class="sublabel">${esc(T("Ljudfiler"))}</div>
         <div class="soundlist">${this._data.sounds.map((x) => `<div class="row snd"><button class="icon" data-act="playsound" data-id="${esc(x.id)}">▶</button><span style="flex:1">${esc(x.name)}</span>
           ${x.builtin ? `<span class="muted">${esc(T("inbyggt"))}</span>` : `<button class="icon" data-act="delsound" data-id="${esc(x.id)}" title="${esc(T("Ta bort"))}">✕</button>`}</div>`).join("")}</div>
-        <div class="actions"><label class="btn" style="display:inline-block">${esc(T("Ladda upp ljud (mp3, wav, ogg, m4a)"))}<input type="file" accept="audio/*" multiple data-f="uploadsound" style="display:none"></label></div>
+        <div class="actions"><label class="btn" style="display:inline-block">${esc(this._uploading === "lib" ? T("Laddar upp …") : T("Ladda upp ljudklipp"))}<input type="file" accept="audio/*,video/*" multiple data-f="uploadsound" style="display:none"></label></div>
         <p class="muted">${esc(T("AirPlay 2: använd Music Assistant (öppen källkod) eller Apple TV-integrationen för HomePod. Sonos fungerar direkt. Music Assistant hanterar även Chromecast, Snapcast och Squeezebox."))}</p>
       </div>
       <div class="card"><h2>${esc(T("Utseende"))}</h2>
         <label class="field">${esc(T("Tema"))}<select data-s="theme"><option value="dark" ${s.theme === "dark" ? "selected" : ""}>${esc(T("Mörkt"))}</option><option value="light" ${s.theme === "light" ? "selected" : ""}>${esc(T("Ljust"))}</option></select></label>
+        ${chk("idle_black", "Svart skärm när ingen rutin visas")}
         ${chk("show_seconds", "Visa sekunder på klockan")}
         <label class="field">${esc(T("Visa rutinen så här många minuter före start"))}<input type="number" min="0" data-s="lead_minutes" value="${esc(s.lead_minutes)}"></label>
         <label class="field">${esc(T("Visa rutinen så här många minuter efter att den är klar"))}<input type="number" min="0" data-s="linger_minutes" value="${esc(s.linger_minutes)}"></label>
       </div>
+      ${this._screensHtml()}
       <div class="card"><h2>${esc(T("Webbserver"))}</h2>
         <label class="field">${esc(T("Port"))}<input type="number" min="1024" max="65535" data-s="port" value="${esc(s.port)}"></label>
         ${chk("https", "Använd HTTPS")}
@@ -532,7 +588,7 @@ class BildschemaPanel extends HTMLElement {
       if (day && this._canWrite() && this._calRoutineObj()) { this._draft = { start: this._slot(day, e.clientY).start }; this._rep.days = [DAYS[(this._draft.start.getDay() + 6) % 7]]; this._render(); }
       return;
     }
-    if ((el.dataset.act === "closepicker" || el.dataset.act === "closecal") && e.target.closest("[data-stop]") && !el.matches("button")) return;
+    if (["closepicker", "closecal", "closestep"].includes(el.dataset.act) && e.target.closest("[data-stop]") && !el.matches("button")) return;
     const act = el.dataset.act, i = Number(el.dataset.i);
     const r = this._routine;
     const changed = () => { this._dirty = true; this._render(); };
@@ -591,9 +647,22 @@ class BildschemaPanel extends HTMLElement {
         this._do(async () => { this._apply(await this._ws("new_key"), false); this._render(); });
         break;
       case "savesettings": this._saveSettings(); break;
-      case "preview": this._previewSound(el.dataset.cue); break;
+      case "preview": this._previewSound(el.dataset.scope, el.dataset.cue); break;
+      case "stepsound": this._stepModal = i; this._render(); break;
+      case "closestep": this._stepModal = null; this._render(); break;
+      case "resetstep": { const st = r.steps[this._stepModal]; if (st) { st.sound = null; this._dirty = true; } this._render(); break; }
       case "playsound": { const x = this._data.sounds.find((y) => y.id === el.dataset.id); if (x) try { new Audio(x.url).play(); } catch (_e) {} break; }
-      case "testcue": this._testCue(el.dataset.cue); break;
+      case "testcue": this._testCue(el.dataset.scope, el.dataset.cue); break;
+      case "addscreen": {
+        const type = el.dataset.type;
+        (this._settings.screens ||= []).push(type === "webos"
+          ? { id: uid(), type, name: T("Tv i köket"), enabled: true, routines: [], minutes_before: 2, turn_off: true, entity: "", mac: "" }
+          : { id: uid(), type, name: "Raspberry Pi", enabled: true, routines: [], minutes_before: 2, turn_off: true, host: "", port: 22, username: "pi", auth: "key", password: "", cec: true, screen_power: true });
+        this._render(); break;
+      }
+      case "delscreen": if (confirm(T("Ta bort skärmen?"))) { this._settings.screens.splice(i, 1); this._render(); } break;
+      case "scr": this._screenAction(i, el.dataset.a); break;
+      case "copykey": navigator.clipboard?.writeText(`mkdir -p ~/.ssh && echo '${this._data.ssh_public_key}' >> ~/.ssh/authorized_keys`).then(() => this._toast(T("Kopierat.")), () => {}); break;
       case "delsound":
         if (!confirm(T("Ta bort ljudet? Rutiner som använder det får \"Pling\" i stället."))) return;
         this._do(async () => {
@@ -608,8 +677,9 @@ class BildschemaPanel extends HTMLElement {
 
   _input(e) {
     const t = e.target, f = t.dataset.f;
+    if (t.dataset.scr !== undefined && t.type !== "checkbox" && t.tagName !== "SELECT") { this._screenChange(t, false); return; }
     const r = this._routine;
-    if ((t.dataset.cue && t.dataset.k !== "mode" && t.dataset.k !== "sound") || t.dataset.snd === "volume") { this._soundChange(t, false); return; }
+    if (t.dataset.scope && ((t.dataset.cue && ["text", "seconds"].includes(t.dataset.k)) || t.dataset.snd === "volume")) { this._soundChange(t, false); return; }
     if (!f || !r || f === "upload" || f === "calendar") return;
     if (f === "name") {
       r.name = t.value;
@@ -633,8 +703,10 @@ class BildschemaPanel extends HTMLElement {
   _change(e) {
     const t = e.target;
     if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
+    if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
     if (t.dataset.f === "uploadsound") { this._uploadSounds([...t.files]); t.value = ""; return; }
-    if (t.dataset.snd === "player" || t.dataset.snd === "browser" || t.dataset.k === "mode" || t.dataset.k === "sound") { this._soundChange(t, true); return; }
+    if (t.dataset.k === "upload" && t.dataset.scope) { this._uploadSounds([...t.files], t.dataset.scope, t.dataset.cue); t.value = ""; return; }
+    if (t.dataset.scope && (t.dataset.snd === "player" || t.dataset.snd === "browser" || t.dataset.snd === "own_targets" || t.dataset.k === "mode" || t.dataset.k === "sound")) { this._soundChange(t, true); return; }
     if (t.dataset.f === "calendar") {
       this._do(async () => {
         this._apply(await this._ws("save_settings", { settings: { calendar: t.value || null } }), false);
@@ -667,61 +739,110 @@ class BildschemaPanel extends HTMLElement {
   // ------------------------------------------------------------ sound
   _sound(r) {
     if (!r.sound) r.sound = { players: [], browser: false, volume: null, cues: {} };
-    const c = r.sound.cues;
     for (const k of CUE_KINDS) {
-      if (!c[k]) c[k] = { mode: "off", sound: DEFAULT_SOUND[k], text: T(DEFAULT_TEXT[k]), seconds: 10 };
+      if (!r.sound.cues[k]) r.sound.cues[k] = { mode: "off", sound: DEFAULT_SOUND[k], text: T(DEFAULT_TEXT[k]), seconds: 10 };
     }
     return r.sound;
   }
 
-  _soundHtml(r) {
-    const snd = this._sound(r);
+  _stepSound(step) {
+    if (!step.sound) step.sound = { own_targets: false, players: [], browser: false, volume: null, cues: {} };
+    for (const k of STEP_KINDS) {
+      if (!step.sound.cues[k]) step.sound.cues[k] = { mode: "inherit", sound: DEFAULT_SOUND[k], text: T(DEFAULT_TEXT[k]), seconds: 10 };
+    }
+    return step.sound;
+  }
+
+  /** The sound settings object a panel control belongs to: "r" = the routine, "s3" = step 3. */
+  _scopeObj(scope) {
+    const r = this._routine;
+    if (!r) return null;
+    return scope === "r" ? this._sound(r) : this._stepSound(r.steps[Number(scope.slice(1))]);
+  }
+
+  _hasOwnSound(step) {
+    const snd = step.sound;
+    return !!(snd && (snd.own_targets || Object.values(snd.cues || {}).some((c) => c.mode && c.mode !== "inherit")));
+  }
+
+  _cueRow(scope, k, c, inherit, targets) {
+    const a = `data-scope="${scope}" data-cue="${k}"`;
+    const soundOpts = this._data.sounds.map((x) => `<option value="${esc(x.id)}" ${x.id === c.sound ? "selected" : ""}>${esc(x.name)}</option>`).join("");
+    const label = k === "warn"
+      ? `${esc(T("Innan ett moment slutar"))}${c.mode !== "inherit" ? `: <input type="number" min="1" max="3600" ${a} data-k="seconds" value="${esc(c.seconds)}" style="width:72px"> ${esc(T("sek före"))}` : ""}`
+      : esc(T(CUE_LABEL[k]));
+    let detail = "";
+    if (c.mode === "sound") {
+      detail = `<select ${a} data-k="sound">${soundOpts}</select>
+        <button class="icon" data-act="preview" ${a} title="${esc(T("Lyssna här"))}">▶</button>
+        <label class="icon" title="${esc(T("Ladda upp ett eget ljudklipp"))}" style="cursor:pointer">⤒<input type="file" accept="audio/*,video/*" ${a} data-k="upload" style="display:none"></label>`;
+    }
+    if (c.mode === "tts") detail = `<input ${a} data-k="text" value="${esc(c.text)}" style="flex:1;min-width:200px">`;
+    const modes = (inherit ? [["inherit", "Som rutinen"]] : []).concat([["off", "Av"], ["sound", "Ljud"], ["tts", "Uppläsning"]]);
+    const canTest = c.mode === "sound" || c.mode === "tts";
+    return `<div class="cue"><div class="cuelabel">${label}</div>
+      <div class="row"><select ${a} data-k="mode">${modes.map(([v, l]) => `<option value="${v}" ${c.mode === v ? "selected" : ""}>${esc(T(l))}</option>`).join("")}</select>${detail}
+      ${canTest && targets.players?.length ? `<button class="btn small" data-act="testcue" ${a}>${esc(T("Provspela på högtalarna"))}</button>` : ""}
+      ${this._uploading === `${scope}:${k}` ? `<span class="muted">${esc(T("Laddar upp …"))}</span>` : ""}</div></div>`;
+  }
+
+  _targetsHtml(scope, cfg) {
     const players = Object.values(this._hass.states).filter((st) => st.entity_id.startsWith("media_player."))
       .sort((a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id));
     const plist = players.length ? players.map((st) => {
       const announce = (st.attributes.supported_features || 0) & 1048576;
-      return `<label class="check pl"><input type="checkbox" data-snd="player" value="${esc(st.entity_id)}" ${snd.players.includes(st.entity_id) ? "checked" : ""}>
+      return `<label class="check pl"><input type="checkbox" data-scope="${scope}" data-snd="player" value="${esc(st.entity_id)}" ${(cfg.players || []).includes(st.entity_id) ? "checked" : ""}>
         ${esc(st.attributes.friendly_name || st.entity_id)}${announce ? ` <span class="badge ok" title="${esc(T("Musik som spelas pausas och fortsätter efter ljudet."))}">${esc(T("utrop"))}</span>` : ""}</label>`;
     }).join("") : `<p class="muted">${esc(T("Inga högtalare hittades i Home Assistant."))}</p>`;
-    const soundOpts = (sel) => this._data.sounds.map((x) => `<option value="${esc(x.id)}" ${x.id === sel ? "selected" : ""}>${esc(x.name)}</option>`).join("");
-    const rows = CUE_KINDS.map((k) => {
-      const c = snd.cues[k];
-      const label = k === "warn"
-        ? `${esc(T("Innan ett moment slutar"))}: <input type="number" min="1" max="3600" data-cue="${k}" data-k="seconds" value="${esc(c.seconds)}" style="width:72px"> ${esc(T("sek före"))}`
-        : esc(T(CUE_LABEL[k]));
-      let detail = "";
-      if (c.mode === "sound") detail = `<select data-cue="${k}" data-k="sound">${soundOpts(c.sound)}</select>
-        <button class="icon" data-act="preview" data-cue="${k}" title="${esc(T("Lyssna här"))}">▶</button>`;
-      if (c.mode === "tts") detail = `<input data-cue="${k}" data-k="text" value="${esc(c.text)}" style="flex:1;min-width:200px">`;
-      return `<div class="cue"><div class="cuelabel">${label}</div>
-        <div class="row"><select data-cue="${k}" data-k="mode">
-          ${[["off", "Av"], ["sound", "Ljud"], ["tts", "Uppläsning"]].map(([v, l]) => `<option value="${v}" ${c.mode === v ? "selected" : ""}>${esc(T(l))}</option>`).join("")}
-        </select>${detail}
-        ${c.mode !== "off" && snd.players.length ? `<button class="btn small" data-act="testcue" data-cue="${k}">${esc(T("Provspela på högtalarna"))}</button>` : ""}</div></div>`;
-    }).join("");
-    const anyTts = CUE_KINDS.some((k) => snd.cues[k].mode === "tts");
-    return `<h2 style="margin-top:24px">${esc(T("Ljud"))}</h2>
-      <div class="cues">${rows}</div>
-      ${anyTts ? `<p class="muted">${T("I uppläsningar kan du använda <code>{moment}</code>, <code>{nasta}</code>, <code>{sekunder}</code> och <code>{rutin}</code>.")}</p>` : ""}
-      ${anyTts && snd.players.length && !this._data.settings.tts_engine ? `<p class="err">${esc(T("Välj en uppläsningstjänst under Visning → Ljud för uppläsning på högtalare."))}</p>` : ""}
-      <div class="sndgrid">
+    return `<div class="sndgrid">
         <div><div class="sublabel">${esc(T("Spela upp på"))}</div>
-          <label class="check"><input type="checkbox" data-snd="browser" ${snd.browser ? "checked" : ""}>${esc(T("Helskärmssidan (webbläsaren)"))}</label>
+          <label class="check"><input type="checkbox" data-scope="${scope}" data-snd="browser" ${cfg.browser ? "checked" : ""}>${esc(T("Helskärmssidan (webbläsaren)"))}</label>
           <div class="players">${plist}</div></div>
-        <div><label class="field">${esc(T("Volym för utrop (0–100, tomt = oförändrad)"))}<input type="number" min="0" max="100" data-snd="volume" value="${snd.volume ?? ""}" style="width:110px"></label>
+        <div><label class="field">${esc(T("Volym för utrop (0–100, tomt = oförändrad)"))}<input type="number" min="0" max="100" data-scope="${scope}" data-snd="volume" value="${cfg.volume ?? ""}" style="width:110px"></label>
           <p class="muted" style="margin-top:0">${esc(T("Volymen gäller högtalare med utrop, t.ex. Sonos och Music Assistant."))}</p></div>
       </div>`;
   }
 
-  _soundChange(t, rerender) {
-    const r = this._routine;
-    if (!r) return false;
+  _soundHtml(r) {
     const snd = this._sound(r);
+    const rows = CUE_KINDS.map((k) => this._cueRow("r", k, snd.cues[k], false, snd)).join("");
+    const anyTts = CUE_KINDS.some((k) => snd.cues[k].mode === "tts") || r.steps.some((st) => Object.values(st.sound?.cues || {}).some((c) => c.mode === "tts"));
+    return `<h2 style="margin-top:24px">${esc(T("Ljud"))}</h2>
+      <p class="muted" style="margin-top:-6px">${esc(T("Gäller alla moment. Tryck på högtalaren vid ett moment för att välja annat för just det momentet."))}</p>
+      <div class="cues">${rows}</div>
+      ${anyTts ? `<p class="muted">${T("I uppläsningar kan du använda <code>{moment}</code>, <code>{nasta}</code>, <code>{sekunder}</code> och <code>{rutin}</code>.")}</p>` : ""}
+      ${anyTts && !this._data.settings.tts_engine ? `<p class="muted">${esc(T("Välj en uppläsningstjänst under Visning → Ljud för uppläsning på högtalare."))}</p>` : ""}
+      ${this._targetsHtml("r", snd)}`;
+  }
+
+  _renderStepSound() {
+    const r = this._routine;
+    const i = this._stepModal;
+    const step = r?.steps[i];
+    if (!step) return "";
+    const snd = this._stepSound(step);
+    const routineSnd = this._sound(r);
+    const targets = snd.own_targets ? snd : routineSnd;
+    return `<div class="modal" data-act="closestep"><div class="card" data-stop="1" style="width:min(720px,100%)">
+      <h2>🔊 ${esc(T("Ljud för \"{0}\"", step.title || T("moment {0}", i + 1)))}</h2>
+      <div class="cues">${STEP_KINDS.map((k) => this._cueRow(`s${i}`, k, snd.cues[k], true, targets)).join("")}</div>
+      <label class="check" style="margin-top:14px"><input type="checkbox" data-scope="s${i}" data-snd="own_targets" ${snd.own_targets ? "checked" : ""}>${esc(T("Egna högtalare för det här momentet"))}</label>
+      ${snd.own_targets ? this._targetsHtml(`s${i}`, snd) : ""}
+      <div class="actions"><button class="btn primary" data-act="closestep">${esc(T("Klar"))}</button>
+        <button class="btn" data-act="resetstep">${esc(T("Allt som rutinen"))}</button></div>
+    </div></div>`;
+  }
+
+  _soundChange(t, rerender) {
+    const scope = t.dataset.scope;
+    const snd = scope && this._scopeObj(scope);
+    if (!snd) return false;
     if (t.dataset.snd === "player") {
-      const set = new Set(snd.players);
+      const set = new Set(snd.players || []);
       t.checked ? set.add(t.value) : set.delete(t.value);
       snd.players = [...set];
     } else if (t.dataset.snd === "browser") snd.browser = t.checked;
+    else if (t.dataset.snd === "own_targets") snd.own_targets = t.checked;
     else if (t.dataset.snd === "volume") snd.volume = t.value === "" ? null : Math.max(0, Math.min(100, Number(t.value)));
     else if (t.dataset.cue) {
       const c = snd.cues[t.dataset.cue], k = t.dataset.k;
@@ -733,39 +854,160 @@ class BildschemaPanel extends HTMLElement {
     return true;
   }
 
-  _previewSound(kind) {
-    const c = this._routine?.sound?.cues?.[kind];
-    const x = c && this._data.sounds.find((s) => s.id === c.sound);
-    if (!x) return;
-    try { new Audio(x.url).play(); } catch (_e) { /* ignore */ }
+  /** The cue that actually plays for a control (a step's "as the routine" uses the routine's). */
+  _effectiveCue(scope, kind) {
+    const own = this._scopeObj(scope)?.cues?.[kind];
+    if (scope !== "r" && (!own || own.mode === "inherit")) return this._sound(this._routine).cues[kind];
+    return own;
   }
 
-  _testCue(kind) {
-    const r = this._routine, snd = this._sound(r);
-    const c = snd.cues[kind];
+  _previewSound(scope, kind) {
+    const c = this._effectiveCue(scope, kind);
+    const x = c && this._data.sounds.find((y) => y.id === c.sound);
+    if (x) try { new Audio(x.url).play(); } catch (_e) { /* ignore */ }
+  }
+
+  _testCue(scope, kind) {
+    const r = this._routine;
+    const c = this._effectiveCue(scope, kind);
+    const own = scope === "r" ? this._sound(r) : this._stepSound(r.steps[Number(scope.slice(1))]);
+    const targets = scope !== "r" && own.own_targets ? own : this._sound(r);
     this._do(async () => {
-      await this._ws("test_sound", { players: snd.players, cue: { mode: c.mode, sound: c.sound, text: c.text, seconds: Number(c.seconds) || 10 }, volume: snd.volume ?? null, routine: r.name });
+      await this._ws("test_sound", { players: targets.players, cue: { mode: c.mode, sound: c.sound, text: c.text, seconds: Number(c.seconds) || 10 }, volume: targets.volume ?? null, routine: r.name });
       this._toast(T("Skickat till högtalarna."));
     });
   }
 
-  async _uploadSounds(files) {
-    for (const file of files) {
-      try {
-        const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
-        this._apply(await this._ws("upload_sound", { name: file.name.replace(/\.[^.]+$/, ""), data }), false);
-      } catch (err) {
-        this._toast(`${file.name}: ${err.message || T("Filen kunde inte läsas.")}`, true);
-      }
-    }
+  /** Uploads go over HTTP (large files, converted to mp3 by ffmpeg in Home Assistant). */
+  async _uploadSoundFile(file) {
+    const body = new FormData();
+    body.append("file", file, file.name);
+    const res = await this._hass.fetchWithAuth("/api/bildschema/upload_sound", { method: "POST", body });
+    let json = {};
+    try { json = await res.json(); } catch (_e) { /* not json */ }
+    if (!res.ok) throw new Error(json.message || `HTTP ${res.status}`);
+    return json.sound;
+  }
+
+  async _uploadSounds(files, scope, kind) {
+    this._uploading = scope ? `${scope}:${kind}` : "lib";
     this._render();
+    let last = null;
+    for (const file of files) {
+      try { last = await this._uploadSoundFile(file); }
+      catch (err) { this._toast(`${file.name}: ${err.message || T("Filen kunde inte läsas.")}`, true); }
+    }
+    try { this._apply(await this._ws("get"), false); } catch (_e) { /* keep going */ }
+    this._uploading = null;
+    if (last && scope) {
+      const c = this._scopeObj(scope).cues[kind];
+      c.sound = last.id; c.mode = "sound"; this._dirty = true;
+    }
+    if (last) this._toast(T("Uppladdat: {0}", last.name));
+    this._render();
+  }
+
+  // ------------------------------------------------------------ screens (LG webOS / Raspberry Pi)
+  _screensHtml() {
+    const list = this._settings.screens || (this._settings.screens = []);
+    const status = this._data.screen_status || {};
+    const players = Object.values(this._hass.states).filter((x) => x.entity_id.startsWith("media_player."));
+    const items = list.map((sc, i) => {
+      const f = (k, label, extra = "") => `<label class="field">${esc(T(label))}<input data-scr="${i}" data-k="${k}" value="${esc(sc[k] ?? "")}" ${extra}></label>`;
+      const c = (k, label) => `<label class="check"><input type="checkbox" data-scr="${i}" data-k="${k}" ${sc[k] ? "checked" : ""}>${esc(T(label))}</label>`;
+      const routines = this._data.routines.map((r) => `<label class="check inl2"><input type="checkbox" data-scr="${i}" data-k="routine" value="${r.id}" ${(sc.routines || []).includes(r.id) ? "checked" : ""}>${esc(r.name)}</label>`).join("");
+      let specific = "";
+      if (sc.type === "webos") {
+        specific = `<div class="grid2">
+          <label class="field">${esc(T("Tv (LG webOS-integrationen)"))}<select data-scr="${i}" data-k="entity"><option value="">${esc(T("– välj –"))}</option>
+            ${players.map((x) => `<option value="${esc(x.entity_id)}" ${x.entity_id === sc.entity ? "selected" : ""}>${esc(x.attributes.friendly_name || x.entity_id)}</option>`).join("")}</select></label>
+          ${f("mac", "MAC-adress för Wake-on-LAN (valfritt)", 'placeholder="AA:BB:CC:DD:EE:FF"')}</div>
+          <p class="muted">${esc(T("Slå på \"Quick Start+\" och \"Slå på via Wi-Fi\" (eller \"Mobil-tv på\") i tv:ns inställningar så att den kan väckas."))}</p>`;
+      } else {
+        const key = this._data.ssh_public_key;
+        if (sc.auth !== "password" && !key && !this._keyLoading) this._loadKey();
+        specific = `<div class="grid2">${f("host", "Adress (t.ex. 192.168.1.50)")}${f("username", "Användarnamn", 'placeholder="pi"')}
+          ${f("port", "SSH-port", 'type="number" min="1" max="65535"')}
+          <label class="field">${esc(T("Inloggning"))}<select data-scr="${i}" data-k="auth">
+            <option value="key" ${sc.auth !== "password" ? "selected" : ""}>${esc(T("SSH-nyckel (rekommenderas)"))}</option>
+            <option value="password" ${sc.auth === "password" ? "selected" : ""}>${esc(T("Lösenord"))}</option></select></label></div>
+          ${sc.auth === "password" ? f("password", "Lösenord", 'type="password" autocomplete="new-password"')
+            : `<div class="sublabel">${esc(T("Kör det här en gång på Raspberry Pi:n (som samma användare) så att Home Assistant får logga in:"))}</div>
+               <div class="url small">${key ? esc(`mkdir -p ~/.ssh && echo '${key}' >> ~/.ssh/authorized_keys`) : "…"}</div>
+               ${key ? `<div class="actions" style="margin-top:6px"><button class="btn small" data-act="copykey">${esc(T("Kopiera"))}</button></div>` : ""}`}
+          ${c("screen_power", "Väck skärmen (och släck den vid avstängning)")}
+          ${c("cec", "Slå på/stäng av tv:n via HDMI-CEC")}
+          <p class="muted">${esc(T("Raspberry Pi OS med skrivbord och Chromium. För HDMI-CEC behövs paketet cec-utils."))}</p>`;
+      }
+      const st = status[sc.id];
+      return `<div class="scr">
+        <div class="row"><input data-scr="${i}" data-k="name" value="${esc(sc.name)}" placeholder="${esc(T("Namn"))}" style="flex:1;font-weight:600">
+          <span class="badge no">${sc.type === "webos" ? "LG webOS" : "Raspberry Pi"}</span>
+          <label class="check" style="margin:0"><input type="checkbox" data-scr="${i}" data-k="enabled" ${sc.enabled !== false ? "checked" : ""}>${esc(T("Aktiv"))}</label>
+          <button class="icon" data-act="delscreen" data-i="${i}" title="${esc(T("Ta bort"))}">✕</button></div>
+        ${specific}
+        <div class="row" style="margin:6px 0 10px">${esc(T("Starta"))} <input type="number" min="0" max="120" step="0.5" data-scr="${i}" data-k="minutes_before" value="${esc(sc.minutes_before ?? 2)}" style="width:80px"> ${esc(T("minuter före rutinen"))}</div>
+        ${c("turn_off", "Stäng av när rutinen är klar (efter visningstiden)")}
+        <div class="sublabel">${esc(T("Rutiner (inga valda = alla)"))}</div><div class="row">${routines}</div>
+        <div class="actions">
+          ${sc.type === "pi" ? `<button class="btn" data-act="scr" data-a="test" data-i="${i}">${esc(T("Testa anslutning"))}</button>` : ""}
+          <button class="btn" data-act="scr" data-a="on" data-i="${i}">${esc(T("Slå på och visa sidan"))}</button>
+          <button class="btn" data-act="scr" data-a="off" data-i="${i}">${esc(T("Stäng av"))}</button>
+        </div>
+        ${st ? `<p class="${st.ok ? "ok" : "err"}" style="margin-bottom:0">${esc(T("Senast automatiskt"))} ${esc(new Date(st.at).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }))}: ${esc(st.text)}</p>` : ""}
+      </div>`;
+    }).join("");
+    return `<div class="card"><h2>${esc(T("Skärmar som startas automatiskt"))}</h2>
+      <p class="muted">${esc(T("Slår på skärmen och öppnar helskärmssidan när en rutin snart börjar. Glöm inte att spara inställningarna."))}</p>
+      ${items}
+      <div class="actions"><button class="btn" data-act="addscreen" data-type="webos">+ ${esc(T("LG-tv (webOS)"))}</button>
+        <button class="btn" data-act="addscreen" data-type="pi">+ ${esc(T("Raspberry Pi (SSH)"))}</button></div></div>`;
+  }
+
+  async _loadKey() {
+    this._keyLoading = true;
+    try { const res = await this._ws("ssh_key"); this._data.ssh_public_key = res.key; }
+    catch (err) { this._toast(err.message || String(err), true); }
+    if (this._tab === "display") this._render();
+  }
+
+  _screenChange(t, rerender) {
+    const sc = this._settings.screens[Number(t.dataset.scr)], k = t.dataset.k;
+    if (!sc) return;
+    if (k === "routine") {
+      const set = new Set(sc.routines || []);
+      t.checked ? set.add(t.value) : set.delete(t.value);
+      sc.routines = [...set];
+    } else if (t.type === "checkbox") sc[k] = t.checked;
+    else sc[k] = t.value;
+    if (rerender) this._render();
+  }
+
+  _screenAction(i, action) {
+    const sc = this._settings.screens[i];
+    if (!sc) return;
+    const send = { ...sc, minutes_before: Number(sc.minutes_before) || 0, port: Number(sc.port) || 22 };
+    this._toast(T("Arbetar …"));
+    this._do(async () => {
+      const res = await this._ws("test_screen", { screen: send, action });
+      this._toast(res.text || T("Klart."));
+    });
   }
 
   // ------------------------------------------------------------ actions
   _clean() {
     return this._routines.map((r) => ({
       id: r.id, name: (r.name || "").trim(),
-      steps: r.steps.map((s) => ({ id: s.id, title: s.title || "", minutes: Number(s.minutes) || 0, image: s.image || null })),
+      steps: r.steps.map((s) => ({
+        id: s.id, title: s.title || "", minutes: Number(s.minutes) || 0, image: s.image || null,
+        sound: this._hasOwnSound(s) ? {
+          own_targets: !!s.sound.own_targets, players: s.sound.players || [], browser: !!s.sound.browser, volume: s.sound.volume ?? null,
+          cues: Object.fromEntries(STEP_KINDS.map((k) => {
+            const c = s.sound.cues?.[k] || { mode: "inherit" };
+            return [k, { mode: c.mode || "inherit", sound: c.sound || null, text: c.text || "", seconds: Number(c.seconds) || 10 }];
+          })),
+        } : null,
+      })),
       sound: r.sound ? {
         players: r.sound.players || [], browser: !!r.sound.browser, volume: r.sound.volume ?? null,
         cues: Object.fromEntries(CUE_KINDS.map((k) => {
@@ -793,9 +1035,9 @@ class BildschemaPanel extends HTMLElement {
 
   async _saveSettings() {
     const s = this._settings;
-    const send = { tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
+    const send = { screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), https: !!s.https, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
-    this._do(async () => { this._apply(await this._ws("save_settings", { settings: send }), false); this._toast(T("Sparat.")); this._render(); });
+    this._do(async () => { this._screensSaved = true; this._apply(await this._ws("save_settings", { settings: send }), false); this._toast(T("Sparat.")); this._render(); });
   }
 
   async _upload(files) {
