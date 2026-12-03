@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.12";
+const VERSION = "0.0.13";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -184,6 +184,9 @@ const EN = {
   "Ta bort skärmen?": "Remove the screen?",
   "Klart.": "Done.",
   "Från Home Assistant": "From Home Assistant",
+  "Ansluter till Home Assistant igen …": "Reconnecting to Home Assistant …",
+  "Försök nu": "Try now",
+  "Anslutningen till Home Assistant bröts": "The connection to Home Assistant was lost",
   "Bildutsnitt": "Picture framing",
   "Bildutsnitt för \"{0}\"": "Picture framing for \"{0}\"",
   "Klicka eller dra i bilden för att välja vilken del som ska synas. Proportionerna gäller en liggande 1080p-skärm.": "Click or drag in the picture to choose which part shows. The proportions are those of a landscape 1080p screen.",
@@ -232,6 +235,16 @@ function viewCss(v) {
   const x = v.x ?? 50, y = v.y ?? 50, z = v.zoom || 1, fit = v.fit === "cover" ? "cover" : "contain";
   return `background-size:${fit};background-position:${x}% ${y}%;background-repeat:no-repeat;` +
     (z > 1 ? `transform:scale(${z});transform-origin:${x}% ${y}%;` : "");
+}
+/** A readable text for any error (HA's websocket errors are objects, not text). */
+function errText(err) {
+  if (!err) return "";
+  if (typeof err === "string") return err;
+  if (err.code === 3 || err === 3) return T("Anslutningen till Home Assistant bröts");
+  const msg = err.message || err.body?.message || err.error?.message || err.error;
+  if (typeof msg === "string" && msg) return msg;
+  if (err.code) return String(err.code);
+  try { return JSON.stringify(err); } catch (_e) { return String(err); }
 }
 const isImage = (c) => c.media_class === "image" || String(c.media_content_type || "").startsWith("image/");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -421,6 +434,11 @@ class BildschemaPanel extends HTMLElement {
     if (lang !== LANG) { LANG = lang; if (!first) this._render(); }
     const menu = this.shadowRoot.querySelector("ha-menu-button");
     if (menu) menu.hass = hass;
+    // Fetch again when HA's connection is back (e.g. after the tab was in the background).
+    if (hass.connection && hass.connection !== this._conn) {
+      this._conn = hass.connection;
+      hass.connection.addEventListener?.("ready", () => this._load());
+    }
     if (first) this._load();
   }
   set narrow(v) { this._narrow = v; this.toggleAttribute("narrow", !!v); const m = this.shadowRoot.querySelector("ha-menu-button"); if (m) m.narrow = v; }
@@ -429,12 +447,36 @@ class BildschemaPanel extends HTMLElement {
   async _ws(type, extra = {}) { return this._hass.callWS({ type: `bildschema/${type}`, ...extra }); }
 
   async _load() {
+    if (this._loading || !this._hass) return;
+    this._loading = true;
+    clearTimeout(this._retryTimer);
     try {
-      this._apply(await this._ws("get"), true);
+      const data = await this._ws("get");
+      // Unsaved edits are kept when data is fetched again after a reconnect.
+      this._apply(data, !this._data || !this._dirty);
+      this._loadError = null; this._retries = 0;
     } catch (err) {
-      this._error = err.message || String(err);
+      // Usually HA paused the connection while the browser tab was in the background and is
+      // reconnecting: try again quietly (1, 2, 4 … s, at most every 30 s) instead of giving up.
+      this._loadError = errText(err);
+      this._retries = (this._retries || 0) + 1;
+      this._retryTimer = setTimeout(() => this._load(), Math.min(30000, 1000 * 2 ** (this._retries - 1)));
+    } finally {
+      this._loading = false;
     }
     this._render();
+  }
+
+  connectedCallback() {
+    if (!this._onVisible) {
+      this._onVisible = () => { if (document.visibilityState === "visible" && (this._loadError || !this._data)) this._load(); };
+    }
+    document.addEventListener("visibilitychange", this._onVisible);
+    if (this._hass && (this._loadError || !this._data)) this._load();
+  }
+
+  disconnectedCallback() {
+    document.removeEventListener("visibilitychange", this._onVisible);
   }
 
   _apply(data, routinesToo) {
@@ -471,7 +513,7 @@ class BildschemaPanel extends HTMLElement {
   async _do(fn) {
     if (this._busy) { this._toast(T("Vänta lite – förra åtgärden pågår fortfarande.")); return; }
     this._busy = true;
-    try { return await fn(); } catch (err) { this._toast(err.message || String(err), true); } finally { this._busy = false; }
+    try { return await fn(); } catch (err) { this._toast(errText(err), true); } finally { this._busy = false; }
   }
 
   _img(id) { return this._data?.images.find((i) => i.id === id); }
@@ -484,8 +526,11 @@ class BildschemaPanel extends HTMLElement {
     const root = this._appEl;
     const tabs = [["routines", T("Rutiner")], ["calendar", T("Kalender")], ["display", T("Visning")]];
     let body = "";
-    if (this._error) body = `<div class="card err">${esc(this._error)}</div>`;
-    else if (!this._data) body = `<div class="card muted">…</div>`;
+    if (!this._data && this._loadError) {
+      body = `<div class="card"><h2>${esc(T("Ansluter till Home Assistant igen …"))}</h2>
+        <p class="muted">${esc(this._loadError)}</p>
+        <div class="actions"><button class="btn primary" data-act="retryload">${esc(T("Försök nu"))}</button></div></div>`;
+    } else if (!this._data) body = `<div class="card muted">…</div>`;
     else body = this._tab === "routines" ? this._renderRoutines() : this._tab === "calendar" ? this._renderCalendar() : this._renderDisplay();
     root.innerHTML = `<div class="top"><ha-menu-button></ha-menu-button><h1>${esc(T("Bildschema"))}</h1>
         <nav class="tabs">${tabs.map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${this._tab === k ? "on" : ""}">${esc(l)}</button>`).join("")}</nav></div>
@@ -671,7 +716,7 @@ class BildschemaPanel extends HTMLElement {
       m.node = await this._hass.callWS(id ? { type: "media_source/browse_media", media_content_id: id } : { type: "media_source/browse_media" });
       m.error = null;
     } catch (err) {
-      m.error = err.message || String(err);
+      m.error = errText(err);
     }
     this._render();
     this._mediaThumbs();
@@ -699,7 +744,7 @@ class BildschemaPanel extends HTMLElement {
       this._picker = null;
     } catch (err) {
       m.importing = false;
-      this._toast(err.message || String(err), true);
+      this._toast(errText(err), true);
     }
     this._render();
   }
@@ -779,6 +824,7 @@ class BildschemaPanel extends HTMLElement {
     const r = this._routine;
     const changed = () => { this._dirty = true; this._render(); };
     switch (act) {
+      case "retryload": this._retries = 0; this._load(); break;
       case "tab":
         this._tab = el.dataset.tab;
         if (this._tab === "calendar") this._loadEvents();
@@ -1099,7 +1145,7 @@ class BildschemaPanel extends HTMLElement {
     let last = null;
     for (const file of files) {
       try { last = await this._uploadSoundFile(file); }
-      catch (err) { this._toast(`${file.name}: ${err.message || T("Filen kunde inte läsas.")}`, true); }
+      catch (err) { this._toast(`${file.name}: ${errText(err) || T("Filen kunde inte läsas.")}`, true); }
     }
     try { this._apply(await this._ws("get"), false); } catch (_e) { /* keep going */ }
     this._uploading = null;
@@ -1178,7 +1224,7 @@ class BildschemaPanel extends HTMLElement {
   async _loadKey() {
     this._keyLoading = true;
     try { const res = await this._ws("ssh_key"); this._data.ssh_public_key = res.key; }
-    catch (err) { this._toast(err.message || String(err), true); }
+    catch (err) { this._toast(errText(err), true); }
     if (this._tab === "display") this._render();
   }
 
@@ -1201,7 +1247,7 @@ class BildschemaPanel extends HTMLElement {
     this._toast(T("Arbetar … det kan ta upp till en minut."));
     this._ws("test_screen", { screen: send, action })
       .then((res) => this._toast(res.text || T("Klart.")))
-      .catch((err) => this._toast(err.message || String(err), true));
+      .catch((err) => this._toast(errText(err), true));
   }
 
   // ------------------------------------------------------------ actions
@@ -1282,7 +1328,7 @@ class BildschemaPanel extends HTMLElement {
           last = res.image.id;
         }
       } catch (err) {
-        this._toast(`${file.name}: ${err.message || T("Bilden kunde inte läsas.")}`, true);
+        this._toast(`${file.name}: ${errText(err) || T("Bilden kunde inte läsas.")}`, true);
       }
     }
     this._uploading = false;
@@ -1518,7 +1564,7 @@ class BildschemaPanel extends HTMLElement {
       this._cal = evs.map((e) => this._calEvent(e));
       this._calErr = null;
     } catch (err) {
-      this._calErr = err?.body?.message || err?.message || String(err);
+      this._calErr = errText(err);
     }
     if (this._tab === "calendar" && !this._draft && !this._openEv) this._render();
   }
