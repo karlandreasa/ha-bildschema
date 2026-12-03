@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.8";
+const VERSION = "0.0.9";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -575,7 +575,7 @@ class BildschemaPanel extends HTMLElement {
       const h = 220, w = Math.round(Math.min(560, h * ratios[where]));
       return `<div class="vblock"><div class="sublabel">${esc(T(label))}</div>
         <div class="vprev" data-vt="${where}" style="width:${w}px;height:${Math.round(w / ratios[where])}px">
-          <div class="vimg" style="background-image:url('${esc(img.url)}');${viewCss(v)}${where === "row" ? "opacity:.75;" : ""}"></div>
+          <div class="vimg" style="background-image:url('${esc(img.url)}');${viewCss(v)}"></div>
           <div class="vdot" style="left:${v.x}%;top:${v.y}%"></div></div>
         <div class="row" style="margin-top:8px">
           <select data-view="${where}" data-k="fit"><option value="contain" ${v.fit !== "cover" ? "selected" : ""}>${esc(T("Hela bilden"))}</option>
@@ -605,7 +605,7 @@ class BildschemaPanel extends HTMLElement {
     const v = this._viewObj(where);
     const im = prev.querySelector(".vimg");
     const url = im.style.backgroundImage;
-    im.setAttribute("style", `${viewCss(v)}${where === "row" ? "opacity:.75;" : ""}`);
+    im.setAttribute("style", `${viewCss(v)}`);
     im.style.backgroundImage = url;
     const dot = prev.querySelector(".vdot");
     dot.style.left = `${v.x}%`; dot.style.top = `${v.y}%`;
