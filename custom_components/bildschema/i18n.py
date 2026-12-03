@@ -22,6 +22,8 @@ EN: dict[str, str] = {
     "Avstängd": "Turned off",
     "Tv:n startade inte. Slå på \"Quick Start+\" och \"Slå på via Wi-Fi\" i tv:ns inställningar, eller fyll i MAC-adressen.": "The TV did not start. Turn on \"Quick Start+\" and \"Turn on via Wi-Fi\" in the TV's settings, or fill in the MAC address.",
     "Sidan öppnad: {url}": "Page opened: {url}",
+    "Tv:n öppnade inte webbläsaren: {err}": "The TV did not open the web browser: {err}",
+    "Tv:n står kvar på {source}. Öppna webbläsaren på tv:n en gång för hand och försök igen.": "The TV stays on {source}. Open the web browser on the TV once by hand and try again.",
     "Fyll i adress och användarnamn": "Fill in the address and user name",
     "Ingen kontakt med {host} via SSH": "No contact with {host} over SSH",
     "Ingen uppläsningstjänst (TTS) är vald": "No text-to-speech engine is chosen",

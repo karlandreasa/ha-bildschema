@@ -35,6 +35,7 @@ SSH_KEY_FILE = ".storage/bildschema_ssh_key"
 PLAN_EVERY = timedelta(seconds=20)
 PLAN_AHEAD = timedelta(seconds=90)
 TV_WAIT_SECONDS = 60
+WEBOS_BROWSER = "com.webos.app.browser"
 SSH_TIMEOUT = 25
 
 # A separate Chromium profile; also how the kiosk browser is found again to close it.
@@ -87,6 +88,12 @@ def send_wol(mac: str) -> None:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         for port in (9, 7):
             sock.sendto(packet, ("255.255.255.255", port))
+
+
+def _is_input(source: str) -> bool:
+    """The TV shows an external input (HDMI, AV …), i.e. not an app such as the web browser."""
+    low = source.lower()
+    return any(word in low for word in ("hdmi", "av ", "component", "komponent", "antenn", "antenna", "live tv", "tv-"))
 
 
 class ScreenControl:
@@ -236,13 +243,42 @@ class ScreenControl:
                 await asyncio.sleep(2)
             else:
                 raise HomeAssistantError(tr(self.hass, "Tv:n startade inte. Slå på \"Quick Start+\" och \"Slå på via Wi-Fi\" i tv:ns inställningar, eller fyll i MAC-adressen."))
-            await asyncio.sleep(4)  # webOS needs a moment after waking before it opens apps
+            # webOS reports "on" before it accepts app launches; wait until the integration is
+            # really connected (it then knows the inputs/apps), and a little more.
+            for _ in range(15):
+                state = self.hass.states.get(entity)
+                if state and state.attributes.get("source_list"):
+                    break
+                await asyncio.sleep(1)
+            await asyncio.sleep(5)
+
+        # Open the TV's own web browser with the page. Tried a few times, because a TV that has
+        # just woken often ignores the first launch and stays on the last HDMI input ("No signal").
+        last_err: Exception | None = None
+        for attempt in range(4):
+            try:
+                await self._webos_launch(entity, url, legacy=attempt % 2 == 1)
+                last_err = None
+            except Exception as err:  # noqa: BLE001
+                last_err = err
+                _LOGGER.debug("webOS launch attempt %s failed: %s", attempt + 1, err)
+            await asyncio.sleep(6)
+            source = str((self.hass.states.get(entity).attributes.get("source") if self.hass.states.get(entity) else "") or "")
+            if last_err is None and not _is_input(source):
+                return tr(self.hass, "Sidan öppnad: {url}", url=url) + (f" ({source})" if source else "")
+        if last_err is not None:
+            raise HomeAssistantError(tr(self.hass, "Tv:n öppnade inte webbläsaren: {err}", err=last_err))
+        raise HomeAssistantError(tr(self.hass, "Tv:n står kvar på {source}. Öppna webbläsaren på tv:n en gång för hand och försök igen.", source=source or "?"))
+
+    async def _webos_launch(self, entity: str, url: str, legacy: bool) -> None:
+        if legacy:
+            # Older webOS: "open" a URL lets the system pick the browser.
+            command, payload = "system.launcher/open", {"target": url}
+        else:
+            command, payload = "system.launcher/launch", {"id": WEBOS_BROWSER, "params": {"target": url}}
         await self.hass.services.async_call(
-            "webostv", "command",
-            {"entity_id": entity, "command": "system.launcher/open", "payload": {"target": url}},
-            blocking=True,
+            "webostv", "command", {"entity_id": entity, "command": command, "payload": payload}, blocking=True
         )
-        return tr(self.hass, "Sidan öppnad: {url}", url=url)
 
     def _is_on(self, entity: str) -> bool:
         state = self.hass.states.get(entity)
