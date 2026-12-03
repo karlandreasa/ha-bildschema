@@ -1,0 +1,19 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Bildschema",
+        "description": "Lägger till fliken **Bildschema** i sidomenyn. Där skapar du rutiner, väljer kalender och hittar adressen till helskärmssidan."
+      }
+    },
+    "abort": { "already_configured": "Bildschema är redan installerat.", "single_instance_allowed": "Bildschema är redan installerat." }
+  },
+  "services": {
+    "start_routine": {
+      "name": "Starta rutin nu",
+      "description": "Visar en rutin på skärmen direkt, med start nu (oberoende av kalendern).",
+      "fields": { "routine": { "name": "Rutin", "description": "Rutinens namn." } }
+    },
+    "stop_routine": { "name": "Stoppa rutin", "description": "Avbryter en rutin som startats för hand." }
+  }
+}

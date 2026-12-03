@@ -1,0 +1,8 @@
+start_routine:
+  fields:
+    routine:
+      required: true
+      example: Morgonrutin
+      selector:
+        text:
+stop_routine:

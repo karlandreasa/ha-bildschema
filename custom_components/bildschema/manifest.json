@@ -1,0 +1,14 @@
+{
+  "domain": "bildschema",
+  "name": "Bildschema",
+  "after_dependencies": ["calendar"],
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["http", "frontend", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/karlandreasa/ha-bildschema",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

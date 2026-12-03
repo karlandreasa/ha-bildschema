@@ -1,0 +1,19 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Visual schedule",
+        "description": "Adds a **Visual schedule** tab to the sidebar. There you create routines, choose a calendar and find the address of the full-screen page."
+      }
+    },
+    "abort": { "already_configured": "Visual schedule is already installed.", "single_instance_allowed": "Visual schedule is already installed." }
+  },
+  "services": {
+    "start_routine": {
+      "name": "Start routine now",
+      "description": "Shows a routine on the display right away, starting now (regardless of the calendar).",
+      "fields": { "routine": { "name": "Routine", "description": "The routine's name." } }
+    },
+    "stop_routine": { "name": "Stop routine", "description": "Cancels a routine that was started by hand." }
+  }
+}
