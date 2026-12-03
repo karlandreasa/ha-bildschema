@@ -82,9 +82,9 @@
   .big .box .dur { font-size: 3.2rem; }
   .big .head { margin-top: 0.8rem; -webkit-box-align: baseline; -webkit-align-items: baseline; align-items: baseline;
     -webkit-box-pack: justify; -webkit-justify-content: space-between; justify-content: space-between; }
-  .big .name { font-weight: 800; font-size: 3.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+  .big .name { font-weight: 800; font-size: 2.6em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
     -webkit-box-flex: 1; -webkit-flex: 1 1 auto; -ms-flex: 1 1 auto; flex: 1 1 auto; margin-right: 2rem; }
-  .big .left { font-variant-numeric: tabular-nums; font-size: 2.8rem; font-weight: 700; white-space: nowrap; }
+  .big .left { font-variant-numeric: tabular-nums; font-size: 2.4em; font-weight: 700; white-space: nowrap; }
   .big .bar { height: 2.6rem; border-radius: 1.3rem; margin-top: 0.8rem; }
   .big .bar i { border-radius: 1.3rem; }
   .big.pending .box, .big.finished .box { border-color: #2c3640; }
@@ -261,10 +261,18 @@
     }
     fitCols();
   }
-  /** Text in narrow columns shrinks with the column, like container queries. */
+  /** One text size for the whole row (the size the narrowest column allows), also used for
+      the title and time at the bottom, so every heading has the same size all the time. */
+  var textUnit = 7;
   function fitCols() {
-    for (var i = 0; i < cols.length; i++) {
-      cols[i].el.style.fontSize = Math.min(unit, cols[i].el.offsetWidth * 0.055) + "px";
+    var f = unit;
+    for (var i = 0; i < cols.length; i++) f = Math.min(f, cols[i].el.offsetWidth * 0.055);
+    f = Math.max(f, unit * 0.45);
+    textUnit = f;
+    for (var j = 0; j < cols.length; j++) cols[j].el.style.fontSize = f + "px";
+    if (big.el) {
+      var head = byClass(big.el, "head");
+      if (head) head.style.fontSize = f + "px";
     }
   }
 
