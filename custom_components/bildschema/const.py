@@ -1,7 +1,7 @@
 """Constants for the Bildschema integration."""
 
 DOMAIN = "bildschema"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1
@@ -27,8 +27,6 @@ EVENT_CACHE_SECONDS = 60
 # The display looks this far back/ahead in the calendar.
 DISPLAY_LOOKBACK_HOURS = 12
 DISPLAY_LOOKAHEAD_HOURS = 72
-
-SUPPORT_EMAIL = "support@servand.se"
 
 DEFAULT_SETTINGS = {
     "calendar": None,

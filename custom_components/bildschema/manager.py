@@ -215,32 +215,6 @@ class BildschemaManager:
         result.sort(key=lambda e: (e["start"] or dt_util.start_of_local_day(), e["summary"]))
         return result
 
-    async def async_create_event(self, routine_id: str, start: datetime) -> None:
-        routine = self.routine(routine_id)
-        if not routine:
-            raise HomeAssistantError(tr(self.hass, "Rutinen finns inte"))
-        total = self.total_minutes(routine)
-        if total <= 0:
-            raise HomeAssistantError(tr(self.hass, "Rutinen har inga moment"))
-        calendar = self.settings.get("calendar")
-        if not calendar:
-            raise HomeAssistantError(tr(self.hass, "Ingen kalender är vald"))
-        try:
-            await self.hass.services.async_call(
-                "calendar",
-                "create_event",
-                {
-                    "entity_id": calendar,
-                    "summary": routine["name"],
-                    "start_date_time": start,
-                    "end_date_time": start + timedelta(minutes=total),
-                },
-                blocking=True,
-            )
-        except Exception as err:  # noqa: BLE001
-            raise HomeAssistantError(tr(self.hass, "Kunde inte lägga in händelsen: {err}", err=err)) from err
-        self._events_at = 0
-
     async def _async_display_events(self) -> list[dict[str, Any]]:
         if time.monotonic() - self._events_at < EVENT_CACHE_SECONDS:
             return self._events

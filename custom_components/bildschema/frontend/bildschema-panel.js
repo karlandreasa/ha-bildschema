@@ -1,7 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.1.0";
-const SUPPORT = { name: "SERVAND.se", email: "support@servand.se" };
+const VERSION = "0.2.0";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -40,21 +39,15 @@ const EN = {
   "Förhandsvisning": "Preview",
   "Rutinen startar när en händelse i kalendern som heter <b>{0}</b> börjar.": "The routine starts when an event in the calendar called <b>{0}</b> begins.",
   "Rutinen måste ha ett namn.": "The routine needs a name.",
-  "Välj kalender": "Choose calendar",
   "– ingen –": "– none –",
   "Inga kalendrar hittades. Lägg till t.ex. Google Kalender under Inställningar → Enheter och tjänster.": "No calendars found. Add e.g. Google Calendar under Settings → Devices & services.",
   "Händelser med samma namn som en rutin visar den rutinen. Rutinen startar när händelsen börjar och momentens längd bestämmer när den slutar. Heldagshändelser används inte.": "Events with the same name as a routine show that routine. The routine starts when the event begins and the steps' lengths decide when it ends. All-day events are not used.",
-  "Kommande 14 dagar": "Next 14 days",
-  "Uppdatera": "Refresh",
-  "Inga händelser.": "No events.",
   "heldag – används inte": "all day – not used",
   "ingen rutin heter så": "no routine has this name",
   "Lägg in i kalendern": "Add to the calendar",
   "Rutin": "Routine",
-  "Datum": "Date",
   "Starttid": "Start time",
   "Händelsen är inlagd.": "The event has been added.",
-  "Upprepade händelser (t.ex. varje vardag) skapar du direkt i Google Kalender.": "Make repeating events (e.g. every weekday) directly in Google Calendar.",
   "Helskärmssidan": "The full-screen page",
   "Sidan har en egen webbserver och kräver ingen inloggning i Home Assistant. Öppna adressen i webbläsaren på surfplattan, mobilen eller tv:n och tryck en gång för helskärm.": "The page has its own web server and needs no Home Assistant login. Open the address in the browser on the tablet, phone or TV and tap once for full screen.",
   "Webbservern är igång.": "The web server is running.",
@@ -84,11 +77,26 @@ const EN = {
   "Startad för hand: <b>{0}</b>": "Started by hand: <b>{0}</b>",
   "Stoppa": "Stop",
   "Ingen rutin är startad för hand. Kalendern styr.": "No routine is started by hand. The calendar is in control.",
-  "Support": "Support",
-  "idag": "today",
-  "i morgon": "tomorrow",
   "Bilden kunde inte läsas.": "The picture could not be read.",
-  "Spara rutinerna först?": "Save the routines first?",
+  "Förra veckan": "Previous week",
+  "Nästa vecka": "Next week",
+  "Idag": "Today",
+  "v.": "wk",
+  "Klicka i kalendern för att lägga in vald rutin – du ser direkt när den slutar.": "Click in the calendar to add the chosen routine – you see right away when it ends.",
+  "Skapa en rutin med moment först.": "Make a routine with steps first.",
+  "Kalendern går inte att lägga in händelser i från Home Assistant. För Google Kalender: ge integrationen läs- och skrivbehörighet.": "Events can't be added to this calendar from Home Assistant. For Google Calendar: give the integration read and write access.",
+  "Slutar": "Ends",
+  "Upprepa": "Repeat",
+  "Upprepas inte": "Does not repeat",
+  "Varje dag": "Every day",
+  "Varje vardag": "Every weekday",
+  "Varje vecka samma dag": "Every week on this day",
+  "Lägg in": "Add",
+  "Avbryt": "Cancel",
+  "I kalendern slutar händelsen {0}, men skärmen följer rutinens längd.": "In the calendar the event ends at {0}, but the display follows the routine's length.",
+  "Ta bort denna": "Delete this one",
+  "Ta bort denna och kommande": "Delete this and following",
+  "Borttagen.": "Deleted.",
 };
 function T(sv, ...args) {
   const s = LANG === "sv" ? sv : (EN[sv] ?? sv);
@@ -178,9 +186,6 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .tile .del { position: absolute; top: 2px; right: 2px; background: var(--card-background-color); border-radius: 50%; }
 .tile .name { position: absolute; left: 4px; right: 4px; bottom: 2px; font-size: 11px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: color-mix(in srgb, var(--card-background-color) 80%, transparent); }
-.events { display: flex; flex-direction: column; }
-.ev { display: grid; grid-template-columns: 150px 1fr auto; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--divider-color); align-items: center; }
-:host([narrow]) .ev { grid-template-columns: 1fr; gap: 2px; }
 .badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
 .badge.ok { background: color-mix(in srgb, var(--success-color, #43a047) 20%, transparent); }
 .badge.no { background: color-mix(in srgb, var(--secondary-text-color) 15%, transparent); color: var(--secondary-text-color); }
@@ -190,6 +195,33 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .ok { color: var(--success-color, #2e7d32); }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #323232; color: #fff; padding: 10px 18px; border-radius: 8px;
   z-index: 20; font-size: 14px; }
+.calbar { margin-bottom: 4px; }
+.wkname { font-weight: 500; }
+label.inl { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.wk { margin-top: 12px; overflow: auto; max-height: 68vh; position: relative; }
+.dhrow, .adrow, .wkbody { display: grid; grid-template-columns: 48px repeat(7, minmax(84px, 1fr)); min-width: 640px; }
+.dhrow, .adrow { position: sticky; z-index: 2; background: var(--card-background-color); }
+.dhrow { top: 0; }
+.dh { text-align: center; padding: 6px 2px; font-size: 13px; border-bottom: 1px solid var(--divider-color); }
+.dh.today { color: var(--primary-color); }
+.dh b { font-size: 16px; }
+.adrow .ad { border-left: 1px solid var(--divider-color); padding: 2px; min-height: 24px; border-bottom: 1px solid var(--divider-color); }
+.adrow .cev { position: static; margin-bottom: 2px; }
+.wkbody { position: relative; padding-top: 8px; }
+.wkbody .hl { position: relative; }
+.hr:first-child { transform: none; }
+.hr { position: absolute; right: 6px; font-size: 11px; color: var(--secondary-text-color); transform: translateY(-6px); }
+.day { position: relative; border-left: 1px solid var(--divider-color); cursor: copy;
+  background-image: repeating-linear-gradient(to bottom, var(--divider-color) 0 1px, transparent 1px var(--hour)); }
+.cev { position: absolute; border-radius: 6px; padding: 2px 5px; font-size: 12px; line-height: 1.3; z-index: 1; overflow: hidden; cursor: pointer;
+  background: color-mix(in srgb, var(--primary-color) 22%, var(--card-background-color)); border-left: 3px solid var(--primary-color); }
+.cev.no { background: color-mix(in srgb, var(--secondary-text-color) 14%, var(--card-background-color)); border-left-color: var(--secondary-text-color);
+  color: var(--secondary-text-color); }
+.ghost { display: none; position: absolute; left: 2px; right: 2px; border-radius: 6px; border: 2px dashed var(--primary-color); pointer-events: none;
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent); font-size: 12px; font-weight: 600; padding: 2px 4px; overflow: hidden; }
+.ghost.on { display: block; }
+.nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--error-color, #e53935); pointer-events: none; }
+.endbox { padding: 4px 8px 12px; } #dend { font-size: 20px; font-weight: 600; }
 footer { text-align: center; padding: 8px 0 24px; }
 footer a { color: inherit; }
 `;
@@ -204,13 +236,20 @@ class BildschemaPanel extends HTMLElement {
     this._dirty = false;
     this._sel = null;
     this._picker = null; // { step: index }
-    this._events = null;
-    this._eventsErr = null;
+    this._cal = null;
+    this._calErr = null;
+    this._week = mondayOf(new Date());
+    this._calRoutine = null;
+    this._repeat = "";
+    this._draft = null;
+    this._openEv = null;
     this._settings = null;
     this._busy = false;
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
     this.shadowRoot.addEventListener("input", (e) => this._input(e));
     this.shadowRoot.addEventListener("change", (e) => this._change(e));
+    this.shadowRoot.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") this._hover(e); });
+    this.shadowRoot.addEventListener("pointerleave", () => this._hover({ target: null }), true);
   }
 
   set hass(hass) {
@@ -276,9 +315,9 @@ class BildschemaPanel extends HTMLElement {
       <div class="top"><ha-menu-button></ha-menu-button><h1>${esc(T("Bildschema"))}</h1>
         <nav class="tabs">${tabs.map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${this._tab === k ? "on" : ""}">${esc(l)}</button>`).join("")}</nav></div>
       <main>${body}
-        <footer class="muted">Bildschema ${VERSION} · ${esc(T("Support"))}: <a href="https://servand.se" target="_blank" rel="noreferrer">${SUPPORT.name}</a> · <a href="mailto:${SUPPORT.email}">${SUPPORT.email}</a></footer>
+        <footer class="muted">Bildschema ${VERSION} · <a href="https://servand.se" target="_blank" rel="noreferrer">SERVAND.se</a></footer>
       </main>
-      ${this._picker ? this._renderPicker() : ""}`;
+      ${this._picker ? this._renderPicker() : ""}${this._tab === "calendar" ? this._renderCalModal() : ""}`;
     const menu = root.querySelector("ha-menu-button");
     if (menu) { menu.hass = this._hass; menu.narrow = this._narrow; }
   }
@@ -358,55 +397,6 @@ class BildschemaPanel extends HTMLElement {
     </div></div>`;
   }
 
-  _renderCalendar() {
-    const cals = Object.values(this._hass.states).filter((s) => s.entity_id.startsWith("calendar."));
-    const cur = this._settings.calendar || "";
-    const opts = [`<option value="">${esc(T("– ingen –"))}</option>`]
-      .concat(cals.map((c) => `<option value="${esc(c.entity_id)}" ${c.entity_id === cur ? "selected" : ""}>${esc(c.attributes.friendly_name || c.entity_id)}</option>`))
-      .join("");
-    const names = Object.fromEntries(this._data.routines.map((r) => [r.id, r.name]));
-    let events = "";
-    if (cur) {
-      if (this._eventsErr) events = `<p class="err">${esc(this._eventsErr)}</p>`;
-      else if (!this._events) events = `<p class="muted">…</p>`;
-      else if (!this._events.length) events = `<p class="muted">${esc(T("Inga händelser."))}</p>`;
-      else events = `<div class="events">${this._events.map((e) => {
-        const when = e.all_day ? esc(this._day(e.date)) : `${esc(this._day(e.start))} ${esc(this._time(e.start))}`;
-        const badge = e.all_day ? `<span class="badge no">${esc(T("heldag – används inte"))}</span>`
-          : e.routine ? `<span class="badge ok">✓ ${esc(names[e.routine] || "")}</span>`
-          : `<span class="badge no">${esc(T("ingen rutin heter så"))}</span>`;
-        return `<div class="ev"><span>${when}</span><span>${esc(e.summary)}</span>${badge}</div>`;
-      }).join("")}</div>`;
-    }
-    const today = new Date(); const pad = (n) => String(n).padStart(2, "0");
-    const dateVal = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
-    const routineOpts = this._data.routines.map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join("");
-    return `
-      <div class="card"><h2>${esc(T("Välj kalender"))}</h2>
-        ${cals.length ? `<select data-f="calendar">${opts}</select>` : `<p class="muted">${esc(T("Inga kalendrar hittades. Lägg till t.ex. Google Kalender under Inställningar → Enheter och tjänster."))}</p>`}
-        <p class="muted">${esc(T("Händelser med samma namn som en rutin visar den rutinen. Rutinen startar när händelsen börjar och momentens längd bestämmer när den slutar. Heldagshändelser används inte."))}</p>
-      </div>
-      ${cur ? `<div class="card"><h2>${esc(T("Lägg in i kalendern"))}</h2>
-        <div class="row">
-          <label class="field">${esc(T("Rutin"))}<select id="addroutine">${routineOpts}</select></label>
-          <label class="field">${esc(T("Datum"))}<input id="adddate" type="date" value="${dateVal}"></label>
-          <label class="field">${esc(T("Starttid"))}<input id="addtime" type="time" value="07:00"></label>
-          <button class="btn primary" data-act="addevent" ${routineOpts ? "" : "disabled"} style="margin-top:6px">${esc(T("Lägg in i kalendern"))}</button>
-        </div>
-        <p class="muted">${esc(T("Upprepade händelser (t.ex. varje vardag) skapar du direkt i Google Kalender."))}</p></div>
-      <div class="card"><div class="row"><h2 style="flex:1;margin:0">${esc(T("Kommande 14 dagar"))}</h2><button class="btn" data-act="events">${esc(T("Uppdatera"))}</button></div>${events}</div>` : ""}`;
-  }
-
-  _day(iso) {
-    const d = new Date(iso.length === 10 ? iso + "T12:00:00" : iso);
-    const key = (x) => x.toDateString();
-    const now = new Date(), tom = new Date(Date.now() + 864e5);
-    if (key(d) === key(now)) return T("idag");
-    if (key(d) === key(tom)) return T("i morgon");
-    return d.toLocaleDateString(LANG === "sv" ? "sv-SE" : undefined, { weekday: "short", day: "numeric", month: "short" });
-  }
-  _time(iso) { return new Date(iso).toLocaleTimeString(LANG === "sv" ? "sv-SE" : undefined, { hour: "2-digit", minute: "2-digit" }); }
-
   _displayUrl() {
     const s = this._data.settings;
     const proto = s.https ? "https" : "http";
@@ -454,8 +444,13 @@ class BildschemaPanel extends HTMLElement {
   // ------------------------------------------------------------ events
   _click(e) {
     const el = e.target.closest("[data-act]");
-    if (!el) return;
-    if (el.dataset.act === "closepicker" && e.target.closest("[data-stop]") && !el.matches("button")) return;
+    if (!el) {
+      // A click on an empty spot in the week view places the chosen routine there.
+      const day = e.target.closest(".day");
+      if (day && this._canWrite() && this._calRoutineObj()) { this._draft = { start: this._slot(day, e.clientY).start }; this._render(); }
+      return;
+    }
+    if ((el.dataset.act === "closepicker" || el.dataset.act === "closecal") && e.target.closest("[data-stop]") && !el.matches("button")) return;
     const act = el.dataset.act, i = Number(el.dataset.i);
     const r = this._routine;
     const changed = () => { this._dirty = true; this._render(); };
@@ -499,8 +494,13 @@ class BildschemaPanel extends HTMLElement {
           this._render();
         });
         break;
-      case "events": this._loadEvents(); break;
-      case "addevent": this._addEvent(); break;
+      case "wkprev": case "wknext": case "wktoday":
+        this._week = act === "wktoday" ? mondayOf(new Date()) : addDays(this._week, act === "wkprev" ? -7 : 7);
+        this._cal = null; this._render(); this._loadEvents(); break;
+      case "openev": this._openEv = this._cal[Number(el.dataset.ev)]; this._render(); break;
+      case "closecal": this._draft = null; this._openEv = null; this._render(); break;
+      case "createev": this._createEvent(); break;
+      case "delev": this._deleteEvent(el.dataset.range); break;
       case "copy":
         navigator.clipboard?.writeText(this._displayUrl()).then(() => this._toast(T("Kopierat.")), () => {});
         break;
@@ -541,8 +541,17 @@ class BildschemaPanel extends HTMLElement {
     if (t.dataset.f === "calendar") {
       this._do(async () => {
         this._apply(await this._ws("save_settings", { settings: { calendar: t.value || null } }), false);
-        this._events = null; this._render(); this._loadEvents();
+        this._cal = null; this._render(); this._loadEvents();
       });
+      return;
+    }
+    if (t.dataset.c === "routine") { this._calRoutine = t.value; return; }
+    if (t.dataset.c === "repeat") { this._repeat = t.value; return; }
+    if (t.dataset.c === "dstart" && this._draft && t.value) {
+      const [h, m] = t.value.split(":").map(Number);
+      const s = new Date(this._draft.start); s.setHours(h, m, 0, 0); this._draft.start = s;
+      const r = this._calRoutineObj(), out = this.shadowRoot.getElementById("dend");
+      if (r && out) out.textContent = hm(new Date(s.getTime() + this._total(r) * 60000));
       return;
     }
     if (t.dataset.s) {
@@ -605,26 +614,249 @@ class BildschemaPanel extends HTMLElement {
     this._render();
   }
 
-  async _loadEvents() {
-    if (!this._settings?.calendar) return;
-    try {
-      const res = await this._ws("events", { days: 14 });
-      this._events = res.events; this._eventsErr = null;
-    } catch (err) { this._eventsErr = err.message || String(err); }
-    if (this._tab === "calendar") this._render();
+  // ------------------------------------------------------------ calendar (week view of the synced calendar)
+  _calEntity() { return this._settings?.calendar || ""; }
+  _canWrite() { return ((this._hass.states[this._calEntity()]?.attributes.supported_features) || 0) & 1; }
+  _canDelete() { return ((this._hass.states[this._calEntity()]?.attributes.supported_features) || 0) & 2; }
+
+  _calRoutineObj() {
+    const list = this._data.routines.filter((r) => this._total(r) > 0);
+    return list.find((r) => r.id === this._calRoutine) || list[0] || null;
   }
 
-  async _addEvent() {
-    const root = this.shadowRoot;
-    const routine = root.getElementById("addroutine").value, date = root.getElementById("adddate").value, time = root.getElementById("addtime").value;
-    if (!routine || !date || !time) return;
-    if (this._dirty && confirm(T("Spara rutinerna först?"))) { if (!(await this._saveRoutines())) return; }
+  /** Same rule as the display: same name, or the longest routine name found in the title. */
+  _match(summary) {
+    const norm = (s) => String(s || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+    const t = norm(summary);
+    if (!t) return null;
+    const rs = this._data.routines.filter((r) => this._total(r) > 0);
+    return rs.find((r) => norm(r.name) === t)
+      || rs.filter((r) => norm(r.name) && t.includes(norm(r.name))).sort((a, b) => b.name.length - a.name.length)[0] || null;
+  }
+
+  _calEvent(e) {
+    const allDay = !e.start?.dateTime;
+    const s = allDay ? dateOnly(e.start.date) : new Date(e.start.dateTime);
+    const calEnd = allDay ? dateOnly(e.end?.date || e.start.date) : new Date(e.end?.dateTime || e.start.dateTime);
+    const routine = allDay ? null : this._match(e.summary);
+    const end = routine ? new Date(s.getTime() + this._total(routine) * 60000) : calEnd;
+    return { raw: e, summary: e.summary || "", s, end, calEnd, allDay, routine, recurring: !!(e.rrule || e.recurrence_id) };
+  }
+
+  _renderCalendar() {
+    const cals = Object.values(this._hass.states).filter((s) => s.entity_id.startsWith("calendar."));
+    const cur = this._calEntity();
+    const opts = [`<option value="">${esc(T("– ingen –"))}</option>`]
+      .concat(cals.map((c) => `<option value="${esc(c.entity_id)}" ${c.entity_id === cur ? "selected" : ""}>${esc(c.attributes.friendly_name || c.entity_id)}</option>`))
+      .join("");
+    const pick = `<div class="card"><div class="row"><h2 style="margin:0">${esc(T("Kalender"))}</h2>
+        ${cals.length ? `<select data-f="calendar">${opts}</select>` : ""}</div>
+        ${cals.length ? "" : `<p class="muted">${esc(T("Inga kalendrar hittades. Lägg till t.ex. Google Kalender under Inställningar → Enheter och tjänster."))}</p>`}
+        <p class="muted" style="margin-bottom:0">${esc(T("Händelser med samma namn som en rutin visar den rutinen. Rutinen startar när händelsen börjar och momentens längd bestämmer när den slutar. Heldagshändelser används inte."))}</p></div>`;
+    if (!cur) return pick;
+
+    const wk = this._week, days = [...Array(7)].map((_, i) => addDays(wk, i));
+    const loc = LANG === "sv" ? "sv-SE" : "en-GB";
+    const range = `${days[0].toLocaleDateString(loc, { day: "numeric", month: "short" })} – ${days[6].toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" })}`;
+    const rsel = this._calRoutineObj();
+    const routineOpts = this._data.routines.filter((r) => this._total(r) > 0)
+      .map((r) => `<option value="${r.id}" ${rsel?.id === r.id ? "selected" : ""}>${esc(r.name)} (${esc(dur(this._total(r)))})</option>`).join("");
+
+    const evs = this._cal || [];
+    const timed = evs.filter((e) => !e.allDay);
+    let h0 = 6, h1 = 22;
+    for (const e of timed) { h0 = Math.min(h0, e.s.getHours()); h1 = Math.max(h1, Math.min(24, e.end.getHours() + (e.end.getMinutes() ? 1 : 0) + (dayKey(e.end) !== dayKey(e.s) ? 24 : 0))); }
+    h1 = Math.min(24, h1);
+    this._h0 = h0; this._h1 = h1;
+    const today = dayKey(new Date());
+    const hdr = days.map((d) => `<div class="dh ${dayKey(d) === today ? "today" : ""}">${esc(d.toLocaleDateString(loc, { weekday: "short" }))} <b>${d.getDate()}</b></div>`).join("");
+    const allDayRow = evs.some((e) => e.allDay) ? `<div class="adrow"><div class="hl"></div>${days.map((d) => `<div class="ad">${
+      evs.filter((e) => e.allDay && e.s <= d && e.calEnd > d).map((e) => `<div class="cev no" data-act="openev" data-ev="${evs.indexOf(e)}">${esc(e.summary)}</div>`).join("")}</div>`).join("")}</div>` : "";
+    const hours = [...Array(h1 - h0)].map((_, i) => `<div class="hr" style="top:${i * HOUR}px">${String(h0 + i).padStart(2, "0")}:00</div>`).join("");
+    const cols = days.map((d, di) => {
+      const mine = timed.filter((e) => dayKey(e.s) === dayKey(d)).sort((a, b) => a.s - b.s);
+      layoutLanes(mine);
+      const blocks = mine.map((e) => {
+        const top = ((e.s.getHours() - h0) * 60 + e.s.getMinutes()) / 60 * HOUR;
+        const mins = Math.max(15, (e.end - e.s) / 60000);
+        const h = Math.min(mins / 60 * HOUR, (h1 - h0) * HOUR - top);
+        const w = 100 / e.lanes;
+        return `<div class="cev ${e.routine ? "yes" : "no"}" data-act="openev" data-ev="${evs.indexOf(e)}"
+          style="top:${top}px;height:${h - 2}px;left:calc(${e.lane * w}% + 2px);width:calc(${w}% - 4px)">
+          <b>${esc(hm(e.s))}–${esc(hm(e.end))}</b> ${e.recurring ? "↻ " : ""}${esc(e.summary)}</div>`;
+      }).join("");
+      const now = new Date();
+      const nowLine = dayKey(d) === today && now.getHours() >= h0 && now.getHours() < h1
+        ? `<div class="nowline" style="top:${((now.getHours() - h0) * 60 + now.getMinutes()) / 60 * HOUR}px"></div>` : "";
+      return `<div class="day" data-day="${di}">${blocks}${nowLine}<div class="ghost"></div></div>`;
+    }).join("");
+
+    const status = this._calErr ? `<p class="err">${esc(this._calErr)}</p>` : !this._cal ? `<p class="muted">…</p>` : "";
+    const writeHint = !this._canWrite()
+      ? `<p class="err">${esc(T("Kalendern går inte att lägga in händelser i från Home Assistant. För Google Kalender: ge integrationen läs- och skrivbehörighet."))}</p>`
+      : rsel ? `<p class="muted" style="margin:6px 0 0">${esc(T("Klicka i kalendern för att lägga in vald rutin – du ser direkt när den slutar."))}</p>`
+      : `<p class="muted" style="margin:6px 0 0">${esc(T("Skapa en rutin med moment först."))}</p>`;
+    return `${pick}
+      <div class="card">
+        <div class="row calbar">
+          <button class="btn" data-act="wkprev" title="${esc(T("Förra veckan"))}">◀</button>
+          <button class="btn" data-act="wktoday">${esc(T("Idag"))}</button>
+          <button class="btn" data-act="wknext" title="${esc(T("Nästa vecka"))}">▶</button>
+          <span class="wkname">${esc(range)} · ${esc(T("v."))} ${isoWeek(wk)}</span>
+          <span style="flex:1"></span>
+          ${routineOpts ? `<label class="inl">${esc(T("Rutin"))} <select data-c="routine">${routineOpts}</select></label>` : ""}
+        </div>
+        ${writeHint}${status}
+        <div class="wk" style="--hour:${HOUR}px">
+          <div class="dhrow"><div class="hl"></div>${hdr}</div>
+          ${allDayRow}
+          <div class="wkbody"><div class="hl" style="height:${(h1 - h0) * HOUR}px">${hours}</div>${cols}</div>
+        </div>
+      </div>`;
+  }
+
+  _renderCalModal() {
+    if (this._draft) {
+      const r = this._calRoutineObj();
+      if (!r) return "";
+      const s = this._draft.start, end = new Date(s.getTime() + this._total(r) * 60000);
+      const loc = LANG === "sv" ? "sv-SE" : "en-GB";
+      return `<div class="modal" data-act="closecal"><div class="card" data-stop="1" style="width:min(460px,100%)">
+        <h2>${esc(T("Lägg in i kalendern"))}</h2>
+        <p style="font-size:18px;margin:4px 0"><b>${esc(r.name)}</b></p>
+        <p class="muted" style="margin:0 0 12px">${esc(s.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" }))}</p>
+        <div class="row">
+          <label class="field">${esc(T("Starttid"))}<input type="time" data-c="dstart" value="${hm(s)}" step="300"></label>
+          <div class="endbox"><div class="muted" style="font-size:13px">${esc(T("Slutar"))}</div><div id="dend">${esc(hm(end))}</div></div>
+          <div class="muted" style="padding-top:14px">(${esc(dur(this._total(r)))})</div>
+        </div>
+        <label class="field">${esc(T("Upprepa"))}<select data-c="repeat">
+          ${[["", "Upprepas inte"], ["FREQ=DAILY", "Varje dag"], ["FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "Varje vardag"], ["FREQ=WEEKLY", "Varje vecka samma dag"]]
+            .map(([v, l]) => `<option value="${v}" ${this._repeat === v ? "selected" : ""}>${esc(T(l))}</option>`).join("")}
+        </select></label>
+        <div class="actions"><button class="btn primary" data-act="createev">${esc(T("Lägg in"))}</button><button class="btn" data-act="closecal">${esc(T("Avbryt"))}</button></div>
+      </div></div>`;
+    }
+    if (this._openEv) {
+      const e = this._openEv;
+      const loc = LANG === "sv" ? "sv-SE" : "en-GB";
+      const canDel = this._canDelete() && e.raw.uid;
+      const diff = e.routine && Math.abs(e.calEnd - e.end) > 60000
+        ? `<p class="muted">${esc(T("I kalendern slutar händelsen {0}, men skärmen följer rutinens längd.", hm(e.calEnd)))}</p>` : "";
+      return `<div class="modal" data-act="closecal"><div class="card" data-stop="1" style="width:min(460px,100%)">
+        <h2>${e.recurring ? "↻ " : ""}${esc(e.summary)}</h2>
+        <p style="margin:4px 0">${esc(e.s.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" }))}${e.allDay ? "" : ` · <b>${esc(hm(e.s))}–${esc(hm(e.end))}</b>`}</p>
+        <p>${e.allDay ? `<span class="badge no">${esc(T("heldag – används inte"))}</span>` : e.routine
+          ? `<span class="badge ok">✓ ${esc(e.routine.name)} · ${esc(dur(this._total(e.routine)))}</span>` : `<span class="badge no">${esc(T("ingen rutin heter så"))}</span>`}</p>
+        ${diff}
+        <div class="actions">
+          ${canDel ? (e.recurring
+            ? `<button class="btn danger" data-act="delev" data-range="">${esc(T("Ta bort denna"))}</button><button class="btn danger" data-act="delev" data-range="THISANDFUTURE">${esc(T("Ta bort denna och kommande"))}</button>`
+            : `<button class="btn danger" data-act="delev" data-range="">${esc(T("Ta bort"))}</button>`) : ""}
+          <span style="flex:1"></span><button class="btn" data-act="closecal">${esc(T("Stäng"))}</button></div>
+      </div></div>`;
+    }
+    return "";
+  }
+
+  /** Time under the pointer in a day column, snapped to 15 minutes. */
+  _slot(dayEl, clientY) {
+    const rect = dayEl.getBoundingClientRect();
+    const mins = Math.max(0, Math.min((this._h1 - this._h0) * 60 - 15, Math.floor(((clientY - rect.top) / HOUR) * 60 / 15) * 15));
+    const d = addDays(this._week, Number(dayEl.dataset.day));
+    d.setHours(this._h0, 0, 0, 0);
+    return { start: new Date(d.getTime() + mins * 60000), top: mins / 60 * HOUR };
+  }
+
+  _hover(e) {
+    const day = e.target.closest?.(".day");
+    for (const g of this.shadowRoot.querySelectorAll(".ghost.on")) if (!day || g.parentElement !== day) g.classList.remove("on");
+    if (!day || e.target.closest(".cev") || !this._canWrite()) return;
+    const r = this._calRoutineObj();
+    if (!r) return;
+    const { start, top } = this._slot(day, e.clientY);
+    const end = new Date(start.getTime() + this._total(r) * 60000);
+    const g = day.querySelector(".ghost");
+    g.classList.add("on");
+    g.style.top = `${top}px`;
+    g.style.height = `${Math.max(12, this._total(r) / 60 * HOUR - 2)}px`;
+    g.textContent = `${hm(start)}–${hm(end)} ${r.name}`;
+  }
+
+  async _loadEvents() {
+    const cal = this._calEntity();
+    if (!cal) return;
+    const start = this._week, end = addDays(start, 7);
+    try {
+      const evs = await this._hass.callApi("GET", `calendars/${cal}?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`);
+      this._cal = evs.map((e) => this._calEvent(e));
+      this._calErr = null;
+    } catch (err) {
+      this._calErr = err?.body?.message || err?.message || String(err);
+    }
+    if (this._tab === "calendar" && !this._draft && !this._openEv) this._render();
+  }
+
+  async _createEvent() {
+    const r = this._calRoutineObj();
+    if (!r || !this._draft) return;
+    const s = this._draft.start, end = new Date(s.getTime() + this._total(r) * 60000);
+    const event = { summary: r.name, dtstart: isoLocal(s), dtend: isoLocal(end) };
+    if (this._repeat) event.rrule = this._repeat;
     this._do(async () => {
-      await this._ws("add_event", { routine_id: routine, start: `${date}T${time}:00` });
+      await this._hass.callWS({ type: "calendar/event/create", entity_id: this._calEntity(), event });
+      this._draft = null;
       this._toast(T("Händelsen är inlagd."));
+      this._render();
       await this._loadEvents();
     });
   }
+
+  async _deleteEvent(range) {
+    const e = this._openEv;
+    if (!e?.raw.uid) return;
+    const msg = { type: "calendar/event/delete", entity_id: this._calEntity(), uid: e.raw.uid };
+    if (e.raw.recurrence_id) msg.recurrence_id = e.raw.recurrence_id;
+    if (range) msg.recurrence_range = range;
+    this._do(async () => {
+      await this._hass.callWS(msg);
+      this._openEv = null;
+      this._toast(T("Borttagen."));
+      this._render();
+      await this._loadEvents();
+    });
+  }
+}
+
+/* ---------------------------------------------------------------- calendar helpers */
+const HOUR = 54; // px per hour in the week view
+const pad2 = (n) => String(n).padStart(2, "0");
+const hm = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+const dateOnly = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function mondayOf(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+}
+/** Local time with UTC offset, e.g. 2026-12-08T07:00:00+01:00. */
+function isoLocal(d) {
+  const o = -d.getTimezoneOffset(), a = Math.abs(o);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${hm(d)}:00${o >= 0 ? "+" : "-"}${pad2(Math.floor(a / 60))}:${pad2(a % 60)}`;
+}
+/** Side by side lanes for overlapping events in one day. */
+function layoutLanes(evs) {
+  let group = [], groupEnd = 0;
+  const flush = () => { const n = Math.max(1, ...group.map((e) => e.lane + 1)); for (const e of group) e.lanes = n; group = []; };
+  for (const e of evs) {
+    if (group.length && e.s >= groupEnd) flush();
+    const used = new Set(group.filter((g) => g.end > e.s).map((g) => g.lane));
+    let lane = 0; while (used.has(lane)) lane++;
+    e.lane = lane; group.push(e); groupEnd = Math.max(groupEnd, e.end.getTime());
+  }
+  if (group.length) flush();
 }
 
 customElements.define("bildschema-panel", BildschemaPanel);

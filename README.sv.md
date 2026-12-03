@@ -7,7 +7,7 @@ Gör händelserna i en kalender (t.ex. Google Kalender) till en bild-tidslinje s
 ## Så fungerar det
 
 1. **Rutiner** (fliken *Bildschema* i sidomenyn): skapa en rutin, t.ex. *Morgonrutin*, och lägg till moment med rubrik, längd i minuter och bild. Bilder laddas upp direkt i panelen och sparas i ett bildbibliotek.
-2. **Kalender**: välj vilken kalender som styr. En händelse som **heter samma sak som en rutin** visar den rutinen. Rutinen startar när händelsen börjar; momentens längd bestämmer när den slutar. Upprepade händelser (t.ex. varje vardag 07:00) skapar du som vanligt i Google Kalender. Du kan också lägga in enstaka händelser från panelen.
+2. **Kalender**: välj vilken kalender som styr (t.ex. Google Kalender, synkad via Home Assistant). Fliken visar en veckokalender där varje rutin ritas ut med den **sluttid den faktiskt får**. En händelse som **heter samma sak som en rutin** visar den rutinen. Rutinen startar när händelsen börjar, och momentens längd bestämmer när den slutar. Välj en rutin och klicka i kalendern: du ser direkt när den slutar och kan lägga in den, en gång eller upprepat (varje dag, varje vardag eller varje vecka). Klicka på en händelse för att ta bort den.
 3. **Visning**: helskärmssidan har en **egen liten webbserver** (standard `http://<HA-adress>:8124/`) och kräver ingen inloggning i Home Assistant. HTTPS och åtkomstnyckel är valbart.
 
 ## Helskärmssidan
@@ -23,7 +23,7 @@ Gör händelserna i en kalender (t.ex. Google Kalender) till en bild-tidslinje s
 
 Lägg till förrådet `https://github.com/karlandreasa/ha-bildschema` i Home Assistants marknadsplats (eller kopiera `custom_components/bildschema` till `config/custom_components/`), starta om och lägg till integrationen **Bildschema** under *Inställningar → Enheter och tjänster*.
 
-Google Kalender läggs till med Home Assistants egen integration *Google Calendar*. För att kunna lägga in händelser från panelen måste den ha skrivbehörighet.
+Google Kalender läggs till med Home Assistants egen integration *Google Calendar*. För att kunna lägga in och ta bort händelser från panelen måste den ha läs- och skrivbehörighet.
 
 ## Tjänster
 
@@ -36,4 +36,4 @@ Google Kalender läggs till med Home Assistants egen integration *Google Calenda
 - För HTTPS används som standard `/ssl/fullchain.pem` och `/ssl/privkey.pem`.
 - Bilder förminskas till max 1024 px vid uppladdning och sparas i `config/bildschema_images/`.
 
-Support: [SERVAND.se](https://servand.se) – support@servand.se · Licens: Apache 2.0
+[SERVAND.se](https://servand.se) · Licens: Apache 2.0

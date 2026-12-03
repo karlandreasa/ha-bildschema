@@ -7,7 +7,7 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
 ## How it works
 
 1. **Routines** (the *Visual schedule* tab in the sidebar): make a routine, e.g. *Morning routine*, and add steps with a title, length in minutes and a picture. Pictures are uploaded right in the panel and kept in a picture library.
-2. **Calendar**: choose the calendar in control. An event **with the same name as a routine** shows that routine. The routine starts when the event begins; the steps' lengths decide when it ends. Make repeating events (e.g. every weekday 07:00) in Google Calendar as usual. Single events can also be added from the panel.
+2. **Calendar**: choose the calendar in control (e.g. Google Calendar, synced through Home Assistant). The tab shows a week calendar where each routine is drawn with **the end time it will actually get**. An event **with the same name as a routine** shows that routine. The routine starts when the event begins, and the steps' lengths decide when it ends. Choose a routine and click in the calendar: you see right away when it ends and can add it once or repeating (every day, every weekday or every week). Click an event to delete it.
 3. **Display**: the full-screen page has its **own small web server** (default `http://<HA address>:8124/`) and needs no Home Assistant login. HTTPS and an access key are optional.
 
 ## The full-screen page
@@ -23,7 +23,7 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
 
 Add the repository `https://github.com/karlandreasa/ha-bildschema` in Home Assistant's marketplace (or copy `custom_components/bildschema` to `config/custom_components/`), restart and add the **Bildschema** integration under *Settings → Devices & services*.
 
-Google Calendar is added with Home Assistant's own *Google Calendar* integration. To add events from the panel it needs write access.
+Google Calendar is added with Home Assistant's own *Google Calendar* integration. To add and delete events from the panel it needs read and write access.
 
 ## Services
 
@@ -36,4 +36,4 @@ Google Calendar is added with Home Assistant's own *Google Calendar* integration
 - HTTPS uses `/ssl/fullchain.pem` and `/ssl/privkey.pem` by default.
 - Pictures are shrunk to at most 1024 px on upload and kept in `config/bildschema_images/`.
 
-Support: [SERVAND.se](https://servand.se) – support@servand.se · License: Apache 2.0
+[SERVAND.se](https://servand.se) · License: Apache 2.0

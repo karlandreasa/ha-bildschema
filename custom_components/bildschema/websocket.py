@@ -15,10 +15,8 @@ from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS
-from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, VERSION
-from .i18n import tr
 
 IMAGE_API = "/api/bildschema/image"
 
@@ -69,8 +67,6 @@ def async_register(hass: HomeAssistant) -> None:
         ws_new_key,
         ws_upload_image,
         ws_delete_image,
-        ws_events,
-        ws_add_event,
         ws_start_now,
         ws_stop_now,
     ):
@@ -153,44 +149,6 @@ async def ws_upload_image(hass, connection, msg) -> None:
 @websocket_api.async_response
 async def ws_delete_image(hass, connection, msg) -> None:
     await _run(connection, msg, _mgr(hass).async_delete_image(msg["image_id"]), hass)
-
-
-@websocket_api.require_admin
-@websocket_api.websocket_command(
-    {vol.Required("type"): "bildschema/events", vol.Optional("days", default=14): vol.All(int, vol.Range(min=1, max=62))}
-)
-@websocket_api.async_response
-async def ws_events(hass, connection, msg) -> None:
-    async def events():
-        start = dt_util.start_of_local_day()
-        found = await _mgr(hass).async_get_events(start, start + timedelta(days=msg["days"]))
-        return {
-            "events": [
-                {
-                    **e,
-                    "start": e["start"].isoformat() if e["start"] else None,
-                    "end": e["end"].isoformat() if e["end"] else None,
-                }
-                for e in found
-            ]
-        }
-
-    await _run(connection, msg, events(), hass)
-
-
-@websocket_api.require_admin
-@websocket_api.websocket_command(
-    {vol.Required("type"): "bildschema/add_event", vol.Required("routine_id"): str, vol.Required("start"): str}
-)
-@websocket_api.async_response
-async def ws_add_event(hass, connection, msg) -> None:
-    start = dt_util.parse_datetime(msg["start"])
-    if start is None:
-        connection.send_error(msg["id"], "invalid", tr(hass, "Ogiltig tid"))
-        return
-    if start.tzinfo is None:
-        start = start.replace(tzinfo=dt_util.get_default_time_zone())
-    await _run(connection, msg, _mgr(hass).async_create_event(msg["routine_id"], start), hass)
 
 
 @websocket_api.require_admin
