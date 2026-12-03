@@ -63,6 +63,7 @@
   .box .img.fill, .big .box .img.fill { left: 0; top: 0; right: 0; bottom: 0; }
   .col.current .box { border-color: #ffc94d; -webkit-box-shadow: 0 0 0 2px #ffc94d; box-shadow: 0 0 0 2px #ffc94d; }
   .col.done .box { opacity: 0.55; }
+  body.nodim .col.done .box { opacity: 1; }
 
   .timer { margin-top: 0.8rem; border-radius: 1rem; background: #1c232b; border: 1px solid #2c3640; padding: 0.8rem 0.7rem;
     -webkit-box-flex: 1; -webkit-flex: 1 1 auto; -ms-flex: 1 1 auto; flex: 1 1 auto; }
@@ -216,6 +217,7 @@
     lastOk = now;
     setClass(document.body, "offline", false);
     setClass(document.body, "light", s.theme === "light");
+    setClass(document.body, "nodim", s.dim_done === false);
     render();
   }
 

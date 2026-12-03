@@ -517,6 +517,7 @@ class BildschemaManager:
             "idle_black": bool(self.settings.get("idle_black", True)),
             "show_seconds": bool(self.settings.get("show_seconds", True)),
             "show_total": bool(self.settings.get("show_total", False)),
+            "dim_done": bool(self.settings.get("dim_done", True)),
             "error": self._events_error,
         }
 
