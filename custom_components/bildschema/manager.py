@@ -482,6 +482,7 @@ class BildschemaManager:
                         "title": s.get("title", ""),
                         "minutes": float(s.get("minutes") or 0),
                         "image": image_url(s["image"]) if s.get("image") and self.image_path(s["image"]) else None,
+                        "view": s.get("view") or None,
                     }
                     for s in routine.get("steps", [])
                     if float(s.get("minutes") or 0) > 0

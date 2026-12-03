@@ -59,6 +59,8 @@
     -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
   .box .dur { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-weight: 700; padding: 0.3em 2px; font-size: 3em; white-space: nowrap;
     background: rgba(28, 35, 43, 0.75); }
+  /* "Fill the box": the picture uses the whole box (cropped around the focus point). */
+  .box .img.fill, .big .box .img.fill { left: 0; top: 0; right: 0; bottom: 0; }
   .col.current .box { border-color: #ffc94d; -webkit-box-shadow: 0 0 0 2px #ffc94d; box-shadow: 0 0 0 2px #ffc94d; }
   .col.done .box { opacity: 0.55; }
 
@@ -305,9 +307,22 @@
   }
 
   /* ---------------------------------------------------------- building */
-  function boxHtml(step) {
+  /** How a picture sits in its box: whole picture or filling the box, focus point and zoom. */
+  function viewStyle(v) {
+    v = v || {};
+    var x = v.x == null ? 50 : v.x, y = v.y == null ? 50 : v.y, z = v.zoom || 1, pos = x + "% " + y + "%";
+    var st = "background-size:" + (v.fit === "cover" ? "cover" : "contain") + ";-webkit-background-size:" + (v.fit === "cover" ? "cover" : "contain") +
+      ";background-position:" + pos + ";";
+    if (z > 1) {
+      st += "-webkit-transform:scale(" + z + ");transform:scale(" + z + ");-webkit-transform-origin:" + pos + ";transform-origin:" + pos + ";";
+    }
+    return st;
+  }
+
+  function boxHtml(step, where) {
+    var v = (step.view && step.view[where]) || null;
     var img = step.image
-      ? '<div class="img" style="background-image:url(\'' + esc(step.image) + '\')"></div>'
+      ? '<div class="img' + (v && v.fit === "cover" ? " fill" : "") + '" style="background-image:url(\'' + esc(step.image) + '\');' + viewStyle(v) + '"></div>'
       : '<div class="noimg flex">' + esc(step.title) + "</div>";
     return '<div class="box">' + img + '<div class="dur">' + esc(dur(step.minutes)) + "</div></div>";
   }
@@ -324,7 +339,7 @@
       var s = r.steps[i], g = s.minutes;
       html += '<div class="col flex' + (i === 0 ? " first" : "") + (i === n - 1 ? " last" : "") +
         '" style="-webkit-box-flex:' + g + ";-webkit-flex:" + g + " 1 0px;-ms-flex:" + g + " 1 0px;flex:" + g + ' 1 0px">' +
-        boxHtml(s) +
+        boxHtml(s, "row") +
         '<div class="timer"><div class="name">' + esc(s.title) + '</div><div class="bar"><i></i></div><div class="elapsed"></div></div></div>';
     }
     var row = $("row");
@@ -339,7 +354,7 @@
   }
 
   function buildBig(mode, step) {
-    var content = mode === "finished" ? '<div class="box"><div class="noimg flex">&#10003;</div></div>' : boxHtml(step);
+    var content = mode === "finished" ? '<div class="box"><div class="noimg flex">&#10003;</div></div>' : boxHtml(step, "big");
     var now = $("now");
     now.innerHTML = '<div class="big flex ' + mode + '">' + content +
       '<div class="head flex"><div class="name">' + esc(mode === "finished" ? L.done : step.title) + '</div><div class="left"></div></div>' +

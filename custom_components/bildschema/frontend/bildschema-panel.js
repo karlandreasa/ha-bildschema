@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.7";
+const VERSION = "0.0.8";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -183,6 +183,15 @@ const EN = {
   "Ta bort skärmen?": "Remove the screen?",
   "Klart.": "Done.",
   "Från Home Assistant": "From Home Assistant",
+  "Bildutsnitt": "Picture framing",
+  "Bildutsnitt för \"{0}\"": "Picture framing for \"{0}\"",
+  "Klicka eller dra i bilden för att välja vilken del som ska synas. Proportionerna gäller en liggande 1080p-skärm.": "Click or drag in the picture to choose which part shows. The proportions are those of a landscape 1080p screen.",
+  "I raden": "In the row",
+  "Stora bilden längst ner": "The big picture at the bottom",
+  "Hela bilden": "Whole picture",
+  "Fyll rutan": "Fill the box",
+  "Zoom": "Zoom",
+  "Återställ": "Reset",
   "Tillbaka": "Back",
   "Media": "Media",
   "Hämtar bilden …": "Fetching the picture …",
@@ -216,6 +225,13 @@ const STEP_KINDS = ["start", "warn", "stop"];
 const CUE_LABEL = { start: "När ett moment börjar", warn: "Innan ett moment slutar", stop: "När ett moment slutar", done: "När rutinen är klar" };
 const DEFAULT_SOUND = { start: "builtin:pling", warn: "builtin:dubbelpling", stop: "builtin:tick", done: "builtin:klart" };
 const DEFAULT_TEXT = { start: "Nu är det dags för {moment}", warn: "{sekunder} sekunder kvar av {moment}", stop: "{moment} är klart", done: "Bra jobbat! {rutin} är klar." };
+/** Same picture framing as on the display page. */
+function viewCss(v) {
+  v = v || {};
+  const x = v.x ?? 50, y = v.y ?? 50, z = v.zoom || 1, fit = v.fit === "cover" ? "cover" : "contain";
+  return `background-size:${fit};background-position:${x}% ${y}%;background-repeat:no-repeat;` +
+    (z > 1 ? `transform:scale(${z});transform-origin:${x}% ${y}%;` : "");
+}
 const isImage = (c) => c.media_class === "image" || String(c.media_content_type || "").startsWith("image/");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Math.random().toString(16).slice(2, 14);
@@ -281,7 +297,7 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
 .steps { display: flex; flex-direction: column; gap: 6px; }
-.step { display: grid; grid-template-columns: 56px 1fr 90px 40px auto; gap: 8px; align-items: center; }
+.step { display: grid; grid-template-columns: 56px 1fr 90px 80px auto; gap: 8px; align-items: center; }
 .thumb { width: 56px; height: 56px; border-radius: 8px; border: 1px dashed var(--divider-color); background: center / contain no-repeat;
   cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--secondary-text-color); font-size: 22px; }
 .thumb.has { border-style: solid; }
@@ -298,6 +314,13 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .tile { position: relative; border: 2px solid var(--divider-color); border-radius: 10px; height: 110px; background: center / contain no-repeat;
   background-origin: content-box; padding: 6px; cursor: pointer; }
 .tile.on { border-color: var(--primary-color); }
+.vblocks { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+.vprev { position: relative; overflow: hidden; border-radius: 10px; border: 2px solid var(--divider-color); background: #1c232b; cursor: crosshair; touch-action: none; max-width: 100%; }
+.vimg { position: absolute; inset: 0; pointer-events: none; }
+.vdot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #fff; background: var(--primary-color); box-shadow: 0 0 0 1px #000; pointer-events: none; }
+.pbox { overflow: hidden; }
+.pbox .vimg { position: absolute; inset: 2px; }
+.crop.on { color: var(--primary-color); }
 .tile.folder { display: flex; align-items: center; justify-content: center; font-size: 40px; }
 .tile .del { position: absolute; top: 2px; right: 2px; background: var(--card-background-color); border-radius: 50%; }
 .tile .name { position: absolute; left: 4px; right: 4px; bottom: 2px; font-size: 11px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -384,7 +407,8 @@ class BildschemaPanel extends HTMLElement {
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
     this.shadowRoot.addEventListener("input", (e) => this._input(e));
     this.shadowRoot.addEventListener("change", (e) => this._change(e));
-    this.shadowRoot.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") this._hover(e); });
+    this.shadowRoot.addEventListener("pointermove", (e) => { if (this._drag) { this._viewPointer(e); return; } if (e.pointerType === "mouse") this._hover(e); });
+    for (const ev of ["pointerdown", "pointerup", "pointercancel"]) this.shadowRoot.addEventListener(ev, (e) => { if (this._viewModal != null) this._viewPointer(e); });
     this.shadowRoot.addEventListener("pointerleave", () => this._hover({ target: null }), true);
   }
 
@@ -466,7 +490,7 @@ class BildschemaPanel extends HTMLElement {
       <main>${body}
         <footer class="muted">Bildschema ${VERSION} · <a href="https://servand.se" target="_blank" rel="noreferrer">SERVAND.se</a></footer>
       </main>
-      ${this._picker ? this._renderPicker() : ""}${this._stepModal != null && this._tab === "routines" ? this._renderStepSound() : ""}${this._tab === "calendar" ? this._renderCalModal() : ""}`;
+      ${this._picker ? this._renderPicker() : ""}${this._stepModal != null && this._tab === "routines" ? this._renderStepSound() : ""}${this._viewModal != null && this._tab === "routines" ? this._renderView() : ""}${this._tab === "calendar" ? this._renderCalModal() : ""}`;
     const menu = root.querySelector("ha-menu-button");
     if (menu) { menu.hass = this._hass; menu.narrow = this._narrow; }
   }
@@ -485,7 +509,9 @@ class BildschemaPanel extends HTMLElement {
           <div class="thumb ${img ? "has" : ""}" data-act="pick" data-i="${i}" title="${esc(T("Välj bild"))}" ${img ? `style="background-image:url('${esc(img.url)}')"` : ""}>${img ? "" : "🖼"}</div>
           <input data-f="title" data-i="${i}" value="${esc(s.title)}" placeholder="${esc(T("Rubrik"))}">
           <input data-f="minutes" data-i="${i}" type="number" min="0.5" step="0.5" value="${esc(s.minutes)}" title="${esc(T("Minuter"))}">
-          <button class="icon spk ${this._hasOwnSound(s) ? "on" : ""}" data-act="stepsound" data-i="${i}" title="${esc(T("Ljud för det här momentet"))}">${this._hasOwnSound(s) ? "🔊" : "🔈"}</button>
+          <div class="row" style="flex-wrap:nowrap;gap:2px">
+            <button class="icon crop ${s.view ? "on" : ""}" data-act="stepview" data-i="${i}" title="${esc(T("Bildutsnitt"))}" ${img ? "" : "disabled"}>⛶</button>
+            <button class="icon spk ${this._hasOwnSound(s) ? "on" : ""}" data-act="stepsound" data-i="${i}" title="${esc(T("Ljud för det här momentet"))}">${this._hasOwnSound(s) ? "🔊" : "🔈"}</button></div>
           <div class="row" style="flex-wrap:nowrap">
             <button class="icon" data-act="up" data-i="${i}" title="${esc(T("Flytta upp"))}" ${i === 0 ? "disabled" : ""}>▲</button>
             <button class="icon" data-act="down" data-i="${i}" title="${esc(T("Flytta ner"))}" ${i === r.steps.length - 1 ? "disabled" : ""}>▼</button>
@@ -524,9 +550,79 @@ class BildschemaPanel extends HTMLElement {
   _previewHtml(r) {
     return r.steps.filter((s) => Number(s.minutes) > 0).map((s) => {
       const img = this._img(s.image);
-      return `<div style="flex:${Number(s.minutes)} 1 0"><div class="pbox" ${img ? `style="background-image:url('${esc(img.url)}')"` : ""}><span>${esc(dur(s.minutes))}</span></div>
+      return `<div style="flex:${Number(s.minutes)} 1 0"><div class="pbox">${img ? `<div class="vimg" style="background-image:url('${esc(img.url)}');${viewCss(s.view?.row)}"></div>` : ""}<span>${esc(dur(s.minutes))}</span></div>
         <div class="ptitle">${esc(s.title)}</div><div class="pbar"></div></div>`;
     }).join("");
+  }
+
+  // ------------------------------------------------------------ picture framing per step
+  /** Width/height of a step's box in the row and of the big box, on a 1080p TV. */
+  _ratios(r, i) {
+    const steps = r.steps.filter((s) => Number(s.minutes) > 0);
+    const total = steps.reduce((a, s) => a + Number(s.minutes), 0) || 1;
+    const u = 10.8, avail = 1920 - 4 * u - 1.2 * u * Math.max(0, steps.length - 1);
+    const w = Math.max(8, (Number(r.steps[i].minutes) || 0) / total * avail);
+    return { row: w / (28 * u), big: 2.47 };
+  }
+
+  _renderView() {
+    const r = this._routine, i = this._viewModal, step = r?.steps[i];
+    const img = step && this._img(step.image);
+    if (!img) return "";
+    const ratios = this._ratios(r, i);
+    const block = (where, label) => {
+      const v = { fit: "contain", x: 50, y: 50, zoom: 1, ...(step.view?.[where] || {}) };
+      const h = 220, w = Math.round(Math.min(560, h * ratios[where]));
+      return `<div class="vblock"><div class="sublabel">${esc(T(label))}</div>
+        <div class="vprev" data-vt="${where}" style="width:${w}px;height:${Math.round(w / ratios[where])}px">
+          <div class="vimg" style="background-image:url('${esc(img.url)}');${viewCss(v)}${where === "row" ? "opacity:.75;" : ""}"></div>
+          <div class="vdot" style="left:${v.x}%;top:${v.y}%"></div></div>
+        <div class="row" style="margin-top:8px">
+          <select data-view="${where}" data-k="fit"><option value="contain" ${v.fit !== "cover" ? "selected" : ""}>${esc(T("Hela bilden"))}</option>
+            <option value="cover" ${v.fit === "cover" ? "selected" : ""}>${esc(T("Fyll rutan"))}</option></select>
+          <label class="inl">${esc(T("Zoom"))} <input type="range" min="1" max="4" step="0.05" data-view="${where}" data-k="zoom" value="${v.zoom}"></label>
+          <button class="btn small" data-act="viewreset" data-vt="${where}">${esc(T("Återställ"))}</button></div></div>`;
+    };
+    return `<div class="modal" data-act="closeview"><div class="card" data-stop="1" style="width:min(820px,100%)">
+      <h2>⛶ ${esc(T("Bildutsnitt för \"{0}\"", step.title || T("moment {0}", i + 1)))}</h2>
+      <p class="muted" style="margin-top:0">${esc(T("Klicka eller dra i bilden för att välja vilken del som ska synas. Proportionerna gäller en liggande 1080p-skärm."))}</p>
+      <div class="vblocks">${block("row", "I raden")}${block("big", "Stora bilden längst ner")}</div>
+      <div class="actions"><button class="btn primary" data-act="closeview">${esc(T("Klar"))}</button></div>
+    </div></div>`;
+  }
+
+  _viewObj(where) {
+    const step = this._routine.steps[this._viewModal];
+    if (!step.view) step.view = {};
+    if (!step.view[where]) step.view[where] = { fit: "contain", x: 50, y: 50, zoom: 1 };
+    return step.view[where];
+  }
+
+  /** Update one preview without redrawing (so dragging stays smooth). */
+  _viewPaint(where) {
+    const prev = this.shadowRoot.querySelector(`.vprev[data-vt="${where}"]`);
+    if (!prev) return;
+    const v = this._viewObj(where);
+    const im = prev.querySelector(".vimg");
+    const url = im.style.backgroundImage;
+    im.setAttribute("style", `${viewCss(v)}${where === "row" ? "opacity:.75;" : ""}`);
+    im.style.backgroundImage = url;
+    const dot = prev.querySelector(".vdot");
+    dot.style.left = `${v.x}%`; dot.style.top = `${v.y}%`;
+    this._dirty = true;
+    for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
+  }
+
+  _viewPointer(e) {
+    const prev = e.target.closest?.(".vprev");
+    if (e.type === "pointerdown" && prev) { this._drag = prev.dataset.vt; prev.setPointerCapture?.(e.pointerId); }
+    if (e.type === "pointerup" || e.type === "pointercancel") { if (this._drag) { this._drag = null; this._render(); } return; }
+    if (!this._drag) return;
+    const box = this.shadowRoot.querySelector(`.vprev[data-vt="${this._drag}"]`).getBoundingClientRect();
+    const v = this._viewObj(this._drag);
+    v.x = Math.round(Math.max(0, Math.min(100, (e.clientX - box.left) / box.width * 100)));
+    v.y = Math.round(Math.max(0, Math.min(100, (e.clientY - box.top) / box.height * 100)));
+    this._viewPaint(this._drag);
   }
 
   _renderPicker() {
@@ -675,7 +771,7 @@ class BildschemaPanel extends HTMLElement {
       if (day && this._canWrite() && this._calRoutineObj()) { this._draft = { start: this._slot(day, e.clientY).start }; this._rep.days = [DAYS[(this._draft.start.getDay() + 6) % 7]]; this._render(); }
       return;
     }
-    if (["closepicker", "closecal", "closestep"].includes(el.dataset.act) && e.target.closest("[data-stop]") && !el.matches("button")) return;
+    if (["closepicker", "closecal", "closestep", "closeview"].includes(el.dataset.act) && e.target.closest("[data-stop]") && !el.matches("button")) return;
     const act = el.dataset.act, i = Number(el.dataset.i);
     const r = this._routine;
     const changed = () => { this._dirty = true; this._render(); };
@@ -749,6 +845,9 @@ class BildschemaPanel extends HTMLElement {
       case "savesettings": this._saveSettings(); break;
       case "preview": this._previewSound(el.dataset.scope, el.dataset.cue); break;
       case "stepsound": this._stepModal = i; this._render(); break;
+      case "stepview": this._viewModal = i; this._render(); break;
+      case "closeview": this._viewModal = null; this._render(); break;
+      case "viewreset": { const st = r.steps[this._viewModal]; if (st.view) { delete st.view[el.dataset.vt]; if (!Object.keys(st.view).length) st.view = null; } this._dirty = true; this._render(); break; }
       case "closestep": this._stepModal = null; this._render(); break;
       case "resetstep": { const st = r.steps[this._stepModal]; if (st) { st.sound = null; this._dirty = true; } this._render(); break; }
       case "playsound": { const x = this._data.sounds.find((y) => y.id === el.dataset.id); if (x) try { new Audio(x.url).play(); } catch (_e) {} break; }
@@ -777,6 +876,7 @@ class BildschemaPanel extends HTMLElement {
 
   _input(e) {
     const t = e.target, f = t.dataset.f;
+    if (t.dataset.view) { const v = this._viewObj(t.dataset.view); v[t.dataset.k] = t.dataset.k === "zoom" ? Number(t.value) : t.value; this._viewPaint(t.dataset.view); return; }
     if (t.dataset.scr !== undefined && t.type !== "checkbox" && t.tagName !== "SELECT") { this._screenChange(t, false); return; }
     const r = this._routine;
     if (t.dataset.scope && ((t.dataset.cue && ["text", "seconds"].includes(t.dataset.k)) || t.dataset.snd === "volume")) { this._soundChange(t, false); return; }
@@ -804,6 +904,7 @@ class BildschemaPanel extends HTMLElement {
     const t = e.target;
     if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
     if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
+    if (t.dataset.view) { this._render(); return; }
     if (t.dataset.f === "uploadsound") { this._uploadSounds([...t.files]); t.value = ""; return; }
     if (t.dataset.k === "upload" && t.dataset.scope) { this._uploadSounds([...t.files], t.dataset.scope, t.dataset.cue); t.value = ""; return; }
     if (t.dataset.scope && (t.dataset.snd === "player" || t.dataset.snd === "browser" || t.dataset.snd === "own_targets" || t.dataset.k === "mode" || t.dataset.k === "sound")) { this._soundChange(t, true); return; }
@@ -1106,6 +1207,7 @@ class BildschemaPanel extends HTMLElement {
       id: r.id, name: (r.name || "").trim(),
       steps: r.steps.map((s) => ({
         id: s.id, title: s.title || "", minutes: Number(s.minutes) || 0, image: s.image || null,
+        view: s.view && Object.keys(s.view).length ? s.view : null,
         sound: this._hasOwnSound(s) ? {
           own_targets: !!s.sound.own_targets, players: s.sound.players || [], browser: !!s.sound.browser, volume: s.sound.volume ?? null,
           cues: Object.fromEntries(STEP_KINDS.map((k) => {
