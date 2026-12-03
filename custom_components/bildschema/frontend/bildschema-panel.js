@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.16";
+const VERSION = "0.0.17";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -71,6 +71,7 @@ const EN = {
   "Ljust": "Light",
   "Visa sekunder på klockan": "Show seconds on the clock",
   "Tona ner avklarade moment": "Dim finished steps",
+  "Suddig bakgrund av bilden runt bilderna (\"glas\")": "Blurred background of the picture around the pictures (\"glass\")",
   "Rörliga bilder rör sig även i raden (annars bara i den stora rutan)": "Moving pictures also move in the row (otherwise only in the big box)",
   "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")": "Show the step's total time at the bottom (e.g. \"/ 20:00\")",
   "Visa rutinen så här många minuter före start": "Show the routine this many minutes before it starts",
@@ -346,6 +347,7 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .vblocks { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
 .vprev { position: relative; overflow: hidden; border-radius: 10px; border: 2px solid var(--divider-color); background: #1c232b; cursor: crosshair; touch-action: none; max-width: 100%; }
 .vimg { position: absolute; pointer-events: none; }
+.vglass { position: absolute; inset: -12%; background: center / cover no-repeat; filter: blur(22px) saturate(1.5) brightness(0.72); pointer-events: none; }
 .vdur { position: absolute; left: 0; right: 0; bottom: 0; height: 9%; min-height: 14px; display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 12px; color: #f3f5f7; background: rgba(28, 35, 43, 0.75); pointer-events: none; }
 .vdot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #fff; background: var(--primary-color); box-shadow: 0 0 0 1px #000; pointer-events: none; }
@@ -643,6 +645,7 @@ class BildschemaPanel extends HTMLElement {
       const h = 220, w = Math.round(Math.min(560, h * ratios[where]));
       return `<div class="vblock"><div class="sublabel">${esc(T(label))}</div>
         <div class="vprev" data-vt="${where}" style="width:${w}px;height:${Math.round(w / ratios[where])}px">
+          ${this._data.settings.blur_bg !== false && v.fit !== "cover" ? `<div class="vglass" style="background-image:url('${esc(img.url)}')"></div>` : ""}
           <div class="vimg" style="background-image:url('${esc(img.url)}');${previewInset(where, v)}${viewCss(v)}"></div>
           <div class="vdur">${esc(dur(step.minutes))}</div>
           <div class="vdot" style="left:${v.x}%;top:${v.y}%"></div></div>
@@ -839,6 +842,7 @@ class BildschemaPanel extends HTMLElement {
         ${chk("idle_black", "Svart skärm när ingen rutin visas")}
         ${chk("show_seconds", "Visa sekunder på klockan")}
         ${chk("dim_done", "Tona ner avklarade moment")}
+        ${chk("blur_bg", "Suddig bakgrund av bilden runt bilderna (\"glas\")")}
         ${chk("animate_row", "Rörliga bilder rör sig även i raden (annars bara i den stora rutan)")}
         ${chk("show_total", "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")")}
         <label class="field">${esc(T("Visa rutinen så här många minuter före start"))}<input type="number" min="0" data-s="lead_minutes" value="${esc(s.lead_minutes)}"></label>
@@ -1350,7 +1354,7 @@ class BildschemaPanel extends HTMLElement {
 
   async _saveSettings() {
     const s = this._settings;
-    const send = { screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
+    const send = { screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), https: !!s.https, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
     this._savingSettings = true; this._render();
     await this._do(async () => {

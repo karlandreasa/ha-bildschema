@@ -59,6 +59,11 @@
     -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
   .box .dur { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-weight: 700; padding: 0.3em 2px; font-size: 3em; white-space: nowrap;
     background: rgba(28, 35, 43, 0.75); }
+  /* "Glass": a blurred, enlarged copy of the picture fills the box behind it. */
+  .box .glass { position: absolute; left: -12%; top: -12%; right: -12%; bottom: -12%; background-position: center; background-repeat: no-repeat;
+    -webkit-background-size: cover; background-size: cover;
+    -webkit-filter: blur(2.6rem) saturate(1.5) brightness(0.72); filter: blur(2.6rem) saturate(1.5) brightness(0.72); }
+  body.light .box .glass { -webkit-filter: blur(2.6rem) saturate(1.4) brightness(1.08); filter: blur(2.6rem) saturate(1.4) brightness(1.08); }
   /* "Fill the box": the picture uses the whole box (cropped around the focus point). */
   .box .img.fill, .big .box .img.fill { left: 0; top: 0; right: 0; bottom: 0; }
   .col.current .box { border-color: #ffc94d; -webkit-box-shadow: 0 0 0 2px #ffc94d; box-shadow: 0 0 0 2px #ffc94d; }
@@ -325,8 +330,11 @@
     var v = (step.view && step.view[where]) || null;
     // A moving picture only moves while its step is active; otherwise its still frame is shown.
     var url = moving || !step.still ? step.image : step.still;
+    // Blurred, enlarged copy of the picture behind it ("glass"), from the still so it never has to re-blur.
+    var glass = step.image && state && state.blur_bg && !(v && v.fit === "cover")
+      ? '<div class="glass" style="background-image:url(\'' + esc(step.still || step.image) + '\')"></div>' : "";
     var img = step.image
-      ? '<div class="img' + (v && v.fit === "cover" ? " fill" : "") + '" style="background-image:url(\'' + esc(url) + '\');' + viewStyle(v) + '"></div>'
+      ? glass + '<div class="img' + (v && v.fit === "cover" ? " fill" : "") + '" style="background-image:url(\'' + esc(url) + '\');' + viewStyle(v) + '"></div>'
       : '<div class="noimg flex">' + esc(step.title) + "</div>";
     return '<div class="box">' + img + '<div class="dur">' + esc(dur(step.minutes)) + "</div></div>";
   }
@@ -393,7 +401,7 @@
     }
     setClass(document.body, "idle", false);
     setClass(document.body, "black", false);
-    var key = JSON.stringify([r.id, r.start, r.steps]);
+    var key = JSON.stringify([r.id, r.start, r.steps, !!state.blur_bg]);
     if (key !== sig) { sig = key; build(r); layout(); }
     setText($("title"), r.name + (r.manual ? " · " + L.manual : ""));
 
@@ -418,7 +426,7 @@
 
     try { sounds(r, now); } catch (e) { jsErrors++; }
     var mode = now < r.start ? "pending" : (now >= r.start + total ? "finished" : "running");
-    var bigKey = mode + ":" + current;
+    var bigKey = mode + ":" + current + ":" + !!state.blur_bg;
     if (big.key !== bigKey) {
       big.key = bigKey;
       buildBig(mode, mode === "pending" ? r.steps[0] : r.steps[current]);

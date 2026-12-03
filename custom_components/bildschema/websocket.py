@@ -109,6 +109,7 @@ SETTINGS = vol.Schema(
         vol.Optional("show_total"): bool,
         vol.Optional("dim_done"): bool,
         vol.Optional("animate_row"): bool,
+        vol.Optional("blur_bg"): bool,
         vol.Optional("lead_minutes"): vol.All(vol.Coerce(float), vol.Range(min=0, max=24 * 60)),
         vol.Optional("linger_minutes"): vol.All(vol.Coerce(float), vol.Range(min=0, max=24 * 60)),
     }

@@ -631,6 +631,7 @@ class BildschemaManager:
             "show_total": bool(self.settings.get("show_total", False)),
             "dim_done": bool(self.settings.get("dim_done", True)),
             "animate_row": bool(self.settings.get("animate_row", True)),
+            "blur_bg": bool(self.settings.get("blur_bg", True)),
             "error": self._events_error,
         }
 
