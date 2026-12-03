@@ -1,7 +1,7 @@
 """Constants for the Bildschema integration."""
 
 DOMAIN = "bildschema"
-VERSION = "0.0.5"
+VERSION = "0.0.6"
 
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1
@@ -58,7 +58,7 @@ DEFAULT_SETTINGS = {
     "key": "",
     "theme": "dark",
     "show_seconds": True,
-    "show_total": True,
+    "show_total": False,
     "lead_minutes": 15,
     "linger_minutes": 10,
 }
