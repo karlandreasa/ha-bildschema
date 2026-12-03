@@ -7,7 +7,7 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
 ## How it works
 
 1. **Routines** (the *Visual schedule* tab in the sidebar): make a routine, e.g. *Morning routine*, and add steps with a title, length in minutes and a picture. Pictures are uploaded right in the panel and kept in a picture library.
-2. **Calendar**: choose the calendar in control (e.g. Google Calendar, synced through Home Assistant). The tab shows a week calendar where each routine is drawn with **the end time it will actually get**. An event **with the same name as a routine** shows that routine. The routine starts when the event begins, and the steps' lengths decide when it ends. Choose a routine and click in the calendar: you see right away when it ends and can add it once or repeating (every day, every weekday or every week). Click an event to delete it.
+2. **Calendar**: choose the calendar in control (e.g. Google Calendar, synced through Home Assistant). The tab shows a week calendar where each routine is drawn with **the end time it will actually get**. An event **with the same name as a routine** shows that routine. The routine starts when the event begins, and the steps' lengths decide when it ends. Choose a routine and click in the calendar: you see right away when it ends and can add it once or repeating: every day, every weekday, every week, every other week, every month or custom (every N days/weeks/months, chosen weekdays, an end date or a number of times). Click an event to delete it.
 3. **Display**: the full-screen page has its **own small web server** (default `http://<HA address>:8124/`) and needs no Home Assistant login. HTTPS and an access key are optional.
 
 ## The full-screen page

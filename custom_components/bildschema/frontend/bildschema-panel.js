@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -89,14 +89,35 @@ const EN = {
   "Upprepa": "Repeat",
   "Upprepas inte": "Does not repeat",
   "Varje dag": "Every day",
-  "Varje vardag": "Every weekday",
-  "Varje vecka samma dag": "Every week on this day",
   "Lägg in": "Add",
   "Avbryt": "Cancel",
   "I kalendern slutar händelsen {0}, men skärmen följer rutinens längd.": "In the calendar the event ends at {0}, but the display follows the routine's length.",
   "Ta bort denna": "Delete this one",
   "Ta bort denna och kommande": "Delete this and following",
   "Borttagen.": "Deleted.",
+  "Varje vardag (mån–fre)": "Every weekday (Mon–Fri)",
+  "Varje vecka på {0}": "Every week on {0}",
+  "Varannan vecka på {0}": "Every other week on {0}",
+  "Varje månad den {0}": "Every month on the {0}",
+  "Anpassad …": "Custom …",
+  "Var": "Every",
+  "dag": "day",
+  "dag ": "day(s)",
+  "vecka ": "week(s)",
+  "månad ": "month(s)",
+  "vecka": "week",
+  "månad": "month",
+  "år": "year",
+  "aldrig": "never",
+  "ett visst datum": "on a date",
+  "efter antal gånger": "after a number of times",
+  "varje {0}": "every {0}",
+  "varannan {0}": "every other {0}",
+  "var {0}:e {1}": "every {0} {1}s",
+  "på {0}": "on {0}",
+  "den {0}": "on the {0}",
+  "{0} gånger": "{0} times",
+  "till {0}": "until {0}",
 };
 function T(sv, ...args) {
   const s = LANG === "sv" ? sv : (EN[sv] ?? sv);
@@ -221,6 +242,7 @@ label.inl { display: flex; align-items: center; gap: 6px; font-size: 14px; }
   background: color-mix(in srgb, var(--primary-color) 10%, transparent); font-size: 12px; font-weight: 600; padding: 2px 4px; overflow: hidden; }
 .ghost.on { display: block; }
 .nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--error-color, #e53935); pointer-events: none; }
+.daypick { margin: -2px 0 12px; gap: 4px 10px; } .daypick label { display: flex; align-items: center; gap: 3px; font-size: 14px; }
 .endbox { padding: 4px 8px 12px; } #dend { font-size: 20px; font-weight: 600; }
 footer { text-align: center; padding: 8px 0 24px; }
 footer a { color: inherit; }
@@ -240,7 +262,7 @@ class BildschemaPanel extends HTMLElement {
     this._calErr = null;
     this._week = mondayOf(new Date());
     this._calRoutine = null;
-    this._repeat = "";
+    this._rep = { mode: "none", interval: 2, freq: "WEEKLY", days: [], end: "never", until: "", count: 10 };
     this._draft = null;
     this._openEv = null;
     this._settings = null;
@@ -447,7 +469,7 @@ class BildschemaPanel extends HTMLElement {
     if (!el) {
       // A click on an empty spot in the week view places the chosen routine there.
       const day = e.target.closest(".day");
-      if (day && this._canWrite() && this._calRoutineObj()) { this._draft = { start: this._slot(day, e.clientY).start }; this._render(); }
+      if (day && this._canWrite() && this._calRoutineObj()) { this._draft = { start: this._slot(day, e.clientY).start }; this._rep.days = [DAYS[(this._draft.start.getDay() + 6) % 7]]; this._render(); }
       return;
     }
     if ((el.dataset.act === "closepicker" || el.dataset.act === "closecal") && e.target.closest("[data-stop]") && !el.matches("button")) return;
@@ -546,7 +568,13 @@ class BildschemaPanel extends HTMLElement {
       return;
     }
     if (t.dataset.c === "routine") { this._calRoutine = t.value; return; }
-    if (t.dataset.c === "repeat") { this._repeat = t.value; return; }
+    if (t.dataset.r) {
+      const k = t.dataset.r, rep = this._rep;
+      if (k === "day") { const set = new Set(rep.days); t.checked ? set.add(t.value) : set.delete(t.value); rep.days = DAYS.filter((d) => set.has(d)); }
+      else rep[k] = t.type === "number" ? Math.max(1, Number(t.value) || 1) : t.value;
+      if (k === "mode" || k === "freq" || k === "end") this._render();
+      return;
+    }
     if (t.dataset.c === "dstart" && this._draft && t.value) {
       const [h, m] = t.value.split(":").map(Number);
       const s = new Date(this._draft.start); s.setHours(h, m, 0, 0); this._draft.start = s;
@@ -730,10 +758,7 @@ class BildschemaPanel extends HTMLElement {
           <div class="endbox"><div class="muted" style="font-size:13px">${esc(T("Slutar"))}</div><div id="dend">${esc(hm(end))}</div></div>
           <div class="muted" style="padding-top:14px">(${esc(dur(this._total(r)))})</div>
         </div>
-        <label class="field">${esc(T("Upprepa"))}<select data-c="repeat">
-          ${[["", "Upprepas inte"], ["FREQ=DAILY", "Varje dag"], ["FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "Varje vardag"], ["FREQ=WEEKLY", "Varje vecka samma dag"]]
-            .map(([v, l]) => `<option value="${v}" ${this._repeat === v ? "selected" : ""}>${esc(T(l))}</option>`).join("")}
-        </select></label>
+        ${this._repeatHtml(s)}
         <div class="actions"><button class="btn primary" data-act="createev">${esc(T("Lägg in"))}</button><button class="btn" data-act="closecal">${esc(T("Avbryt"))}</button></div>
       </div></div>`;
     }
@@ -748,6 +773,7 @@ class BildschemaPanel extends HTMLElement {
         <p style="margin:4px 0">${esc(e.s.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" }))}${e.allDay ? "" : ` · <b>${esc(hm(e.s))}–${esc(hm(e.end))}</b>`}</p>
         <p>${e.allDay ? `<span class="badge no">${esc(T("heldag – används inte"))}</span>` : e.routine
           ? `<span class="badge ok">✓ ${esc(e.routine.name)} · ${esc(dur(this._total(e.routine)))}</span>` : `<span class="badge no">${esc(T("ingen rutin heter så"))}</span>`}</p>
+        ${e.raw.rrule ? `<p class="muted">↻ ${esc(describeRrule(e.raw.rrule))}</p>` : ""}
         ${diff}
         <div class="actions">
           ${canDel ? (e.recurring
@@ -757,6 +783,54 @@ class BildschemaPanel extends HTMLElement {
       </div></div>`;
     }
     return "";
+  }
+
+  _repeatHtml(start) {
+    const rep = this._rep;
+    const day = DAYS[(start.getDay() + 6) % 7];
+    const opts = [["none", T("Upprepas inte")], ["daily", T("Varje dag")], ["weekdays", T("Varje vardag (mån–fre)")],
+      ["weekly", T("Varje vecka på {0}", dayName(day))], ["biweekly", T("Varannan vecka på {0}", dayName(day))],
+      ["monthly", T("Varje månad den {0}", start.getDate())], ["custom", T("Anpassad …")]];
+    let html = `<label class="field">${esc(T("Upprepa"))}<select data-r="mode">${opts.map(([v, l]) => `<option value="${v}" ${rep.mode === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+    if (rep.mode === "custom") {
+      html += `<div class="row" style="margin:-4px 0 10px">${esc(T("Var"))}
+        <input type="number" min="1" max="99" data-r="interval" value="${rep.interval}" style="width:70px">${LANG === "sv" ? ":e" : ""}
+        <select data-r="freq">${[["DAILY", T("dag ")], ["WEEKLY", T("vecka ")], ["MONTHLY", T("månad ")]].map(([v, l]) => `<option value="${v}" ${rep.freq === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
+      if (rep.freq === "WEEKLY") {
+        html += `<div class="row daypick">${DAYS.map((d) => `<label><input type="checkbox" data-r="day" value="${d}" ${rep.days.includes(d) ? "checked" : ""}>${esc(dayName(d))}</label>`).join("")}</div>`;
+      }
+    }
+    if (rep.mode !== "none") {
+      html += `<div class="row" style="margin-bottom:10px">${esc(T("Slutar"))}
+        <select data-r="end">${[["never", T("aldrig")], ["until", T("ett visst datum")], ["count", T("efter antal gånger")]].map(([v, l]) => `<option value="${v}" ${rep.end === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+        ${rep.end === "until" ? `<input type="date" data-r="until" value="${esc(rep.until)}">` : ""}
+        ${rep.end === "count" ? `<input type="number" min="1" max="999" data-r="count" value="${rep.count}" style="width:80px">` : ""}</div>`;
+    }
+    return html;
+  }
+
+  /** The RRULE for the chosen repeat (empty = no repeat). */
+  _rrule(start) {
+    const rep = this._rep, day = DAYS[(start.getDay() + 6) % 7];
+    let r = "";
+    switch (rep.mode) {
+      case "none": return "";
+      case "daily": r = "FREQ=DAILY"; break;
+      case "weekdays": r = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"; break;
+      case "weekly": r = `FREQ=WEEKLY;BYDAY=${day}`; break;
+      case "biweekly": r = `FREQ=WEEKLY;INTERVAL=2;BYDAY=${day}`; break;
+      case "monthly": r = `FREQ=MONTHLY;BYMONTHDAY=${start.getDate()}`; break;
+      case "custom":
+        r = `FREQ=${rep.freq}` + (rep.interval > 1 ? `;INTERVAL=${rep.interval}` : "");
+        if (rep.freq === "WEEKLY") r += `;BYDAY=${(rep.days.length ? rep.days : [day]).join(",")}`;
+        if (rep.freq === "MONTHLY") r += `;BYMONTHDAY=${start.getDate()}`;
+        break;
+    }
+    if (rep.end === "until" && rep.until) {
+      const [y, m, d] = rep.until.split("-").map(Number);
+      r += `;UNTIL=${new Date(y, m - 1, d, 23, 59, 59).toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "")}`;
+    } else if (rep.end === "count") r += `;COUNT=${rep.count}`;
+    return r;
   }
 
   /** Time under the pointer in a day column, snapped to 15 minutes. */
@@ -802,7 +876,8 @@ class BildschemaPanel extends HTMLElement {
     if (!r || !this._draft) return;
     const s = this._draft.start, end = new Date(s.getTime() + this._total(r) * 60000);
     const event = { summary: r.name, dtstart: isoLocal(s), dtend: isoLocal(end) };
-    if (this._repeat) event.rrule = this._repeat;
+    const rrule = this._rrule(s);
+    if (rrule) event.rrule = rrule;
     this._do(async () => {
       await this._hass.callWS({ type: "calendar/event/create", entity_id: this._calEntity(), event });
       this._draft = null;
@@ -829,6 +904,28 @@ class BildschemaPanel extends HTMLElement {
 }
 
 /* ---------------------------------------------------------------- calendar helpers */
+const DAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+const DAY_SV = { MO: "mån", TU: "tis", WE: "ons", TH: "tors", FR: "fre", SA: "lör", SU: "sön" };
+const DAY_EN = { MO: "Mon", TU: "Tue", WE: "Wed", TH: "Thu", FR: "Fri", SA: "Sat", SU: "Sun" };
+const dayName = (d) => (LANG === "sv" ? DAY_SV : DAY_EN)[d] || d;
+/** A short human text for an RRULE, e.g. "varannan vecka på tis". */
+function describeRrule(rule) {
+  const p = Object.fromEntries(String(rule).replace(/^RRULE:/, "").split(";").map((x) => x.split("=")));
+  const n = Number(p.INTERVAL || 1);
+  const unit = { DAILY: ["dag", "dagar"], WEEKLY: ["vecka", "veckor"], MONTHLY: ["månad", "månader"], YEARLY: ["år", "år"] }[p.FREQ] || [p.FREQ, p.FREQ];
+  let text;
+  if (n === 1) text = T("varje {0}", T(unit[0]));
+  else if (n === 2) text = T("varannan {0}", T(unit[0]));
+  else text = T("var {0}:e {1}", n, T(unit[0]));
+  if (p.BYDAY) text += " " + T("på {0}", p.BYDAY.split(",").map(dayName).join(", "));
+  if (p.BYMONTHDAY) text += " " + T("den {0}", p.BYMONTHDAY);
+  if (p.COUNT) text += ", " + T("{0} gånger", p.COUNT);
+  if (p.UNTIL) {
+    const u = p.UNTIL;
+    text += ", " + T("till {0}", `${u.slice(0, 4)}-${u.slice(4, 6)}-${u.slice(6, 8)}`);
+  }
+  return text;
+}
 const HOUR = 54; // px per hour in the week view
 const pad2 = (n) => String(n).padStart(2, "0");
 const hm = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
