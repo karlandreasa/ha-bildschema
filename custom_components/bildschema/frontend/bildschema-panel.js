@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.32";
+const VERSION = "0.0.33";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,8 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "startar en rutin": "starts a routine",
+  "övriga händelser": "other events",
   "Visa vecka {0}": "Show week {0}",
   "Från {0} – visas bara, styr inte skärmarna": "From {0} \u2013 only shown, does not drive the screens",
   "Styr skärmarna": "Drives the screens",
@@ -632,6 +634,10 @@ main.wide { max-width: none; }
 .xcals { display: flex; flex-direction: column; gap: 2px; font-size: 14px; min-width: 180px; }
 .xcal { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--secondary-text-color); padding: 2px 0; }
 .xcal.on { color: var(--primary-text-color); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; font-size: 13px; color: var(--secondary-text-color); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lg { width: 22px; height: 6px; border-radius: 3px; display: inline-block; }
+.lg.yes { background: var(--primary-color); } .lg.no { background: var(--secondary-text-color); opacity: .6; }
 .xcal i { width: 22px; height: 6px; border-radius: 3px; flex: none; margin-left: auto; }
 /* month view */
 .mon { margin-top: 12px; overflow: auto; }
@@ -2228,7 +2234,8 @@ class BildschemaPanel extends HTMLElement {
         return `<label class="xcal ${on ? "on" : ""}"><input type="checkbox" data-xcal="${esc(c.entity_id)}" ${on ? "checked" : ""}>${esc(name(c.entity_id))}<i style="background:${this._calColor(c.entity_id)}"></i></label>`;
       }).join("")}</div>` : "";
     const head = `<div class="calhead"><div><h2 style="margin:0 0 8px">${esc(T("Kalender"))}</h2>
-        ${cals.length ? `<label class="field" style="margin:0">${esc(T("Styr skärmarna"))}<select data-f="calendar">${opts}</select></label>` : ""}</div>
+        ${cals.length ? `<label class="field" style="margin:0">${esc(T("Styr skärmarna"))}<select data-f="calendar">${opts}</select></label>` : ""}
+        ${cur ? `<div class="legend"><span><i class="lg yes"></i>${esc(T("startar en rutin"))}</span><span><i class="lg no"></i>${esc(T("övriga händelser"))}</span></div>` : ""}</div>
         ${extras}</div>
         ${cals.length ? "" : `<p class="muted">${esc(T("Inga kalendrar hittades. Lägg till t.ex. Google Kalender under Inställningar → Enheter och tjänster."))}</p>`}`;
     const about = `<p class="muted" style="margin:6px 0 0">${esc(T("Händelser med samma namn som en rutin visar den rutinen. Rutinen startar när händelsen börjar och momentens längd bestämmer när den slutar. Heldagshändelser används inte."))}</p>`;
