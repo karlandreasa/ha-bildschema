@@ -247,6 +247,16 @@ class ScreenControl:
 
         self._timers[key] = async_track_point_in_utc_time(self.hass, _fire, when)
 
+    async def async_after_stop(self) -> None:
+        """A routine started by hand was stopped: put back the screens Bildschema switched on for it
+        (and turn them off if they were off), unless something else needs them now."""
+        await asyncio.sleep(1)
+        for screen in self._screens():
+            if (screen["id"] in self.snap or screen.get("type") == "pi") and not self._needed_soon(screen):
+                if screen.get("type") == "pi" and not screen.get("turn_off"):
+                    continue
+                await self._safe(screen, "end")
+
     def _board_windows(self, screen_id: str) -> list[tuple[datetime, datetime]]:
         boards = self.hass.data.get(DOMAIN, {}).get("boards")
         return boards.screen_windows(screen_id, timedelta(days=1)) if boards else []

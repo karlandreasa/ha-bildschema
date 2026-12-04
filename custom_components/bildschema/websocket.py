@@ -310,7 +310,11 @@ async def ws_start_now(hass, connection, msg) -> None:
 @websocket_api.websocket_command({vol.Required("type"): "bildschema/stop_now"})
 @websocket_api.async_response
 async def ws_stop_now(hass, connection, msg) -> None:
-    await _run(connection, msg, _mgr(hass).async_stop_now(), hass)
+    async def run():
+        await _mgr(hass).async_stop_now()
+        hass.async_create_task(hass.data[DOMAIN]["screens"].async_after_stop())
+
+    await _run(connection, msg, run(), hass)
 
 
 @websocket_api.require_admin

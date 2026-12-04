@@ -57,6 +57,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     async def _stop(_call: ServiceCall) -> None:
         await manager.async_stop_now()
+        hass.async_create_task(screens.async_after_stop())
 
     # Boards: tick off checklist items and give points from automations (boards by title or id).
     async def _check(call: ServiceCall) -> None:

@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.45";
+const VERSION = "0.0.46";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,7 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "Starta om på skärmen": "Restart on the screen",
   "senaste knapp: {0}": "last key: {0}",
   "Sidan på skärmen hördes senast av för {0} min sedan.": "The page on the screen was last heard from {0} min ago.",
   "helskärm ✓": "full screen ✓",
@@ -1080,7 +1081,8 @@ class BildschemaPanel extends HTMLElement {
         <div class="actions">
           <button class="btn primary" data-act="save" ${this._dirty ? "" : "disabled"}>${esc(T("Spara"))}</button>
           <button class="btn" data-act="revert" ${this._dirty ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
-          <button class="btn" data-act="startnow">${esc(running ? "▶ " : "")}${esc(T("Visa på skärmen nu"))}</button>
+          <button class="btn" data-act="startnow">${esc(running ? "▶ " : "")}${esc(T(running ? "Starta om på skärmen" : "Visa på skärmen nu"))}</button>
+          ${running ? `<button class="btn" data-act="stopnow">■ ${esc(T("Sluta visa"))}</button>` : ""}
           <span style="flex:1"></span>
           <button class="btn danger" data-act="delroutine">${esc(T("Ta bort rutin"))}</button>
         </div>
