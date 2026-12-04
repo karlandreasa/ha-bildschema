@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.30";
+const VERSION = "0.0.31";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,7 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "Visa vecka {0}": "Show week {0}",
   "Från {0} – visas bara, styr inte skärmarna": "From {0} \u2013 only shown, does not drive the screens",
   "Styr skärmarna": "Drives the screens",
   "Visa även": "Also show",
@@ -632,7 +633,7 @@ main.wide { max-width: none; }
 .chip i { width: 10px; height: 10px; border-radius: 3px; border: 1px solid var(--divider-color); display: inline-block; }
 /* month view */
 .mon { margin-top: 12px; overflow: auto; }
-.mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--divider-color); border-left: 1px solid var(--divider-color); }
+.mgrid { display: grid; grid-template-columns: 30px repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--divider-color); border-left: 1px solid var(--divider-color); }
 .mh { text-align: center; font-size: 13px; padding: 6px 2px; color: var(--secondary-text-color); border-right: 1px solid var(--divider-color); border-bottom: 1px solid var(--divider-color); }
 .mday { min-height: 104px; padding: 3px; border-right: 1px solid var(--divider-color); border-bottom: 1px solid var(--divider-color); cursor: copy; min-width: 0; }
 .mday.out { background: color-mix(in srgb, var(--primary-text-color) 3%, transparent); }
@@ -644,6 +645,12 @@ main.wide { max-width: none; }
 .mcev.no { background: color-mix(in srgb, var(--secondary-text-color) 14%, var(--card-background-color)); border-left-color: var(--secondary-text-color); color: var(--secondary-text-color); }
 .mcev.x { background: color-mix(in srgb, var(--c) 20%, var(--card-background-color)); border-left-color: var(--c); }
 .mcev.sel { box-shadow: inset 0 0 0 1px var(--primary-color); }
+.mwn { border: 0; border-right: 1px solid var(--divider-color); border-bottom: 1px solid var(--divider-color); background: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
+  color: var(--secondary-text-color); font: inherit; font-size: 12px; padding: 4px 0 0; cursor: pointer; align-self: stretch; }
+button.mwn { display: flex; justify-content: center; align-items: flex-start; }
+button.mwn:hover { color: var(--primary-color); }
+:host([mobile]) .mgrid { grid-template-columns: 22px repeat(7, minmax(0, 1fr)); }
+:host([mobile]) .mwn { font-size: 10px; }
 .mmore { border: 0; background: none; color: var(--primary-color); font: inherit; font-size: 12px; padding: 0 4px; cursor: pointer; }
 /* tabs: icons only at the bottom on phones */
 .tabs ha-icon { display: none; }
@@ -2291,7 +2298,7 @@ class BildschemaPanel extends HTMLElement {
   _monthHtml(loc) {
     const days = this._monthDays(), evs = this._events(), today = dayKey(new Date());
     const MAX = this._mobile ? 2 : 4;
-    const hdr = days.slice(0, 7).map((d) => `<div class="mh">${esc(d.toLocaleDateString(loc, { weekday: this._mobile ? "narrow" : "short" }))}</div>`).join("");
+    const hdr = `<div class="mh mwn">${esc(T("v."))}</div>` + days.slice(0, 7).map((d) => `<div class="mh">${esc(d.toLocaleDateString(loc, { weekday: this._mobile ? "narrow" : "short" }))}</div>`).join("");
     const cells = days.map((d, i) => {
       const mine = evs.filter((e) => (e.allDay ? e.s <= d && e.calEnd > d : dayKey(e.s) === dayKey(d)))
         .sort((a, b) => (b.allDay - a.allDay) || (a.s - b.s));
@@ -2299,7 +2306,8 @@ class BildschemaPanel extends HTMLElement {
       const more = mine.length - shown.length;
       const items = shown.map((e) => `<div class="m${this._evCls(e)}" style="${this._evStyle(e)}" data-act="openev" data-ev="${evs.indexOf(e)}" title="${esc(e.allDay ? e.summary : `${hm(e.s)}–${hm(e.end)} ${e.summary}`)}">${
           e.allDay ? "" : `<b>${esc(hm(e.s))}${e.routine ? `–${esc(hm(e.end))}` : ""}</b> `}${esc(e.summary)}</div>`).join("");
-      return `<div class="mday ${sameMonth(d, this._month) ? "" : "out"} ${dayKey(d) === today ? "today" : ""}" data-i="${i}">
+      const wn = i % 7 === 0 ? `<button class="mwn" data-act="mweek" data-i="${i}" title="${esc(T("Visa vecka {0}", isoWeek(d)))}">${isoWeek(d)}</button>` : "";
+      return `${wn}<div class="mday ${sameMonth(d, this._month) ? "" : "out"} ${dayKey(d) === today ? "today" : ""}" data-i="${i}">
         <div class="mnum">${d.getDate() === 1 ? esc(d.toLocaleDateString(loc, { day: "numeric", month: "short" })) : d.getDate()}</div>${items}
         ${more > 0 ? `<button class="mmore" data-act="mweek" data-i="${i}">${esc(T("+{0} till", more))}</button>` : ""}</div>`;
     }).join("");
