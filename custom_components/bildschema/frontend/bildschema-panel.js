@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.25";
+const VERSION = "0.0.26";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -217,6 +217,9 @@ const EN = {
   "Bildutsnitt": "Picture framing",
   "Centrerad i sidled (dra bara upp och ner)": "Centred sideways (drag only up and down)",
   "Starta om Home Assistant för att slutföra uppdateringen.": "Restart Home Assistant to finish the update.",
+  "Bildschema {0} är installerat.": "Bildschema {0} is installed.",
+  "Spara dina ändringar och ladda om sidan för att få den nya versionen.": "Save your changes and reload the page to get the new version.",
+  "Ladda om nu": "Reload now",
   "Panelen är version {0} men Home Assistant kör fortfarande {1}. Det går inte att spara säkert förrän efter omstarten.": "The panel is version {0} but Home Assistant still runs {1}. Saving is not safe until after the restart.",
   "Rörlig bild: den rör sig bara när momentet är aktivt. Övrig tid visas den här bildrutan:": "Moving picture: it only moves while the step is active. The rest of the time this frame is shown:",
   "Bildruta {0} av {1}": "Frame {0} of {1}",
@@ -330,6 +333,16 @@ function viewCss(v) {
   return `background-size:${fit};background-position:${x}% ${y}%;background-repeat:no-repeat;` +
     (z > 1 ? `transform:scale(${z});transform-origin:${x}% ${y}%;` : "");
 }
+/** Compare versions like 0.0.25: >0 if a is newer than b. */
+function newer(a, b) {
+  const pa = String(a).split(".").map(Number), pb = String(b).split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
 /** A readable text for any error (HA's websocket errors are objects, not text). */
 function errText(err) {
   if (!err) return "";
@@ -580,6 +593,7 @@ class BildschemaPanel extends HTMLElement {
       // Unsaved edits are kept when data is fetched again after a reconnect.
       this._apply(data, !this._data || !this._dirty);
       this._loadError = null; this._retries = 0;
+      if (this._autoReload()) return;
     } catch (err) {
       // Usually HA paused the connection while the browser tab was in the background and is
       // reconnecting: try again quietly (1, 2, 4 … s, at most every 30 s) instead of giving up.
@@ -592,16 +606,36 @@ class BildschemaPanel extends HTMLElement {
     this._render();
   }
 
+  /** After an update and restart, HA runs a newer version than this (old) panel: reload the page
+      by itself, unless there are unsaved changes. Never more than once per version (no loops). */
+  _autoReload() {
+    const server = this._data?.version;
+    if (!server || newer(server, VERSION) <= 0) return false;
+    let done = "";
+    try { done = sessionStorage.getItem("bildschema_reloaded") || ""; } catch (_e) { /* private mode */ }
+    if (this._dirty || done === server) return false;
+    // Not while you are on another page in HA: wait until the panel is opened again.
+    if (!this.isConnected || document.visibilityState === "hidden") { this._reloadPending = true; return false; }
+    try { sessionStorage.setItem("bildschema_reloaded", server); } catch (_e) { /* ignore */ }
+    location.reload();
+    return true;
+  }
+
   connectedCallback() {
     if (!this._onMsg) {
       this._onMsg = (ev) => { if (ev.data?.type === "bildschema-ready") this._pvSend(); };
       this._onResize = () => this._pvLayout();
     }
+    if (this._reloadPending && this._autoReload()) return;
     window.addEventListener("message", this._onMsg);
     window.addEventListener("resize", this._onResize);
     if (this._tab === "preview" && !this._settingsOpen && this._data) this._startPreview();
     if (!this._onVisible) {
-      this._onVisible = () => { if (document.visibilityState === "visible" && (this._loadError || !this._data)) this._load(); };
+      this._onVisible = () => {
+        if (document.visibilityState !== "visible") return;
+        if (this._reloadPending && this._autoReload()) return;
+        if (this._loadError || !this._data) this._load();
+      };
     }
     document.addEventListener("visibilitychange", this._onVisible);
     if (this._hass && (this._loadError || !this._data)) this._load();
@@ -670,8 +704,12 @@ class BildschemaPanel extends HTMLElement {
     else body = this._tab === "routines" ? this._renderRoutines() : this._tab === "calendar" ? this._renderCalendar() : this._renderPreview();
     // After an update the panel file is new at once, but HA runs the old code until it is restarted.
     if (this._data && this._data.version && this._data.version !== VERSION) {
-      body = `<div class="card warnbox"><b>${esc(T("Starta om Home Assistant för att slutföra uppdateringen."))}</b>
-        <div class="muted">${esc(T("Panelen är version {0} men Home Assistant kör fortfarande {1}. Det går inte att spara säkert förrän efter omstarten.", VERSION, this._data.version))}</div></div>` + body;
+      body = (newer(this._data.version, VERSION) > 0
+        ? `<div class="card warnbox"><b>${esc(T("Bildschema {0} är installerat.", this._data.version))}</b>
+            <div class="row" style="margin-top:6px"><span class="muted" style="flex:1">${esc(T("Spara dina ändringar och ladda om sidan för att få den nya versionen."))}</span>
+            <button class="btn primary" data-act="reloadpage">${esc(T("Ladda om nu"))}</button></div></div>`
+        : `<div class="card warnbox"><b>${esc(T("Starta om Home Assistant för att slutföra uppdateringen."))}</b>
+            <div class="muted">${esc(T("Panelen är version {0} men Home Assistant kör fortfarande {1}. Det går inte att spara säkert förrän efter omstarten.", VERSION, this._data.version))}</div></div>`) + body;
     }
     root.innerHTML = `<div class="top"><ha-menu-button></ha-menu-button><h1>${esc(T("Bildschema"))}</h1>
         <nav class="tabs">${tabs.map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${this._tab === k && !this._settingsOpen ? "on" : ""}">${esc(l)}</button>`).join("")}</nav>
@@ -1085,6 +1123,7 @@ class BildschemaPanel extends HTMLElement {
       case "allplayers": this._allPlayers = !this._allPlayers; this._render(); break;
       case "togglesound": this._soundOpen = !this._soundOpen; this._render(); break;
       case "togglescreens": this._screensOpen = !this._screensOpen; this._render(); break;
+      case "reloadpage": location.reload(); break;
       case "settings":
         this._settingsOpen = !this._settingsOpen;
         if (!this._settingsOpen) this._stopPreview?.();
