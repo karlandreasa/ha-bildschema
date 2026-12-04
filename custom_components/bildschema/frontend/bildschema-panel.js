@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.18";
+const VERSION = "0.0.19";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -242,6 +242,37 @@ function previewInset(where, v) {
   return where === "big" ? "top:5%;left:5%;right:5%;bottom:15%;" : "top:6%;left:6%;right:6%;bottom:6%;";
 }
 
+/** Glass background: the picture where it is shown, its outermost pixels stretched out to the
+    edges of the box, drawn small (soft when scaled up). Same maths as on the display page. */
+function drawGlass(c, box, fg, img, v) {
+  const bw = box.clientWidth, bh = box.clientHeight, iw = img.naturalWidth, ih = img.naturalHeight;
+  if (!fg || !bw || !bh || !iw || !ih) return;
+  const S = 0.1, cw = Math.max(8, Math.round(bw * S)), ch = Math.max(8, Math.round(bh * S));
+  c.width = cw; c.height = ch;
+  const ex = fg.offsetLeft, ey = fg.offsetTop, ew = fg.offsetWidth, eh = fg.offsetHeight;
+  const k = Math.min(ew / iw, eh / ih);
+  let w = iw * k, h = ih * k;
+  const fx = (v.x ?? 50) / 100, fy = (v.y ?? 50) / 100, z = v.zoom || 1;
+  let left = ex + (ew - w) * fx, top = ey + (eh - h) * fy;
+  const ox = ex + ew * fx, oy = ey + eh * fy;
+  left = ox + (left - ox) * z; top = oy + (top - oy) * z; w *= z; h *= z;
+  const sx = cw / (bw * 1.06), sy = ch / (bh * 1.06);
+  const L = (left + bw * 0.03) * sx, T = (top + bh * 0.03) * sy, W = w * sx, H = h * sy, R = L + W, B = T + H;
+  const g = c.getContext("2d"), e = Math.max(1, Math.round(Math.min(iw, ih) * 0.015));
+  g.clearRect(0, 0, cw, ch);
+  const cov = Math.max(cw / iw, ch / ih);
+  g.globalAlpha = 0.5; g.drawImage(img, (cw - iw * cov) / 2, (ch - ih * cov) / 2, iw * cov, ih * cov); g.globalAlpha = 1;
+  g.drawImage(img, 0, 0, iw, ih, L, T, W, H);
+  if (L > 0) g.drawImage(img, 0, 0, e, ih, 0, T, L + 1, H);
+  if (R < cw) g.drawImage(img, iw - e, 0, e, ih, R - 1, T, cw - R + 1, H);
+  if (T > 0) g.drawImage(img, 0, 0, iw, e, L, 0, W, T + 1);
+  if (B < ch) g.drawImage(img, 0, ih - e, iw, e, L, B - 1, W, ch - B + 1);
+  if (L > 0 && T > 0) g.drawImage(img, 0, 0, e, e, 0, 0, L + 1, T + 1);
+  if (R < cw && T > 0) g.drawImage(img, iw - e, 0, e, e, R - 1, 0, cw - R + 1, T + 1);
+  if (L > 0 && B < ch) g.drawImage(img, 0, ih - e, e, e, 0, B - 1, L + 1, ch - B + 1);
+  if (R < cw && B < ch) g.drawImage(img, iw - e, ih - e, e, e, R - 1, B - 1, cw - R + 1, ch - B + 1);
+}
+
 /** New pictures start centred and filling the box (cropped, proportions kept). */
 const DEFAULT_VIEW = { fit: "cover", x: 50, y: 50, zoom: 1 };
 function setStepImage(step, id) {
@@ -363,7 +394,7 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .vblock { display: flex; flex-direction: column; align-items: center; }
 .vprev { position: relative; overflow: hidden; border-radius: 10px; border: 2px solid var(--divider-color); background: #1c232b; cursor: crosshair; touch-action: none; max-width: 100%; }
 .vimg { position: absolute; pointer-events: none; }
-.vglass { position: absolute; inset: -12%; background: center / cover no-repeat; filter: blur(22px) saturate(1.5) brightness(0.72); pointer-events: none; }
+.vglass { position: absolute; left: -3%; top: -3%; width: 106%; height: 106%; filter: blur(5px) saturate(1.1); pointer-events: none; }
 .vdur { position: absolute; left: 0; right: 0; bottom: 0; height: 9%; min-height: 14px; display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 12px; color: #f3f5f7; background: rgba(28, 35, 43, 0.75); pointer-events: none; }
 .vdot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #fff; background: var(--primary-color); box-shadow: 0 0 0 1px #000; pointer-events: none; }
@@ -661,7 +692,7 @@ class BildschemaPanel extends HTMLElement {
       const h = 220, w = Math.round(Math.min(560, h * ratios[where]));
       return `<div class="vblock"><div class="sublabel">${esc(T(label))}</div>
         <div class="vprev" data-vt="${where}" style="width:${w}px;height:${Math.round(w / ratios[where])}px">
-          ${this._data.settings.blur_bg !== false && v.fit !== "cover" ? `<div class="vglass" style="background-image:url('${esc(img.url)}')"></div>` : ""}
+          ${this._data.settings.blur_bg !== false && v.fit !== "cover" ? `<canvas class="vglass" data-src="${esc(img.url)}"></canvas>` : ""}
           <div class="vimg" style="background-image:url('${esc(img.url)}');${previewInset(where, v)}${viewCss(v)}"></div>
           <div class="vdur">${esc(dur(step.minutes))}</div>
           <div class="vdot" style="left:${v.x}%;top:${v.y}%"></div></div>
@@ -703,6 +734,18 @@ class BildschemaPanel extends HTMLElement {
     }, 120);
   }
 
+  /** Same glass background as the display page (picture edges drawn out to the box). */
+  _paintGlass() {
+    const step = this._routine?.steps[this._viewModal];
+    if (!step) return;
+    for (const c of this.shadowRoot.querySelectorAll("canvas.vglass")) {
+      const where = c.parentElement.dataset.vt;
+      const img = new Image();
+      img.onload = () => drawGlass(c, c.parentElement, c.parentElement.querySelector(".vimg"), img, step.view?.[where] || {});
+      img.src = c.dataset.src;
+    }
+  }
+
   _viewObj(where) {
     const step = this._routine.steps[this._viewModal];
     if (!step.view) step.view = {};
@@ -719,6 +762,7 @@ class BildschemaPanel extends HTMLElement {
     const url = im.style.backgroundImage;
     im.setAttribute("style", `${previewInset(where, v)}${viewCss(v)}`);
     im.style.backgroundImage = url;
+    this._paintGlass();
     const dot = prev.querySelector(".vdot");
     dot.style.left = `${v.x}%`; dot.style.top = `${v.y}%`;
     this._dirty = true;
@@ -728,7 +772,7 @@ class BildschemaPanel extends HTMLElement {
   _viewPointer(e) {
     const prev = e.target.closest?.(".vprev");
     if (e.type === "pointerdown" && prev) { this._drag = prev.dataset.vt; prev.setPointerCapture?.(e.pointerId); }
-    if (e.type === "pointerup" || e.type === "pointercancel") { if (this._drag) { this._drag = null; this._render(); this._stillPreview(); } return; }
+    if (e.type === "pointerup" || e.type === "pointercancel") { if (this._drag) { this._drag = null; this._render(); this._stillPreview(); this._paintGlass(); } return; }
     if (!this._drag) return;
     const box = this.shadowRoot.querySelector(`.vprev[data-vt="${this._drag}"]`).getBoundingClientRect();
     const v = this._viewObj(this._drag);
@@ -961,9 +1005,9 @@ class BildschemaPanel extends HTMLElement {
       case "savesettings": this._saveSettings(); break;
       case "preview": this._previewSound(el.dataset.scope, el.dataset.cue); break;
       case "stepsound": this._stepModal = i; this._render(); break;
-      case "stepview": this._viewModal = i; this._render(); this._stillPreview(); break;
+      case "stepview": this._viewModal = i; this._render(); this._stillPreview(); this._paintGlass(); break;
       case "closeview": this._viewModal = null; this._render(); break;
-      case "viewreset": { const st = r.steps[this._viewModal]; st.view = { ...(st.view || {}), [el.dataset.vt]: { ...DEFAULT_VIEW } }; this._dirty = true; this._render(); this._stillPreview(); break; }
+      case "viewreset": { const st = r.steps[this._viewModal]; st.view = { ...(st.view || {}), [el.dataset.vt]: { ...DEFAULT_VIEW } }; this._dirty = true; this._render(); this._stillPreview(); this._paintGlass(); break; }
       case "closestep": this._stepModal = null; this._render(); break;
       case "resetstep": { const st = r.steps[this._stepModal]; if (st) { st.sound = null; this._dirty = true; } this._render(); break; }
       case "playsound": { const x = this._data.sounds.find((y) => y.id === el.dataset.id); if (x) try { new Audio(x.url).play(); } catch (_e) {} break; }
@@ -1030,7 +1074,7 @@ class BildschemaPanel extends HTMLElement {
     const t = e.target;
     if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
     if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
-    if (t.dataset.view) { this._render(); this._stillPreview(); return; }
+    if (t.dataset.view) { this._render(); this._stillPreview(); this._paintGlass(); return; }
     if (t.dataset.f === "uploadsound") { this._uploadSounds([...t.files]); t.value = ""; return; }
     if (t.dataset.k === "upload" && t.dataset.scope) { this._uploadSounds([...t.files], t.dataset.scope, t.dataset.cue); t.value = ""; return; }
     if (t.dataset.scope && (t.dataset.snd === "player" || t.dataset.snd === "browser" || t.dataset.snd === "own_targets" || t.dataset.k === "mode" || t.dataset.k === "sound")) { this._soundChange(t, true); return; }

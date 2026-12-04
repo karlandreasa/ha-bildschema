@@ -60,10 +60,8 @@
   .box .dur { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-weight: 700; padding: 0.3em 2px; font-size: 3em; white-space: nowrap;
     background: rgba(28, 35, 43, 0.75); }
   /* "Glass": a blurred, enlarged copy of the picture fills the box behind it. */
-  .box .glass { position: absolute; left: -12%; top: -12%; right: -12%; bottom: -12%; background-position: center; background-repeat: no-repeat;
-    -webkit-background-size: cover; background-size: cover;
-    -webkit-filter: blur(2.6rem) saturate(1.5) brightness(0.72); filter: blur(2.6rem) saturate(1.5) brightness(0.72); }
-  body.light .box .glass { -webkit-filter: blur(2.6rem) saturate(1.4) brightness(1.08); filter: blur(2.6rem) saturate(1.4) brightness(1.08); }
+  .box canvas.glass { position: absolute; left: -3%; top: -3%; width: 106%; height: 106%;
+    -webkit-filter: blur(0.7rem) saturate(1.1); filter: blur(0.7rem) saturate(1.1); }
   /* "Fill the box": the picture uses the whole box (cropped around the focus point). */
   .box .img.fill, .big .box .img.fill { left: 0; top: 0; right: 0; bottom: 0; }
   .col.current .box { border-color: #ffc94d; -webkit-box-shadow: 0 0 0 2px #ffc94d; box-shadow: 0 0 0 2px #ffc94d; }
@@ -273,6 +271,7 @@
     }
     fitCols();
     fitHeight();
+    paintGlass();
   }
 
   /** The big picture is at most 16:10. If that leaves room over (e.g. a screen standing on its
@@ -330,9 +329,10 @@
     var v = (step.view && step.view[where]) || null;
     // A moving picture only moves while its step is active; otherwise its still frame is shown.
     var url = moving || !step.still ? step.image : step.still;
-    // Blurred, enlarged copy of the picture behind it ("glass"), from the still so it never has to re-blur.
+    // "Glass": the picture's own edges drawn out to the edges of the box and softened, so the
+    // background meets the picture without a visible border (drawn by paintGlass below; from the still).
     var glass = step.image && state && state.blur_bg && !(v && v.fit === "cover")
-      ? '<div class="glass" style="background-image:url(\'' + esc(step.still || step.image) + '\')"></div>' : "";
+      ? '<canvas class="glass" data-src="' + esc(step.still || step.image) + '" data-v="' + esc(JSON.stringify(v || {})) + '"></canvas>' : "";
     var img = step.image
       ? glass + '<div class="img' + (v && v.fit === "cover" ? " fill" : "") + '" style="background-image:url(\'' + esc(url) + '\');' + viewStyle(v) + '"></div>'
       : '<div class="noimg flex">' + esc(step.title) + "</div>";
@@ -375,6 +375,70 @@
     big.left = byClass(now, "left");
     big.bar = big.el.getElementsByTagName("i")[0];
     layout();
+  }
+
+  /* ---------------------------------------------------------- glass background */
+  var glassImgs = {};
+  /** Draw every glass canvas: the picture where it is shown, with its outermost edge pixels
+      stretched out to the box's edges. Drawn small and scaled up, which softens it by itself. */
+  function paintGlass() {
+    var all = document.getElementsByTagName("canvas");
+    for (var i = 0; i < all.length; i++) {
+      (function (c) {
+        var src = c.getAttribute("data-src");
+        if (!src) return;
+        var img = glassImgs[src];
+        if (!img) {
+          img = glassImgs[src] = new Image();
+          img.onload = function () { paintGlass(); };
+          img.src = src;
+        }
+        if (img.complete && img.naturalWidth) drawGlass(c, img);
+      })(all[i]);
+    }
+  }
+
+  function drawGlass(c, img) {
+    var box = c.parentNode, fg = byClass(box, "img");
+    var bw = box.clientWidth, bh = box.clientHeight;
+    if (!fg || !bw || !bh || !c.getContext) return;
+    var v = {};
+    try { v = JSON.parse(c.getAttribute("data-v") || "{}") || {}; } catch (e) { v = {}; }
+    var S = 0.1;                                       // canvas is 1/10 of the box: cheap, and soft when scaled up
+    var cw = Math.max(8, Math.round(bw * S)), ch = Math.max(8, Math.round(bh * S));
+    if (c.width !== cw) c.width = cw;
+    if (c.height !== ch) c.height = ch;
+    // Where the picture is drawn in the box (same maths as the CSS: contain, focus point, zoom).
+    var ex = fg.offsetLeft, ey = fg.offsetTop, ew = fg.offsetWidth, eh = fg.offsetHeight;
+    var iw = img.naturalWidth, ih = img.naturalHeight;
+    var k = Math.min(ew / iw, eh / ih), w = iw * k, h = ih * k;
+    var fx = (v.x == null ? 50 : v.x) / 100, fy = (v.y == null ? 50 : v.y) / 100, z = v.zoom || 1;
+    var left = ex + (ew - w) * fx, top = ey + (eh - h) * fy, ox = ex + ew * fx, oy = ey + eh * fy;
+    left = ox + (left - ox) * z; top = oy + (top - oy) * z; w *= z; h *= z;
+    // The canvas covers 106 % of the box (see CSS), shifted by 3 %.
+    var sc = cw / (bw * 1.06), offX = bw * 0.03, offY = bh * 0.03;
+    var L = (left + offX) * sc, T = (top + offY) * (ch / (bh * 1.06)), W = w * sc, H = h * (ch / (bh * 1.06));
+    var R = L + W, B = T + H;
+    var g = c.getContext("2d");
+    g.clearRect(0, 0, cw, ch);
+    var e = Math.max(1, Math.round(Math.min(iw, ih) * 0.015));  // edge strip of the picture, in its own pixels
+    try {
+      // Underneath, faintly: the picture filling the box. Only shows where the picture is
+      // transparent (e.g. an emoji or a cut-out), so those get a soft glow of their colours.
+      var cov = Math.max(cw / iw, ch / ih);
+      g.globalAlpha = 0.5;
+      g.drawImage(img, (cw - iw * cov) / 2, (ch - ih * cov) / 2, iw * cov, ih * cov);
+      g.globalAlpha = 1;
+      g.drawImage(img, 0, 0, iw, ih, L, T, W, H);
+      if (L > 0) g.drawImage(img, 0, 0, e, ih, 0, T, L + 1, H);
+      if (R < cw) g.drawImage(img, iw - e, 0, e, ih, R - 1, T, cw - R + 1, H);
+      if (T > 0) g.drawImage(img, 0, 0, iw, e, L, 0, W, T + 1);
+      if (B < ch) g.drawImage(img, 0, ih - e, iw, e, L, B - 1, W, ch - B + 1);
+      if (L > 0 && T > 0) g.drawImage(img, 0, 0, e, e, 0, 0, L + 1, T + 1);
+      if (R < cw && T > 0) g.drawImage(img, iw - e, 0, e, e, R - 1, 0, cw - R + 1, T + 1);
+      if (L > 0 && B < ch) g.drawImage(img, 0, ih - e, e, e, 0, B - 1, L + 1, ch - B + 1);
+      if (R < cw && B < ch) g.drawImage(img, iw - e, ih - e, e, e, R - 1, B - 1, cw - R + 1, ch - B + 1);
+    } catch (err) { /* picture not ready */ }
   }
 
   /* ---------------------------------------------------------- rendering */
