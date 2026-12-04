@@ -105,6 +105,8 @@ class BoardManager:
         self.boards: list[dict[str, Any]] = []
         self.places: dict[str, dict[str, Any]] = {}
         self.night: dict[str, Any] = {"enabled": False, "from": "22:00", "to": "06:00"}
+        # "Show now": place -> board id, until stopped, the screen is turned off or a routine is shown there.
+        self.overrides: dict[str, str] = {}
         self.rev = 1
         self._changed = asyncio.Event()
         self._unsub: list[Callable[[], None]] = []
@@ -118,6 +120,7 @@ class BoardManager:
         self.boards = data.get("boards", [])
         self.places = data.get("places", {})
         self.night = {**self.night, **(data.get("night") or {})}
+        self.overrides = data.get("overrides") or {}
 
     def start(self) -> None:
         self._unsub.append(async_track_time_interval(self.hass, self._tick, timedelta(minutes=1)))
@@ -131,7 +134,7 @@ class BoardManager:
         self.notify()
 
     async def async_save(self) -> None:
-        await self._store.async_save({"boards": self.boards, "places": self.places, "night": self.night})
+        await self._store.async_save({"boards": self.boards, "places": self.places, "night": self.night, "overrides": self.overrides})
         self.notify()
         for listener in list(self._listeners):
             listener()
@@ -159,7 +162,7 @@ class BoardManager:
             pass
 
     def export(self) -> dict[str, Any]:
-        return {"boards": self.boards, "places": self.places, "night": self.night}
+        return {"boards": self.boards, "places": self.places, "night": self.night, "overrides": self.overrides}
 
     def board(self, board_id: str) -> dict[str, Any]:
         b = next((x for x in self.boards if x["id"] == board_id), None)
@@ -192,6 +195,8 @@ class BoardManager:
                     row["id"] = row.get("id") or _new_id()
             self._folders.pop(b["id"], None)
         self.boards = boards
+        ids = {b["id"] for b in boards}
+        self.overrides = {k: v for k, v in self.overrides.items() if v in ids}
         self.places = places
         self.night = night
         await self.async_save()
@@ -326,10 +331,33 @@ class BoardManager:
                 out.append((dt_util.as_utc(s), dt_util.as_utc(e)))
         return out
 
+    def place_key(self, scheme: str, view: str, screen_id: str | None) -> str:
+        """Which place a display is: its screen (if that has boards or "show now"), else its address."""
+        if screen_id:
+            key = f"screen:{screen_id}"
+            if key in self.overrides or self.places.get(key, {}).get("mode", "off") != "off":
+                return key
+        return f"{scheme}:{view if view in VIEWS else 'full'}"
+
     def place_for(self, scheme: str, view: str, screen_id: str | None) -> dict[str, Any] | None:
-        if screen_id and (p := self.places.get(f"screen:{screen_id}")) and p.get("mode", "off") != "off":
-            return p
-        return self.places.get(f"{scheme}:{view if view in VIEWS else 'full'}")
+        return self.places.get(self.place_key(scheme, view, screen_id))
+
+    def boards_for_key(self, key: str) -> list[str] | None:
+        """What a place shows now: a board shown with "show now", or its own boards."""
+        if (bid := self.overrides.get(key)) and any(b["id"] == bid for b in self.boards):
+            return [bid]
+        return self.place_boards(self.places.get(key))
+
+    async def async_show(self, key: str, board_id: str) -> None:
+        self.board(board_id)
+        self.overrides[key] = board_id
+        await self.async_save()
+
+    async def async_stop_showing(self, key: str) -> bool:
+        if self.overrides.pop(key, None) is None:
+            return False
+        await self.async_save()
+        return True
 
     # ------------------------------------------------------------------ for the display
     async def async_board_state(

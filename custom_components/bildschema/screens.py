@@ -251,6 +251,9 @@ class ScreenControl:
 
     def _needed_soon(self, screen: dict[str, Any]) -> bool:
         """Another routine (or board time) for this screen is running or starts within its wake-up time + 5 min."""
+        boards = self.hass.data.get(DOMAIN, {}).get("boards")
+        if boards and f"screen:{screen['id']}" in boards.overrides:
+            return True  # a board is shown here with "show now"
         now = dt_util.utcnow()
         before = timedelta(minutes=float(screen.get("minutes_before") or 0)) + timedelta(minutes=5)
         for start, end in self._board_windows(screen["id"]):
@@ -392,6 +395,8 @@ class ScreenControl:
 
     async def _tv_end(self, screen: dict[str, Any], entity: str, power_off: bool, force: bool) -> str:
         """Close the browser, put input and volume back, and turn off (unless it was on before)."""
+        if boards := self.hass.data.get(DOMAIN, {}).get("boards"):
+            await boards.async_stop_showing(f"screen:{screen['id']}")
         snap = self.snap.pop(screen["id"], None)
         self._save_snap()
         if not self._is_on(entity):
@@ -535,6 +540,8 @@ class ScreenControl:
         return bool(state and state.state not in ("off", "unavailable", "unknown", "standby"))
 
     async def _pi(self, screen: dict[str, Any], action: str) -> str:
+        if action == "off" and (boards := self.hass.data.get(DOMAIN, {}).get("boards")):
+            await boards.async_stop_showing(f"screen:{screen['id']}")
         if action == "on":
             cmd = SHELL_ENV + (CEC_ON if screen.get("cec") else "") + (SCREEN_ON if screen.get("screen_power", True) else "")
             cmd += _browser_cmd(self.display_url())

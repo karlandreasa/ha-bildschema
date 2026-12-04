@@ -246,12 +246,15 @@ class DisplayServer:
             # A routine that is over shows "✓ Done" for a minute; after that the boards take over
             # (while the screen is still left on for a while after the routine).
             over = bool(routine) and state["now"] > routine["start"] + sum(st["minutes"] for st in routine["steps"]) * 60000 + DONE_SHOWN_MS
-            if not routine or over:
+            scheme = "https" if request.secure else "http"
+            key = boards.place_key(scheme, request.query.get("view") or "full", request.query.get("screen"))
+            if routine and not over and key in boards.overrides:
+                # Something else is shown here now: "show now" is over.
+                self.hass.async_create_task(boards.async_stop_showing(key))
+            elif not routine or over:
                 # No routine (routines always come first): this address's boards, or night.
-                scheme = "https" if request.secure else "http"
-                view = request.query.get("view") or "full"
-                place = boards.place_for(scheme, view, request.query.get("screen"))
-                if (ids := boards.place_boards(place)) is not None:
+                place = boards.places.get(key) or ({"rotate": 30} if key in boards.overrides else None)
+                if (ids := boards.boards_for_key(key)) is not None:
                     state["board"] = await boards.async_board_state(
                         place, lambda image_id: f"image/{image_id}{suffix}", lambda board_id, k: f"photo/{board_id}/{k}{suffix}", force=ids
                     )

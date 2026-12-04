@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.42";
+const VERSION = "0.0.43";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,14 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "Visa nu på": "Show now on",
+  "Visa nu": "Show now",
+  "visar {0}": "showing {0}",
+  "Visas nu på {0}": "Showing now on {0}",
+  "Sluta visa": "Stop showing",
+  "Visas tills du slutar visa den, skärmen stängs av eller en rutin börjar där. En skärm som är avstängd slås på.": "Shown until you stop it, the screen is turned off or a routine starts there. A screen that is off is turned on.",
+  "Visas nu.": "Showing now.",
+  "Visas inte längre.": "No longer shown.",
   "Klicka i kalendern för att lägga in {0} och välj hur länge den ska visas.": "Click in the calendar to add {0} and choose how long it is shown.",
   "Ny tavla: {0}": "New board: {0}",
   "Skapa en tavla till vänster.": "Create a board on the left.",
@@ -585,6 +593,8 @@ main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 .list button.item.on { background: color-mix(in srgb, var(--primary-color) 16%, transparent); font-weight: 600; }
 .list button.item small { display: block; color: var(--secondary-text-color); font-weight: 400; }
 .list .sublabel.lh { text-transform: uppercase; letter-spacing: .04em; font-size: 12px; margin: 0 0 4px 4px; }
+.shownow .showing { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--success-color, #2e7d32) 12%, transparent); }
+.shownow .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success-color, #2e7d32); display: inline-block; }
 .help { margin: 0 0 10px; padding-left: 1.2em; } .help li { margin: 6px 0; }
 .newboard { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .newboard .btn { justify-content: flex-start; }
@@ -1351,7 +1361,7 @@ class BildschemaPanel extends HTMLElement {
     if (!b) return `<div class="card muted">${esc(T("Skapa en tavla till vänster."))}</div>`;
     const status = this._bdSaving ? T("Sparar …") : this._bdSavedAt ? `✓ ${T("Sparat")}` : "";
     const where = this._bdWhere(b);
-    return `${this._boardEditor(b)}
+    return `${this._showNowHtml(b)}${this._boardEditor(b)}
       <div class="card"><div class="row"><h2 style="margin:0">${esc(T("Förhandsvisning"))}</h2><span style="flex:1"></span><span class="muted" id="bdstatus">${esc(status)}</span></div>
         <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div></div>
       <div class="card"><h2>${esc(T("Så visas tavlan"))}</h2>
@@ -1363,6 +1373,24 @@ class BildschemaPanel extends HTMLElement {
         </ul>
         <p class="muted" style="margin-bottom:0">${where.length ? esc(T("Visas just nu på: {0}", where.join(", "))) : esc(T("Den här tavlan är inte vald någonstans ännu."))}</p>
         <div class="actions"><button class="btn" data-act="settings" data-scroll="places">⚙ ${esc(T("Välj var den visas"))}</button></div></div>`;
+  }
+
+  /** "Show now" on one address or screen at a time; each place has its own, independent of the others. */
+  _showNowHtml(b) {
+    const ov = this._data.boards?.overrides || {};
+    const targets = this._bdTargets();
+    if (!targets.find(([k]) => k === this._showTarget)) this._showTarget = (targets.find(([, , kind]) => kind === "screen") || targets[0])?.[0];
+    const names = Object.fromEntries(this._bdData().boards.map((x) => [x.id, x.title || T(BOARD_NAMES[x.type])]));
+    const opts = targets.map(([k, label]) => `<option value="${esc(k)}" ${k === this._showTarget ? "selected" : ""}>${esc(label)}${ov[k] ? ` · ${esc(T("visar {0}", names[ov[k]] || "?"))}` : ""}</option>`).join("");
+    const mine = targets.filter(([k]) => ov[k] === b.id);
+    return `<div class="card shownow">
+      <div class="row"><b>${esc(T("Visa nu på"))}</b>
+        <select data-shownow="1" style="flex:1;min-width:180px">${opts}</select>
+        <button class="btn primary" data-act="bdshow" data-id="${b.id}">▶ ${esc(T("Visa nu"))}</button></div>
+      ${mine.map(([k, label]) => `<div class="row showing"><span class="dot"></span><span style="flex:1">${esc(T("Visas nu på {0}", label))}</span>
+        <button class="btn" data-act="bdstop" data-place="${esc(k)}">■ ${esc(T("Sluta visa"))}</button></div>`).join("")}
+      <p class="muted" style="margin:6px 0 0">${esc(T("Visas tills du slutar visa den, skärmen stängs av eller en rutin börjar där. En skärm som är avstängd slås på."))}</p>
+    </div>`;
   }
 
   /** Where a board is chosen (names of the addresses/screens). */
@@ -1530,7 +1558,9 @@ class BildschemaPanel extends HTMLElement {
         const res = await this._ws("boards");
         this._data.boards = res;
         const focus = this.shadowRoot.activeElement;
-        if (this._bdMergeTicks(res) && !(focus && /INPUT|SELECT/.test(focus.tagName))) { this._render(); this._pvSend(); }
+        const ovChanged = JSON.stringify(res.overrides || {}) !== JSON.stringify(this._ovSeen || {});
+        this._ovSeen = res.overrides;
+        if ((this._bdMergeTicks(res) || ovChanged) && !(focus && /INPUT|SELECT/.test(focus.tagName))) { this._render(); this._pvSend(); }
       } catch (_e) { /* next time */ }
     }, 5000);
     requestAnimationFrame(() => this._pvLayout());
@@ -1579,6 +1609,14 @@ class BildschemaPanel extends HTMLElement {
     const bd = this._bdData();
     const b = bd.boards[Number(el.dataset.b)], r = Number(el.dataset.r);
     switch (act) {
+      case "bdshow": case "bdstop": {
+        const msg = act === "bdshow" ? { type: "board_show", board: el.dataset.id, place: this._showTarget } : { type: "board_stop", place: el.dataset.place };
+        const { type, ...data } = msg;
+        if (act === "bdshow" && this._bdDirty) { clearTimeout(this._bdTimer); this._bdSave(); }
+        this._ws(type, data).then((res) => { this._data.boards = res; this._render(); this._toast(act === "bdshow" ? T("Visas nu.") : T("Visas inte längre.")); },
+          (err) => this._toast(errText(err), true));
+        return;
+      }
       case "bdsel": this._bdSel = el.dataset.id; this._kind = "board"; this._render(); this._bdStart(); this._pvSend(); this._refreshCal(); return;
       case "bdnew": {
         const type = el.dataset.type;
@@ -2135,6 +2173,7 @@ class BildschemaPanel extends HTMLElement {
     const t = e.target;
     if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
     if (t.dataset.bdup !== undefined) { this._bdUpload(t); return; }
+    if (t.dataset.shownow) { this._showTarget = t.value; return; }
     if (t.dataset.bd || t.dataset.pl || t.dataset.nt) { if (t.type === "checkbox" || t.tagName === "SELECT") this._bdInput(t, true); return; }
     if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
     if (t.dataset.ds !== undefined) {

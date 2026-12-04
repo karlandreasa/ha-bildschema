@@ -197,6 +197,8 @@ def async_register(hass: HomeAssistant) -> None:
         ws_tls_setup,
         ws_save_boards,
         ws_boards,
+        ws_board_show,
+        ws_board_stop,
         ws_board_check,
         ws_board_reset,
         ws_media_folders,
@@ -593,3 +595,45 @@ class PhotoView(HomeAssistantView):
 @callback
 def ws_boards(hass, connection, msg) -> None:
     connection.send_result(msg["id"], _boards(hass).export())
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bildschema/board_show", vol.Required("board"): str, vol.Required("place"): str})
+@websocket_api.async_response
+async def ws_board_show(hass, connection, msg) -> None:
+    """Show a board now on one address or screen (a screen that is off is turned on)."""
+
+    async def run():
+        boards = _boards(hass)
+        await boards.async_show(msg["place"], msg["board"])
+        if msg["place"].startswith("screen:"):
+            sid = msg["place"].split(":", 1)[1]
+            screens = hass.data[DOMAIN]["screens"]
+            screen = next((x for x in screens._screens() if x["id"] == sid), None)  # noqa: SLF001
+            # Turn it on with the page, unless Bildschema already has the page open there.
+            if screen and (screen.get("type") == "pi" or sid not in screens.snap):
+                hass.async_create_task(screens._safe(screen, "on"))  # noqa: SLF001
+        return boards.export()
+
+    await _run(connection, msg, run(), hass)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bildschema/board_stop", vol.Required("place"): str})
+@websocket_api.async_response
+async def ws_board_stop(hass, connection, msg) -> None:
+    """Stop "show now"; a screen is put back (and turned off if it was off before)."""
+
+    async def run():
+        boards = _boards(hass)
+        await boards.async_stop_showing(msg["place"])
+        if msg["place"].startswith("screen:"):
+            sid = msg["place"].split(":", 1)[1]
+            screens = hass.data[DOMAIN]["screens"]
+            screen = next((x for x in screens._screens() if x["id"] == sid), None)  # noqa: SLF001
+            # Put back only what Bildschema turned on/switched itself (a TV it never touched stays as it is).
+            if screen and (screen.get("type") == "pi" or sid in screens.snap) and not screens._needed_soon(screen):  # noqa: SLF001
+                hass.async_create_task(screens._safe(screen, "end"))  # noqa: SLF001
+        return boards.export()
+
+    await _run(connection, msg, run(), hass)
