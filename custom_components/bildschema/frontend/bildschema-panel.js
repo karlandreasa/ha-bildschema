@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.51";
+const VERSION = "0.0.52";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -3139,7 +3139,8 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _hover(e) {
-    const day = e.target.closest?.(".day");
+    if (!e.target?.closest) return;  // e.g. the pointer left the window
+    const day = e.target.closest(".day");
     for (const g of this.shadowRoot.querySelectorAll(".ghost.on")) if (!day || g.parentElement !== day) g.classList.remove("on");
     if (!day || e.target.closest(".cev") || !this._canWrite()) return;
     const r = this._calRoutineObj();

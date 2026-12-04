@@ -65,7 +65,11 @@ class DisplayServer:
             app.router.add_get("/manifest.webmanifest", self._manifest)
             app.router.add_get("/icon-{size:(180|192|512)}.png", self._icon)
             app.router.add_get("/photo/{board_id}/{key}", self._photo)
-            runner = web.AppRunner(app, access_log=None)
+            try:
+                # Don't hold up a restart of HA waiting for displays' long polls.
+                runner = web.AppRunner(app, access_log=None, shutdown_timeout=2)
+            except TypeError:  # older aiohttp
+                runner = web.AppRunner(app, access_log=None)
             await runner.setup()
             self._runner = runner
         return self._runner

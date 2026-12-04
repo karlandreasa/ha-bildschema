@@ -9,6 +9,7 @@ import voluptuous as vol
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 
@@ -47,6 +48,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     boards.start()
     screens.start()
     tls.start()
+
+    async def _on_stop(_event) -> None:
+        # Home Assistant is stopping: answer the displays' waiting requests and close the
+        # display server at once, so the restart isn't kept waiting.
+        boards.stop()
+        await server.async_stop()
+
+    entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _on_stop))
 
     async def _start(call: ServiceCall) -> None:
         wanted = _norm(call.data["routine"])
