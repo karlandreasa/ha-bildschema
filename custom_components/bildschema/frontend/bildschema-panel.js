@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.55";
+const VERSION = "0.0.56";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -342,11 +342,6 @@ const EN = {
   "Ljusstyrka till slut": "Brightness at the end",
   "Vitt i början": "White at the start",
   "Vitt till slut": "White at the end",
-  "Soluppgången tar": "The sunrise takes",
-  "Släcks under": "Fades out over",
-  "{0} min efter start": "{0} min after the start",
-  "{0} min före start": "{0} min before the start",
-  "när momentet börjar": "when the step begins",
   "Väckningsljus: lamporna tänds långsamt så att de lyser fullt när momentet börjar": "Wake-up light: the lamps brighten slowly so they are fully lit when the step begins",
   "Väckningsljus": "Wake-up light",
   "Välj minst en lampa.": "Choose at least one lamp.",
@@ -694,6 +689,8 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .sun { display: inline-flex; align-items: center; opacity: .5; } .sun.on { opacity: 1; } .sun input { margin: 0 0 0 4px; }
 .sun .icon { font-size: 18px; padding: 6px 4px; }
 .ltlist { max-height: 220px; overflow: auto; border: 1px solid var(--divider-color); border-radius: 8px; padding: 4px 10px; margin: 4px 0 12px; }
+.ltrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.ltrow input[type=number] { width: 80px; }
 .sunbar { height: 22px; border-radius: 11px; border: 1px solid var(--divider-color); margin: 4px 0 14px; }
 .lgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; margin-bottom: 10px; }
 :host([mobile]) .lgrid { grid-template-columns: 1fr; }
@@ -2581,6 +2578,7 @@ class BildschemaPanel extends HTMLElement {
     const lights = Object.values(this._hass.states).filter((x) => x.entity_id.startsWith("light."))
       .map((x) => [x.entity_id, x.attributes.friendly_name || x.entity_id]).sort((a, b) => a[1].localeCompare(b[1]));
     const prev = r.steps[i - 1]?.light?.on;
+    const num = (k, min, max, step = 1) => `<input type="number" data-lt="${k}" min="${min}" max="${max}" step="${step}" value="${esc(l[k] ?? "")}">`;
     const kGrad = `linear-gradient(90deg, ${[2000, 2700, 3500, 4500, 5500, 6500].map((k) => kelvinCss(k)).join(", ")})`;
     const slider = (k, label, min, max, stp, cls, style = "") => `<div class="lslider">
         <div class="lshead"><span>${esc(T(label))}</span><b id="ltv-${k}">${esc(lightLabel(k, l[k]))}</b></div>
@@ -2600,11 +2598,9 @@ class BildschemaPanel extends HTMLElement {
         ${slider("k_to", "Vitt till slut", 2000, 6500, 100, "kel", `background:${kGrad}`)}
       </div>
       <label class="check"><input type="checkbox" data-lt="color" ${l.color !== false ? "checked" : ""}>${esc(T("Färglampor börjar i rött och går via orange till samma vita ljus"))}</label>
-      <div class="lgrid">
-        ${slider("duration", "Soluppgången tar", 1, 120, 1, "plain")}
-        ${slider("offset", "Fullt ljus", -60, 60, 1, "plain")}
-        ${slider("fade", "Släcks under", 0, 30, 0.5, "plain")}
-      </div>
+      <div class="ltrow">${esc(T("Tänds"))} ${num("duration", 0, 180)} ${esc(T("minuter innan det är fullt ljus"))}</div>
+      <div class="ltrow">${esc(T("Fullt ljus"))} ${num("offset", -120, 120)} ${esc(T("minuter före momentets start (minus = efter)"))}</div>
+      <div class="ltrow">${esc(T("Efteråt släcks lamporna under"))} ${num("fade", 0, 60, 0.5)} ${esc(T("minuter"))}</div>
       <p class="muted">${esc(T("Lampor med bara vitt går från varmaste vitt; lampor utan färg ändrar bara ljusstyrkan. Flera moment i rad med väckningsljus: ljuset lyser vidare. Det släcks när ett moment utan väckningsljus börjar, eller när rutinen slutar eller stoppas – om inte \"Behåll morgonljuset tänt\" är ikryssat under rutinen. Släcker någon lampan under tiden får den vara släckt."))}</p>
       <div class="actions"><button class="btn primary" data-act="closelight">${esc(T("Klar"))}</button>
         <button class="btn" data-act="lighttest">▶ ${esc(T("Prova (30 s)"))}</button></div>
@@ -3468,7 +3464,6 @@ function lightLabel(k, v) {
   if (k === "k_from") return v == null ? T("varmast") : `${v} K`;
   if (k === "k_to") return `${v} K`;
   if (k === "bri_from" || k === "bri_to") return `${v} %`;
-  if (k === "offset") return v < 0 ? T("{0} min efter start", -v) : v > 0 ? T("{0} min före start", v) : T("när momentet börjar");
   return `${v} min`;
 }
 /** The sunrise from start to end: colour (red or warm white → end white) and brightness. */
