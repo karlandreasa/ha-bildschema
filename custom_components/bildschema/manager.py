@@ -146,8 +146,14 @@ def _inspect_image(path: Path) -> tuple[int, bool]:
             small = img.convert("RGBA")
             small.thumbnail((96, 96))
             alpha = small.getchannel("A")
+            w, h = alpha.size
+            # A see-through corner means the picture isn't a full rectangle (a cut-out, an emoji,
+            # rounded corners …): no blurred glass behind it.
+            corners = [alpha.getpixel((x, y)) for x in (0, w - 1) for y in (0, h - 1)]
+            if min(corners) < 128:
+                return frames, True
             see_through = sum(1 for a in alpha.getdata() if a < 128)
-            return frames, see_through > alpha.width * alpha.height * 0.02
+            return frames, see_through > w * h * 0.02
     except Exception:  # noqa: BLE001
         return 1, False
 
@@ -221,8 +227,9 @@ class BildschemaManager:
         # Pictures from older versions: find out which ones move.
         changed = False
         for image in self.images:
-            if ("frames" not in image or "transparent" not in image) and (path := self.image_path(image["id"])):
+            if (image.get("checked", 0) < 2 or "frames" not in image) and (path := self.image_path(image["id"])):
                 image["frames"], image["transparent"] = await self.hass.async_add_executor_job(_inspect_image, path)
+                image["checked"] = 2  # version of the check above
                 changed = True
         if changed:
             await self._store.async_save(
@@ -316,6 +323,7 @@ class BildschemaManager:
         path = self.image_dir / f"{image['id']}.{image['ext']}"
         await self.hass.async_add_executor_job(path.write_bytes, raw)
         image["frames"], image["transparent"] = await self.hass.async_add_executor_job(_inspect_image, path)
+        image["checked"] = 2
         self.images.append(image)
         await self.async_save()
         return image
@@ -331,6 +339,7 @@ class BildschemaManager:
         path = self.image_dir / f"{image['id']}.{ext}"
         await self.hass.async_add_executor_job(path.write_bytes, data)
         image["frames"], image["transparent"] = await self.hass.async_add_executor_job(_inspect_image, path)
+        image["checked"] = 2
         self.images.append(image)
         await self.async_save()
         return image
@@ -342,6 +351,7 @@ class BildschemaManager:
         path = self.image_dir / f"{image['id']}.{ext}"
         await self.hass.async_add_executor_job(path.write_bytes, data)
         image["frames"], image["transparent"] = await self.hass.async_add_executor_job(_inspect_image, path)
+        image["checked"] = 2
         self.images.append(image)
         await self.async_save()
         return image
