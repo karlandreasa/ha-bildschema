@@ -53,7 +53,7 @@ BOARD = vol.Schema(
 PLACE = vol.Schema(
     {
         vol.Optional("boards", default=[]): [str],
-        vol.Optional("mode", default="off"): vol.In(["off", "idle", "schedule"]),
+        vol.Optional("mode", default="off"): vol.In(["off", "idle", "calendar", "schedule"]),
         vol.Optional("schedule", default=[]): [vol.Schema({vol.Optional("days", default=[]): [vol.All(vol.Coerce(int), vol.Range(min=0, max=6))],
                                                           vol.Required("from"): HM, vol.Required("to"): HM}, extra=vol.REMOVE_EXTRA)],
         vol.Optional("night", default=False): bool,

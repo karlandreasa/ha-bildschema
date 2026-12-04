@@ -256,37 +256,74 @@ class BoardManager:
         now = now or dt_util.now()
         return in_window(now, _hm(self.night.get("from"), "22:00"), _hm(self.night.get("to"), "06:00"))
 
-    def place_active(self, place: dict[str, Any] | None, now: datetime | None = None) -> bool:
+    # ---------------------------------------------------------- calendar
+    def match_board(self, summary: str | None) -> dict[str, Any] | None:
+        """The board an event is for: same title, or the longest board title found in the event's."""
+        norm = lambda t: " ".join(str(t or "").split()).casefold()  # noqa: E731
+        title = norm(summary)
+        if not title:
+            return None
+        named = [b for b in self.boards if norm(b.get("title"))]
+        exact = next((b for b in named if norm(b["title"]) == title), None)
+        if exact:
+            return exact
+        inside = [b for b in named if norm(b["title"]) in title]
+        return max(inside, key=lambda b: len(b["title"]), default=None)
+
+    def board_events(self) -> list[tuple[str, datetime, datetime]]:
+        """(board id, start, end) for calendar events named like a board (routines come first)."""
+        out = []
+        for ev in getattr(self.manager, "_events", None) or []:
+            if ev.get("all_day") or ev.get("routine") or not ev.get("start") or not ev.get("end"):
+                continue
+            if b := self.match_board(ev.get("summary")):
+                out.append((b["id"], ev["start"], ev["end"]))
+        return out
+
+    def place_boards(self, place: dict[str, Any] | None, now: datetime | None = None) -> list[str] | None:
+        """The boards a place shows right now (None: none, so it is black or shows the clock)."""
         if not place or not place.get("boards") or place.get("mode", "off") == "off":
-            return False
+            return None
         now = now or dt_util.now()
         if self.night_now(now) and not place.get("night"):
-            return False
+            return None
         if place["mode"] == "idle":
-            return True
-        return any(
-            in_window(now, _hm(w.get("from"), "15:00"), _hm(w.get("to"), "18:00"), w.get("days"))
-            for w in place.get("schedule") or []
-        )
+            return list(place["boards"])
+        if place["mode"] == "calendar":
+            on = {bid for bid, s, e in self.board_events() if s <= now < e}
+            ids = [bid for bid in place["boards"] if bid in on]
+            return ids or None
+        if any(in_window(now, _hm(w.get("from"), "15:00"), _hm(w.get("to"), "18:00"), w.get("days")) for w in place.get("schedule") or []):
+            return list(place["boards"])
+        return None
+
+    def place_active(self, place: dict[str, Any] | None, now: datetime | None = None) -> bool:
+        return self.place_boards(place, now) is not None
 
     def screen_windows(self, screen_id: str, ahead: timedelta) -> list[tuple[datetime, datetime]]:
         """When a screen should be on for its boards (scheduled places with "turn the screen on")."""
         place = self.places.get(f"screen:{screen_id}")
-        if not place or place.get("mode") != "schedule" or not place.get("turn_on") or not place.get("boards"):
+        if not place or place.get("mode") not in ("schedule", "calendar") or not place.get("turn_on") or not place.get("boards"):
             return []
         now = dt_util.now()
         out = []
-        for w in place.get("schedule") or []:
-            for s, e in window_times(now, _hm(w.get("from"), "15:00"), _hm(w.get("to"), "18:00"), w.get("days"), ahead):
-                if not place.get("night") and self.night.get("enabled"):
-                    # Cut the window where the night starts.
-                    for ns, ne in window_times(now, _hm(self.night.get("from"), "22:00"), _hm(self.night.get("to"), "06:00"), None, ahead):
-                        if s < ns < e:
-                            e = ns
-                        if s < ne < e and ns <= s:
-                            s = ne
-                if e > s:
-                    out.append((dt_util.as_utc(s), dt_util.as_utc(e)))
+        if place["mode"] == "calendar":
+            spans = [(dt_util.as_local(s), dt_util.as_local(e)) for bid, s, e in self.board_events() if bid in place["boards"]]
+        else:
+            spans = [
+                se for w in place.get("schedule") or []
+                for se in window_times(now, _hm(w.get("from"), "15:00"), _hm(w.get("to"), "18:00"), w.get("days"), ahead)
+            ]
+        for s, e in spans:
+            if not place.get("night") and self.night.get("enabled"):
+                # Cut the window where the night starts.
+                for ns, ne in window_times(now, _hm(self.night.get("from"), "22:00"), _hm(self.night.get("to"), "06:00"), None, ahead):
+                    if s < ns < e:
+                        e = ns
+                    if s < ne < e and ns <= s:
+                        s = ne
+            if e > s:
+                out.append((dt_util.as_utc(s), dt_util.as_utc(e)))
         return out
 
     def place_for(self, scheme: str, view: str, screen_id: str | None) -> dict[str, Any] | None:

@@ -251,9 +251,9 @@ class DisplayServer:
                 scheme = "https" if request.secure else "http"
                 view = request.query.get("view") or "full"
                 place = boards.place_for(scheme, view, request.query.get("screen"))
-                if boards.place_active(place):
+                if (ids := boards.place_boards(place)) is not None:
                     state["board"] = await boards.async_board_state(
-                        place, lambda image_id: f"image/{image_id}{suffix}", lambda board_id, k: f"photo/{board_id}/{k}{suffix}"
+                        place, lambda image_id: f"image/{image_id}{suffix}", lambda board_id, k: f"photo/{board_id}/{k}{suffix}", force=ids
                     )
                     if state["board"]:
                         state["routine"] = None

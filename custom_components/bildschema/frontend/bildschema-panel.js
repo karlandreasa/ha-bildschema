@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.41";
+const VERSION = "0.0.42";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,29 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "Klicka i kalendern för att lägga in {0} och välj hur länge den ska visas.": "Click in the calendar to add {0} and choose how long it is shown.",
+  "Ny tavla: {0}": "New board: {0}",
+  "Skapa en tavla till vänster.": "Create a board on the left.",
+  "Så visas tavlan": "How the board is shown",
+  "<b>Var</b> den visas väljer du under ⚙ Inställningar → <i>Tavlor – var de visas</i>, för varje adress och skärm.": "<b>Where</b> it is shown you choose under ⚙ Settings → <i>Boards – where they are shown</i>, for each address and screen.",
+  "<b>När ingen rutin pågår</b>: tavlan syns på skärmar som redan är på. Skärmen slås inte på för den.": "<b>When no routine is running</b>: the board shows on screens that are already on. The screen is not turned on for it.",
+  "<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, precis som en rutin. Skärmen kan slås på för den.": "<b>By the calendar</b>: the board shows while an event called <b>{0}</b> is on, just like a routine. The screen can be turned on for it.",
+  "Rutiner går alltid före. En minut efter att en rutin är klar tar tavlorna över.": "Routines always come first. A minute after a routine is done, the boards take over.",
+  "Visas just nu på: {0}": "Chosen for: {0}",
+  "Den här tavlan är inte vald någonstans ännu.": "This board is not chosen anywhere yet.",
+  "Välj var den visas": "Choose where it is shown",
+  "Namnet används också i kalendern: en händelse som heter likadant visar tavlan.": "The name is used in the calendar too: an event with the same name shows the board.",
+  "Ta bort tavla": "Delete board",
+  "Enligt kalendern": "By the calendar",
+  "Skapa en tavla först (Rutiner → Tavlor).": "Create a board first (Routines → Boards).",
+  "Om flera står i kalendern samtidigt: byt var": "If several are in the calendar at once: change every",
+  "Slå på skärmen när tavlan står i kalendern": "Turn the screen on when the board is in the calendar",
+  "Tavlor – var de visas": "Boards – where they are shown",
+  "Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem på skärmar som redan är på. \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans.": "Choose which boards each address and screen shows. \"When no routine is running\" shows them on screens that are already on. \"By the calendar\" shows a board while an event with the board's name is on, and can turn the screen on. Routines always come first. A screen with boards of its own uses those instead of the full-screen page's.",
+  "Ge tavlan ett namn först.": "Give the board a name first.",
+  "visar en tavla": "shows a board",
+  "Sluttid": "End time",
+  "Visar tavlan {0}": "Shows the board {0}",
   "Töm fältet": "Clear the field",
   "Tusentalsavgränsare": "Thousands separator",
   "Tavlor": "Boards",
@@ -561,6 +584,10 @@ main { padding: 16px; max-width: 1200px; margin: 0 auto; }
   font: inherit; border-radius: 8px; cursor: pointer; }
 .list button.item.on { background: color-mix(in srgb, var(--primary-color) 16%, transparent); font-weight: 600; }
 .list button.item small { display: block; color: var(--secondary-text-color); font-weight: 400; }
+.list .sublabel.lh { text-transform: uppercase; letter-spacing: .04em; font-size: 12px; margin: 0 0 4px 4px; }
+.help { margin: 0 0 10px; padding-left: 1.2em; } .help li { margin: 6px 0; }
+.newboard { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.newboard .btn { justify-content: flex-start; }
 .btn { display: inline-block; text-decoration: none; line-height: 1.3; user-select: none; font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--divider-color); cursor: pointer;
   background: var(--card-background-color); color: var(--primary-text-color); }
 .btn.primary { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: var(--primary-color); }
@@ -725,7 +752,8 @@ main.wide { max-width: none; }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; font-size: 13px; color: var(--secondary-text-color); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .lg { width: 22px; height: 6px; border-radius: 3px; display: inline-block; }
-.lg.yes { background: var(--primary-color); } .lg.no { background: var(--secondary-text-color); opacity: .6; }
+.lg.yes { background: var(--primary-color); } .lg.bd { background: #00897b; }
+.cev.bd, .mcev.bd { background: color-mix(in srgb, #00897b 22%, var(--card-background-color)); border-left-color: #00897b; } .lg.no { background: var(--secondary-text-color); opacity: .6; }
 .xcal i { width: 22px; height: 6px; border-radius: 3px; flex: none; margin-left: auto; }
 /* month view */
 .mon { margin-top: 12px; overflow: auto; }
@@ -955,7 +983,7 @@ class BildschemaPanel extends HTMLElement {
     const root = this._appEl;
     const wkScroll = this._wkScroll();
     const tabs = [["routines", T("Rutiner"), T("Rutiner"), "mdi:format-list-checks"], ["calendar", T("Kalender"), T("Kalender"), "mdi:calendar-month"],
-      ["boards", T("Tavlor"), T("Tavlor"), "mdi:view-dashboard-outline"], ["preview", T("Förhandsvisning"), T("Visning"), "mdi:monitor"]].filter(([k]) => !(k === "calendar" && this._wide));
+      ["preview", T("Förhandsvisning"), T("Visning"), "mdi:monitor"]].filter(([k]) => !(k === "calendar" && this._wide));
     let body = "";
     if (!this._data && this._loadError) {
       body = `<div class="card"><h2>${esc(T("Ansluter till Home Assistant igen …"))}</h2>
@@ -964,7 +992,7 @@ class BildschemaPanel extends HTMLElement {
     } else if (!this._data) body = `<div class="card muted">…</div>`;
     else if (this._settingsOpen) body = this._renderSettings();
     else body = this._tab === "routines" ? (this._wide ? `<div class="merged"><div>${this._renderRoutines()}</div><div>${this._renderCalendar()}</div></div>` : this._renderRoutines())
-      : this._tab === "calendar" ? this._renderCalendar() : this._tab === "boards" ? this._renderBoards() : this._renderPreview();
+      : this._tab === "calendar" ? this._renderCalendar() : this._renderPreview();
     // After an update the panel file is new at once, but HA runs the old code until it is restarted.
     if (this._data && this._data.version && this._data.version !== VERSION) {
       body = (newer(this._data.version, VERSION) > 0
@@ -984,7 +1012,7 @@ class BildschemaPanel extends HTMLElement {
       ${this._picker ? this._renderPicker() : ""}${this._stepModal != null && this._tab === "routines" ? this._renderStepSound() : ""}${this._viewModal != null && this._tab === "routines" ? this._renderView() : ""}${this._calVisible() ? this._renderCalModal() : ""}`;
     const menu = root.querySelector("ha-menu-button");
     if (menu) { menu.hass = this._hass; menu.narrow = this._narrow; }
-    if ((this._tab === "preview" || this._tab === "boards") && !this._settingsOpen) requestAnimationFrame(() => this._pvLayout());
+    if ((this._tab === "preview" || this._boardOpen()) && !this._settingsOpen) requestAnimationFrame(() => this._pvLayout());
     if (this._tab === "routines" && !this._settingsOpen) requestAnimationFrame(() => this._paintGlass());
     this._afterCal(wkScroll);
   }
@@ -992,9 +1020,9 @@ class BildschemaPanel extends HTMLElement {
   _renderRoutines() {
     const list = this._routines.map((r) => {
       const total = r.steps.reduce((a, s) => a + (Number(s.minutes) || 0), 0);
-      return `<button class="item ${r.id === this._sel ? "on" : ""}" data-act="select" data-id="${r.id}">${esc(r.name || "…")}<small>${r.steps.length} · ${esc(dur(total))}</small></button>`;
+      return `<button class="item ${r.id === this._sel && this._kind !== "board" ? "on" : ""}" data-act="select" data-id="${r.id}">${esc(r.name || "…")}<small>${r.steps.length} · ${esc(dur(total))}</small></button>`;
     }).join("");
-    const r = this._routine;
+    const r = this._kind === "board" ? null : this._routine;
     let editor = `<div class="card muted">${esc(T("Inga rutiner ännu."))}</div>`;
     if (r) {
       const steps = r.steps.map((s, i) => {
@@ -1036,8 +1064,13 @@ class BildschemaPanel extends HTMLElement {
         ${this._dirty ? `<div class="dirty" style="margin-top:8px">● ${esc(T("Osparade ändringar"))}</div>` : ""}
       </div>`;
     }
+    if (this._kind === "board") editor = this._boardPane();
+    const icon = { highscore: "🏆", checklist: "☑️", photos: "🖼️" };
+    const boards = this._bdData().boards.map((b) => `<button class="item ${this._kind === "board" && b.id === this._bdSel ? "on" : ""}" data-act="bdsel" data-id="${b.id}">${icon[b.type]} ${esc(b.title || T(BOARD_NAMES[b.type]))}<small>${esc(T(BOARD_NAMES[b.type]))}</small></button>`).join("");
     return `<div class="cols">
-      <div class="card list">${list}<div class="actions"><button class="btn" data-act="newroutine">+ ${esc(T("Ny rutin"))}</button></div></div>
+      <div class="card list"><div class="sublabel lh">${esc(T("Rutiner"))}</div>${list}<div class="actions"><button class="btn" data-act="newroutine">+ ${esc(T("Ny rutin"))}</button></div>
+        <div class="sublabel lh" style="margin-top:18px">${esc(T("Tavlor"))}</div>${boards}
+        <div class="newboard">${["highscore", "checklist", "photos"].map((t) => `<button class="btn small" data-act="bdnew" data-type="${t}" title="${esc(T("Ny tavla: {0}", T(BOARD_NAMES[t])))}">+ ${icon[t]} ${esc(T(BOARD_NAMES[t]))}</button>`).join("")}</div></div>
       <div>${editor}</div></div>`;
   }
 
@@ -1310,26 +1343,32 @@ class BildschemaPanel extends HTMLElement {
     return out;
   }
 
-  _renderBoards() {
-    const bd = this._bdData();
-    const list = bd.boards;
-    if (!list.find((b) => b.id === this._bdSel)) this._bdSel = list[0]?.id ?? null;
-    const b = list.find((x) => x.id === this._bdSel);
-    const icon = { highscore: "🏆", checklist: "☑️", photos: "🖼️" };
-    const items = list.map((x) => `<div class="item ${x.id === this._bdSel ? "sel" : ""}" data-act="bdsel" data-id="${x.id}">${icon[x.type]} ${esc(x.title || T(BOARD_NAMES[x.type]))}</div>`).join("");
+  _boardOpen() { return !this._settingsOpen && this._tab === "routines" && this._kind === "board"; }
+  _bdCur() { return this._bdData().boards.find((x) => x.id === this._bdSel) || null; }
+
+  _boardPane() {
+    const b = this._bdCur();
+    if (!b) return `<div class="card muted">${esc(T("Skapa en tavla till vänster."))}</div>`;
     const status = this._bdSaving ? T("Sparar …") : this._bdSavedAt ? `✓ ${T("Sparat")}` : "";
-    return `<div class="cols">
-      <div class="card list"><h2>${esc(T("Tavlor"))}</h2>${items || `<p class="muted">${esc(T("Inga tavlor ännu."))}</p>`}
-        <div class="actions" style="flex-direction:column;align-items:stretch">
-          <button class="btn" data-act="bdnew" data-type="highscore">+ ${esc(T("Highscore"))}</button>
-          <button class="btn" data-act="bdnew" data-type="checklist">+ ${esc(T("Checklista"))}</button>
-          <button class="btn" data-act="bdnew" data-type="photos">+ ${esc(T("Fotovisare"))}</button></div></div>
-      <div>
-        ${b ? this._boardEditor(b) : `<div class="card"><p class="muted">${esc(T("Skapa en tavla till vänster. Under \"Var och när\" väljer du sedan på vilka skärmar och adresser den visas – när ingen rutin pågår eller enligt ett schema."))}</p></div>`}
-        ${b ? `<div class="card"><div class="row"><h2 style="margin:0">${esc(T("Förhandsvisning"))}</h2><span style="flex:1"></span><span class="muted" id="bdstatus">${esc(status)}</span></div>
-          <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div></div>` : ""}
-        ${this._placesHtml()}
-      </div></div>`;
+    const where = this._bdWhere(b);
+    return `${this._boardEditor(b)}
+      <div class="card"><div class="row"><h2 style="margin:0">${esc(T("Förhandsvisning"))}</h2><span style="flex:1"></span><span class="muted" id="bdstatus">${esc(status)}</span></div>
+        <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div></div>
+      <div class="card"><h2>${esc(T("Så visas tavlan"))}</h2>
+        <ul class="help">
+          <li>${T("<b>Var</b> den visas väljer du under ⚙ Inställningar → <i>Tavlor – var de visas</i>, för varje adress och skärm.")}</li>
+          <li>${T("<b>När ingen rutin pågår</b>: tavlan syns på skärmar som redan är på. Skärmen slås inte på för den.")}</li>
+          <li>${T("<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, precis som en rutin. Skärmen kan slås på för den.", esc(b.title || "…"))}</li>
+          <li>${T("Rutiner går alltid före. En minut efter att en rutin är klar tar tavlorna över.")}</li>
+        </ul>
+        <p class="muted" style="margin-bottom:0">${where.length ? esc(T("Visas just nu på: {0}", where.join(", "))) : esc(T("Den här tavlan är inte vald någonstans ännu."))}</p>
+        <div class="actions"><button class="btn" data-act="settings" data-scroll="places">⚙ ${esc(T("Välj var den visas"))}</button></div></div>`;
+  }
+
+  /** Where a board is chosen (names of the addresses/screens). */
+  _bdWhere(b) {
+    const bd = this._bdData();
+    return this._bdTargets().filter(([key]) => { const p = bd.places[key]; return p && p.mode && p.mode !== "off" && (p.boards || []).includes(b.id); }).map(([, label]) => label);
   }
 
   _boardEditor(b) {
@@ -1392,41 +1431,36 @@ class BildschemaPanel extends HTMLElement {
         <p class="muted">${esc(T("Bilderna i mappen förminskas automatiskt för skärmen. Nya bilder i mappen kommer med inom några minuter."))}</p>`;
     }
     return `<div class="card">
-      <div class="row"><input data-bd="title" data-b="${i}" value="${esc(b.title || "")}" placeholder="${esc(T(BOARD_NAMES[b.type]))}" style="flex:1;font-weight:600;font-size:18px">
-        <span class="badge no">${esc(T(BOARD_NAMES[b.type]))}</span>
-        <button class="icon" data-act="bddel" data-b="${i}" title="${esc(T("Ta bort tavlan"))}">✕</button></div>
-      ${body}</div>`;
+      <label class="field">${esc(T("Namn"))}<input data-bd="title" data-b="${i}" value="${esc(b.title || "")}" placeholder="${esc(T(BOARD_NAMES[b.type]))}"></label>
+      <div class="muted" style="margin:-4px 0 14px">${esc(T("Namnet används också i kalendern: en händelse som heter likadant visar tavlan."))}</div>
+      ${body}
+      <div class="actions" style="margin-top:14px"><span style="flex:1"></span><button class="btn danger" data-act="bddel" data-b="${i}">${esc(T("Ta bort tavla"))}</button></div></div>`;
   }
 
   _placesHtml() {
     const bd = this._bdData();
-    const days = T("M,T,O,T,F,L,S").split(",");
-    const rows = this._bdTargets().map(([key, label, kind, sc]) => {
-      const p = bd.places[key] || { mode: "off", boards: [], schedule: [], rotate: 30 };
-      const on = p.mode && p.mode !== "off";
+    const rows = this._bdTargets().map(([key, label, kind]) => {
+      const p = bd.places[key] || { mode: "off", boards: [], rotate: 30 };
+      const mode = p.mode === "schedule" ? "calendar" : (p.mode || "off");
+      const on = mode !== "off";
       const chips = bd.boards.map((b) => `<label class="check inl2"><input type="checkbox" data-pl="${esc(key)}" data-k="board" value="${b.id}" ${(p.boards || []).includes(b.id) ? "checked" : ""}>${esc(b.title || T(BOARD_NAMES[b.type]))}</label>`).join("");
-      const sched = (p.schedule || []).map((w, k) => `<div class="row bdrow">
-          <span class="days">${days.map((d, di) => `<button class="dbtn ${(w.days || []).includes(di) ? "on" : ""}" data-act="pldays" data-pl="${esc(key)}" data-r="${k}" data-d="${di}">${esc(d)}</button>`).join("")}</span>
-          <input type="time" data-pl="${esc(key)}" data-k="from" data-r="${k}" value="${esc(w.from)}"> – <input type="time" data-pl="${esc(key)}" data-k="to" data-r="${k}" value="${esc(w.to)}">
-          <button class="icon" data-act="pldelw" data-pl="${esc(key)}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>`).join("");
       return `<div class="scr">
         <div class="row"><b style="flex:1">${esc(label)}</b>
           <select data-pl="${esc(key)}" data-k="mode">
             <option value="off" ${!on ? "selected" : ""}>${esc(T("Inga tavlor"))}</option>
-            <option value="idle" ${p.mode === "idle" ? "selected" : ""}>${esc(T("När ingen rutin pågår"))}</option>
-            <option value="schedule" ${p.mode === "schedule" ? "selected" : ""}>${esc(T("Enligt schema"))}</option></select></div>
-        ${on ? `<div class="row" style="margin-top:8px">${chips || `<span class="muted">${esc(T("Skapa en tavla först."))}</span>`}</div>
-          ${(p.boards || []).length > 1 ? `<div class="row" style="margin-top:6px">${esc(T("Byt tavla var"))} <input type="number" min="5" max="3600" data-pl="${esc(key)}" data-k="rotate" value="${esc(p.rotate || 30)}" style="width:80px"> ${esc(T("sekund"))}</div>` : ""}
-          ${p.mode === "schedule" ? `${sched}<div class="actions"><button class="btn small" data-act="pladdw" data-pl="${esc(key)}">+ ${esc(T("Tid"))}</button></div>` : ""}
+            <option value="idle" ${mode === "idle" ? "selected" : ""}>${esc(T("När ingen rutin pågår"))}</option>
+            <option value="calendar" ${mode === "calendar" ? "selected" : ""}>${esc(T("Enligt kalendern"))}</option></select></div>
+        ${on ? `<div class="row" style="margin-top:8px">${chips || `<span class="muted">${esc(T("Skapa en tavla först (Rutiner → Tavlor)."))}</span>`}</div>
+          ${(p.boards || []).length > 1 ? `<div class="row" style="margin-top:6px">${esc(T(mode === "calendar" ? "Om flera står i kalendern samtidigt: byt var" : "Byt tavla var"))} <input type="number" min="5" max="3600" data-pl="${esc(key)}" data-k="rotate" value="${esc(p.rotate || 30)}" style="width:80px"> ${esc(T("sekund"))}</div>` : ""}
           <div class="row">
             <label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="night" ${p.night ? "checked" : ""}>${esc(T("Visa även på natten"))}</label>
-            ${kind === "screen" && p.mode === "schedule" ? `<label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="turn_on" ${p.turn_on ? "checked" : ""}>${esc(T("Slå på skärmen under schemat"))}</label>` : ""}
+            ${kind === "screen" && mode === "calendar" ? `<label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="turn_on" ${p.turn_on ? "checked" : ""}>${esc(T("Slå på skärmen när tavlan står i kalendern"))}</label>` : ""}
           </div>` : ""}
       </div>`;
     }).join("");
     const n = bd.night;
-    return `<div class="card"><h2>${esc(T("Var och när"))}</h2>
-      <p class="muted">${esc(T("Välj vilka tavlor varje adress och skärm visar. Rutiner går alltid före, och en skärm som har sina egna tavlor använder dem i stället för helskärmssidans."))}</p>
+    return `<div class="card" id="places"><h2>${esc(T("Tavlor – var de visas"))}</h2>
+      <p class="muted">${esc(T("Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem på skärmar som redan är på. \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans."))}</p>
       ${rows}
       <div class="scr"><div class="row">
         <label class="check" style="margin:0"><input type="checkbox" data-nt="enabled" ${n.enabled ? "checked" : ""}>${esc(T("Släck tavlorna på natten"))}</label>
@@ -1438,7 +1472,7 @@ class BildschemaPanel extends HTMLElement {
   async _loadFolders() {
     this._mfLoading = true;
     try { this._mediaFolders = (await this._ws("media_folders")).folders; } catch (_e) { this._mediaFolders = []; }
-    if (this._tab === "boards") this._render();
+    if (this._boardOpen()) this._render();
   }
 
   /** Changes are saved by themselves a moment after you stop typing, and the displays follow at once. */
@@ -1491,7 +1525,7 @@ class BildschemaPanel extends HTMLElement {
   _bdStart() {
     clearInterval(this._bdPoll);
     this._bdPoll = setInterval(async () => {
-      if (this._tab !== "boards" || this._settingsOpen || this._bdDirty) return;
+      if (!this._boardOpen() || this._bdDirty) return;
       try {
         const res = await this._ws("boards");
         this._data.boards = res;
@@ -1519,7 +1553,6 @@ class BildschemaPanel extends HTMLElement {
       } else if (k === "mode") {
         p.mode = t.value;
         if (p.mode !== "off" && !(p.boards || []).length && bd.boards.length) p.boards = [this._bdSel || bd.boards[0].id];
-        if (p.mode === "schedule" && !(p.schedule || []).length) p.schedule = [{ days: [0, 1, 2, 3, 4], from: "15:00", to: "18:00" }];
       } else if (k === "from" || k === "to") p.schedule[Number(t.dataset.r)][k] = t.value;
       else if (k === "rotate") p.rotate = Number(t.value) || 30;
       else p[k] = t.checked;
@@ -1538,7 +1571,7 @@ class BildschemaPanel extends HTMLElement {
     } else if (["subfolders", "kenburns", "shuffle"].includes(k)) b[k] = t.checked;
     else if (k === "top" || k === "seconds") b[k] = Number(t.value) || undefined;
     else b[k] = t.value;
-    if (k === "title") { const it = this.shadowRoot.querySelector(`.item[data-id="${b.id}"]`); if (it) it.lastChild.textContent = ` ${t.value || T(BOARD_NAMES[b.type])}`; }
+    if (k === "title") { const it = this.shadowRoot.querySelector(`.item[data-id="${b.id}"]`); if (it?.firstChild) it.firstChild.textContent = `${{ highscore: "🏆", checklist: "☑️", photos: "🖼️" }[b.type]} ${t.value || T(BOARD_NAMES[b.type])}`; this._refreshCal(); }
     this._bdChanged(commit && (t.tagName === "SELECT" || t.type === "checkbox"));
   }
 
@@ -1546,15 +1579,17 @@ class BildschemaPanel extends HTMLElement {
     const bd = this._bdData();
     const b = bd.boards[Number(el.dataset.b)], r = Number(el.dataset.r);
     switch (act) {
-      case "bdsel": this._bdSel = el.dataset.id; this._render(); this._pvSend(); return;
+      case "bdsel": this._bdSel = el.dataset.id; this._kind = "board"; this._render(); this._bdStart(); this._pvSend(); this._refreshCal(); return;
       case "bdnew": {
         const type = el.dataset.type;
         const nb = { id: uid(), type, title: "" };
         if (type === "highscore") Object.assign(nb, { unit: "p", order: "desc", top: 10, rows: [{ id: uid(), name: "", score: 0 }] });
         if (type === "checklist") Object.assign(nb, { items: [{ id: uid(), text: "", done: false }], reset: "daily", reset_time: "03:00" });
         if (type === "photos") Object.assign(nb, { images: [], folder: null, seconds: 12, kenburns: true, shuffle: false, subfolders: true });
-        bd.boards.push(nb); this._bdSel = nb.id;
-        this._bdChanged(true); return;
+        bd.boards.push(nb); this._bdSel = nb.id; this._kind = "board";
+        this._bdChanged(true); this._bdStart();
+        requestAnimationFrame(() => this.shadowRoot.querySelector('[data-bd="title"]')?.focus());
+        return;
       }
       case "bddel":
         if (!confirm(T("Ta bort tavlan?"))) return;
@@ -1657,7 +1692,7 @@ class BildschemaPanel extends HTMLElement {
     const fr = this.shadowRoot.getElementById("pvframe");
     if (!fr?.contentWindow) return;
     try {
-      const state = this._tab === "boards"
+      const state = this._boardOpen()
         ? await this._ws("preview_board", { boards: this._bdSel ? [this._bdSel] : [] })
         : await this._ws("preview_state", this._pv.routine ? { routine: this._pv.routine, position: this._pv.position } : {});
       fr.contentWindow.postMessage({ type: "bildschema-state", state }, location.origin);
@@ -1876,6 +1911,7 @@ class BildschemaPanel extends HTMLElement {
         <label class="field">${esc(T("Visa rutinen så här många minuter efter att den är klar"))}<input type="number" min="0" data-s="linger_minutes" value="${esc(s.linger_minutes)}"></label>
       </div>
       ${this._screensHtml()}
+      ${this._placesHtml()}
       <div class="card"><h2>${esc(T("Webbserver"))}</h2>
         ${chk("http", "HTTP (för tv, Raspberry Pi, surfplattor m.m.)")}
         ${s.http !== false ? `<label class="field">${esc(T("Port"))}<input type="number" min="1024" max="65535" data-s="port" value="${esc(s.port)}"></label>` : ""}
@@ -1921,18 +1957,22 @@ class BildschemaPanel extends HTMLElement {
         this._settingsOpen = !this._settingsOpen;
         if (!this._settingsOpen) this._stopPreview?.();
         if (this._settingsOpen) this._tlsPoll(); else clearTimeout(this._tlsTimer);
-        this._render(); if (!this._settingsOpen && this._tab === "preview") this._startPreview(); break;
+        if (this._settingsOpen) clearInterval(this._bdPoll); else if (this._boardOpen()) this._bdStart();
+        this._render(); if (!this._settingsOpen && this._tab === "preview") this._startPreview();
+        if (this._settingsOpen && el.dataset.scroll) requestAnimationFrame(() => this.shadowRoot.getElementById(el.dataset.scroll)?.scrollIntoView({ block: "start", behavior: "smooth" }));
+        break;
       case "tab":
         this._settingsOpen = false;
         this._stopPreview();
         this._tab = el.dataset.tab;
         if (this._tab === "calendar") this._scrollToday = true;
-        if (this._tab === "boards") this._bdStart(); else clearInterval(this._bdPoll);
+        if (this._boardOpen()) this._bdStart(); else clearInterval(this._bdPoll);
         this._render();
         if (this._tab === "preview") this._startPreview();
         break;
-      case "select": this._sel = el.dataset.id; this._render(); break;
+      case "select": this._sel = el.dataset.id; this._kind = "routine"; clearInterval(this._bdPoll); this._render(); this._refreshCal(); break;
       case "newroutine": {
+        this._kind = "routine";
         const nr = { id: uid(), name: T("Ny rutin"), steps: [{ id: uid(), title: "", minutes: 5, image: null }] };
         this._routines.push(nr); this._sel = nr.id; changed(); break;
       }
@@ -2144,7 +2184,18 @@ class BildschemaPanel extends HTMLElement {
       const [h, m] = t.value.split(":").map(Number);
       const s = new Date(this._draft.start); s.setHours(h, m, 0, 0); this._draft.start = s; this._lastTime = t.value;
       const r = this._calRoutineObj(), out = this.shadowRoot.getElementById("dend");
-      if (r && out) out.textContent = hm(new Date(s.getTime() + this._total(r) * 60000));
+      if (r && out) out.textContent = hm(new Date(s.getTime() + this._itemMinutes(r) * 60000));
+      const ein = this.shadowRoot.querySelector('[data-c="dendin"]');
+      if (r?.board && ein) ein.value = hm(new Date(s.getTime() + this._itemMinutes(r) * 60000));
+      return;
+    }
+    if (t.dataset.c === "dendin" && this._draft && t.value) {
+      // A board: the end time decides how long (past midnight if it is earlier than the start).
+      const [h, m] = t.value.split(":").map(Number);
+      const s = this._draft.start, e = new Date(s); e.setHours(h, m, 0, 0);
+      if (e <= s) e.setDate(e.getDate() + 1);
+      this._draft.minutes = Math.round((e - s) / 60000);
+      const d = this.shadowRoot.getElementById("ddur"); if (d) d.textContent = `(${dur(this._draft.minutes)})`;
       return;
     }
     if (t.dataset.tls) {
@@ -2608,11 +2659,27 @@ class BildschemaPanel extends HTMLElement {
   _canWrite() { return ((this._hass.states[this._calEntity()]?.attributes.supported_features) || 0) & 1; }
   _canDelete() { return ((this._hass.states[this._calEntity()]?.attributes.supported_features) || 0) & 2; }
 
+  /** What a click in the calendar puts in: a routine, or a board ({board} with its title as name). */
   _calRoutineObj() {
-    // Beside the editor, the routine being edited is the one to put in the calendar.
-    if (this._wide && this._tab === "routines" && this._routine && this._total(this._routine) > 0) return this._routine;
-    const list = this._routines.filter((r) => this._total(r) > 0);
+    const asItem = (b) => (b && (b.title || "").trim() ? { id: `b:${b.id}`, name: b.title.trim(), board: b } : null);
+    // Beside the editor, the routine or board being edited is the one to put in the calendar.
+    if (this._wide && this._tab === "routines") {
+      if (this._kind === "board") return asItem(this._bdCur());
+      if (this._routine && this._total(this._routine) > 0) return this._routine;
+    }
+    const list = this._routines.filter((r) => this._total(r) > 0).concat(this._bdData().boards.map(asItem).filter(Boolean));
     return list.find((r) => r.id === this._calRoutine) || list[0] || null;
+  }
+
+  /** Minutes an item lasts in the calendar: a routine its steps, a board what you choose (1 h). */
+  _itemMinutes(x) { return x?.board ? (this._draft?.minutes || 60) : this._total(x); }
+
+  _bdMatch(summary) {
+    const norm = (t) => String(t || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+    const t = norm(summary);
+    if (!t) return null;
+    const named = this._bdData().boards.filter((b) => norm(b.title));
+    return named.find((b) => norm(b.title) === t) || named.filter((b) => t.includes(norm(b.title))).sort((a, c) => c.title.length - a.title.length)[0] || null;
   }
 
   /** Same rule as the display: same name, or the longest routine name found in the title.
@@ -2633,8 +2700,9 @@ class BildschemaPanel extends HTMLElement {
     const main = cal === this._calEntity();
     // Only the calendar Bildschema listens to starts routines; the others are just shown.
     const routine = allDay || !main ? null : this._match(e.summary);
+    const board = allDay || !main || routine ? null : this._bdMatch(e.summary);
     const end = routine ? new Date(s.getTime() + this._total(routine) * 60000) : calEnd;
-    return { raw: e, cal, main, color: main ? null : this._calColor(cal), summary: e.summary || "", s, end, calEnd, allDay, routine, recurring: !!(e.rrule || e.recurrence_id) };
+    return { raw: e, cal, main, color: main ? null : this._calColor(cal), summary: e.summary || "", s, end, calEnd, allDay, routine, board, recurring: !!(e.rrule || e.recurrence_id) };
   }
 
   /** The events of the loaded period, worked out again on every draw (routine lengths may have changed). */
@@ -2703,7 +2771,7 @@ class BildschemaPanel extends HTMLElement {
       }).join("")}</div>` : "";
     const head = `<div class="calhead"><div><h2 style="margin:0 0 8px">${esc(T("Kalender"))}</h2>
         ${cals.length ? `<label class="field" style="margin:0">${esc(T("Styr skärmarna"))}<select data-f="calendar">${opts}</select></label>` : ""}
-        ${cur ? `<div class="legend"><span><i class="lg yes"></i>${esc(T("startar en rutin"))}</span><span><i class="lg no"></i>${esc(T("övriga händelser"))}</span></div>` : ""}</div>
+        ${cur ? `<div class="legend"><span><i class="lg yes"></i>${esc(T("startar en rutin"))}</span><span><i class="lg bd"></i>${esc(T("visar en tavla"))}</span><span><i class="lg no"></i>${esc(T("övriga händelser"))}</span></div>` : ""}</div>
         ${extras}</div>
         ${cals.length ? "" : `<p class="muted">${esc(T("Inga kalendrar hittades. Lägg till t.ex. Google Kalender under Inställningar → Enheter och tjänster."))}</p>`}`;
     const about = `<p class="muted" style="margin:6px 0 0">${esc(T("Händelser med samma namn som en rutin visar den rutinen. Rutinen startar när händelsen börjar och momentens längd bestämmer när den slutar. Heldagshändelser används inte."))}</p>`;
@@ -2712,8 +2780,10 @@ class BildschemaPanel extends HTMLElement {
     const loc = LANG === "sv" ? "sv-SE" : "en-GB";
     const month = this._prefs.calView === "month";
     const rsel = this._calRoutineObj();
-    const routineOpts = this._wide && this._tab === "routines" ? "" : this._routines.filter((r) => this._total(r) > 0)
-      .map((r) => `<option value="${r.id}" ${rsel?.id === r.id ? "selected" : ""}>${esc(r.name)} (${esc(dur(this._total(r)))})</option>`).join("");
+    const bItems = this._bdData().boards.filter((b) => (b.title || "").trim());
+    const routineOpts = this._wide && this._tab === "routines" ? "" : `<optgroup label="${esc(T("Rutiner"))}">${this._routines.filter((r) => this._total(r) > 0)
+      .map((r) => `<option value="${r.id}" ${rsel?.id === r.id ? "selected" : ""}>${esc(r.name)} (${esc(dur(this._total(r)))})</option>`).join("")}</optgroup>`
+      + (bItems.length ? `<optgroup label="${esc(T("Tavlor"))}">${bItems.map((b) => `<option value="b:${b.id}" ${rsel?.id === `b:${b.id}` ? "selected" : ""}>${esc(b.title)}</option>`).join("")}</optgroup>` : "");
     let range;
     if (month) range = this._month.toLocaleDateString(loc, { month: "long", year: "numeric" });
     else {
@@ -2723,8 +2793,8 @@ class BildschemaPanel extends HTMLElement {
     const status = this._calErr ? `<p class="err">${esc(this._calErr)}</p>` : this._calXErr ? `<p class="err" style="font-size:13px">${esc(this._calXErr)}</p>` : "";
     const writeHint = !this._canWrite()
       ? `<p class="err">${esc(T("Kalendern går inte att lägga in händelser i från Home Assistant. För Google Kalender: ge integrationen läs- och skrivbehörighet."))}</p>`
-      : rsel ? `<p class="muted" style="margin:6px 0 0">${esc(month ? T("Klicka på en dag för att lägga in {0}.", rsel.name) : T("Klicka i kalendern för att lägga in {0} – du ser direkt när den slutar.", rsel.name))}</p>`
-      : `<p class="muted" style="margin:6px 0 0">${esc(T("Skapa en rutin med moment först."))}</p>`;
+      : rsel ? `<p class="muted" style="margin:6px 0 0">${esc(month ? T("Klicka på en dag för att lägga in {0}.", rsel.name) : rsel.board ? T("Klicka i kalendern för att lägga in {0} och välj hur länge den ska visas.", rsel.name) : T("Klicka i kalendern för att lägga in {0} – du ser direkt när den slutar.", rsel.name))}</p>`
+      : `<p class="muted" style="margin:6px 0 0">${esc(this._kind === "board" ? T("Ge tavlan ett namn först.") : T("Skapa en rutin med moment först."))}</p>`;
     return `${head}
         <div class="row calbar">
           <button class="btn" data-act="wkprev" title="${esc(month ? T("Förra månaden") : T("Förra veckan"))}">◀</button>
@@ -2733,7 +2803,7 @@ class BildschemaPanel extends HTMLElement {
           <span class="wkname">${esc(range)}</span>
           <span style="flex:1"></span>
           <span class="seg"><button class="${month ? "" : "on"}" data-act="calview" data-v="week">${esc(T("Vecka"))}</button><button class="${month ? "on" : ""}" data-act="calview" data-v="month">${esc(T("Månad"))}</button></span>
-          ${routineOpts ? `<label class="inl">${esc(T("Rutin"))} <select data-c="routine">${routineOpts}</select></label>` : ""}
+          ${routineOpts ? `<label class="inl">${esc(T("Lägg in"))} <select data-c="routine">${routineOpts}</select></label>` : ""}
         </div>
         ${writeHint}${status}
         ${!this._cal ? `<p class="muted">…</p>` : month ? this._monthHtml(loc) : this._weekHtml(loc)}
@@ -2741,8 +2811,8 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _evCls(e) {
-    const sel = this._wide && this._tab === "routines" && e.routine && e.routine.id === this._sel;
-    return `cev ${e.main ? (e.routine ? "yes" : "no") : "x"}${sel ? " sel" : ""}`;
+    const sel = this._wide && this._tab === "routines" && (this._kind === "board" ? e.board && e.board.id === this._bdSel : e.routine && e.routine.id === this._sel);
+    return `cev ${e.main ? (e.routine ? "yes" : e.board ? "bd" : "no") : "x"}${sel ? " sel" : ""}`;
   }
   _evStyle(e) { return e.color ? `--c:${e.color};` : ""; }
 
@@ -2806,7 +2876,7 @@ class BildschemaPanel extends HTMLElement {
     if (this._draft) {
       const r = this._calRoutineObj();
       if (!r) return "";
-      const s = this._draft.start, end = new Date(s.getTime() + this._total(r) * 60000);
+      const s = this._draft.start, end = new Date(s.getTime() + this._itemMinutes(r) * 60000);
       const loc = LANG === "sv" ? "sv-SE" : "en-GB";
       return `<div class="modal" data-act="closecal"><div class="card" data-stop="1" style="width:min(460px,100%)">
         <h2>${esc(T("Lägg in i kalendern"))}</h2>
@@ -2814,8 +2884,9 @@ class BildschemaPanel extends HTMLElement {
         <p class="muted" style="margin:0 0 12px">${esc(s.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" }))}</p>
         <div class="row">
           <label class="field">${esc(T("Starttid"))}<input type="time" data-c="dstart" value="${hm(s)}" step="300"></label>
-          <div class="endbox"><div class="muted" style="font-size:13px">${esc(T("Slutar"))}</div><div id="dend">${esc(hm(end))}</div></div>
-          <div class="muted" style="padding-top:14px">(${esc(dur(this._total(r)))})</div>
+          ${r.board ? `<label class="field">${esc(T("Sluttid"))}<input type="time" data-c="dendin" value="${hm(end)}" step="300"></label>`
+            : `<div class="endbox"><div class="muted" style="font-size:13px">${esc(T("Slutar"))}</div><div id="dend">${esc(hm(end))}</div></div>`}
+          <div class="muted" style="padding-top:14px" id="ddur">(${esc(dur(this._itemMinutes(r)))})</div>
         </div>
         ${this._repeatHtml(s)}
         <div class="actions"><button class="btn primary" data-act="createev">${esc(T("Lägg in"))}</button><button class="btn" data-act="closecal">${esc(T("Avbryt"))}</button></div>
@@ -2830,7 +2901,7 @@ class BildschemaPanel extends HTMLElement {
       return `<div class="modal" data-act="closecal"><div class="card" data-stop="1" style="width:min(460px,100%)">
         <h2>${e.recurring ? "↻ " : ""}${esc(e.summary)}</h2>
         <p style="margin:4px 0">${esc(e.s.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" }))}${e.allDay ? "" : ` · <b>${esc(hm(e.s))}–${esc(hm(e.end))}</b>`}</p>
-        <p>${!e.main ? `<span class="badge no" style="border-left:4px solid ${e.color}">${esc(T("Från {0} – visas bara, styr inte skärmarna", this._hass.states[e.cal]?.attributes.friendly_name || e.cal))}</span>` : e.allDay ? `<span class="badge no">${esc(T("heldag – används inte"))}</span>` : e.routine
+        <p>${e.board ? `<span class="badge ok" style="border-left:4px solid #00897b">${esc(T("Visar tavlan {0}", e.board.title))}</span>` : !e.main ? `<span class="badge no" style="border-left:4px solid ${e.color}">${esc(T("Från {0} – visas bara, styr inte skärmarna", this._hass.states[e.cal]?.attributes.friendly_name || e.cal))}</span>` : e.allDay ? `<span class="badge no">${esc(T("heldag – används inte"))}</span>` : e.routine
           ? `<span class="badge ok">✓ ${esc(e.routine.name)} · ${esc(dur(this._total(e.routine)))}</span>` : `<span class="badge no">${esc(T("ingen rutin heter så"))}</span>`}</p>
         ${e.raw.rrule ? `<p class="muted">↻ ${esc(describeRrule(e.raw.rrule))}</p>` : ""}
         ${diff}
@@ -2908,11 +2979,11 @@ class BildschemaPanel extends HTMLElement {
     const r = this._calRoutineObj();
     if (!r) return;
     const { start, top } = this._slot(day, e.clientY);
-    const end = new Date(start.getTime() + this._total(r) * 60000);
+    const end = new Date(start.getTime() + this._itemMinutes(r) * 60000);
     const g = day.querySelector(".ghost");
     g.classList.add("on");
     g.style.top = `${top}px`;
-    g.style.height = `${Math.max(12, this._total(r) / 60 * HOUR - 2)}px`;
+    g.style.height = `${Math.max(12, this._itemMinutes(r) / 60 * HOUR - 2)}px`;
     g.textContent = `${hm(start)}–${hm(end)} ${r.name}`;
   }
 
@@ -2943,7 +3014,7 @@ class BildschemaPanel extends HTMLElement {
   async _createEvent() {
     const r = this._calRoutineObj();
     if (!r || !this._draft) return;
-    const s = this._draft.start, end = new Date(s.getTime() + this._total(r) * 60000);
+    const s = this._draft.start, end = new Date(s.getTime() + this._itemMinutes(r) * 60000);
     const event = { summary: r.name, dtstart: isoLocal(s), dtend: isoLocal(end) };
     const rrule = this._rrule(s);
     if (rrule) event.rrule = rrule;

@@ -26,13 +26,13 @@ Gör händelserna i en kalender (t.ex. Google Kalender) till en bild-tidslinje s
 
 ## Tavlor: highscore, checklista och fotovisare
 
-Under **Tavlor** gör du saker att visa när ingen rutin pågår:
+Under **Rutiner**, nedanför rutinerna, gör du **tavlor** – saker att visa när ingen rutin pågår:
 
 - **Highscore**: namn och poäng, sorterade, med enhet (poäng, sidor, minuter …). Högst eller lägst först. Poäng ges i panelen (+1/−1) eller från automationer.
 - **Checklista**, t.ex. "När vi kommer hem": punkterna bockas av genom att trycka på skärmen (pekskärmar), i panelen eller från automationer. De bockas ur varje dag vid vald tid, eller bara för hand.
 - **Fotovisare**: bilderna tonar över i varandra med långsam zoom och panorering (Ken Burns). Ladda upp bilder och/eller välj en mapp i HA:s *Media* (även undermappar; bilderna förminskas automatiskt för skärmen).
 
-Under **Var och när** väljer du för var och en av helskärmssidans adresser (hela sidan, tidslinjen, aktuellt moment – över http, och https för DAKboard) och varje skärm (tv/Pi) vilka tavlor den visar: **när ingen rutin pågår**, eller **enligt schema** (dagar och tider). Flera tavlor turas om. En skärm med schema kan slås på för sina tavlor (och ställs tillbaka efteråt, precis som för rutiner). **På natten** kan tavlorna släckas (svart, eller genomskinligt i DAKboard); rutiner visas alltid, och en adress kan undantas. Ändringar syns på skärmarna direkt.
+Under *Inställningar → Tavlor – var de visas* väljer du för var och en av helskärmssidans adresser (hela sidan, tidslinjen, aktuellt moment – över http, och https för DAKboard) och varje skärm (tv/Pi) vilka tavlor den visar: **när ingen rutin pågår** (på skärmar som redan är på), eller **enligt kalendern** – medan en händelse med tavlans namn pågår, precis som en rutin (skärmen kan slås på för den och ställs tillbaka efteråt). Tavlor kan också läggas in i kalendern från panelen, med valfri sluttid. Flera tavlor turas om. En minut efter att en rutin är klar tar tavlorna över. **På natten** kan tavlorna släckas (svart, eller genomskinligt i DAKboard); rutiner visas alltid, och en adress kan undantas. Ändringar syns på skärmarna direkt.
 
 ## Ljud
 

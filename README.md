@@ -26,13 +26,13 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
 
 ## Boards: high score, checklist and photo frame
 
-Under **Boards** you make things to show when no routine is running:
+Under **Routines**, below the routines, you make **boards** – things to show when no routine is running:
 
 - **High score**: names and scores, sorted, with a unit (points, pages, minutes …). Highest or lowest first. Points are given in the panel (+1/−1) or from automations.
 - **Checklist**, e.g. "When we get home": items are ticked off by tapping the screen (touch screens), in the panel or from automations. Unticked again every day at a chosen time, or only by hand.
 - **Photo frame**: pictures fade into each other with a slow zoom and pan (Ken Burns). Upload pictures, and/or choose a folder in HA's *Media* (subfolders too; pictures are shrunk for the screen automatically).
 
-Under **Where and when** you choose, for each of the display's addresses (whole page, timeline, current step – over http, and https for DAKboard) and each screen (TV/Pi), which boards it shows: **when no routine is running**, or **on a schedule** (days and times). Several boards take turns. A scheduled screen can be turned on for its boards (and is put back afterwards, like for routines). **At night** the boards can be turned off (black, or transparent in DAKboard); routines are always shown, and an address can be exempted. Changes show up on the displays at once.
+Under *Settings → Boards – where they are shown* you choose, for each of the display's addresses (whole page, timeline, current step – over http, and https for DAKboard) and each screen (TV/Pi), which boards it shows: **when no routine is running** (on screens that are already on), or **by the calendar** – while an event with the board's name is on, just like a routine (the screen can be turned on for it, and is put back afterwards). Boards can be put in the calendar from the panel too, with an end time of your choice. Several boards take turns. A minute after a routine is done, the boards take over. **At night** the boards can be turned off (black, or transparent in DAKboard); routines are always shown, and an address can be exempted. Changes show up on the displays at once.
 
 ## Sound
 
