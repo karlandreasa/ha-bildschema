@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.43";
+const VERSION = "0.0.44";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,18 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "Sidan på skärmen hördes senast av för {0} min sedan.": "The page on the screen was last heard from {0} min ago.",
+  "helskärm ✓": "full screen ✓",
+  "inte helskärm – webbläsarens list tar ca {0} px": "not full screen – the browser's bar takes about {0} px",
+  "fyller skärmen": "fills the screen",
+  "OK har inte tagits emot av sidan": "the page has not received OK",
+  "helskärm begärd": "full screen asked for",
+  "webbläsaren nekade helskärm": "the browser refused full screen",
+  "webbläsaren saknar helskärm": "the browser has no full screen",
+  "ljud på": "sound on",
+  "ljud blockerat tills OK/tryck": "sound blocked until OK/tap",
+  "ljud: inget spelat än": "sound: nothing played yet",
+  "Sidan på skärmen just nu": "The page on the screen now",
   "Visa nu på": "Show now on",
   "Visa nu": "Show now",
   "visar {0}": "showing {0}",
@@ -2550,6 +2562,7 @@ class BildschemaPanel extends HTMLElement {
           <button class="btn" data-act="scr" data-a="on" data-i="${i}">${esc(T("Slå på och visa sidan"))}</button>
           <button class="btn" data-act="scr" data-a="off" data-i="${i}">${esc(T("Stäng av"))}</button>
         </div>
+        ${this._seenHtml(sc)}
         ${st ? `<p class="${st.ok ? "ok" : "err"}" style="margin-bottom:0">${esc(T("Senast automatiskt"))} ${esc(new Date(st.at).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }))}: ${esc(st.text)}</p>` : ""}
       </div>`;
     }).join("");
@@ -2564,6 +2577,20 @@ class BildschemaPanel extends HTMLElement {
         <p class="muted" style="margin:4px 0 8px">${esc(T("Skärmarna som startas för en rutin om inget annat är valt under rutinen (Rutiner → Skärmar)."))}</p>
         <div class="row">${list.map((sc) => `<label class="check inl2"><input type="checkbox" data-ds="${esc(sc.id)}" ${this._settings.default_screens == null || this._settings.default_screens.includes(sc.id) ? "checked" : ""}>${esc(sc.name || sc.type)}</label>`).join("")}</div></div>` : ""}
     </div>`;
+  }
+
+  /** What the page on the screen reported last: shown full screen or with the browser's bar, sound on. */
+  _seenHtml(sc) {
+    const d = this._data.screen_seen?.[sc.id];
+    if (!d) return "";
+    const age = Date.now() / 1000 - d.at;
+    if (age > 600) return `<p class="muted" style="margin-bottom:0">${esc(T("Sidan på skärmen hördes senast av för {0} min sedan.", Math.round(age / 60)))}</p>`;
+    const [ww, wh] = (d.window || "0x0").split("x").map(Number), [sw, sh] = (d.screen || "0x0").split("x").map(Number);
+    const bar = sh && wh && sh - wh > 4 && !d.fullscreen ? sh - wh : 0;
+    const fsText = d.fullscreen ? T("helskärm ✓") : bar ? T("inte helskärm – webbläsarens list tar ca {0} px", bar) : T("fyller skärmen");
+    const tried = { "0": T("OK har inte tagits emot av sidan"), "1": T("helskärm begärd"), "2": T("webbläsaren nekade helskärm"), "3": T("webbläsaren saknar helskärm") }[d.fs_tried] || "";
+    const sound = d.sound ? T("ljud på") : d.sound_blocked ? T("ljud blockerat tills OK/tryck") : T("ljud: inget spelat än");
+    return `<p class="muted" style="margin-bottom:0">${esc(T("Sidan på skärmen just nu"))}: ${esc(`${ww}×${wh} ${T("av")} ${sw}×${sh}`)} · ${esc(fsText)}${tried && !d.fullscreen ? ` (${esc(tried)})` : ""} · ${esc(sound)}</p>`;
   }
 
   async _loadKey() {

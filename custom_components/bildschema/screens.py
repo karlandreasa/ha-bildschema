@@ -137,6 +137,7 @@ class ScreenControl:
         self._ssh_key = None
         self.public_key: str | None = None
         self.last: dict[str, dict[str, Any]] = {}  # screen id -> {"at", "ok", "text"}
+        self.seen: dict[str, dict[str, Any]] = {}  # screen id -> what the page there last reported
         # How each TV was before Bildschema switched it (input, volume, on/off), until it is put back.
         # Kept on disk so a restart of HA in the middle of a routine still restores it.
         self._store: Store = Store(hass, 1, "bildschema.screen_state")

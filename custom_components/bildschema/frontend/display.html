@@ -274,7 +274,7 @@
     // Long polling: with "wait" the server answers as soon as something changes (or after ~20 s),
     // so changes in the panel and ticks on another screen show up at once.
     var wait = state && state.rev && !failedLast ? "wait=" + state.rev + "&" : "";
-    xhr.open("GET", "state" + qs() + (VIEW !== "full" ? "view=" + VIEW + "&" : "") + wait + "t=" + Date.now(), true);
+    xhr.open("GET", "state" + qs() + (VIEW !== "full" ? "view=" + VIEW + "&" : "") + wait + diag() + "t=" + Date.now(), true);
     try { xhr.timeout = 35000; } catch (e) { /* old browsers */ }
     xhr.onreadystatechange = function () {
       if (xhr.readyState !== 4) return;
@@ -311,6 +311,15 @@
     render();
   }
 
+  /** On Bildschema's own screens: how the page is shown (window vs screen size, full screen,
+      sound), so the panel can tell whether e.g. the browser's bar is still there. */
+  function diag() {
+    if (!SCREEN) return "";
+    var inFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement || document.webkitIsFullScreen || document.mozFullScreenElement || document.msFullscreenElement);
+    var w = window.innerWidth, h = window.innerHeight, sw = (window.screen && screen.width) || 0, shh = (window.screen && screen.height) || 0;
+    return "d=" + encodeURIComponent([w + "x" + h, sw + "x" + shh, inFs ? 1 : 0, unlocked ? 1 : 0, needUnlock ? 1 : 0, fsTried].join("|")) + "&";
+  }
+  var fsTried = 0;
   var failedLast = false;
   function failed() {
     failedLast = true;
@@ -816,7 +825,8 @@
 
   /* ---------------------------------------------------------- full screen, wake lock, cursor */
   var root = document.documentElement;
-  var fsReq = root.requestFullscreen || root.webkitRequestFullscreen || root.mozRequestFullScreen || root.msRequestFullscreen;
+  // (Older TV browsers, e.g. on LG webOS, only have the old spelling webkitRequestFullScreen.)
+  var fsReq = root.requestFullscreen || root.webkitRequestFullscreen || root.webkitRequestFullScreen || root.mozRequestFullScreen || root.msRequestFullscreen;
   var hintTimer;
   function hint(text, stay) {
     var h = $("hint");
@@ -833,10 +843,11 @@
     }
     if (PREVIEW) return;
     unlockAudio();
-    var inFs = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
+    var inFs = document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement || document.webkitIsFullScreen || document.mozFullScreenElement || document.msFullscreenElement;
     try {
       if (inFs) (document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen).call(document);
-      else if (fsReq) { var p = fsReq.call(root); if (p && p["catch"]) p["catch"](function () {}); }
+      else if (fsReq) { fsTried = 1; var p = fsReq.call(root); if (p && p["catch"]) p["catch"](function () { fsTried = 2; }); }
+      else fsTried = 3;
     } catch (e) { /* not allowed here */ }
     wake();
   }
@@ -904,7 +915,7 @@
     if (document.addEventListener) {
       document.addEventListener("keydown", function (e) {
         var k = e.keyCode || e.which;
-        var inFs = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
+        var inFs = document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement || document.webkitIsFullScreen || document.mozFullScreenElement || document.msFullscreenElement;
         if ((k === 13 || k === 32) && !inFs) onClick();  // OK only turns full screen on, never off
       }, false);
     }

@@ -11,6 +11,7 @@ import logging
 import os
 import secrets
 import ssl
+import time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -240,6 +241,16 @@ class DisplayServer:
         )
         state["version"] = VERSION
         state["boot"] = self.boot
+        if (screen_id := request.query.get("screen")) and (d := request.query.get("d")):
+            # What the page on one of Bildschema's screens reports about itself (shown in the panel).
+            parts = (d.split("|") + [""] * 6)[:6]
+            screens = self.hass.data.get(DOMAIN, {}).get("screens")
+            if screens is not None:
+                screens.seen[screen_id[:40]] = {
+                    "at": time.time(), "window": parts[0][:20], "screen": parts[1][:20], "fullscreen": parts[2] == "1",
+                    "sound": parts[3] == "1", "sound_blocked": parts[4] == "1", "fs_tried": parts[5][:2],
+                    "agent": (request.headers.get("User-Agent") or "")[:200],
+                }
         if boards:
             state["rev"] = boards.rev
             routine = state.get("routine")

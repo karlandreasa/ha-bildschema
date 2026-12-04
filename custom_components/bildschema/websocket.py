@@ -227,6 +227,7 @@ def _payload(hass: HomeAssistant, connection) -> dict[str, Any]:
     for sound in data["sounds"]:
         sound["url"] = f"/api/bildschema/sound/{sound['id']}"
     data["screen_status"] = dict(hass.data[DOMAIN]["screens"].last)
+    data["screen_seen"] = dict(hass.data[DOMAIN]["screens"].seen)
     data["ssh_public_key"] = hass.data[DOMAIN]["screens"].public_key
     data["version"] = VERSION
     return data
