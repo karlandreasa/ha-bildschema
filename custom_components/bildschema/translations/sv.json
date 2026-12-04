@@ -89,6 +89,50 @@
           "description": "Den nya poängen."
         }
       }
+    },
+    "show_board": {
+      "name": "Visa tavla",
+      "description": "Visar en tavla nu på en skärm eller adress, tills den stoppas eller något annat visas. En avstängd skärm slås på.",
+      "fields": {
+        "board": {
+          "name": "Tavla",
+          "description": "Tavlans namn (eller id)."
+        },
+        "place": {
+          "name": "Var",
+          "description": "Skärmens namn, eller en adress: http:full, http:timeline, http:now, https:full, https:timeline, https:now."
+        }
+      }
+    },
+    "stop_board": {
+      "name": "Sluta visa tavla",
+      "description": "Slutar visa en tavla som visas med \"Visa tavla\". En skärm återställs (och stängs av om den var av).",
+      "fields": {
+        "place": {
+          "name": "Var",
+          "description": "Skärmens namn, eller en adress: http:full, http:timeline, http:now, https:full, https:timeline, https:now."
+        }
+      }
+    },
+    "screen_on": {
+      "name": "Slå på skärm",
+      "description": "Slår på skärmen och öppnar Bildschemas sida där.",
+      "fields": {
+        "screen": {
+          "name": "Skärm",
+          "description": "Skärmens namn (eller id)."
+        }
+      }
+    },
+    "screen_off": {
+      "name": "Återställ skärm",
+      "description": "Stänger Bildschemas sida och återställer skärmen som den var (ingång, volym, avstängd om den var av).",
+      "fields": {
+        "screen": {
+          "name": "Skärm",
+          "description": "Skärmens namn (eller id)."
+        }
+      }
     }
   }
 }

@@ -24,17 +24,22 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
 - Everything scales to the window – from a phone in landscape to a 720p/1080p TV, and stays clear of a phone's notch. Tap once for full screen.
 - **iPhone/iPad** (Safari, and Firefox/Chrome there): web pages can't go full screen, so add the page to the home screen (*Share → Add to Home Screen*). Opened from there it runs without the browser's bars. Android can do the same.
 
-## Boards: high score, checklist and photo frame
+## Boards: high score, checklist, photo frame and web page
 
 Under **Routines**, below the routines, you make **boards** – things to show when no routine is running:
 
 - **High score**: names and scores, sorted, with a unit (points, pages, minutes …). Highest or lowest first. Points are given in the panel (+1/−1) or from automations.
 - **Checklist**, e.g. "When we get home": items are ticked off by tapping the screen (touch screens), in the panel or from automations. Unticked again every day at a chosen time, or only by hand.
 - **Photo frame**: pictures fade into each other with a slow zoom and pan (Ken Burns). Upload pictures, and/or choose a folder in HA's *Media* (subfolders too; pictures are shrunk for the screen automatically).
+- **Web page**: any web page full screen, with zoom, reload and a corner clock if you like. Some websites don't allow being shown inside another page; in DAKboard (https) only https pages work.
 
 Under *Settings → Boards – where they are shown* you choose, for each of the display's addresses (whole page, timeline, current step – over http, and https for DAKboard) and each screen (TV/Pi), which boards it shows: **when no routine is running** (on screens that are already on), or **by the calendar** – while an event with the board's name is on, just like a routine (the screen can be turned on for it, and is put back afterwards). Boards can be put in the calendar from the panel too, with an end time of your choice. Several boards take turns. A minute after a routine is done, the boards take over.
 
 **Show now**: on a board's page, pick an address or screen and press *Show now* (a screen that is off is turned on). It is shown until you press *Stop showing*, the screen is turned off or a routine starts there – each address and screen on its own, so different boards can be shown in different places at the same time. **At night** the boards can be turned off (black, or transparent in DAKboard); routines are always shown, and an address can be exempted. Changes show up on the displays at once.
+
+**From the rest of Home Assistant**: each address and screen gets a select (`select.bildschema_…`) for which board is shown now, and each screen a switch (`switch.bildschema_…`): on = the page is opened (the TV is turned on), off = the screen is put back. Use them on dashboards and in automations.
+
+High score lists with many names are laid out in two columns, and if they are still too long the list scrolls slowly.
 
 ## Sound
 
@@ -107,6 +112,8 @@ Google Calendar is added with Home Assistant's own *Google Calendar* integration
 - `bildschema.check_item` – ticks off an item in a checklist (`board: When we get home`, `item: Hang up your coat`, `done: true`).
 - `bildschema.reset_checklist` – unticks every item.
 - `bildschema.add_points` – gives points in a high score list (`board: Reading`, `name: Elsa`, `points: 10`; negative takes away). `bildschema.set_score` sets the score.
+- `bildschema.show_board` – shows a board now (`board: Reading`, `place: Kitchen TV` or an address such as `http:full`). `bildschema.stop_board` stops showing it (`place: Kitchen TV`).
+- `bildschema.screen_on` / `bildschema.screen_off` – turns a screen on with the page, or puts it back (`screen: Kitchen TV`).
 
 ## Good to know
 

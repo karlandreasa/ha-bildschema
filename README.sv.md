@@ -24,17 +24,22 @@ Gör händelserna i en kalender (t.ex. Google Kalender) till en bild-tidslinje s
 - Allt skalas efter fönstret – fungerar från liggande mobil till 720p/1080p-tv, och håller sig undan mobilens notch. Tryck en gång för helskärm.
 - **iPhone/iPad** (Safari, och Firefox/Chrome där): webbsidor kan inte visas i helskärm, så lägg till sidan på hemskärmen (*Dela → Lägg till på hemskärmen*). Öppnad därifrån visas den utan webbläsarens fält. Android kan göra likadant.
 
-## Tavlor: highscore, checklista och fotovisare
+## Tavlor: highscore, checklista, fotovisare och webbsida
 
 Under **Rutiner**, nedanför rutinerna, gör du **tavlor** – saker att visa när ingen rutin pågår:
 
 - **Highscore**: namn och poäng, sorterade, med enhet (poäng, sidor, minuter …). Högst eller lägst först. Poäng ges i panelen (+1/−1) eller från automationer.
 - **Checklista**, t.ex. "När vi kommer hem": punkterna bockas av genom att trycka på skärmen (pekskärmar), i panelen eller från automationer. De bockas ur varje dag vid vald tid, eller bara för hand.
 - **Fotovisare**: bilderna tonar över i varandra med långsam zoom och panorering (Ken Burns). Ladda upp bilder och/eller välj en mapp i HA:s *Media* (även undermappar; bilderna förminskas automatiskt för skärmen).
+- **Webbsida**: valfri webbsida i helskärm, med förstoring, omladdning och klocka i hörnet om du vill. Vissa webbplatser tillåter inte att de visas inuti en annan sida; i DAKboard (https) fungerar bara https-sidor.
 
 Under *Inställningar → Tavlor – var de visas* väljer du för var och en av helskärmssidans adresser (hela sidan, tidslinjen, aktuellt moment – över http, och https för DAKboard) och varje skärm (tv/Pi) vilka tavlor den visar: **när ingen rutin pågår** (på skärmar som redan är på), eller **enligt kalendern** – medan en händelse med tavlans namn pågår, precis som en rutin (skärmen kan slås på för den och ställs tillbaka efteråt). Tavlor kan också läggas in i kalendern från panelen, med valfri sluttid. Flera tavlor turas om. En minut efter att en rutin är klar tar tavlorna över.
 
 **Visa nu**: på en tavlas sida väljer du adress eller skärm och trycker *Visa nu* (en avstängd skärm slås på). Den visas tills du trycker *Sluta visa*, skärmen stängs av eller en rutin börjar där – varje adress och skärm för sig, så olika tavlor kan visas på olika ställen samtidigt. **På natten** kan tavlorna släckas (svart, eller genomskinligt i DAKboard); rutiner visas alltid, och en adress kan undantas. Ändringar syns på skärmarna direkt.
+
+**Från resten av Home Assistant**: varje adress och skärm får en väljare (`select.bildschema_tavla_pa_…`) för vilken tavla som visas nu, och varje skärm en strömbrytare (`switch.bildschema_…`): på = sidan öppnas (tv:n slås på), av = skärmen återställs. De kan läggas på instrumentpaneler och användas i automationer.
+
+Highscore-listor med många namn läggs i två kolumner, och blir de ändå för långa rullar listan långsamt.
 
 ## Ljud
 
@@ -107,6 +112,8 @@ Google Kalender läggs till med Home Assistants egen integration *Google Calenda
 - `bildschema.check_item` – bockar av en punkt i en checklista (`board: När vi kommer hem`, `item: Häng av jackan`, `done: true`).
 - `bildschema.reset_checklist` – bockar ur alla punkter.
 - `bildschema.add_points` – ger poäng i en highscore-lista (`board: Läsning`, `name: Elsa`, `points: 10`; minus drar av). `bildschema.set_score` sätter poängen.
+- `bildschema.show_board` – visar en tavla nu (`board: Läsning`, `place: Kök-tv` eller en adress som `http:full`). `bildschema.stop_board` slutar visa den (`place: Kök-tv`).
+- `bildschema.screen_on` / `bildschema.screen_off` – slår på en skärm med sidan, eller återställer den (`screen: Kök-tv`).
 
 ## Bra att veta
 

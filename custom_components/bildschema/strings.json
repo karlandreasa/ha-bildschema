@@ -89,6 +89,50 @@
           "description": "The new score."
         }
       }
+    },
+    "show_board": {
+      "name": "Show board",
+      "description": "Shows a board now on a screen or address, until it is stopped or something else is shown. A screen that is off is turned on.",
+      "fields": {
+        "board": {
+          "name": "Board",
+          "description": "The board's name (or id)."
+        },
+        "place": {
+          "name": "Where",
+          "description": "The screen's name, or an address: http:full, http:timeline, http:now, https:full, https:timeline, https:now."
+        }
+      }
+    },
+    "stop_board": {
+      "name": "Stop showing board",
+      "description": "Stops a board shown with \"Show board\". A screen is put back (and turned off if it was off).",
+      "fields": {
+        "place": {
+          "name": "Where",
+          "description": "The screen's name, or an address: http:full, http:timeline, http:now, https:full, https:timeline, https:now."
+        }
+      }
+    },
+    "screen_on": {
+      "name": "Turn on screen",
+      "description": "Turns the screen on and opens Bildschema's page there.",
+      "fields": {
+        "screen": {
+          "name": "Screen",
+          "description": "The screen's name (or id)."
+        }
+      }
+    },
+    "screen_off": {
+      "name": "Put screen back",
+      "description": "Closes Bildschema's page and puts the screen back as it was (input, volume, off if it was off).",
+      "fields": {
+        "screen": {
+          "name": "Screen",
+          "description": "The screen's name (or id)."
+        }
+      }
     }
   }
 }

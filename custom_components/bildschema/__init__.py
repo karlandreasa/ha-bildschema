@@ -13,7 +13,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 
-from . import websocket
+from . import control, websocket
 from .const import DOMAIN, PANEL_COMPONENT, PANEL_ICON, PANEL_TITLE, PANEL_URL_PATH, STATIC_URL, VERSION
 from .i18n import tr
 from .boards import BoardManager
@@ -21,6 +21,8 @@ from .manager import BildschemaManager, _norm
 from .server import DisplayServer
 from .screens import ScreenControl
 from .tls import TlsHelper
+
+PLATFORMS = ["select", "switch"]
 from .sound import SoundScheduler, SoundView, UploadImageView, UploadSoundView
 
 
@@ -80,7 +82,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board = boards.find(call.data["board"], "highscore")
         await boards.async_score(board["id"], call.data["name"], float(call.data["points"]), "add" if call.service == "add_points" else "set")
 
+    # Boards and screens from automations and scripts (places and screens by name or id).
+    async def _show(call: ServiceCall) -> None:
+        await control.async_show(hass, control.find_place(hass, call.data["place"]), boards.find(call.data["board"])["id"])
+
+    async def _unshow(call: ServiceCall) -> None:
+        await control.async_stop(hass, control.find_place(hass, call.data["place"]))
+
+    async def _screen(call: ServiceCall) -> None:
+        await control.async_screen(hass, control.find_screen(hass, call.data["screen"]), call.service == "screen_on")
+
     services = {
+        "show_board": (_show, vol.Schema({vol.Required("board"): str, vol.Required("place"): str})),
+        "stop_board": (_unshow, vol.Schema({vol.Required("place"): str})),
+        "screen_on": (_screen, vol.Schema({vol.Required("screen"): str})),
+        "screen_off": (_screen, vol.Schema({vol.Required("screen"): str})),
         "start_routine": (_start, vol.Schema({vol.Required("routine"): str})),
         "stop_routine": (_stop, None),
         "check_item": (_check, vol.Schema({vol.Required("board"): str, vol.Required("item"): str, vol.Optional("done", default=True): bool})),
@@ -91,10 +107,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     for name, (handler, schema) in services.items():
         hass.services.async_register(DOMAIN, name, handler, schema=schema)
         entry.async_on_unload(lambda name=name: hass.services.async_remove(DOMAIN, name))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
     data = hass.data.pop(DOMAIN, None)
     if data:
         data["sounds"].stop()

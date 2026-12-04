@@ -142,6 +142,9 @@
   .bd { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
   .bd h1 { margin: 0 0 0.4em; font-size: 1.6em; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bd h1 .cnt { color: #9aa4ae; font-weight: 600; margin-left: 0.5em; }
+  .bd .vp { position: absolute; left: 0; right: 0; bottom: 0; top: 0; overflow: hidden; }
+  .bd .rows.two .col { -webkit-box-flex: 1; -webkit-flex: 1 1 0px; flex: 1 1 0px; min-width: 0; }
+  .bd .rows.two .col + .col { margin-left: 1.2em; }
   .hs .r { -webkit-box-align: center; -webkit-align-items: center; align-items: center; padding: 0.25em 0.6em; margin-bottom: 0.18em;
     border-radius: 0.4em; background: #1c232b; border: 1px solid #2c3640; }
   .hs .rk { width: 2.2em; text-align: center; font-weight: 800; color: #9aa4ae; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
@@ -165,7 +168,10 @@
     -webkit-filter: blur(2rem) brightness(0.6); filter: blur(2rem) brightness(0.6); }
   .ph .fg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: center / contain no-repeat; -webkit-background-size: contain;
     -webkit-transform-origin: 50% 50%; transform-origin: 50% 50%; }
-  body.photos #app { padding: 0; }
+  body.photos #app, body.webfull #app { padding: 0; }
+  body.webfull header { display: none; }
+  .web { background: #fff; }
+  .web iframe { position: absolute; left: 0; top: 0; border: 0; -webkit-transform-origin: 0 0; transform-origin: 0 0; background: #fff; }
   body.photos header { position: absolute; right: 5rem; bottom: 1.5rem; z-index: 2; margin: 0; text-shadow: 0 0 1rem rgba(0, 0, 0, 0.8); }
   body.photos #clock { font-size: 6rem; }
   body.photos #title { display: none; }
@@ -568,7 +574,7 @@
       try { renderBoard(bs, now); } catch (e) { jsErrors++; }
       return;
     }
-    if (boardKey) { boardKey = null; $("board").innerHTML = ""; setClass(document.body, "photos", false); }
+    if (boardKey) { boardKey = null; $("board").innerHTML = ""; setClass(document.body, "photos", false); setClass(document.body, "webfull", false); clearInterval(webTimer); stopScroll(); }
     if (!r || !r.steps || !r.steps.length) {
       setClass(document.body, "idle", true);
       setClass(document.body, "black", !!(state && (state.idle_black || state.night)));
@@ -633,13 +639,14 @@
   }
 
   /* ---------------------------------------------------------- boards */
-  var boardKey = null, board = null, slide = { idx: -1, layer: 0 }, photoCache = {};
+  var boardKey = null, board = null, slide = { idx: -1, layer: 0 }, photoCache = {}, webTimer = null;
 
   function renderBoard(bs, now) {
     var n = bs.list.length, rot = Math.max(5, bs.rotate || 30) * 1000;
     var b = bs.list[n > 1 ? Math.floor(now / rot) % n : 0];
     var key = JSON.stringify(b);
-    setClass(document.body, "photos", b.type === "photos");
+    setClass(document.body, "photos", b.type === "photos" || (b.type === "web" && b.clock));
+    setClass(document.body, "webfull", b.type === "web" && !b.clock);
     if (key !== boardKey) {
       boardKey = key; board = b;
       buildBoard(b);
@@ -649,25 +656,35 @@
 
   function buildBoard(b) {
     var el = $("board"), html = "";
-    if (b.type === "highscore") {
-      html = '<div class="bd hs">' + (b.title ? "<h1>" + esc(b.title) + "</h1>" : "");
-      for (var i = 0; i < b.rows.length; i++) {
-        var row = b.rows[i];
-        html += '<div class="r flex p' + (i + 1) + '"><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(row.name) +
-          '</span><span class="sc">' + esc(fmtScore(row.score, b.sep)) + (b.unit ? " " + esc(b.unit) : "") + "</span></div>";
+    if (b.type === "highscore" || b.type === "checklist") {
+      // The rows are laid out (one or two columns, maybe scrolling) by fitBoard.
+      boardRows = [];
+      if (b.type === "highscore") {
+        html = '<div class="bd hs">' + (b.title ? "<h1>" + esc(b.title) + "</h1>" : "");
+        for (var i = 0; i < b.rows.length; i++) {
+          var row = b.rows[i];
+          boardRows.push('<div class="r flex p' + (i + 1) + '"><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(row.name) +
+            '</span><span class="sc">' + esc(fmtScore(row.score, b.sep)) + (b.unit ? " " + esc(b.unit) : "") + "</span></div>");
+        }
+      } else {
+        var done = 0;
+        for (var j = 0; j < b.items.length; j++) if (b.items[j].done) done++;
+        html = '<div class="bd cl"><h1>' + esc(b.title) + '<span class="cnt">' + done + "/" + b.items.length + "</span></h1>";
+        for (var k = 0; k < b.items.length; k++) {
+          var it = b.items[k];
+          boardRows.push('<div class="it flex' + (it.done ? " done" : "") + '" data-b="' + esc(b.id) + '" data-i="' + esc(it.id) + '"><span class="cb">&#10003;</span>' +
+            (it.image ? '<span class="pic" style="background-image:url(\'' + esc(it.image) + '\')"></span>' : "") + '<span class="tx">' + esc(it.text) + "</span></div>");
+        }
+        if (b.items.length && done === b.items.length) boardRows.push('<div class="all">' + esc(L.allDone) + "</div>");
       }
-      html += "</div>";
-    } else if (b.type === "checklist") {
-      var done = 0;
-      for (var j = 0; j < b.items.length; j++) if (b.items[j].done) done++;
-      html = '<div class="bd cl"><h1>' + esc(b.title) + '<span class="cnt">' + done + "/" + b.items.length + "</span></h1>";
-      for (var k = 0; k < b.items.length; k++) {
-        var it = b.items[k];
-        html += '<div class="it flex' + (it.done ? " done" : "") + '" data-b="' + esc(b.id) + '" data-i="' + esc(it.id) + '"><span class="cb">&#10003;</span>' +
-          (it.image ? '<span class="pic" style="background-image:url(\'' + esc(it.image) + '\')"></span>' : "") + '<span class="tx">' + esc(it.text) + "</span></div>";
-      }
-      if (b.items.length && done === b.items.length) html += '<div class="all">' + esc(L.allDone) + "</div>";
-      html += "</div>";
+      html += '<div class="vp"><div class="rows"></div></div></div>';
+    } else if (b.type === "web") {
+      // Any web page, full screen. (Some sites don't allow being shown inside another page.)
+      var z = Math.max(25, Math.min(400, b.zoom || 100)) / 100, size = (100 / z).toFixed(3) + "%";
+      html = '<div class="bd web"><iframe src="' + esc(b.url || "about:blank") + '" style="width:' + size + ";height:" + size +
+        ";-webkit-transform:scale(" + z + ");transform:scale(" + z + ')" allow="autoplay; fullscreen" referrerpolicy="no-referrer"></iframe></div>';
+      clearInterval(webTimer);
+      if (b.reload > 0) webTimer = setInterval(function () { var f = $("board").getElementsByTagName("iframe")[0]; if (f) f.src = b.url; }, b.reload * 60000);
     } else {
       html = '<div class="bd ph"><div class="pl"><div class="bg"></div><div class="fg"></div></div><div class="pl"><div class="bg"></div><div class="fg"></div></div>' +
         (b.title ? '<div class="cap">' + esc(b.title) + "</div>" : "") + "</div>";
@@ -688,19 +705,80 @@
     return (neg ? "\u2212" : "") + out;
   }
 
-  /** Text size so every row fits the board's height (and the longest name its width, roughly). */
-  function fitBoard() {
-    var el = $("board"), bd = el.firstChild;
-    if (!bd || !board || board.type === "photos") return;
-    var h = el.offsetHeight, w = el.offsetWidth;
-    var rows = (board.type === "highscore" ? board.rows.length : board.items.length);
-    var size = Math.min(h / (Math.max(rows, 3) * 2 + (board.title ? 2.7 : 0)), w / 16, unit * 8);
+  /** Rows in one column, or two side by side when that gives bigger text (up to 2 x 20 rows fit).
+      If even that would be too small to read, the text keeps a readable size and the list scrolls slowly. */
+  var boardRows = [], boardCols = 0, scroller = { timer: null, key: null };
+
+  function layRows(cols) {
+    var vp = byClass($("board"), "vp"), box = vp && vp.firstChild;
+    if (!box) return;
+    if (cols === boardCols && box.childNodes.length) return;
+    boardCols = cols;
+    if (cols === 1) { box.className = "rows"; box.innerHTML = boardRows.join(""); return; }
+    var per = Math.ceil(boardRows.length / 2);
+    box.className = "rows two flex";
+    box.innerHTML = '<div class="col">' + boardRows.slice(0, per).join("") + '</div><div class="col">' + boardRows.slice(per).join("") + "</div>";
+  }
+
+  function fitWith(cols, h, w) {
+    var el = $("board"), bd = el.firstChild, vp = byClass(bd, "vp"), box = vp.firstChild, h1 = bd.getElementsByTagName("h1")[0];
+    layRows(cols);
+    var n = Math.ceil(boardRows.length / cols);
+    var size = Math.min(h / (Math.max(n, 3) * 2 + (h1 ? 2.7 : 0)), w / cols / 16, unit * 8);
+    function avail() { return h - (h1 ? h1.offsetHeight + size * 0.4 * 1.6 : 0); }
     bd.style.fontSize = Math.max(8, size) + "px";
     // Then shrink until everything fits (the estimate above can't know the fonts).
-    for (var i = 0; i < 6 && bd.scrollHeight > h + 1 && size > 8; i++) {
-      size = Math.max(8, size * h / bd.scrollHeight * 0.98);
+    for (var i = 0; i < 6 && box.offsetHeight > avail() + 1 && size > 8; i++) {
+      size = Math.max(8, size * avail() / box.offsetHeight * 0.98);
       bd.style.fontSize = size + "px";
     }
+    return size;
+  }
+
+  function fitBoard() {
+    var el = $("board"), bd = el.firstChild;
+    stopScroll();
+    if (!bd || !board || board.type === "photos" || !byClass(bd, "vp")) return;
+    var h = el.offsetHeight, w = el.offsetWidth;
+    if (!h || !w) return;
+    var good = h / 26.7;                       // the size that 12 rows and a title get
+    var least = Math.max(12, h / 45);         // smaller than this is hard to read across a room
+    var size = fitWith(1, h, w), cols = 1;
+    if (size < good && boardRows.length > 6 && w > h * 1.1) {
+      var two = fitWith(2, h, w);
+      if (two > size * 1.05) { size = two; cols = 2; } else fitWith(1, h, w);
+    }
+    if (size < least) {
+      bd.style.fontSize = least + "px";
+      startScroll();
+    }
+    var vp = byClass(bd, "vp"), h1 = bd.getElementsByTagName("h1")[0];
+    vp.style.top = (h1 ? h1.offsetTop + h1.offsetHeight + parseFloat(bd.style.fontSize) * 0.4 * 1.6 : 0) + "px";
+  }
+
+  function stopScroll() {
+    clearTimeout(scroller.timer); scroller.timer = null;
+    var box = $("board").firstChild && byClass($("board").firstChild, "rows");
+    if (box) { box.style.webkitTransition = box.style.transition = "none"; box.style.webkitTransform = box.style.transform = "none"; }
+  }
+
+  /** Slowly down to the end, wait, back to the top, wait, and again. */
+  function startScroll() {
+    var bd = $("board").firstChild, vp = byClass(bd, "vp"), box = vp && vp.firstChild;
+    if (!box) return;
+    var down = true;
+    function go() {
+      var dist = Math.max(0, box.offsetHeight - vp.offsetHeight);
+      if (dist < 2) return;
+      var secs = Math.max(4, dist / (unit * 4));
+      var tr = "transform " + secs + "s ease-in-out";
+      box.style.webkitTransition = "-webkit-" + tr; box.style.transition = tr;
+      var t = down ? "translateY(-" + dist + "px)" : "translateY(0)";
+      box.style.webkitTransform = t; box.style.transform = t;
+      down = !down;
+      scroller.timer = setTimeout(go, (secs + 5) * 1000);
+    }
+    scroller.timer = setTimeout(go, 5000);
   }
 
   function stepPhotos(b, now) {

@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.52";
+const VERSION = "0.0.53";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -77,6 +77,8 @@ const EN = {
   "Visa rutinen så här många minuter före start": "Show the routine this many minutes before it starts",
   "Visa rutinen så här många minuter efter att den är klar": "Show the routine this many minutes after it is done",
   "Spara inställningar": "Save settings",
+  "Osparade ändringar": "Unsaved changes",
+  "Allt är sparat": "Everything is saved",
   "Just nu": "Right now",
   "Startad för hand: <b>{0}</b>": "Started by hand: <b>{0}</b>",
   "Stoppa": "Stop",
@@ -305,6 +307,7 @@ const EN = {
   "Ny tavla: {0}": "New board: {0}",
   "Skapa en tavla till vänster.": "Create a board on the left.",
   "Så visas tavlan": "How the board is shown",
+  "<b>Från resten av Home Assistant</b>: varje adress och skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu, och varje skärm en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.": "<b>From the rest of Home Assistant</b>: each address and screen has a select (<i>select.bildschema_…</i>) for which board is shown now, and each screen a switch (<i>switch.bildschema_…</i>). The services <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> and <i>screen_off</i> work in automations.",
   "<b>Var</b> den visas väljer du under ⚙ Inställningar → <i>Tavlor – var de visas</i>, för varje adress och skärm.": "<b>Where</b> it is shown you choose under ⚙ Settings → <i>Boards – where they are shown</i>, for each address and screen.",
   "<b>När ingen rutin pågår</b>: tavlan syns på skärmar som redan är på. Skärmen slås inte på för den.": "<b>When no routine is running</b>: the board shows on screens that are already on. The screen is not turned on for it.",
   "<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, precis som en rutin. Skärmen kan slås på för den.": "<b>By the calendar</b>: the board shows while an event called <b>{0}</b> is on, just like a routine. The screen can be turned on for it.",
@@ -334,6 +337,13 @@ const EN = {
   "Highscore": "High score",
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
+  "Webbsida": "Web page",
+  "Webbadress": "Web address",
+  "Förstoring (%)": "Zoom (%)",
+  "Ladda om var … minut (0 = aldrig)": "Reload every … minutes (0 = never)",
+  "Visa klockan i hörnet": "Show the clock in the corner",
+  "Sidan fyller hela skärmen. Vissa webbplatser (t.ex. Google och YouTube:s vanliga sidor) tillåter inte att de visas inuti en annan sida och blir då tomma – använd i så fall en inbäddningsadress om webbplatsen har en. Sidor i Home Assistant kräver inloggning och fungerar sällan.": "The page fills the whole screen. Some websites (e.g. Google's and YouTube's normal pages) don't allow being shown inside another page and stay empty – use an embed address if the site has one. Pages in Home Assistant need a sign-in and rarely work.",
+  "I DAKboard (https) visas bara sidor som börjar med https://.": "In DAKboard (https) only pages starting with https:// are shown.",
   "Skapa en tavla till vänster. Under \"Var och när\" väljer du sedan på vilka skärmar och adresser den visas – när ingen rutin pågår eller enligt ett schema.": "Create a board on the left. Under \"Where and when\" you then choose which screens and addresses show it – when no routine is running, or on a schedule.",
   "Enhet (t.ex. p, min, böcker)": "Unit (e.g. pts, min, books)",
   "Ordning": "Order",
@@ -600,7 +610,6 @@ const CSS = `
 * { box-sizing: border-box; }
 .top { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 12px; background: var(--app-header-background-color, var(--primary-color));
   color: var(--app-header-text-color, #fff); }
-.top h1 { font-size: 20px; font-weight: 400; margin: 0 16px 0 4px; white-space: nowrap; }
 .tabs { display: flex; gap: 2px; overflow-x: auto; }
 .tabs button { background: none; border: 0; color: inherit; opacity: .75; font: inherit; font-size: 15px; padding: 16px 14px; cursor: pointer;
   border-bottom: 3px solid transparent; white-space: nowrap; }
@@ -744,6 +753,10 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .toast { background: #323232; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.3); max-width: 90vw; }
 .toast.bad { background: #b71c1c; }
 .saved { color: var(--success-color, #2e7d32); font-size: 14px; }
+.unsaved { color: var(--warning-color, #e65100); font-size: 14px; font-weight: 600; }
+.savebar { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px -16px 0; padding: 10px 16px;
+  background: var(--primary-background-color); border-top: 1px solid var(--divider-color); }
+:host([mobile]) .savebar { bottom: calc(56px + env(safe-area-inset-bottom)); margin: 12px -10px 0; padding: 10px; }
 .calbar { margin-bottom: 4px; }
 .wkname { font-weight: 500; }
 label.inl { display: flex; align-items: center; gap: 6px; font-size: 14px; }
@@ -835,7 +848,6 @@ button.mwn:hover { color: var(--primary-color); }
 .mmore { border: 0; background: none; color: var(--primary-color); font: inherit; font-size: 12px; padding: 0 4px; cursor: pointer; }
 /* tabs: icons only at the bottom on phones */
 .tabs ha-icon { display: none; }
-:host([mobile]) .top h1 { font-size: 18px; margin-right: 0; flex: 1; }
 :host([mobile]) .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; justify-content: space-around; gap: 0; padding: 0 0 env(safe-area-inset-bottom);
   background: var(--card-background-color, #fff); border-top: 1px solid var(--divider-color); overflow: hidden; }
 :host([mobile]) .tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px 6px; font-size: 11px;
@@ -884,8 +896,8 @@ class BildschemaPanel extends HTMLElement {
     this._settings = null;
     this._busy = false;
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
-    this.shadowRoot.addEventListener("input", (e) => this._input(e));
-    this.shadowRoot.addEventListener("change", (e) => this._change(e));
+    this.shadowRoot.addEventListener("input", (e) => { this._input(e); this._setStatusLater(); });
+    this.shadowRoot.addEventListener("change", (e) => { this._change(e); this._setStatusLater(); });
     this.shadowRoot.addEventListener("pointermove", (e) => { if (this._drag) { this._viewPointer(e); return; } if (e.pointerType === "mouse") this._hover(e); });
     for (const ev of ["pointerdown", "pointerup", "pointercancel"]) this.shadowRoot.addEventListener(ev, (e) => { if (this._viewModal != null) this._viewPointer(e); });
     this.shadowRoot.addEventListener("pointerleave", () => this._hover({ target: null }), true);
@@ -1000,9 +1012,13 @@ class BildschemaPanel extends HTMLElement {
       this._dirty = false;
       if (!this._routines.find((r) => r.id === this._sel)) this._sel = this._routines[0]?.id ?? null;
     }
-    const keepScreens = this._settings?.screens;
+    // Fields you have changed but not saved yet stay as you left them (other fields follow the server).
+    const mine = this._settings, before = this._prevSettings;
     this._settings = clone(data.settings);
-    if (keepScreens && !this._screensSaved) this._settings.screens = keepScreens;
+    if (mine && before && !this._screensSaved) {
+      for (const k of Object.keys(mine)) if (JSON.stringify(mine[k]) !== JSON.stringify(before[k])) this._settings[k] = mine[k];
+    }
+    this._prevSettings = clone(data.settings);
     this._screensSaved = false;
   }
 
@@ -1059,7 +1075,8 @@ class BildschemaPanel extends HTMLElement {
         : `<div class="card warnbox"><b>${esc(T("Starta om Home Assistant för att slutföra uppdateringen."))}</b>
             <div class="muted">${esc(T("Panelen är version {0} men Home Assistant kör fortfarande {1}. Det går inte att spara säkert förrän efter omstarten.", VERSION, this._data.version))}</div></div>`) + body;
     }
-    root.innerHTML = `<div class="top"><ha-menu-button></ha-menu-button><h1>${esc(T("Bildschema"))}</h1>
+    const keep = this._focusKey();
+    root.innerHTML = `<div class="top"><ha-menu-button></ha-menu-button>
         <nav class="tabs">${tabs.map(([k, l, short, icon]) => `<button data-act="tab" data-tab="${k}" class="${this._tab === k && !this._settingsOpen ? "on" : ""}"><ha-icon icon="${icon}"></ha-icon><span>${esc(this._mobile ? short : l)}</span></button>`).join("")}</nav>
         <span style="flex:1"></span>
         <button class="cog ${this._settingsOpen ? "on" : ""}" data-act="settings" title="${esc(T("Inställningar"))}">⚙</button></div>
@@ -1072,6 +1089,26 @@ class BildschemaPanel extends HTMLElement {
     if ((this._tab === "preview" || this._boardOpen()) && !this._settingsOpen) requestAnimationFrame(() => this._pvLayout());
     if (this._tab === "routines" && !this._settingsOpen) requestAnimationFrame(() => this._paintGlass());
     this._afterCal(wkScroll);
+    this._refocus(keep);
+  }
+
+  /** A field you are typing in keeps focus (and the phone keyboard stays up) if the page is redrawn. */
+  _focusKey() {
+    const a = this.shadowRoot.activeElement;
+    if (!a || !/^(INPUT|TEXTAREA)$/.test(a.tagName) || ["checkbox", "radio", "file", "range", "button"].includes(a.type)) return null;
+    const attrs = [...a.attributes].filter((x) => x.name === "id" || x.name.startsWith("data-")).map((x) => `[${x.name}="${x.value.replace(/["\\]/g, "\\$&")}"]`).join("");
+    if (!attrs) return null;
+    let sel = null;
+    try { sel = [a.selectionStart, a.selectionEnd]; } catch (_e) { /* number fields */ }
+    return { q: `${a.tagName.toLowerCase()}${attrs}`, sel };
+  }
+
+  _refocus(keep) {
+    if (!keep) return;
+    const el = this.shadowRoot.querySelector(keep.q);
+    if (!el || el === this.shadowRoot.activeElement) return;
+    el.focus({ preventScroll: true });
+    try { if (keep.sel && keep.sel[0] != null) el.setSelectionRange(keep.sel[0], keep.sel[1]); } catch (_e) { /* number fields */ }
   }
 
   _renderRoutines() {
@@ -1123,12 +1160,12 @@ class BildschemaPanel extends HTMLElement {
       </div>`;
     }
     if (this._kind === "board") editor = this._boardPane();
-    const icon = { highscore: "🏆", checklist: "☑️", photos: "🖼️" };
+    const icon = BOARD_ICONS;
     const boards = this._bdData().boards.map((b) => `<button class="item ${this._kind === "board" && b.id === this._bdSel ? "on" : ""}" data-act="bdsel" data-id="${b.id}">${icon[b.type]} ${esc(b.title || T(BOARD_NAMES[b.type]))}<small>${esc(T(BOARD_NAMES[b.type]))}</small></button>`).join("");
     return `<div class="cols">
       <div class="card list"><div class="sublabel lh">${esc(T("Rutiner"))}</div>${list}<div class="actions"><button class="btn" data-act="newroutine">+ ${esc(T("Ny rutin"))}</button></div>
         <div class="sublabel lh" style="margin-top:18px">${esc(T("Tavlor"))}</div>${boards}
-        <div class="newboard">${["highscore", "checklist", "photos"].map((t) => `<button class="btn small" data-act="bdnew" data-type="${t}" title="${esc(T("Ny tavla: {0}", T(BOARD_NAMES[t])))}">+ ${icon[t]} ${esc(T(BOARD_NAMES[t]))}</button>`).join("")}</div></div>
+        <div class="newboard">${["highscore", "checklist", "photos", "web"].map((t) => `<button class="btn small" data-act="bdnew" data-type="${t}" title="${esc(T("Ny tavla: {0}", T(BOARD_NAMES[t])))}">+ ${icon[t]} ${esc(T(BOARD_NAMES[t]))}</button>`).join("")}</div></div>
       <div>${editor}</div></div>`;
   }
 
@@ -1416,6 +1453,7 @@ class BildschemaPanel extends HTMLElement {
           <li>${T("<b>När ingen rutin pågår</b>: tavlan syns på skärmar som redan är på. Skärmen slås inte på för den.")}</li>
           <li>${T("<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, precis som en rutin. Skärmen kan slås på för den.", esc(b.title || "…"))}</li>
           <li>${T("Rutiner går alltid före. En minut efter att en rutin är klar tar tavlorna över.")}</li>
+          <li>${T("<b>Från resten av Home Assistant</b>: varje adress och skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu, och varje skärm en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.")}</li>
         </ul>
         <p class="muted" style="margin-bottom:0">${where.length ? esc(T("Visas just nu på: {0}", where.join(", "))) : esc(T("Den här tavlan är inte vald någonstans ännu."))}</p>
         <div class="actions"><button class="btn" data-act="settings" data-scroll="places">⚙ ${esc(T("Välj var den visas"))}</button></div></div>`;
@@ -1483,6 +1521,14 @@ class BildschemaPanel extends HTMLElement {
             <option value="manual" ${b.reset === "manual" ? "selected" : ""}>${esc(T("bara för hand"))}</option></select></label>
           ${b.reset !== "manual" ? `<input type="time" data-bd="reset_time" data-b="${i}" value="${esc(b.reset_time || "03:00")}">` : ""}</div>
         <p class="muted">${esc(T("Bocka av genom att trycka på skärmen (pekskärmar), här, eller från automationer med tjänsten bildschema.check_item."))}</p>`;
+    } else if (b.type === "web") {
+      const mixed = /^http:/i.test(b.url || "") && this._data.settings.https;
+      body = `${fld("url", "Webbadress", 'type="url" inputmode="url" placeholder="https://…" autocapitalize="off" spellcheck="false"')}
+        <div class="grid2">${fld("zoom", "Förstoring (%)", 'type="number" min="25" max="400" step="5"', b.zoom ?? 100)}
+          ${fld("reload", "Ladda om var … minut (0 = aldrig)", 'type="number" min="0" max="1440"', b.reload ?? 0)}</div>
+        <label class="check"><input type="checkbox" data-bd="clock" data-b="${i}" ${b.clock ? "checked" : ""}>${esc(T("Visa klockan i hörnet"))}</label>
+        <p class="muted">${esc(T("Sidan fyller hela skärmen. Vissa webbplatser (t.ex. Google och YouTube:s vanliga sidor) tillåter inte att de visas inuti en annan sida och blir då tomma – använd i så fall en inbäddningsadress om webbplatsen har en. Sidor i Home Assistant kräver inloggning och fungerar sällan."))}</p>
+        ${mixed ? `<p class="muted" style="color:var(--warning-color,#e65100)">${esc(T("I DAKboard (https) visas bara sidor som börjar med https://."))}</p>` : ""}`;
     } else {
       const imgs = (b.images ||= []);
       const pics = imgs.map((id, k) => {
@@ -1646,10 +1692,11 @@ class BildschemaPanel extends HTMLElement {
       b.items[r].done = t.checked;
       this._ws("board_check", { board: b.id, item: b.items[r].id, done: t.checked }).then(() => this._pvSend(), (err) => this._toast(errText(err), true));
       return;
-    } else if (["subfolders", "kenburns", "shuffle"].includes(k)) b[k] = t.checked;
-    else if (k === "top" || k === "seconds") b[k] = Number(t.value) || undefined;
+    } else if (["subfolders", "kenburns", "shuffle", "clock"].includes(k)) b[k] = t.checked;
+    else if (k === "top" || k === "seconds" || k === "zoom") b[k] = Number(t.value) || undefined;
+    else if (k === "reload") b[k] = Math.max(0, Number(t.value) || 0);
     else b[k] = t.value;
-    if (k === "title") { const it = this.shadowRoot.querySelector(`.item[data-id="${b.id}"]`); if (it?.firstChild) it.firstChild.textContent = `${{ highscore: "🏆", checklist: "☑️", photos: "🖼️" }[b.type]} ${t.value || T(BOARD_NAMES[b.type])}`; this._refreshCal(); }
+    if (k === "title") { const it = this.shadowRoot.querySelector(`.item[data-id="${b.id}"]`); if (it?.firstChild) it.firstChild.textContent = `${BOARD_ICONS[b.type]} ${t.value || T(BOARD_NAMES[b.type])}`; this._refreshCal(); }
     this._bdChanged(commit && (t.tagName === "SELECT" || t.type === "checkbox"));
   }
 
@@ -1675,6 +1722,7 @@ class BildschemaPanel extends HTMLElement {
         if (type === "highscore") Object.assign(nb, { unit: "p", order: "desc", top: 10, rows: [{ id: uid(), name: "", score: 0 }] });
         if (type === "checklist") Object.assign(nb, { items: [{ id: uid(), text: "", done: false }], reset: "daily", reset_time: "03:00" });
         if (type === "photos") Object.assign(nb, { images: [], folder: null, seconds: 12, kenburns: true, shuffle: false, subfolders: true });
+        if (type === "web") Object.assign(nb, { url: "", zoom: 100, reload: 0, clock: false });
         bd.boards.push(nb); this._bdSel = nb.id; this._kind = "board";
         this._bdChanged(true); this._bdStart();
         requestAnimationFrame(() => this.shadowRoot.querySelector('[data-bd="title"]')?.focus());
@@ -2019,9 +2067,9 @@ class BildschemaPanel extends HTMLElement {
         ${chk("require_key", "Kräv åtkomstnyckel i adressen")}
         ${s.require_key ? `<div class="row"><button class="btn" data-act="newkey">${esc(T("Ny nyckel"))}</button></div>` : `<p class="muted">${esc(T("Utan nyckel kan alla i nätverket som når porten se sidan."))}</p>`}
       </div>
-      <div class="actions"><button class="btn primary" data-act="savesettings" ${this._savingSettings ? "disabled" : ""}>${esc(this._savingSettings ? T("Sparar …") : T("Spara inställningar"))}</button>
-        ${this._savedAt ? `<span class="saved">✓ ${esc(T("Sparat {0}", this._savedAt))}</span>` : ""}</div>
-      ${this._tlsHtml()}`;
+      ${this._tlsHtml()}
+      <div class="savebar"><button class="btn primary" data-act="savesettings" ${this._savingSettings ? "disabled" : ""}>${esc(this._savingSettings ? T("Sparar …") : T("Spara inställningar"))}</button>
+        <span id="setstatus">${this._setStatusHtml()}</span></div>`;
   }
 
   // ------------------------------------------------------------ events
@@ -2188,6 +2236,7 @@ class BildschemaPanel extends HTMLElement {
 
   _input(e) {
     const t = e.target, f = t.dataset.f;
+    if (t.dataset.s && t.type !== "checkbox" && t.tagName !== "SELECT") { this._settings[t.dataset.s] = t.type === "number" ? Number(t.value) : t.value; return; }
     if ((t.dataset.bd || t.dataset.pl || t.dataset.nt) && t.type !== "checkbox" && t.tagName !== "SELECT") { this._bdInput(t, false); return; }
     if (t.dataset.pv === "position") {
       this._pv.position = Number(t.value); this._pv.playing = false;
@@ -2770,10 +2819,25 @@ class BildschemaPanel extends HTMLElement {
     this._do(async () => { this._apply(await this._ws("start_now", { routine_id: id }), false); this._toast(T("Sparat.")); this._render(); });
   }
 
+  /** Unsaved, saved (when) – shown beside the button that stays at the bottom of the window. */
+  _setStatusHtml() {
+    if (this._savingSettings) return "";
+    if (this._settingsDirty()) return `<span class="unsaved">● ${esc(T("Osparade ändringar"))}</span>`;
+    return this._savedAt ? `<span class="saved">✓ ${esc(T("Sparat {0}", this._savedAt))}</span>` : `<span class="muted">${esc(T("Allt är sparat"))}</span>`;
+  }
+
+  _settingsDirty() {
+    if (!this._settings || !this._data?.settings) return false;
+    try { return JSON.stringify(this._settingsPayload(this._settings)) !== JSON.stringify(this._settingsPayload(this._data.settings)); } catch (_e) { return false; }
+  }
+
+  _setStatusLater() {
+    if (!this._settingsOpen) return;
+    requestAnimationFrame(() => { const el = this.shadowRoot.getElementById("setstatus"); if (el) el.innerHTML = this._setStatusHtml(); });
+  }
+
   async _saveSettings() {
-    const s = this._settings;
-    const send = { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
-      port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
+    const send = this._settingsPayload(this._settings);
     this._savingSettings = true; this._render();
     await this._do(async () => {
       this._screensSaved = true;
@@ -2782,6 +2846,11 @@ class BildschemaPanel extends HTMLElement {
       this._toast(T("Inställningarna är sparade."));
     });
     this._savingSettings = false; this._render();
+  }
+
+  _settingsPayload(s) {
+    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
+      port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
   }
 
   async _upload(files) {
@@ -2898,7 +2967,9 @@ class BildschemaPanel extends HTMLElement {
   /** Redraw only the calendar when it is beside the editor (keeps the cursor in the field you type in). */
   _refreshCal() {
     const wrap = this.shadowRoot.getElementById("calwrap");
-    if (!wrap || this._draft || this._openEv) { this._render(); return; }
+    // Not on screen (e.g. the routines tab on a phone): it is drawn fresh when it is shown.
+    if (!wrap) { if (this._draft || this._openEv) this._render(); return; }
+    if (this._draft || this._openEv) { this._render(); return; }
     const sc = this._wkScroll();
     wrap.innerHTML = this._calInner();
     this._afterCal(sc);
@@ -3244,7 +3315,8 @@ const sameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() 
 /** Colours of the extra calendars, in the order they were turned on. */
 const XCOLORS = ["#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#d81b60", "#795548", "#039be5", "#7cb342"];
 const WIDE_PX = 1500;
-const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", photos: "Fotovisare" };
+const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", photos: "Fotovisare", web: "Webbsida" };
+const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", photos: "🖼️", web: "🌐" };
 /** What is sent for a board (the panel's own helper fields left out). */
 function cleanBoard(b) {
   const out = { id: b.id, type: b.type, title: b.title || "" };
@@ -3254,6 +3326,8 @@ function cleanBoard(b) {
     items: (b.items || []).filter((x) => (x.text || "").trim()).map((x) => ({ id: x.id, text: x.text.trim(), image: x.image || null })) });
   if (b.type === "photos") Object.assign(out, { images: b.images || [], folder: b.folder || null, subfolders: b.subfolders !== false,
     seconds: Math.max(4, Number(b.seconds) || 12), kenburns: b.kenburns !== false, shuffle: !!b.shuffle });
+  if (b.type === "web") Object.assign(out, { url: (b.url || "").trim() || null, zoom: Math.min(400, Math.max(25, Number(b.zoom) || 100)),
+    reload: Math.min(1440, Math.max(0, Number(b.reload) || 0)), clock: !!b.clock });
   return out;
 }
 const PREFS_KEY = "bildschema.ui";

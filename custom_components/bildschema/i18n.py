@@ -57,6 +57,18 @@ EN: dict[str, str] = {
     "Webbläsaren öppnad (den visar sin startsida, som ska vara {url})": "Browser opened (it shows its start page, which should be {url})",
     "Tavlan finns inte": "The board does not exist",
     "Punkten finns inte": "The item does not exist",
+    "Platsen finns inte: {name}": "The place does not exist: {name}",
+    "Skärmen finns inte: {name}": "The screen does not exist: {name}",
+    "Ingen tavla (som vanligt)": "No board (as usual)",
+    "Tavla på {name}": "Board on {name}",
+    "Helskärmssidan": "Full-screen page",
+    "Hela sidan": "Whole page",
+    "Bara tidslinjen": "Timeline only",
+    "Bara aktuellt moment": "Current step only",
+    "Highscore": "High score",
+    "Checklista": "Checklist",
+    "Fotoram": "Photo frame",
+    "Webbsida": "Web page",
 }
 
 

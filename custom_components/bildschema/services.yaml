@@ -69,3 +69,36 @@ set_score:
           max: 1000000
           step: any
           mode: box
+show_board:
+  fields:
+    board:
+      required: true
+      example: Läsning
+      selector:
+        text:
+    place:
+      required: true
+      example: Kök-tv
+      selector:
+        text:
+stop_board:
+  fields:
+    place:
+      required: true
+      example: Kök-tv
+      selector:
+        text:
+screen_on:
+  fields:
+    screen:
+      required: true
+      example: Kök-tv
+      selector:
+        text:
+screen_off:
+  fields:
+    screen:
+      required: true
+      example: Kök-tv
+      selector:
+        text:

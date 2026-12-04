@@ -18,6 +18,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS
 
 from .const import CUES, DOMAIN, VERSION
+from . import control
 
 IMAGE_API = "/api/bildschema/image"
 STILL_API = "/api/bildschema/still"
@@ -26,7 +27,7 @@ HM = vol.Match(r"^\d{1,2}:\d{2}$")
 BOARD = vol.Schema(
     {
         vol.Optional("id"): vol.Any(None, str),
-        vol.Required("type"): vol.In(["highscore", "checklist", "photos"]),
+        vol.Required("type"): vol.In(["highscore", "checklist", "photos", "web"]),
         vol.Optional("title", default=""): vol.All(str, vol.Length(max=120)),
         # high score
         vol.Optional("unit"): vol.All(str, vol.Length(max=30)),
@@ -47,6 +48,11 @@ BOARD = vol.Schema(
         vol.Optional("seconds"): vol.All(vol.Coerce(int), vol.Range(min=4, max=3600)),
         vol.Optional("kenburns"): bool,
         vol.Optional("shuffle"): bool,
+        # web page
+        vol.Optional("url"): vol.Any(None, vol.All(str, vol.Length(max=2000))),
+        vol.Optional("zoom"): vol.All(vol.Coerce(int), vol.Range(min=25, max=400)),
+        vol.Optional("reload"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1440)),
+        vol.Optional("clock"): bool,
     },
     extra=vol.REMOVE_EXTRA,
 )
@@ -616,16 +622,8 @@ async def ws_board_show(hass, connection, msg) -> None:
     """Show a board now on one address or screen (a screen that is off is turned on)."""
 
     async def run():
-        boards = _boards(hass)
-        await boards.async_show(msg["place"], msg["board"])
-        if msg["place"].startswith("screen:"):
-            sid = msg["place"].split(":", 1)[1]
-            screens = hass.data[DOMAIN]["screens"]
-            screen = next((x for x in screens._screens() if x["id"] == sid), None)  # noqa: SLF001
-            # Turn it on with the page, unless Bildschema already has the page open there.
-            if screen and (screen.get("type") == "pi" or sid not in screens.snap):
-                hass.async_create_task(screens._safe(screen, "on"))  # noqa: SLF001
-        return boards.export()
+        await control.async_show(hass, msg["place"], msg["board"])
+        return _boards(hass).export()
 
     await _run(connection, msg, run(), hass)
 
@@ -637,15 +635,7 @@ async def ws_board_stop(hass, connection, msg) -> None:
     """Stop "show now"; a screen is put back (and turned off if it was off before)."""
 
     async def run():
-        boards = _boards(hass)
-        await boards.async_stop_showing(msg["place"])
-        if msg["place"].startswith("screen:"):
-            sid = msg["place"].split(":", 1)[1]
-            screens = hass.data[DOMAIN]["screens"]
-            screen = next((x for x in screens._screens() if x["id"] == sid), None)  # noqa: SLF001
-            # Put back only what Bildschema turned on/switched itself (a TV it never touched stays as it is).
-            if screen and (screen.get("type") == "pi" or sid in screens.snap) and not screens._needed_soon(screen):  # noqa: SLF001
-                hass.async_create_task(screens._safe(screen, "end"))  # noqa: SLF001
-        return boards.export()
+        await control.async_stop(hass, msg["place"])
+        return _boards(hass).export()
 
     await _run(connection, msg, run(), hass)

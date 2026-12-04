@@ -28,7 +28,7 @@ from .i18n import tr
 
 _LOGGER = logging.getLogger(__name__)
 
-TYPES = ("highscore", "checklist", "photos")
+TYPES = ("highscore", "checklist", "photos", "web")
 VIEWS = ("full", "timeline", "now")
 PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 PHOTO_MAX = 1920
@@ -409,6 +409,8 @@ class BoardManager:
                     for i in b.get("items") or []
                 ],
             }
+        if b["type"] == "web":
+            return {**base, "url": b.get("url") or "", "zoom": int(b.get("zoom") or 100), "reload": int(b.get("reload") or 0), "clock": bool(b.get("clock"))}
         photos = [image_url(i) for i in b.get("images") or [] if self.manager.image_path(i)]
         if b.get("folder"):
             photos += [photo_url(b["id"], key) for key, _ in await self._folder(b)]

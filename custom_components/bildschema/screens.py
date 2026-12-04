@@ -143,12 +143,33 @@ class ScreenControl:
         # Kept on disk so a restart of HA in the middle of a routine still restores it.
         self._store: Store = Store(hass, 1, "bildschema.screen_state")
         self.snap: dict[str, dict[str, Any]] = {}
+        self.pi_on: dict[str, bool] = {}  # Raspberry Pi screens: did Bildschema last open the page (True) or close it (False)?
+        self._listeners: list[Callable[[], None]] = []
+
+    @callback
+    def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Called when a screen starts or stops showing the page (for the switch entities)."""
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
+
+    def _changed(self) -> None:
+        for listener in list(self._listeners):
+            listener()
+
+    def is_showing(self, screen: dict[str, Any], strict: bool = False) -> bool:
+        """Does Bildschema have the page open on this screen? (A Pi after a restart: not known –
+        counted as showing, so "stop" still puts it back, unless strict.)"""
+        if screen.get("type") == "pi":
+            known = self.pi_on.get(screen["id"])
+            return known is True if strict else known is not False
+        return screen["id"] in self.snap
 
     async def async_load(self) -> None:
         self.snap = (await self._store.async_load() or {}).get("snap", {})
 
     def _save_snap(self) -> None:
         self._store.async_delay_save(lambda: {"snap": self.snap}, 1)
+        self._changed()
 
     def showing_on(self, entity: str) -> dict[str, Any] | None:
         """The screen (a TV) that shows the display page right now, if this media player is that TV."""
@@ -578,6 +599,8 @@ class ScreenControl:
         result = await self._ssh(screen, cmd)
         if action == "test":
             return result
+        self.pi_on[screen["id"]] = action == "on"
+        self._changed()
         return tr(self.hass, "Sidan öppnad: {url}", url=self.display_url()) if action == "on" else tr(self.hass, "Avstängd")
 
     # ---------------------------------------------------------------- SSH
