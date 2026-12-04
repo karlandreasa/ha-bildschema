@@ -18,6 +18,7 @@ import logging
 import re
 import shlex
 import socket
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -464,20 +465,34 @@ class ScreenControl:
             source = str((self.hass.states.get(entity).attributes.get("source") if self.hass.states.get(entity) else "") or "")
             if last_err is None and not _is_input(source):
                 if screen.get("press_ok", True):
-                    await self._webos_press_ok(entity)
+                    self.hass.async_create_task(self._webos_press_ok(entity, screen["id"]))
                 return tr(self.hass, "Sidan öppnad: {url}", url=url) + (f" ({source})" if source else "")
         if last_err is not None:
             raise HomeAssistantError(tr(self.hass, "Tv:n öppnade inte webbläsaren: {err}", err=last_err))
         raise HomeAssistantError(tr(self.hass, "Tv:n står kvar på {source}. Öppna webbläsaren på tv:n en gång för hand och försök igen.", source=source or "?"))
 
-    async def _webos_press_ok(self, entity: str) -> None:
+    async def _webos_press_ok(self, entity: str, screen_id: str | None = None) -> None:
         """Browsers only allow full screen after a button press: press OK on the "remote" once the
-        page has loaded. The page turns that key into full screen (hides the browser's top bar)."""
+        page has loaded. The page turns that key into full screen (hides the browser's bar).
+        If the page reports that no key arrived, try again, also with the input method's Enter."""
+        tries = [
+            ("webostv", "button", {"entity_id": entity, "button": "ENTER"}),
+            ("webostv", "command", {"entity_id": entity, "command": "com.webos.service.ime/sendEnterKey"}),
+            ("webostv", "button", {"entity_id": entity, "button": "ENTER"}),
+        ]
         await asyncio.sleep(5)
-        try:
-            await self.hass.services.async_call("webostv", "button", {"entity_id": entity, "button": "ENTER"}, blocking=True)
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.debug("Pressing OK on %s: %s", entity, err)
+        for domain, service, data in tries:
+            before = time.time()
+            await self._call(domain, service, data, quiet=True)
+            if not screen_id:
+                return
+            # The page reports every ~20 s (and at once after a key); wait for a fresh report.
+            for _ in range(25):
+                await asyncio.sleep(1)
+                seen = self.seen.get(screen_id)
+                if seen and seen.get("at", 0) > before and (seen.get("fullscreen") or seen.get("fs_tried") not in ("0", "")):
+                    return
+            _LOGGER.debug("Bildschema: OK did not reach the page on %s (%s.%s)", entity, domain, service)
 
     async def _webos_launch(self, entity: str, url: str, legacy: bool) -> None:
         if legacy:

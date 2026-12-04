@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.44";
+const VERSION = "0.0.45";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,7 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "senaste knapp: {0}": "last key: {0}",
   "Sidan på skärmen hördes senast av för {0} min sedan.": "The page on the screen was last heard from {0} min ago.",
   "helskärm ✓": "full screen ✓",
   "inte helskärm – webbläsarens list tar ca {0} px": "not full screen – the browser's bar takes about {0} px",
@@ -2590,7 +2591,7 @@ class BildschemaPanel extends HTMLElement {
     const fsText = d.fullscreen ? T("helskärm ✓") : bar ? T("inte helskärm – webbläsarens list tar ca {0} px", bar) : T("fyller skärmen");
     const tried = { "0": T("OK har inte tagits emot av sidan"), "1": T("helskärm begärd"), "2": T("webbläsaren nekade helskärm"), "3": T("webbläsaren saknar helskärm") }[d.fs_tried] || "";
     const sound = d.sound ? T("ljud på") : d.sound_blocked ? T("ljud blockerat tills OK/tryck") : T("ljud: inget spelat än");
-    return `<p class="muted" style="margin-bottom:0">${esc(T("Sidan på skärmen just nu"))}: ${esc(`${ww}×${wh} ${T("av")} ${sw}×${sh}`)} · ${esc(fsText)}${tried && !d.fullscreen ? ` (${esc(tried)})` : ""} · ${esc(sound)}</p>`;
+    return `<p class="muted" style="margin-bottom:0">${esc(T("Sidan på skärmen just nu"))}: ${esc(`${ww}×${wh} ${T("av")} ${sw}×${sh}`)} · ${esc(fsText)}${tried && !d.fullscreen ? ` (${esc(tried)})` : ""} · ${esc(sound)}${d.key ? ` · ${esc(T("senaste knapp: {0}", d.key))}` : ""}</p>`;
   }
 
   async _loadKey() {

@@ -317,9 +317,9 @@
     if (!SCREEN) return "";
     var inFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement || document.webkitIsFullScreen || document.mozFullScreenElement || document.msFullscreenElement);
     var w = window.innerWidth, h = window.innerHeight, sw = (window.screen && screen.width) || 0, shh = (window.screen && screen.height) || 0;
-    return "d=" + encodeURIComponent([w + "x" + h, sw + "x" + shh, inFs ? 1 : 0, unlocked ? 1 : 0, needUnlock ? 1 : 0, fsTried].join("|")) + "&";
+    return "d=" + encodeURIComponent([w + "x" + h, sw + "x" + shh, inFs ? 1 : 0, unlocked ? 1 : 0, needUnlock ? 1 : 0, fsTried, lastKey].join("|")) + "&";
   }
-  var fsTried = 0;
+  var fsTried = 0, lastKey = "";
   var failedLast = false;
   function failed() {
     failedLast = true;
@@ -912,13 +912,19 @@
     else if (fsReq && !TV && !embedded && !standalone) hint(L.fs);
     // OK on a TV remote (or Enter on a keyboard) also turns full screen on: browsers only allow
     // full screen after a button press.
-    if (document.addEventListener) {
-      document.addEventListener("keydown", function (e) {
+    // Keys are listened for on the window, early (capture), so a TV browser that sends them
+    // elsewhere still reaches us; the page also takes the focus. The last key is reported (diag).
+    if (window.addEventListener) {
+      var onKey = function (e) {
         var k = e.keyCode || e.which;
+        lastKey = e.type.charAt(3) + k;
         var inFs = document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement || document.webkitIsFullScreen || document.mozFullScreenElement || document.msFullscreenElement;
-        if ((k === 13 || k === 32) && !inFs) onClick();  // OK only turns full screen on, never off
-      }, false);
+        if ((k === 13 || k === 32) && !inFs && e.type !== "keyup") onClick();  // OK only turns full screen on, never off
+      };
+      window.addEventListener("keydown", onKey, true);
+      window.addEventListener("keyup", onKey, true);
     }
+    try { document.body.setAttribute("tabindex", "-1"); window.focus(); document.body.focus(); } catch (e) { /* fine */ }
     wake();
   }
   layout();
