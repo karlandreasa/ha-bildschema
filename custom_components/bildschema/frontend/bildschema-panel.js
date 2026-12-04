@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.31";
+const VERSION = "0.0.32";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -628,9 +628,11 @@ main.wide { max-width: none; }
 .seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 8px; overflow: hidden; }
 .seg button { border: 0; background: none; color: inherit; font: inherit; font-size: 14px; padding: 6px 12px; cursor: pointer; }
 .seg button.on { background: color-mix(in srgb, var(--primary-color) 18%, transparent); color: var(--primary-color); font-weight: 600; }
-.xcals { gap: 6px 12px; margin: 8px 0 2px; font-size: 14px; }
-.chip { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
-.chip i { width: 10px; height: 10px; border-radius: 3px; border: 1px solid var(--divider-color); display: inline-block; }
+.calhead { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: flex-start; margin-bottom: 10px; }
+.xcals { display: flex; flex-direction: column; gap: 2px; font-size: 14px; min-width: 180px; }
+.xcal { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--secondary-text-color); padding: 2px 0; }
+.xcal.on { color: var(--primary-text-color); }
+.xcal i { width: 22px; height: 6px; border-radius: 3px; flex: none; margin-left: auto; }
 /* month view */
 .mon { margin-top: 12px; overflow: auto; }
 .mgrid { display: grid; grid-template-columns: 30px repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--divider-color); border-left: 1px solid var(--divider-color); }
@@ -2158,14 +2160,25 @@ class BildschemaPanel extends HTMLElement {
     // Only the calendar Bildschema listens to starts routines; the others are just shown.
     const routine = allDay || !main ? null : this._match(e.summary);
     const end = routine ? new Date(s.getTime() + this._total(routine) * 60000) : calEnd;
-    const xi = this._prefs.calExtra.indexOf(cal);
-    return { raw: e, cal, main, color: main ? null : XCOLORS[Math.max(0, xi) % XCOLORS.length], summary: e.summary || "", s, end, calEnd, allDay, routine, recurring: !!(e.rrule || e.recurrence_id) };
+    return { raw: e, cal, main, color: main ? null : this._calColor(cal), summary: e.summary || "", s, end, calEnd, allDay, routine, recurring: !!(e.rrule || e.recurrence_id) };
   }
 
   /** The events of the loaded period, worked out again on every draw (routine lengths may have changed). */
   _events() { return (this._cal || []).map((x) => this._calEvent(x.raw, x.cal)); }
 
   _calVisible() { return !this._settingsOpen && (this._tab === "calendar" || (this._wide && this._tab === "routines")); }
+  /** Every calendar keeps its own colour, whether it is shown or not (remembered in the browser). */
+  _calColor(cal) {
+    const map = this._prefs.calColors;
+    if (map[cal] === undefined) {
+      const used = new Set(Object.values(map));
+      let i = 0; while (used.has(i) && i < XCOLORS.length) i++;
+      map[cal] = i < XCOLORS.length ? i : Object.keys(map).length % XCOLORS.length;
+      savePrefs(this._prefs);
+    }
+    return XCOLORS[map[cal] % XCOLORS.length];
+  }
+
   _extraCals() { const main = this._calEntity(); return this._prefs.calExtra.filter((c) => c !== main && this._hass.states[c]); }
   _monthDays() { const first = mondayOf(this._month); return [...Array(42)].map((_, i) => addDays(first, i)); }
   _calRange() {
@@ -2209,20 +2222,20 @@ class BildschemaPanel extends HTMLElement {
     const name = (c) => this._hass.states[c]?.attributes.friendly_name || c;
     const opts = [`<option value="">${esc(T("– ingen –"))}</option>`]
       .concat(cals.map((c) => `<option value="${esc(c.entity_id)}" ${c.entity_id === cur ? "selected" : ""}>${esc(name(c.entity_id))}</option>`)).join("");
-    const head = `<div class="row"><h2 style="margin:0">${esc(T("Kalender"))}</h2>
-        ${cals.length ? `<label class="inl">${esc(T("Styr skärmarna"))} <select data-f="calendar">${opts}</select></label>` : ""}</div>
+    const others = cur ? cals.filter((c) => c.entity_id !== cur) : [];
+    const extras = others.length ? `<div class="xcals"><div class="sublabel" style="margin:0 0 2px">${esc(T("Visa även"))}</div>${others.map((c) => {
+        const on = this._prefs.calExtra.includes(c.entity_id);
+        return `<label class="xcal ${on ? "on" : ""}"><input type="checkbox" data-xcal="${esc(c.entity_id)}" ${on ? "checked" : ""}>${esc(name(c.entity_id))}<i style="background:${this._calColor(c.entity_id)}"></i></label>`;
+      }).join("")}</div>` : "";
+    const head = `<div class="calhead"><div><h2 style="margin:0 0 8px">${esc(T("Kalender"))}</h2>
+        ${cals.length ? `<label class="field" style="margin:0">${esc(T("Styr skärmarna"))}<select data-f="calendar">${opts}</select></label>` : ""}</div>
+        ${extras}</div>
         ${cals.length ? "" : `<p class="muted">${esc(T("Inga kalendrar hittades. Lägg till t.ex. Google Kalender under Inställningar → Enheter och tjänster."))}</p>`}`;
     const about = `<p class="muted" style="margin:6px 0 0">${esc(T("Händelser med samma namn som en rutin visar den rutinen. Rutinen startar när händelsen börjar och momentens längd bestämmer när den slutar. Heldagshändelser används inte."))}</p>`;
     if (!cur) return head + about;
 
     const loc = LANG === "sv" ? "sv-SE" : "en-GB";
     const month = this._prefs.calView === "month";
-    const others = cals.filter((c) => c.entity_id !== cur);
-    const extras = others.length ? `<div class="row xcals"><span class="muted">${esc(T("Visa även"))}</span>${others.map((c) => {
-        const xi = this._prefs.calExtra.indexOf(c.entity_id);
-        const col = xi >= 0 ? XCOLORS[xi % XCOLORS.length] : "transparent";
-        return `<label class="chip"><input type="checkbox" data-xcal="${esc(c.entity_id)}" ${xi >= 0 ? "checked" : ""}><i style="background:${col}"></i>${esc(name(c.entity_id))}</label>`;
-      }).join("")}</div>` : "";
     const rsel = this._calRoutineObj();
     const routineOpts = this._wide && this._tab === "routines" ? "" : this._routines.filter((r) => this._total(r) > 0)
       .map((r) => `<option value="${r.id}" ${rsel?.id === r.id ? "selected" : ""}>${esc(r.name)} (${esc(dur(this._total(r)))})</option>`).join("");
@@ -2247,7 +2260,7 @@ class BildschemaPanel extends HTMLElement {
           <span class="seg"><button class="${month ? "" : "on"}" data-act="calview" data-v="week">${esc(T("Vecka"))}</button><button class="${month ? "on" : ""}" data-act="calview" data-v="month">${esc(T("Månad"))}</button></span>
           ${routineOpts ? `<label class="inl">${esc(T("Rutin"))} <select data-c="routine">${routineOpts}</select></label>` : ""}
         </div>
-        ${extras}${writeHint}${status}
+        ${writeHint}${status}
         ${!this._cal ? `<p class="muted">…</p>` : month ? this._monthHtml(loc) : this._weekHtml(loc)}
         ${this._wide && this._tab === "routines" ? "" : about}`;
   }
@@ -2522,7 +2535,11 @@ const PREFS_KEY = "bildschema.ui";
 function loadPrefs() {
   let p = {};
   try { p = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") || {}; } catch (_e) { /* private mode etc. */ }
-  return { calView: p.calView === "month" ? "month" : "week", calExtra: Array.isArray(p.calExtra) ? p.calExtra.filter((x) => typeof x === "string") : [] };
+  const colors = p.calColors && typeof p.calColors === "object" ? p.calColors : {};
+  // Calendars turned on before colours were kept per calendar keep the colour they had.
+  const extra = Array.isArray(p.calExtra) ? p.calExtra.filter((x) => typeof x === "string") : [];
+  extra.forEach((c, i) => { if (colors[c] === undefined) colors[c] = i; });
+  return { calView: p.calView === "month" ? "month" : "week", calExtra: extra, calColors: colors };
 }
 function savePrefs(p) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (_e) { /* not kept, fine */ } }
 function mondayOf(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
