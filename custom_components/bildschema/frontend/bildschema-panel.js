@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.48";
+const VERSION = "0.0.49";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,13 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "inaktiv": "inactive",
+  "Fäll ihop": "Fold",
+  "Lägg till skärm …": "Add screen …",
+  "Tv-apparater i Home Assistant": "TVs in Home Assistant",
+  "Annat": "Other",
+  "Inga fler tv-apparater hittades. Lägg till tv:n i Home Assistant först (LG webOS TV, Android TV Remote/Android Debug Bridge eller Samsung Smart TV).": "No more TVs found. Add the TV to Home Assistant first (LG webOS TV, Android TV Remote/Android Debug Bridge or Samsung Smart TV).",
+  "Tv": "TV",
   "Förhandsvisa": "Preview",
   "Som det ser ut just nu": "As it looks right now",
   "på": "on",
@@ -701,6 +708,10 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .dbtn { border: 1px solid var(--divider-color); background: none; color: var(--secondary-text-color); font: inherit; font-size: 13px; width: 28px; height: 28px;
   border-radius: 50%; padding: 0; margin-right: 2px; cursor: pointer; }
 .dbtn.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
+.scr.folded { padding: 0; }
+.scrhead { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.scrhead .chev { color: var(--secondary-text-color); }
+.addscr { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: inherit; }
 .volrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
 .volrow input[type=range] { flex: 1; min-width: 160px; max-width: 320px; }
 .volrow output { min-width: 2.5em; font-variant-numeric: tabular-nums; }
@@ -2142,6 +2153,7 @@ class BildschemaPanel extends HTMLElement {
           : { id: uid(), type, name: T("Tv i köket"), enabled: true, routines: [], minutes_before: 2, turn_off: true, entity: "", mac: "", press_ok: true, volume: null });
         this._render(); break;
       }
+      case "scrtoggle": { const set = (this._scrOpen ||= new Set()); set.has(el.dataset.id) ? set.delete(el.dataset.id) : set.add(el.dataset.id); this._render(); break; }
       case "delscreen": if (confirm(T("Ta bort skärmen?"))) { this._settings.screens.splice(i, 1); this._render(); } break;
       case "scr": this._screenAction(i, el.dataset.a); break;
       case "copykey": navigator.clipboard?.writeText(`mkdir -p ~/.ssh && echo '${this._data.ssh_public_key}' >> ~/.ssh/authorized_keys`).then(() => this._toast(T("Kopierat.")), () => {}); break;
@@ -2205,6 +2217,7 @@ class BildschemaPanel extends HTMLElement {
     const t = e.target;
     if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
     if (t.dataset.bdup !== undefined) { this._bdUpload(t); return; }
+    if (t.dataset.addscreen) { if (t.value) this._addScreen(t.value); return; }
     if (t.dataset.shownow) { this._showTarget = t.value; return; }
     if (t.dataset.bd || t.dataset.pl || t.dataset.nt) { if (t.type === "checkbox" || t.tagName === "SELECT") this._bdInput(t, true); return; }
     if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
@@ -2570,9 +2583,19 @@ class BildschemaPanel extends HTMLElement {
           <p class="muted">${esc(T("Raspberry Pi OS med skrivbord och Chromium. För HDMI-CEC behövs paketet cec-utils."))}</p>`;
       }
       const st = status[sc.id];
+      const open = this._scrOpen?.has(sc.id);
+      const badge = { webos: "LG webOS", android: "Android TV", samsung: "Samsung", pi: "Raspberry Pi" }[sc.type] || sc.type;
+      if (!open) {
+        return `<div class="scr folded">
+          <button class="scrhead" data-act="scrtoggle" data-id="${esc(sc.id)}"><span class="chev">▸</span><b>${esc(sc.name || badge)}</b>
+            <span class="badge no">${esc(badge)}</span>${sc.enabled === false ? `<span class="muted">${esc(T("inaktiv"))}</span>` : ""}
+            ${st ? `<span class="${st.ok ? "ok" : "err"}" style="font-size:13px;margin-left:auto">${esc(st.ok ? "✓" : "✗")} ${esc(new Date(st.at).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }))}</span>` : ""}</button>
+        </div>`;
+      }
       return `<div class="scr">
-        <div class="row"><input data-scr="${i}" data-k="name" value="${esc(sc.name)}" placeholder="${esc(T("Namn"))}" style="flex:1;font-weight:600">
-          <span class="badge no">${esc({ webos: "LG webOS", android: "Android TV", samsung: "Samsung", pi: "Raspberry Pi" }[sc.type] || sc.type)}</span>
+        <div class="row"><button class="icon" data-act="scrtoggle" data-id="${esc(sc.id)}" title="${esc(T("Fäll ihop"))}">▾</button>
+          <input data-scr="${i}" data-k="name" value="${esc(sc.name)}" placeholder="${esc(T("Namn"))}" style="flex:1;font-weight:600">
+          <span class="badge no">${esc(badge)}</span>
           <label class="check" style="margin:0"><input type="checkbox" data-scr="${i}" data-k="enabled" ${sc.enabled !== false ? "checked" : ""}>${esc(T("Aktiv"))}</label>
           <button class="icon" data-act="delscreen" data-i="${i}" title="${esc(T("Ta bort"))}">✕</button></div>
         ${specific}
@@ -2590,14 +2613,47 @@ class BildschemaPanel extends HTMLElement {
     return `<div class="card"><h2>${esc(T("Skärmar som startas automatiskt"))}</h2>
       <p class="muted">${esc(T("Slår på skärmen och öppnar helskärmssidan när en rutin snart börjar. Glöm inte att spara inställningarna."))}</p>
       ${items}
-      <div class="actions"><button class="btn" data-act="addscreen" data-type="webos">+ ${esc(T("LG-tv (webOS)"))}</button>
-        <button class="btn" data-act="addscreen" data-type="android">+ ${esc(T("Android TV / Google TV / Fire TV"))}</button>
-        <button class="btn" data-act="addscreen" data-type="samsung">+ ${esc(T("Samsung-tv"))}</button>
-        <button class="btn" data-act="addscreen" data-type="pi">+ ${esc(T("Raspberry Pi (SSH)"))}</button></div>
+      <div class="actions">${this._addScreenHtml(list)}</div>
       ${list.length ? `<div class="scr" style="margin-top:14px"><b>${esc(T("Förval för rutiner"))}</b>
         <p class="muted" style="margin:4px 0 8px">${esc(T("Skärmarna som startas för en rutin om inget annat är valt under rutinen (Rutiner → Skärmar)."))}</p>
         <div class="row">${list.map((sc) => `<label class="check inl2"><input type="checkbox" data-ds="${esc(sc.id)}" ${this._settings.default_screens == null || this._settings.default_screens.includes(sc.id) ? "checked" : ""}>${esc(sc.name || sc.type)}</label>`).join("")}</div></div>` : ""}
     </div>`;
+  }
+
+  /** One "add screen" list: every TV Home Assistant knows (integration chosen from it), and Raspberry Pi. */
+  _addScreenHtml(list) {
+    const TYPES = { webostv: ["webos", "LG webOS"], androidtv: ["android", "Android Debug Bridge"], androidtv_remote: ["android", "Android TV Remote"], samsungtv: ["samsung", "Samsung Smart TV"] };
+    const used = new Set(list.map((x) => x.entity));
+    const tvs = Object.values(this._hass.states).filter((x) => x.entity_id.startsWith("media_player.") && TYPES[this._hass.entities?.[x.entity_id]?.platform] && !used.has(x.entity_id))
+      .map((x) => ({ id: x.entity_id, name: x.attributes.friendly_name || x.entity_id, platform: this._hass.entities[x.entity_id].platform,
+        device: this._hass.entities[x.entity_id].device_id || x.entity_id }));
+    // A TV that has more than one integration is listed once per integration, with its name after.
+    const count = {};
+    for (const t of tvs) { count[t.device] = (count[t.device] || 0) + 1; count[`n:${t.name}`] = (count[`n:${t.name}`] || 0) + 1; }
+    const opts = tvs.sort((a, b) => a.name.localeCompare(b.name)).map((t) => {
+      const twice = count[t.device] > 1 || count[`n:${t.name}`] > 1;
+      return `<option value="tv:${esc(t.id)}">${esc(t.name)}${twice ? ` (${esc(TYPES[t.platform][1])})` : ""}</option>`;
+    }).join("");
+    return `<select data-addscreen="1" class="addscr">
+      <option value="">+ ${esc(T("Lägg till skärm …"))}</option>
+      ${opts ? `<optgroup label="${esc(T("Tv-apparater i Home Assistant"))}">${opts}</optgroup>` : ""}
+      <optgroup label="${esc(T("Annat"))}"><option value="pi">Raspberry Pi (SSH)</option></optgroup>
+    </select>
+    ${opts ? "" : `<span class="muted">${esc(T("Inga fler tv-apparater hittades. Lägg till tv:n i Home Assistant först (LG webOS TV, Android TV Remote/Android Debug Bridge eller Samsung Smart TV)."))}</span>`}`;
+  }
+
+  _addScreen(value) {
+    const TYPES = { webostv: "webos", androidtv: "android", androidtv_remote: "android", samsungtv: "samsung" };
+    let sc;
+    if (value === "pi") sc = { id: uid(), type: "pi", name: "Raspberry Pi", enabled: true, routines: [], minutes_before: 2, turn_off: true, host: "", port: 22, username: "pi", auth: "key", password: "", cec: true, screen_power: true };
+    else {
+      const entity = value.slice(3), st = this._hass.states[entity];
+      sc = { id: uid(), type: TYPES[this._hass.entities?.[entity]?.platform] || "webos", name: st?.attributes.friendly_name || T("Tv"), enabled: true, routines: [],
+        minutes_before: 2, turn_off: true, entity, mac: "", press_ok: true, volume: null };
+    }
+    (this._settings.screens ||= []).push(sc);
+    (this._scrOpen ||= new Set()).add(sc.id);
+    this._render();
   }
 
   /** What the page on the screen reported last: shown full screen or with the browser's bar, sound on. */
