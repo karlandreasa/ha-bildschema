@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.49";
+const VERSION = "0.0.50";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,10 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "Tv:n går tillbaka till appen den visade efteråt. En tv som redan var på lämnas på.": "Afterwards the TV goes back to the app it showed. A TV that was already on is left on.",
+  "Volymen noteras innan och ställs tillbaka efteråt, och tv:n går tillbaka till appen den visade. En tv som redan var på lämnas på.": "The volume is noted before and put back afterwards, and the TV goes back to the app it showed. A TV that was already on is left on.",
+  "Ingången noteras innan tv:n byter och ställs tillbaka efteråt. En tv som redan var på lämnas på.": "The input is noted before the TV switches and put back afterwards. A TV that was already on is left on.",
+  "Volymen kan inte ställas in exakt med den här integrationen{0}.": "The volume cannot be set exactly with this integration{0}.",
   "inaktiv": "inactive",
   "Fäll ihop": "Fold",
   "Lägg till skärm …": "Add screen …",
@@ -2540,7 +2544,11 @@ class BildschemaPanel extends HTMLElement {
         const canVol = !tv || (Number(tv.attributes.supported_features || 0) & 4);
         const sources = tv?.attributes.source_list || [];
         const label = { webos: "Tv (integrationen LG webOS TV)", android: "Tv (Android Debug Bridge eller Android TV Remote)", samsung: "Tv (integrationen Samsung Smart TV)" }[sc.type];
-        const inputSel = sc.type === "android" ? "" : `<label class="field">${esc(T("Ingång efter rutinen"))}<select data-scr="${i}" data-k="off_source">
+        // What this TV's integration can do (settings it can't use are left out).
+        const ent = this._hass.entities?.[sc.entity];
+        const hasRemote = !!(ent?.device_id && Object.entries(this._hass.entities || {}).some(([id, e]) => e.device_id === ent.device_id && id.startsWith("remote.")));
+        const canOk = !tv || sc.type === "webos" || platform === "androidtv" || hasRemote;
+        const inputSel = sc.type === "android" || !sources.length ? "" : `<label class="field">${esc(T("Ingång efter rutinen"))}<select data-scr="${i}" data-k="off_source">
             ${[["__auto", T("Samma som innan rutinen")], ["", T("– byt inte –")], ...(sc.off_source && !sources.includes(sc.off_source) ? [sc.off_source] : []).concat(sources.filter((x) => !/browser|webbläsare|internet/i.test(x))).map((x) => [x, x])]
               .map(([v, l]) => `<option value="${esc(v)}" ${(sc.off_source == null ? "__auto" : sc.off_source) === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
         const notes = {
@@ -2557,14 +2565,16 @@ class BildschemaPanel extends HTMLElement {
           <label class="field">${esc(T(label))}<select data-scr="${i}" data-k="entity"><option value="">${esc(T("– välj –"))}</option>
             ${tvs.map((x) => `<option value="${esc(x.entity_id)}" ${x.entity_id === sc.entity ? "selected" : ""}>${esc(x.attributes.friendly_name || x.entity_id)}</option>`).join("")}</select></label>
           ${f("mac", "MAC-adress för Wake-on-LAN (valfritt)", 'placeholder="AA:BB:CC:DD:EE:FF"')}
-          <label class="check" style="grid-column:1/-1"><input type="checkbox" data-scr="${i}" data-k="press_ok" ${sc.press_ok !== false ? "checked" : ""}>${esc(T("Tryck OK på tv:n när sidan har öppnats (ger helskärm utan webbläsarens list och slår på ljudet i webbläsaren)"))}</label>
+          ${canOk ? `<label class="check" style="grid-column:1/-1"><input type="checkbox" data-scr="${i}" data-k="press_ok" ${sc.press_ok !== false ? "checked" : ""}>${esc(T("Tryck OK på tv:n när sidan har öppnats (ger helskärm utan webbläsarens list och slår på ljudet i webbläsaren)"))}</label>` : ""}
           ${inputSel}</div>
-          <div class="volrow">
-            <label class="check" style="margin:0"><input type="checkbox" data-scr="${i}" data-k="volume_on" ${sc.volume != null ? "checked" : ""} ${canVol ? "" : "disabled"}>${esc(T("Ställ in volymen under rutinen"))}</label>
+          ${canVol ? `<div class="volrow">
+            <label class="check" style="margin:0"><input type="checkbox" data-scr="${i}" data-k="volume_on" ${sc.volume != null ? "checked" : ""}>${esc(T("Ställ in volymen under rutinen"))}</label>
             ${sc.volume != null ? `<input type="range" min="0" max="100" step="1" data-scr="${i}" data-k="volume" value="${esc(sc.volume)}"><output>${esc(sc.volume)}</output>` : ""}
-          </div>
-          <p class="muted" style="margin-top:4px">${esc(canVol ? T("Ingång och volym noteras innan tv:n byter och ställs tillbaka efteråt, och webbläsaren stängs. En tv som redan var på lämnas på.")
-            : T("Den här tv:n kan inte få en exakt volym från Home Assistant{0}.", platform === "androidtv_remote" ? T(" (använd Android Debug Bridge i stället)") : ""))}</p>
+          </div>` : ""}
+          <p class="muted" style="margin-top:4px">${esc(sc.type === "android" ? (canVol ? T("Volymen noteras innan och ställs tillbaka efteråt, och tv:n går tillbaka till appen den visade. En tv som redan var på lämnas på.") : T("Tv:n går tillbaka till appen den visade efteråt. En tv som redan var på lämnas på."))
+            : canVol ? T("Ingång och volym noteras innan tv:n byter och ställs tillbaka efteråt, och webbläsaren stängs. En tv som redan var på lämnas på.")
+            : T("Ingången noteras innan tv:n byter och ställs tillbaka efteråt. En tv som redan var på lämnas på."))}
+            ${!canVol && tv ? esc(T("Volymen kan inte ställas in exakt med den här integrationen{0}.", platform === "androidtv_remote" ? T(" (använd Android Debug Bridge i stället)") : "")) : ""}</p>
           <p class="muted">${esc(notes)}</p>${home}`;
       } else {
         const key = this._data.ssh_public_key;
