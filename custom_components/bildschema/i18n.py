@@ -47,6 +47,14 @@ EN: dict[str, str] = {
     "Inget certifikat ännu. Titta i DuckDNS-appens logg. Bildschema fortsätter vänta och startar HTTPS så fort certifikatet finns.": "No certificate yet. Look in the DuckDNS app's log. Bildschema keeps waiting and starts HTTPS as soon as the certificate is there.",
     "Gäller till {date}": "Valid until {date}",
     "HTTPS startade inte.": "HTTPS did not start.",
+    "Välj tv:n först": "Choose the TV first",
+    "Lämnad på": "Left on",
+    "Påslagen": "On",
+    "Tv:n startade inte. Kontrollera att den går att slå på från Home Assistant, eller fyll i MAC-adressen.": "The TV did not start. Check that it can be turned on from Home Assistant, or fill in the MAC address.",
+    "Återställd (tv:n var på innan)": "Put back (the TV was on before)",
+    "Återställd": "Put back",
+    "Välj tv:n från integrationen Android Debug Bridge eller Android TV Remote": "Choose the TV from the Android Debug Bridge or Android TV Remote integration",
+    "Webbläsaren öppnad (den visar sin startsida, som ska vara {url})": "Browser opened (it shows its start page, which should be {url})",
 }
 
 

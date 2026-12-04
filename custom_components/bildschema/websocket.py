@@ -80,7 +80,7 @@ SCREEN = vol.Schema(
     {
         vol.Required("id"): str,
         vol.Optional("name", default=""): str,
-        vol.Required("type"): vol.In(["webos", "pi"]),
+        vol.Required("type"): vol.In(["webos", "android", "samsung", "pi"]),
         vol.Optional("enabled", default=True): bool,
         vol.Optional("routines", default=[]): [str],
         vol.Optional("minutes_before", default=2): vol.All(vol.Coerce(float), vol.Range(min=0, max=120)),
@@ -89,6 +89,8 @@ SCREEN = vol.Schema(
         vol.Optional("mac", default=""): vol.Any(None, str),
         vol.Optional("off_source"): vol.Any(None, str),
         vol.Optional("press_ok", default=True): bool,
+        # Volume during the routine, 0–100 (None = leave as it is); put back afterwards.
+        vol.Optional("volume"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100))),
         vol.Optional("host", default=""): str,
         vol.Optional("port", default=22): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
         vol.Optional("username", default=""): str,

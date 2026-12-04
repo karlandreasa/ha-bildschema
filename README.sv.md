@@ -60,7 +60,13 @@ En checklista visar att appen är igång, att namnet pekar på HA, när certifik
 
 Under *Inställningar* lägger du till skärmar som slås på och får helskärmssidan ett valfritt antal minuter före en rutin, och som kan stängas av när rutinen är klar. Vilka skärmar en rutin startar väljer du under rutinen (*Rutiner → Skärmar*). Förvalet ställer du in under *Inställningar*, och från början gäller alla skärmar.
 
-- **LG-tv (webOS)**: kräver HA:s integration *LG webOS TV*. Tv:n väcks (även med Wake-on-LAN om du fyller i MAC-adressen) och sidan öppnas i tv:ns webbläsare. Slå på *Quick Start+* och *Slå på via Wi-Fi* i tv:n. När sidan har öppnats trycker HA på OK, så att sidan går till helskärm utan webbläsarens list. Vid avstängning stängs webbläsaren och tv:n byter till vald ingång (standard HDMI 1) så att den startar där nästa gång.
+- **Smart-tv**: tv:n väcks (även med Wake-on-LAN om du fyller i MAC-adressen) och sidan öppnas i tv:ns webbläsare. När den har öppnats trycker HA på OK, så att sidan går till helskärm utan webbläsarens list (och ljud tillåts i webbläsaren).
+  - **Innan tv:n byter** noteras ingång och volym. Volymen kan också ställas in med ett reglage för rutinen.
+  - **När rutinen är klar** stängs webbläsaren och ingång och volym ställs tillbaka. En tv som var avstängd stängs av (om *Stäng av när rutinen är klar* är ikryssat). En tv som redan var på lämnas på och visar det den visade innan.
+  - **LG (webOS)**: HA:s integration *LG webOS TV*. Slå på *Quick Start+* och *Slå på via Wi-Fi* i tv:n.
+  - **Android TV / Google TV / Fire TV** (även Sony, Philips, TCL …): HA:s integration *Android Debug Bridge* (rekommenderas: kan ställa volymen och stänga webbläsaren) eller *Android TV Remote*. Tv:n behöver en webbläsare som öppnar webblänkar, t.ex. TV Bro eller Chrome (Fire TV har Silk).
+  - **Samsung (Tizen)**: HA:s integration *Samsung Smart TV*. HA kan starta webbläsaren men inte ge den en adress, så ställ in webbläsarens startsida på tv:n en gång till adressen som visas i panelen.
+  - **En tv som också är högtalare**: medan sidan visas på den spelas dess ljud upp av sidan i tv:ns webbläsare i stället för via HA (annars skulle tv:ns mediaspelare lägga sig över sidan).
 - **Raspberry Pi**: HA loggar in via SSH (med en egen nyckel som du lägger in på Pi:n med ett kommando som visas i panelen, eller med lösenord) och startar Chromium i kioskläge. Den kan också väcka skärmen och slå på eller stänga av tv:n via HDMI-CEC (paketet `cec-utils`). Fungerar med Raspberry Pi OS med skrivbord, både Wayland och X11.
 
 När ingen rutin visas är sidan helt svart (kan stängas av under *Inställningar → Utseende*).

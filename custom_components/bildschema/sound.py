@@ -109,6 +109,11 @@ class SoundScheduler:
             _LOGGER.exception("Bildschema: could not play a sound")
 
     async def _async_play(self, players: list[str], cue: dict[str, Any], volume: float | None, values: dict[str, Any], raise_errors: bool) -> None:
+        screens = self.hass.data.get(DOMAIN, {}).get("screens")
+        if screens and not raise_errors:
+            # A TV that shows the display page would open its media player on top of the page;
+            # the page on that TV plays the sound itself instead (see the display state).
+            players = [p for p in players if not screens.showing_on(p)]
         if not players:
             return
         mode = cue.get("mode")

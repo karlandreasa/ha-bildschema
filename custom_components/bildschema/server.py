@@ -203,6 +203,7 @@ class DisplayServer:
             lambda image_id: f"image/{image_id}{suffix}",
             lambda sound_id: f"sound/{sound_id}{suffix}",
             lambda image_id, frame: f"still/{image_id}/{frame}{suffix}",
+            screen_id=request.query.get("screen") or None,
         )
         state["version"] = VERSION
         state["boot"] = self.boot

@@ -191,13 +191,19 @@
     if (on && !has) el.className = (el.className + " " + c).replace(/^\s+/, "");
     else if (!on && has) el.className = (" " + el.className + " ").replace(" " + c + " ", " ").replace(/^\s+|\s+$/g, "");
   }
-  function qs() { return BOOT.key ? "?k=" + encodeURIComponent(BOOT.key) + "&" : "?"; }
+  // Set when Bildschema opened the page on one of its screens (a TV that may also be a speaker).
+  var SCREEN = (/[?&]screen=([^&#]+)/.exec(location.search) || [])[1] || "";
+  function qs() { return (BOOT.key ? "?k=" + encodeURIComponent(BOOT.key) + "&" : "?") + (SCREEN ? "screen=" + SCREEN + "&" : ""); }
 
   function reload() {
     if (reloading) return;
     reloading = true;
-    // A fresh URL beats caches on old TV browsers; the server ignores "r".
-    location.replace(location.pathname + qs() + "r=" + Date.now());
+    // A fresh URL beats caches on old TV browsers; the server ignores "r". Everything else in the
+    // address (key, view=…, bg=…, screen=…) is kept.
+    var parts = location.search.replace(/^\?/, "").split("&"), keep = [];
+    for (var i = 0; i < parts.length; i++) if (parts[i] && parts[i].indexOf("r=") !== 0) keep.push(parts[i]);
+    keep.push("r=" + Date.now());
+    location.replace(location.pathname + "?" + keep.join("&") + location.hash);
   }
 
   /* ---------------------------------------------------------- data */

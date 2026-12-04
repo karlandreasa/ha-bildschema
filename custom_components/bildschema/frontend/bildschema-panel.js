@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.36";
+const VERSION = "0.0.37";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,21 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "Samma som innan rutinen": "Same as before the routine",
+  "Ingång efter rutinen": "Input after the routine",
+  "Tv (integrationen LG webOS TV)": "TV (LG webOS TV integration)",
+  "Tv (Android Debug Bridge eller Android TV Remote)": "TV (Android Debug Bridge or Android TV Remote)",
+  "Tv (integrationen Samsung Smart TV)": "TV (Samsung Smart TV integration)",
+  "Fungerar med Android TV, Google TV och Fire TV (även Sony, Philips, TCL m.fl.). Tv:n behöver en webbläsare som öppnar webblänkar, t.ex. TV Bro eller Chrome (Fire TV har Silk). Integrationen Android Debug Bridge rekommenderas: med den kan volymen ställas in och webbläsaren stängas. Android TV Remote kan inte ställa en exakt volym.": "Works with Android TV, Google TV and Fire TV (also Sony, Philips, TCL etc.). The TV needs a web browser that opens web links, e.g. TV Bro or Chrome (Fire TV has Silk). The Android Debug Bridge integration is recommended: with it the volume can be set and the browser closed. Android TV Remote cannot set an exact volume.",
+  "Home Assistant kan starta tv:ns webbläsare men inte ge den en adress. Ställ därför in webbläsarens startsida på tv:n en gång (Internet → Inställningar → Startsida → Annan) till adressen nedan.": "Home Assistant can start the TV's web browser but cannot give it an address. So set the browser's start page on the TV once (Internet → Settings → Homepage → Other) to the address below.",
+  "Tryck OK på tv:n när sidan har öppnats (ger helskärm utan webbläsarens list och slår på ljudet i webbläsaren)": "Press OK on the TV once the page has opened (full screen without the browser's bar, and turns on sound in the browser)",
+  "Ställ in volymen under rutinen": "Set the volume during the routine",
+  "Ingång och volym noteras innan tv:n byter och ställs tillbaka efteråt, och webbläsaren stängs. En tv som redan var på lämnas på.": "Input and volume are noted before the TV switches and put back afterwards, and the browser is closed. A TV that was already on is left on.",
+  "Den här tv:n kan inte få en exakt volym från Home Assistant{0}.": "This TV cannot be given an exact volume from Home Assistant{0}.",
+  " (använd Android Debug Bridge i stället)": " (use Android Debug Bridge instead)",
+  "Stäng av när rutinen är klar (om tv:n var avstängd innan)": "Turn off when the routine is over (if the TV was off before)",
+  "Android TV / Google TV / Fire TV": "Android TV / Google TV / Fire TV",
+  "Samsung-tv": "Samsung TV",
   "startar en rutin": "starts a routine",
   "övriga händelser": "other events",
   "Visa vecka {0}": "Show week {0}",
@@ -562,6 +577,9 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
   word-break: break-all; }
 .err { color: var(--error-color, #c62828); }
 .checklist { list-style: none; padding: 0; margin: 8px 0; }
+.volrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.volrow input[type=range] { flex: 1; min-width: 160px; max-width: 320px; }
+.volrow output { min-width: 2.5em; font-variant-numeric: tabular-nums; }
 .checklist li { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
 .checklist li:last-child { border-bottom: 0; }
 .checklist .ic { width: 1.4em; flex: none; text-align: center; font-weight: 700; }
@@ -1610,9 +1628,9 @@ class BildschemaPanel extends HTMLElement {
       case "testcue": this._testCue(el.dataset.scope, el.dataset.cue); break;
       case "addscreen": {
         const type = el.dataset.type;
-        (this._settings.screens ||= []).push(type === "webos"
-          ? { id: uid(), type, name: T("Tv i köket"), enabled: true, routines: [], minutes_before: 2, turn_off: true, entity: "", mac: "" }
-          : { id: uid(), type, name: "Raspberry Pi", enabled: true, routines: [], minutes_before: 2, turn_off: true, host: "", port: 22, username: "pi", auth: "key", password: "", cec: true, screen_power: true });
+        (this._settings.screens ||= []).push(type === "pi"
+          ? { id: uid(), type, name: "Raspberry Pi", enabled: true, routines: [], minutes_before: 2, turn_off: true, host: "", port: 22, username: "pi", auth: "key", password: "", cec: true, screen_power: true }
+          : { id: uid(), type, name: T("Tv i köket"), enabled: true, routines: [], minutes_before: 2, turn_off: true, entity: "", mac: "", press_ok: true, volume: null });
         this._render(); break;
       }
       case "delscreen": if (confirm(T("Ta bort skärmen?"))) { this._settings.screens.splice(i, 1); this._render(); } break;
@@ -1975,20 +1993,41 @@ class BildschemaPanel extends HTMLElement {
       const f = (k, label, extra = "") => `<label class="field">${esc(T(label))}<input data-scr="${i}" data-k="${k}" value="${esc(sc[k] ?? "")}" ${extra}></label>`;
       const c = (k, label) => `<label class="check"><input type="checkbox" data-scr="${i}" data-k="${k}" ${sc[k] ? "checked" : ""}>${esc(T(label))}</label>`;
       let specific = "";
-      if (sc.type === "webos") {
+      if (sc.type !== "pi") {
+        const PLATFORMS = { webos: ["webostv"], android: ["androidtv", "androidtv_remote"], samsung: ["samsungtv"] }[sc.type] || [];
+        const known = !!this._hass.entities;
+        const tvs = players.filter((x) => !known || PLATFORMS.includes(this._hass.entities[x.entity_id]?.platform) || x.entity_id === sc.entity);
+        const tv = this._hass.states[sc.entity];
+        const platform = this._hass.entities?.[sc.entity]?.platform;
+        const canVol = !tv || (Number(tv.attributes.supported_features || 0) & 4);
+        const sources = tv?.attributes.source_list || [];
+        const label = { webos: "Tv (integrationen LG webOS TV)", android: "Tv (Android Debug Bridge eller Android TV Remote)", samsung: "Tv (integrationen Samsung Smart TV)" }[sc.type];
+        const inputSel = sc.type === "android" ? "" : `<label class="field">${esc(T("Ingång efter rutinen"))}<select data-scr="${i}" data-k="off_source">
+            ${[["__auto", T("Samma som innan rutinen")], ["", T("– byt inte –")], ...(sc.off_source && !sources.includes(sc.off_source) ? [sc.off_source] : []).concat(sources.filter((x) => !/browser|webbläsare|internet/i.test(x))).map((x) => [x, x])]
+              .map(([v, l]) => `<option value="${esc(v)}" ${(sc.off_source == null ? "__auto" : sc.off_source) === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+        const notes = {
+          webos: T("Slå på \"Quick Start+\" och \"Slå på via Wi-Fi\" (eller \"Mobil-tv på\") i tv:ns inställningar så att den kan väckas."),
+          android: T("Fungerar med Android TV, Google TV och Fire TV (även Sony, Philips, TCL m.fl.). Tv:n behöver en webbläsare som öppnar webblänkar, t.ex. TV Bro eller Chrome (Fire TV har Silk). Integrationen Android Debug Bridge rekommenderas: med den kan volymen ställas in och webbläsaren stängas. Android TV Remote kan inte ställa en exakt volym."),
+          samsung: T("Home Assistant kan starta tv:ns webbläsare men inte ge den en adress. Ställ därför in webbläsarens startsida på tv:n en gång (Internet → Inställningar → Startsida → Annan) till adressen nedan."),
+        }[sc.type];
+        let home = "";
+        if (sc.type === "samsung") {
+          let u = this._displayUrl(); u += (u.includes("?") ? "&" : "?") + `screen=${encodeURIComponent(sc.id)}`;
+          home = `<div class="url small">${esc(u)}</div>`;
+        }
         specific = `<div class="grid2">
-          <label class="field">${esc(T("Tv (LG webOS-integrationen)"))}<select data-scr="${i}" data-k="entity"><option value="">${esc(T("– välj –"))}</option>
-            ${players.map((x) => `<option value="${esc(x.entity_id)}" ${x.entity_id === sc.entity ? "selected" : ""}>${esc(x.attributes.friendly_name || x.entity_id)}</option>`).join("")}</select></label>
+          <label class="field">${esc(T(label))}<select data-scr="${i}" data-k="entity"><option value="">${esc(T("– välj –"))}</option>
+            ${tvs.map((x) => `<option value="${esc(x.entity_id)}" ${x.entity_id === sc.entity ? "selected" : ""}>${esc(x.attributes.friendly_name || x.entity_id)}</option>`).join("")}</select></label>
           ${f("mac", "MAC-adress för Wake-on-LAN (valfritt)", 'placeholder="AA:BB:CC:DD:EE:FF"')}
-          <label class="check" style="grid-column:1/-1"><input type="checkbox" data-scr="${i}" data-k="press_ok" ${sc.press_ok !== false ? "checked" : ""}>${esc(T("Tryck OK på tv:n när sidan har öppnats (ger helskärm utan webbläsarens list)"))}</label>
-          <label class="field">${esc(T("Byt till ingång innan tv:n stängs av"))}<select data-scr="${i}" data-k="off_source">
-            ${(() => {
-              const list = (this._hass.states[sc.entity]?.attributes.source_list || []);
-              const cur = sc.off_source == null ? (list.find((x) => /^hdmi\s*-?1$/i.test(x)) || "HDMI 1") : sc.off_source;
-              const opts = [["", T("– byt inte –")]].concat((list.includes(cur) || !cur ? list : [cur, ...list]).map((x) => [x, x]));
-              return opts.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("");
-            })()}</select></label></div>
-          <p class="muted">${esc(T("Slå på \"Quick Start+\" och \"Slå på via Wi-Fi\" (eller \"Mobil-tv på\") i tv:ns inställningar så att den kan väckas."))}</p>`;
+          <label class="check" style="grid-column:1/-1"><input type="checkbox" data-scr="${i}" data-k="press_ok" ${sc.press_ok !== false ? "checked" : ""}>${esc(T("Tryck OK på tv:n när sidan har öppnats (ger helskärm utan webbläsarens list och slår på ljudet i webbläsaren)"))}</label>
+          ${inputSel}</div>
+          <div class="volrow">
+            <label class="check" style="margin:0"><input type="checkbox" data-scr="${i}" data-k="volume_on" ${sc.volume != null ? "checked" : ""} ${canVol ? "" : "disabled"}>${esc(T("Ställ in volymen under rutinen"))}</label>
+            ${sc.volume != null ? `<input type="range" min="0" max="100" step="1" data-scr="${i}" data-k="volume" value="${esc(sc.volume)}"><output>${esc(sc.volume)}</output>` : ""}
+          </div>
+          <p class="muted" style="margin-top:4px">${esc(canVol ? T("Ingång och volym noteras innan tv:n byter och ställs tillbaka efteråt, och webbläsaren stängs. En tv som redan var på lämnas på.")
+            : T("Den här tv:n kan inte få en exakt volym från Home Assistant{0}.", platform === "androidtv_remote" ? T(" (använd Android Debug Bridge i stället)") : ""))}</p>
+          <p class="muted">${esc(notes)}</p>${home}`;
       } else {
         const key = this._data.ssh_public_key;
         if (sc.auth !== "password" && !key && !this._keyLoading) this._loadKey();
@@ -2008,12 +2047,12 @@ class BildschemaPanel extends HTMLElement {
       const st = status[sc.id];
       return `<div class="scr">
         <div class="row"><input data-scr="${i}" data-k="name" value="${esc(sc.name)}" placeholder="${esc(T("Namn"))}" style="flex:1;font-weight:600">
-          <span class="badge no">${sc.type === "webos" ? "LG webOS" : "Raspberry Pi"}</span>
+          <span class="badge no">${esc({ webos: "LG webOS", android: "Android TV", samsung: "Samsung", pi: "Raspberry Pi" }[sc.type] || sc.type)}</span>
           <label class="check" style="margin:0"><input type="checkbox" data-scr="${i}" data-k="enabled" ${sc.enabled !== false ? "checked" : ""}>${esc(T("Aktiv"))}</label>
           <button class="icon" data-act="delscreen" data-i="${i}" title="${esc(T("Ta bort"))}">✕</button></div>
         ${specific}
         <div class="row" style="margin:6px 0 10px">${esc(T("Starta"))} <input type="number" min="0" max="120" step="0.5" data-scr="${i}" data-k="minutes_before" value="${esc(sc.minutes_before ?? 2)}" style="width:80px"> ${esc(T("minuter före rutinen"))}</div>
-        ${c("turn_off", "Stäng av när rutinen är klar (efter visningstiden)")}
+        ${c("turn_off", sc.type === "pi" ? "Stäng av när rutinen är klar (efter visningstiden)" : "Stäng av när rutinen är klar (om tv:n var avstängd innan)")}
         <div class="actions">
           ${sc.type === "pi" ? `<button class="btn" data-act="scr" data-a="test" data-i="${i}">${esc(T("Testa anslutning"))}</button>` : ""}
           <button class="btn" data-act="scr" data-a="on" data-i="${i}">${esc(T("Slå på och visa sidan"))}</button>
@@ -2026,6 +2065,8 @@ class BildschemaPanel extends HTMLElement {
       <p class="muted">${esc(T("Slår på skärmen och öppnar helskärmssidan när en rutin snart börjar. Glöm inte att spara inställningarna."))}</p>
       ${items}
       <div class="actions"><button class="btn" data-act="addscreen" data-type="webos">+ ${esc(T("LG-tv (webOS)"))}</button>
+        <button class="btn" data-act="addscreen" data-type="android">+ ${esc(T("Android TV / Google TV / Fire TV"))}</button>
+        <button class="btn" data-act="addscreen" data-type="samsung">+ ${esc(T("Samsung-tv"))}</button>
         <button class="btn" data-act="addscreen" data-type="pi">+ ${esc(T("Raspberry Pi (SSH)"))}</button></div>
       ${list.length ? `<div class="scr" style="margin-top:14px"><b>${esc(T("Förval för rutiner"))}</b>
         <p class="muted" style="margin:4px 0 8px">${esc(T("Skärmarna som startas för en rutin om inget annat är valt under rutinen (Rutiner → Skärmar)."))}</p>
@@ -2047,7 +2088,13 @@ class BildschemaPanel extends HTMLElement {
       const set = new Set(sc.routines || []);
       t.checked ? set.add(t.value) : set.delete(t.value);
       sc.routines = [...set];
-    } else if (t.type === "checkbox") sc[k] = t.checked;
+    } else if (k === "volume_on") sc.volume = t.checked ? Math.round((this._hass.states[sc.entity]?.attributes.volume_level ?? 0.2) * 100) : null;
+    else if (k === "volume") {
+      sc.volume = Number(t.value);
+      t.closest(".volrow")?.querySelector("output")?.replaceChildren(String(sc.volume));
+      return;
+    } else if (k === "off_source") sc.off_source = t.value === "__auto" ? null : t.value;
+    else if (t.type === "checkbox") sc[k] = t.checked;
     else sc[k] = t.value;
     if (rerender) this._render();
   }

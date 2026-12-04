@@ -26,6 +26,7 @@ from .const import (
     BUILTIN_SOUNDS,
     CALENDAR_ALERT_SECONDS,
     DEFAULT_SETTINGS,
+    DOMAIN,
     DISPLAY_LOOKAHEAD_HOURS,
     DISPLAY_LOOKBACK_HOURS,
     EVENT_CACHE_SECONDS,
@@ -597,6 +598,7 @@ class BildschemaManager:
         sound_url: Callable[[str], str] | None = None,
         still_url: Callable[[str, int], str] | None = None,
         preview: dict[str, Any] | None = None,
+        screen_id: str | None = None,
     ) -> dict[str, Any]:
         """What the display shows now. With preview={"routine": id, "position": seconds} a routine
         is shown as if it had started that many seconds ago (for the panel's preview only)."""
@@ -658,9 +660,16 @@ class BildschemaManager:
             if sound_url is None:
                 return None
             out = []
+            # The page on a TV that is also chosen as a speaker plays that TV's sounds itself
+            # (Home Assistant skips the TV while the page is shown on it).
+            tv = None
+            if screen_id and (screens := self.hass.data.get(DOMAIN, {}).get("screens")):
+                sc = next((x for x in self.settings.get("screens") or [] if x.get("id") == screen_id), None)
+                if sc and sc.get("entity") and screens.showing_on(sc["entity"]) is sc:
+                    tv = sc["entity"]
             for item in cue_times(inst["routine"], inst["start"]):
                 cue = item["cue"]
-                if not item["browser"]:
+                if not item["browser"] and not (tv and tv in item["players"]):
                     continue
                 at = int((item["at"] - inst["start"]).total_seconds() * 1000)
                 if cue.get("mode") == "sound" and self.sound_path(cue.get("sound")):

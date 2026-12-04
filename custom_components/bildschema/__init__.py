@@ -28,6 +28,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     server = DisplayServer(hass, manager)
     sounds = SoundScheduler(hass, manager)
     screens = ScreenControl(hass, manager)
+    await screens.async_load()
     tls = TlsHelper(hass, manager, server)
     hass.data[DOMAIN] = {"manager": manager, "server": server, "sounds": sounds, "screens": screens, "tls": tls}
 

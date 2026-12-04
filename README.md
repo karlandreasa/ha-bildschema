@@ -60,7 +60,13 @@ A checklist shows that the app is running, that the name points at HA, the certi
 
 Under *Settings* you add screens that are turned on and given the full-screen page any number of minutes before a routine, and that can be turned off when the routine is done. Which screens a routine starts is chosen under the routine (*Routines → Screens*). The default is set under *Settings*, and from the start it is all screens.
 
-- **LG TV (webOS)**: needs HA's *LG webOS TV* integration. The TV is woken (with Wake-on-LAN too if you fill in the MAC address) and the page opens in the TV's browser. Turn on *Quick Start+* and *Turn on via Wi-Fi* on the TV. Once the page has opened, HA presses OK so the page goes full screen without the browser's bar. When turning off, the browser is closed and the TV switches to the chosen input (HDMI 1 by default) so it starts there next time.
+- **Smart TVs**: the TV is woken (with Wake-on-LAN too if you fill in the MAC address) and the page opens in the TV's browser. Once it has opened, HA presses OK, so the page goes full screen without the browser's bar (and sound is allowed in the browser).
+  - **Before switching**, the TV's input and volume are noted. Optionally the volume is set with a slider for the routine.
+  - **When the routine is over**, the browser is closed and input and volume are put back. A TV that was off is turned off (if *Turn off when the routine is over* is ticked); a TV that was already on is left on, showing what it showed before.
+  - **LG (webOS)**: HA's *LG webOS TV* integration. Turn on *Quick Start+* and *Turn on via Wi-Fi* on the TV.
+  - **Android TV / Google TV / Fire TV** (also Sony, Philips, TCL …): HA's *Android Debug Bridge* integration (recommended: can set the volume and close the browser) or *Android TV Remote*. The TV needs a browser that opens web links, e.g. TV Bro or Chrome (Fire TV has Silk).
+  - **Samsung (Tizen)**: HA's *Samsung Smart TV* integration. HA can start the browser but not give it an address, so set the browser's start page on the TV once to the address shown in the panel.
+  - **A TV that is also a speaker**: while the page is shown on it, its sounds are played by the page in the TV's browser instead of through HA (otherwise the TV's media player would cover the page).
 - **Raspberry Pi**: HA signs in over SSH (with its own key, which you add on the Pi with a command shown in the panel, or with a password) and starts Chromium in kiosk mode. It can also wake the screen and turn the TV on or off with HDMI-CEC (the `cec-utils` package). Works with Raspberry Pi OS with desktop, both Wayland and X11.
 
 When no routine is shown, the page is completely black (can be turned off under *Settings → Appearance*).
