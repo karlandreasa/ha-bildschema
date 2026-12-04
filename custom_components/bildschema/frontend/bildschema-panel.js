@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.33";
+const VERSION = "0.0.34";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -977,13 +977,18 @@ class BildschemaPanel extends HTMLElement {
     const img = step && this._img(step.image);
     if (!img) return "";
     const ratios = this._ratios(r, i);
+    // A moving picture: the row shows the chosen still frame (as on the display when the step is not
+    // active), the big box always moves (as when the step is active).
+    const moving = (img.frames || 1) > 1;
+    const frameUrl = moving ? (this._frameUrls?.[`${img.id}:${Math.min(step.still || 0, img.frames - 1)}`] || img.still_url || img.url) : img.url;
+    const srcFor = (where) => (where === "row" ? frameUrl : img.url);
     const block = (where, label) => {
       const v = { fit: "contain", x: 50, y: 50, zoom: 1, ...(step.view?.[where] || {}) };
       const h = 220, w = Math.round(Math.min(560, h * ratios[where]));
       return `<div class="vblock"><div class="sublabel">${esc(T(label))}</div>
         <div class="vprev" data-vt="${where}" style="width:${w}px;height:${Math.round(w / ratios[where])}px">
-          ${this._data.settings.blur_bg !== false && v.fit !== "cover" && !img.transparent ? `<canvas class="vglass" data-src="${esc(img.url)}"></canvas>` : ""}
-          <div class="vimg ${animCls(img)}" style="${bgCss(img)}${previewInset(where, v)}${viewCss(v)}"></div>
+          ${this._data.settings.blur_bg !== false && v.fit !== "cover" && !img.transparent ? `<canvas class="vglass" data-src="${esc(srcFor(where))}"></canvas>` : ""}
+          <div class="vimg" style="background-image:url('${esc(srcFor(where))}');${previewInset(where, v)}${viewCss(v)}"></div>
           <div class="vdur">${esc(dur(step.minutes))}</div>
           <div class="vdot" style="left:${v.x}%;top:${v.y}%"></div></div>
         <div class="row" style="margin-top:8px">
@@ -1019,8 +1024,18 @@ class BildschemaPanel extends HTMLElement {
     this._stillTimer = setTimeout(async () => {
       try {
         const res = await this._ws("frame", { image_id: img.id, frame });
+        (this._frameUrls ||= {})[`${img.id}:${frame}`] = res.url;
+        if ((this._routine?.steps[this._viewModal]?.still || 0) !== frame) return;
         const el = this.shadowRoot.getElementById("stillprev");
-        if (el && (this._routine?.steps[this._viewModal]?.still || 0) === frame) el.src = res.url;
+        if (el) el.src = res.url;
+        // The row preview follows the chosen frame.
+        const box = this.shadowRoot.querySelector('.vprev[data-vt="row"]');
+        if (box) {
+          const fg = box.querySelector(".vimg");
+          if (fg) fg.style.backgroundImage = `url('${res.url}')`;
+          const c = box.querySelector("canvas.vglass");
+          if (c && c.dataset.src !== res.url) { c.dataset.src = res.url; this._paintGlass(); }
+        }
       } catch (_e) { /* no preview */ }
     }, 120);
   }
@@ -1064,7 +1079,10 @@ class BildschemaPanel extends HTMLElement {
     const v = this._viewObj(where);
     const im = prev.querySelector(".vimg");
     const pic = this._img(this._routine.steps[this._viewModal].image);
-    im.setAttribute("style", `${bgCss(pic)}${previewInset(where, v)}${viewCss(v)}`);
+    // Keep the picture already shown (the chosen still frame in the row, the moving picture in the big box).
+    const bg = im.style.backgroundImage || `url('${pic.url}')`;
+    im.setAttribute("style", `${previewInset(where, v)}${viewCss(v)}`);
+    im.style.backgroundImage = bg;
     this._paintGlass();
     const dot = prev.querySelector(".vdot");
     dot.style.left = `${v.x}%`; dot.style.top = `${v.y}%`;
