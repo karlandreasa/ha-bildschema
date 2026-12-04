@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.34";
+const VERSION = "0.0.35";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -282,7 +282,7 @@ const EN = {
   "DAKboard visar bara sidor med https. Här ordnar Bildschema det åt dig med ett gratis namn från DuckDNS som pekar på Home Assistant i ditt hemnät. Inga portar öppnas och ingenting går att nå från internet. Tv:n, Raspberry Pi:n och allt annat fortsätter använda vanlig http som förut – bara det du klistrar in en https-adress i berörs.": "DAKboard only shows pages with https. Bildschema sets that up for you with a free name from DuckDNS that points at Home Assistant on your home network. No ports are opened and nothing can be reached from the internet. The TV, the Raspberry Pi and everything else keep using plain http as before – only what you paste an https address into is affected.",
   "Adresser att klistra in i DAKboard": "Addresses to paste into DAKboard",
   "I DAKboard: redigera skärmen, lägg till ett block av typen \"Website\" (webbsida) och klistra in en av adresserna.": "In DAKboard: edit the screen, add a block of the type \"Website\" and paste one of the addresses.",
-  "Kryssa i \"Genomskinlig bakgrund på delsidorna\" ovan om DAKboards bakgrund ska synas igenom.": "Tick \"Transparent background on the part pages\" above if DAKboard's background should show through.",
+  "Genomskinlig bakgrund i DAKboard (DAKboards bakgrund syns igenom)": "Transparent background in DAKboard (DAKboard's background shows through)",
   "Sidan laddar om sig själv vid behov – ingen uppdateringsinställning behövs i DAKboard.": "The page reloads itself when needed – no refresh setting is needed in DAKboard.",
   "Kontroll": "Check",
   "DuckDNS-appen är igång": "The DuckDNS app is running",
@@ -1335,15 +1335,15 @@ class BildschemaPanel extends HTMLElement {
     if (ready) {
       html += `<div class="sublabel" style="margin-top:12px">${esc(T("Adresser att klistra in i DAKboard"))}</div>`
         + [["", "Hela sidan"], ["timeline", "Bara tidslinjen (utan klocka och stor ruta)"], ["now", "Bara aktuellt moment (stora rutan med info)"]].map(([view, label]) => {
-          const u = this._httpsUrl(view, !!view && this._clearBg);
+          const u = this._httpsUrl(view, this._prefs.clearBg);
           return `<div class="sublabel" style="margin-top:8px">${esc(T(label))}</div>
             <div class="row" style="flex-wrap:nowrap"><div class="url" style="flex:1">${esc(u)}</div>
               <a class="btn" href="${esc(u)}" target="_blank" rel="noreferrer" title="${esc(T("Öppna"))}">↗</a>
               <button class="btn" data-act="copyhttps" data-page="${view}" title="${esc(T("Kopiera adress"))}">⧉</button></div>`;
         }).join("")
-        + `<ol class="guide">
+        + `<label class="check" style="margin-top:10px"><input type="checkbox" data-act="clearbg" ${this._prefs.clearBg ? "checked" : ""}>${esc(T("Genomskinlig bakgrund i DAKboard (DAKboards bakgrund syns igenom)"))}</label>
+        <ol class="guide">
           <li>${esc(T("I DAKboard: redigera skärmen, lägg till ett block av typen \"Website\" (webbsida) och klistra in en av adresserna."))}</li>
-          <li>${esc(T("Kryssa i \"Genomskinlig bakgrund på delsidorna\" ovan om DAKboards bakgrund ska synas igenom."))}</li>
           <li>${esc(T("Sidan laddar om sig själv vid behov – ingen uppdateringsinställning behövs i DAKboard."))}</li></ol>`;
     }
 
@@ -1421,13 +1421,12 @@ class BildschemaPanel extends HTMLElement {
         <p class="muted">${esc(T("Sidan har en egen webbserver och kräver ingen inloggning i Home Assistant. Öppna adressen i webbläsaren på surfplattan, mobilen eller tv:n och tryck en gång för helskärm."))}</p>
         <p class="${srv.running ? "ok" : "err"}">${esc(srv.running ? T("Webbservern är igång.") : T("Webbservern är inte igång."))} ${srv.error ? esc(srv.error) : ""}</p>
         ${[["", "Hela sidan"], ["timeline", "Bara tidslinjen (utan klocka och stor ruta)"], ["now", "Bara aktuellt moment (stora rutan med info)"]].map(([view, label]) => {
-          const u = this._displayUrl(view, !!view && this._clearBg);
+          const u = this._displayUrl(view);
           return `<div class="sublabel" style="margin-top:12px">${esc(T(label))}</div>
             <div class="row" style="flex-wrap:nowrap"><div class="url" style="flex:1">${esc(u)}</div>
               <a class="btn" href="${esc(u)}" target="_blank" rel="noreferrer" title="${esc(T("Öppna"))}">↗</a>
               <button class="btn" data-act="copy" data-page="${view}" title="${esc(T("Kopiera adress"))}">⧉</button></div>`;
         }).join("")}
-        <label class="check" style="margin-top:10px"><input type="checkbox" data-act="clearbg" ${this._clearBg ? "checked" : ""}>${esc(T("Genomskinlig bakgrund på delsidorna (för inbäddning, t.ex. i DAKboard)"))}</label>
         <p class="muted">${esc(T("Använd Home Assistant-datorns adress i ditt lokala nätverk (inte Nabu Casa-adressen)."))}
           ${esc(T("DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https – se HTTPS för DAKboard nedan."))}</p>
       </div>
@@ -1584,15 +1583,15 @@ class BildschemaPanel extends HTMLElement {
       case "createev": this._createEvent(); break;
       case "delev": this._deleteEvent(el.dataset.range); break;
       case "copy":
-        navigator.clipboard?.writeText(this._displayUrl(el.dataset.page || "", !!el.dataset.page && this._clearBg)).then(() => this._toast(T("Kopierat.")), () => {});
+        navigator.clipboard?.writeText(this._displayUrl(el.dataset.page || "")).then(() => this._toast(T("Kopierat.")), () => {});
         break;
       case "copyhttps":
-        navigator.clipboard?.writeText(this._httpsUrl(el.dataset.page || "", !!el.dataset.page && this._clearBg)).then(() => this._toast(T("Kopierat.")), () => {});
+        navigator.clipboard?.writeText(this._httpsUrl(el.dataset.page || "", this._prefs.clearBg)).then(() => this._toast(T("Kopierat.")), () => {});
         break;
       case "tlssetup": this._tlsSetup(); break;
       case "tlsprobe": this._tlsProbe(true); break;
       case "tlsredo": this._tlsRedo = !this._tlsRedo; this._render(); break;
-      case "clearbg": this._clearBg = !this._clearBg; this._render(); break;
+      case "clearbg": this._prefs.clearBg = !this._prefs.clearBg; savePrefs(this._prefs); this._render(); break;
       case "newkey":
         if (!confirm(T("Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera."))) return;
         this._do(async () => { this._apply(await this._ws("new_key"), false); this._render(); });
@@ -2564,7 +2563,7 @@ function loadPrefs() {
   // Calendars turned on before colours were kept per calendar keep the colour they had.
   const extra = Array.isArray(p.calExtra) ? p.calExtra.filter((x) => typeof x === "string") : [];
   extra.forEach((c, i) => { if (colors[c] === undefined) colors[c] = i; });
-  return { calView: p.calView === "month" ? "month" : "week", calExtra: extra, calColors: colors };
+  return { calView: p.calView === "month" ? "month" : "week", calExtra: extra, calColors: colors, clearBg: !!p.clearBg };
 }
 function savePrefs(p) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (_e) { /* not kept, fine */ } }
 function mondayOf(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
