@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.26";
+const VERSION = "0.0.27";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -445,6 +445,12 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .thumb { width: 56px; height: 56px; border-radius: 8px; border: 1px dashed var(--divider-color); background: center / contain no-repeat;
   cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--secondary-text-color); font-size: 22px; }
 .thumb.has { border-style: solid; }
+.thumb { position: relative; overflow: hidden; }
+.thumb .vimg { position: absolute; inset: 3px; background-position: center; background-size: contain; background-repeat: no-repeat; }
+.thumb .vglass { filter: blur(2px) saturate(1.1); }
+.thumb:hover .vimg.anim { background-image: var(--anim); }
+.pbox .vglass { filter: blur(3px) saturate(1.1); }
+.pbox span { z-index: 1; }
 .preview { display: flex; gap: 4px; margin-top: 8px; }
 .preview > div { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .preview .pbox { height: 64px; border-radius: 6px; border: 1px solid var(--divider-color); background: center / contain no-repeat; position: relative; }
@@ -722,6 +728,7 @@ class BildschemaPanel extends HTMLElement {
     const menu = root.querySelector("ha-menu-button");
     if (menu) { menu.hass = this._hass; menu.narrow = this._narrow; }
     if (this._tab === "preview" && !this._settingsOpen) requestAnimationFrame(() => this._pvLayout());
+    if (this._tab === "routines" && !this._settingsOpen) requestAnimationFrame(() => this._paintGlass());
   }
 
   _renderRoutines() {
@@ -735,7 +742,8 @@ class BildschemaPanel extends HTMLElement {
       const steps = r.steps.map((s, i) => {
         const img = this._img(s.image);
         return `<div class="step" data-i="${i}">
-          <div class="thumb ${img ? "has" : ""} ${animCls(img)}" data-act="pick" data-i="${i}" title="${esc(T("Välj bild"))}" ${img ? `style="${bgCss(img)}"` : ""}>${img ? "" : "🖼"}</div>
+          <div class="thumb ${img ? "has" : ""}" data-act="pick" data-i="${i}" title="${esc(T("Välj bild"))}">${img
+            ? `${this._glassFor(img, null)}<div class="vimg ${animCls(img)}" style="${bgCss(img)}"></div>` : "🖼"}</div>
           <input data-f="title" data-i="${i}" value="${esc(s.title)}" placeholder="${esc(T("Rubrik"))}">
           <input data-f="minutes" data-i="${i}" type="number" min="0.5" step="0.5" value="${esc(s.minutes)}" title="${esc(T("Minuter"))}">
           <div class="row" style="flex-wrap:nowrap;gap:2px">
@@ -780,7 +788,7 @@ class BildschemaPanel extends HTMLElement {
   _previewHtml(r) {
     return r.steps.filter((s) => Number(s.minutes) > 0).map((s) => {
       const img = this._img(s.image);
-      return `<div style="flex:${Number(s.minutes)} 1 0"><div class="pbox">${img ? `<div class="vimg ${animCls(img)}" style="${bgCss(img)}${viewCss(s.view?.row)}"></div>` : ""}<span>${esc(dur(s.minutes))}</span></div>
+      return `<div style="flex:${Number(s.minutes)} 1 0"><div class="pbox">${img ? `${this._glassFor(img, s.view?.row)}<div class="vimg ${animCls(img)}" style="${bgCss(img)}${viewCss(s.view?.row)}"></div>` : ""}<span>${esc(dur(s.minutes))}</span></div>
         <div class="ptitle">${esc(s.title)}</div><div class="pbar"></div></div>`;
     }).join("");
   }
@@ -851,13 +859,26 @@ class BildschemaPanel extends HTMLElement {
   /** Same glass background as the display page (picture edges drawn out to the box). */
   _paintGlass() {
     const step = this._routine?.steps[this._viewModal];
-    if (!step) return;
+    this._glassImgs ||= {};
     for (const c of this.shadowRoot.querySelectorAll("canvas.vglass")) {
       const where = c.parentElement.dataset.vt;
-      const img = new Image();
-      img.onload = () => drawGlass(c, c.parentElement, c.parentElement.querySelector(".vimg"), img, step.view?.[where] || {});
-      img.src = c.dataset.src;
+      let v = {};
+      if (where && step) v = step.view?.[where] || {};
+      else try { v = JSON.parse(c.dataset.v || "{}"); } catch (_e) { v = {}; }
+      const fg = c.parentElement.querySelector(".vimg");
+      const src = c.dataset.src;
+      let img = this._glassImgs[src];
+      const draw = () => drawGlass(c, c.parentElement, fg, img, v);
+      if (img?.complete && img.naturalWidth) { draw(); continue; }
+      if (!img) { img = this._glassImgs[src] = new Image(); img.src = src; }
+      img.addEventListener("load", draw, { once: true });
     }
+  }
+
+  /** Glass behind a picture on the routines page (thumbnails and the routine preview). */
+  _glassFor(img, view) {
+    if (!img || this._data.settings.blur_bg === false || img.transparent || view?.fit === "cover") return "";
+    return `<canvas class="vglass" data-src="${esc(img.still_url || img.url)}" data-v="${esc(JSON.stringify(view || {}))}"></canvas>`;
   }
 
   _viewObj(where) {
@@ -1269,7 +1290,7 @@ class BildschemaPanel extends HTMLElement {
     const total = this.shadowRoot.getElementById("total");
     if (total) total.textContent = T("Totalt {0}", dur(this._total(r)));
     const prev = this.shadowRoot.getElementById("preview");
-    if (prev) prev.innerHTML = this._previewHtml(r);
+    if (prev) { prev.innerHTML = this._previewHtml(r); requestAnimationFrame(() => this._paintGlass()); }
   }
 
   _change(e) {
