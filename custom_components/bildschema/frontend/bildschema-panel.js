@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.54";
+const VERSION = "0.0.55";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -337,6 +337,16 @@ const EN = {
   "Highscore": "High score",
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
+  "Så här ser soluppgången ut": "What the sunrise looks like",
+  "Ljusstyrka i början": "Brightness at the start",
+  "Ljusstyrka till slut": "Brightness at the end",
+  "Vitt i början": "White at the start",
+  "Vitt till slut": "White at the end",
+  "Soluppgången tar": "The sunrise takes",
+  "Släcks under": "Fades out over",
+  "{0} min efter start": "{0} min after the start",
+  "{0} min före start": "{0} min before the start",
+  "när momentet börjar": "when the step begins",
   "Väckningsljus: lamporna tänds långsamt så att de lyser fullt när momentet börjar": "Wake-up light: the lamps brighten slowly so they are fully lit when the step begins",
   "Väckningsljus": "Wake-up light",
   "Välj minst en lampa.": "Choose at least one lamp.",
@@ -684,8 +694,19 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .sun { display: inline-flex; align-items: center; opacity: .5; } .sun.on { opacity: 1; } .sun input { margin: 0 0 0 4px; }
 .sun .icon { font-size: 18px; padding: 6px 4px; }
 .ltlist { max-height: 220px; overflow: auto; border: 1px solid var(--divider-color); border-radius: 8px; padding: 4px 10px; margin: 4px 0 12px; }
-.ltrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
-.ltrow input[type=number] { width: 80px; }
+.sunbar { height: 22px; border-radius: 11px; border: 1px solid var(--divider-color); margin: 4px 0 14px; }
+.lgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; margin-bottom: 10px; }
+:host([mobile]) .lgrid { grid-template-columns: 1fr; }
+.lshead { display: flex; justify-content: space-between; font-size: 13px; color: var(--secondary-text-color); margin-bottom: 4px; }
+.lshead b { color: var(--primary-text-color); font-weight: 600; }
+.lrange { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; border-radius: 14px; margin: 0; padding: 0; outline: none;
+  border: 1px solid var(--divider-color); background: var(--secondary-background-color, #e0e0e0); cursor: pointer; }
+.lrange.bri { background: linear-gradient(90deg, #2b2b2b, #fff3d6); }
+.lrange::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 34px; border-radius: 6px; background: #fff; border: 2px solid var(--primary-color);
+  box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.lrange::-moz-range-thumb { width: 10px; height: 32px; border-radius: 6px; background: #fff; border: 2px solid var(--primary-color); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.lrange::-moz-range-track { background: transparent; }
+.lrange:focus-visible { box-shadow: 0 0 0 2px var(--primary-color); }
 .thumb { width: 56px; height: 56px; border-radius: 8px; border: 1px dashed var(--divider-color); background: center / contain no-repeat;
   cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--secondary-text-color); font-size: 22px; }
 .thumb.has { border-style: solid; }
@@ -2559,20 +2580,31 @@ class BildschemaPanel extends HTMLElement {
     const l = this._stepLight(step);
     const lights = Object.values(this._hass.states).filter((x) => x.entity_id.startsWith("light."))
       .map((x) => [x.entity_id, x.attributes.friendly_name || x.entity_id]).sort((a, b) => a[1].localeCompare(b[1]));
-    const num = (k, min, max, step = 1) => `<input type="number" data-lt="${k}" min="${min}" max="${max}" step="${step}" value="${esc(l[k] ?? "")}">`;
     const prev = r.steps[i - 1]?.light?.on;
+    const kGrad = `linear-gradient(90deg, ${[2000, 2700, 3500, 4500, 5500, 6500].map((k) => kelvinCss(k)).join(", ")})`;
+    const slider = (k, label, min, max, stp, cls, style = "") => `<div class="lslider">
+        <div class="lshead"><span>${esc(T(label))}</span><b id="ltv-${k}">${esc(lightLabel(k, l[k]))}</b></div>
+        <input type="range" class="lrange ${cls}" data-lt="${k}" min="${min}" max="${max}" step="${stp}" value="${esc(k === "k_from" ? (l.k_from ?? min) : (l[k] ?? 0))}" style="${style}"></div>`;
     return `<div class="modal" data-act="closelight"><div class="card" data-stop="1" style="width:min(620px,100%)">
       <h2>🌅 ${esc(T("Väckningsljus för \"{0}\"", step.title || T("moment {0}", i + 1)))}</h2>
       <label class="check"><input type="checkbox" data-lt="on" ${l.on ? "checked" : ""}>${esc(T("Väckningsljus på det här momentet"))}</label>
       ${prev ? `<p class="muted">${esc(T("Momentet före har också väckningsljus: lampan lyser vidare, inställningarna nedan gäller bara när ett väckningsljus börjar här."))}</p>` : ""}
       <div class="sublabel">${esc(T("Lampor"))}</div>
       <div class="ltlist">${lights.length ? lights.map(([id, name]) => `<label class="check" style="margin:4px 0"><input type="checkbox" data-lt="light" value="${esc(id)}" ${l.lights.includes(id) ? "checked" : ""}>${esc(name)}</label>`).join("") : `<p class="muted">${esc(T("Inga lampor hittades i Home Assistant."))}</p>`}</div>
-      <div class="ltrow">${esc(T("Tänds"))} ${num("duration", 0, 180)} ${esc(T("minuter innan det är fullt ljus"))}</div>
-      <div class="ltrow">${esc(T("Fullt ljus"))} ${num("offset", -120, 120)} ${esc(T("minuter före momentets start (minus = efter)"))}</div>
-      <div class="ltrow">${esc(T("Ljusstyrka från"))} ${num("bri_from", 0, 100)} % ${esc(T("till"))} ${num("bri_to", 1, 100)} %</div>
-      <div class="ltrow">${esc(T("Vitt från"))} <input type="number" data-lt="k_from" min="1000" max="10000" step="100" value="${esc(l.k_from ?? "")}" placeholder="${esc(T("varmast"))}" style="width:96px"> K ${esc(T("till"))} ${num("k_to", 1000, 10000, 100)} K</div>
+      <div class="sublabel">${esc(T("Så här ser soluppgången ut"))}</div>
+      <div class="sunbar" id="sunbar" style="${sunbarCss(l)}"></div>
+      <div class="lgrid">
+        ${slider("bri_from", "Ljusstyrka i början", 0, 100, 1, "bri")}
+        ${slider("bri_to", "Ljusstyrka till slut", 1, 100, 1, "bri")}
+        ${slider("k_from", "Vitt i början", 2000, 6500, 100, "kel", `background:${kGrad}`)}
+        ${slider("k_to", "Vitt till slut", 2000, 6500, 100, "kel", `background:${kGrad}`)}
+      </div>
       <label class="check"><input type="checkbox" data-lt="color" ${l.color !== false ? "checked" : ""}>${esc(T("Färglampor börjar i rött och går via orange till samma vita ljus"))}</label>
-      <div class="ltrow">${esc(T("Efteråt släcks lamporna under"))} ${num("fade", 0, 60, 0.5)} ${esc(T("minuter"))}</div>
+      <div class="lgrid">
+        ${slider("duration", "Soluppgången tar", 1, 120, 1, "plain")}
+        ${slider("offset", "Fullt ljus", -60, 60, 1, "plain")}
+        ${slider("fade", "Släcks under", 0, 30, 0.5, "plain")}
+      </div>
       <p class="muted">${esc(T("Lampor med bara vitt går från varmaste vitt; lampor utan färg ändrar bara ljusstyrkan. Flera moment i rad med väckningsljus: ljuset lyser vidare. Det släcks när ett moment utan väckningsljus börjar, eller när rutinen slutar eller stoppas – om inte \"Behåll morgonljuset tänt\" är ikryssat under rutinen. Släcker någon lampan under tiden får den vara släckt."))}</p>
       <div class="actions"><button class="btn primary" data-act="closelight">${esc(T("Klar"))}</button>
         <button class="btn" data-act="lighttest">▶ ${esc(T("Prova (30 s)"))}</button></div>
@@ -2588,8 +2620,13 @@ class BildschemaPanel extends HTMLElement {
       t.checked ? set.add(t.value) : set.delete(t.value);
       l.lights = [...set];
     } else if (k === "on" || k === "color") l[k] = t.checked;
-    else if (k === "k_from") l.k_from = t.value === "" ? null : Number(t.value);
+    else if (k === "k_from") l.k_from = Number(t.value) <= 2000 ? null : Number(t.value);  // far left = the lamp's warmest
     else if (t.value !== "") l[k] = Number(t.value);
+    // The sliders show their value and the sunrise strip follows, without redrawing the window.
+    const lbl = this.shadowRoot.getElementById(`ltv-${k}`);
+    if (lbl) lbl.textContent = lightLabel(k, l[k]);
+    const bar = this.shadowRoot.getElementById("sunbar");
+    if (bar) bar.setAttribute("style", sunbarCss(l));
     this._dirty = true;
     if (rerender) this._render();
     else for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
@@ -3418,6 +3455,34 @@ const XCOLORS = ["#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#d81b60", "#795548
 const WIDE_PX = 1500;
 const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", photos: "Fotovisare", web: "Webbsida" };
 const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", photos: "🖼️", web: "🌐" };
+/** The colour of a white of k kelvin (approximate), as CSS. */
+function kelvinRgb(k) {
+  const t = Math.max(1000, Math.min(40000, k)) / 100;
+  const r = t <= 66 ? 255 : 329.698727446 * (t - 60) ** -0.1332047592;
+  const g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * (t - 60) ** -0.0755148492;
+  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+  return [r, g, b].map((x) => Math.round(Math.max(0, Math.min(255, x))));
+}
+function kelvinCss(k) { return `rgb(${kelvinRgb(k).join(",")})`; }
+function lightLabel(k, v) {
+  if (k === "k_from") return v == null ? T("varmast") : `${v} K`;
+  if (k === "k_to") return `${v} K`;
+  if (k === "bri_from" || k === "bri_to") return `${v} %`;
+  if (k === "offset") return v < 0 ? T("{0} min efter start", -v) : v > 0 ? T("{0} min före start", v) : T("när momentet börjar");
+  return `${v} min`;
+}
+/** The sunrise from start to end: colour (red or warm white → end white) and brightness. */
+function sunbarCss(l) {
+  const kf = l.k_from ?? 2000, kt = l.k_to ?? 3000, bf = (l.bri_from ?? 0) / 100, bt = (l.bri_to ?? 100) / 100;
+  const end = kelvinRgb(kt), start = l.color !== false ? [255, 0, 0] : kelvinRgb(kf);
+  const stops = [];
+  for (let n = 0; n <= 8; n++) {
+    const p = n / 8, bri = 0.12 + 0.88 * (bf + (bt - bf) * p);
+    const c = l.color !== false ? start.map((a, j) => a + (end[j] - a) * p) : kelvinRgb(kf + (kt - kf) * p);
+    stops.push(`rgb(${c.map((x) => Math.round(x * bri)).join(",")}) ${Math.round(p * 100)}%`);
+  }
+  return `background: linear-gradient(90deg, ${stops.join(", ")})`;
+}
 /** A step's wake-up light as the server takes it. */
 function cleanLight(l) {
   const n = (v, d, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : d));
