@@ -252,27 +252,9 @@ class DisplayServer:
                     "agent": (request.headers.get("User-Agent") or "")[:200],
                 }
         if boards:
-            state["rev"] = boards.rev
-            routine = state.get("routine")
-            # A routine that is over shows "✓ Done" for a minute; after that the boards take over
-            # (while the screen is still left on for a while after the routine).
-            over = bool(routine) and state["now"] > routine["start"] + sum(st["minutes"] for st in routine["steps"]) * 60000 + DONE_SHOWN_MS
             scheme = "https" if request.secure else "http"
             key = boards.place_key(scheme, request.query.get("view") or "full", request.query.get("screen"))
-            if routine and not over and key in boards.overrides:
-                # Something else is shown here now: "show now" is over.
-                self.hass.async_create_task(boards.async_stop_showing(key))
-            elif not routine or over:
-                # No routine (routines always come first): this address's boards, or night.
-                place = boards.places.get(key) or ({"rotate": 30} if key in boards.overrides else None)
-                if (ids := boards.boards_for_key(key)) is not None:
-                    state["board"] = await boards.async_board_state(
-                        place, lambda image_id: f"image/{image_id}{suffix}", lambda board_id, k: f"photo/{board_id}/{k}{suffix}", force=ids
-                    )
-                    if state["board"]:
-                        state["routine"] = None
-                elif boards.night_now() and not routine:
-                    state["night"] = True
+            await boards.async_apply(state, key, lambda image_id: f"image/{image_id}{suffix}", lambda board_id, k: f"photo/{board_id}/{k}{suffix}")
         return web.json_response(state, headers={"Cache-Control": "no-store"})
 
     async def _check(self, request: web.Request) -> web.Response:

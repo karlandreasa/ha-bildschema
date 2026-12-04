@@ -391,6 +391,7 @@ async def ws_frame(hass, connection, msg) -> None:
         vol.Required("type"): "bildschema/preview_state",
         vol.Optional("routine"): vol.Any(None, str),
         vol.Optional("position", default=0): vol.Coerce(float),
+        vol.Optional("place"): vol.Any(None, str),
     }
 )
 @websocket_api.async_response
@@ -418,6 +419,12 @@ async def ws_preview_state(hass, connection, msg) -> None:
             lambda image_id, frame: signed(f"{STILL_API}/{image_id}/{frame}"),
             preview=preview,
         )
+        if not preview and (boards := hass.data[DOMAIN].get("boards")):
+            # "As the screens show it now": with that place's boards (or night), like the real page.
+            await boards.async_apply(
+                state, msg.get("place") or "http:full",
+                lambda image_id: signed(f"{IMAGE_API}/{image_id}"), lambda board_id, key: signed(f"{PHOTO_API}/{board_id}/{key}"),
+            )
         return state
 
     await _run(connection, msg, run(), hass)

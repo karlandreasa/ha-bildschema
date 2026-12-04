@@ -34,6 +34,7 @@ PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 PHOTO_MAX = 1920
 FOLDER_CACHE_SECONDS = 300
 MAX_FOLDER_PHOTOS = 2000
+DONE_SHOWN_MS = 60000
 
 
 def _new_id() -> str:
@@ -360,6 +361,27 @@ class BoardManager:
         return True
 
     # ------------------------------------------------------------------ for the display
+    async def async_apply(self, state: dict[str, Any], key: str, image_url, photo_url) -> None:
+        """Put this place's boards (or night) into a display state. Routines come first; a routine
+        that is over shows "✓ Done" for a minute, then the boards take over."""
+        state["rev"] = self.rev
+        routine = state.get("routine")
+        over = bool(routine) and state["now"] > routine["start"] + sum(st["minutes"] for st in routine["steps"]) * 60000 + DONE_SHOWN_MS
+        if routine and not over:
+            if key in self.overrides:
+                # Something else is shown here now: "show now" is over.
+                self.hass.async_create_task(self.async_stop_showing(key))
+            return
+        place = self.places.get(key) or ({"rotate": 30} if key in self.overrides else None)
+        if (ids := self.boards_for_key(key)) is not None:
+            board = await self.async_board_state(place, image_url, photo_url, force=ids)
+            if board:
+                state["board"] = board
+                state["routine"] = None
+        elif self.night_now() and not routine:
+            state["night"] = True
+
+
     async def async_board_state(
         self, place: dict[str, Any] | None, image_url: Callable[[str], str], photo_url: Callable[[str, str], str], force: list[str] | None = None
     ) -> dict[str, Any] | None:

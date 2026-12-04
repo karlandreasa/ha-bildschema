@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.46";
+const VERSION = "0.0.47";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,10 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "Som det ser ut just nu": "As it looks right now",
+  "på": "on",
+  "Visar tavlan här utan att skärmarna påverkas.": "Shows the board here without affecting the screens.",
+  "Visar det som syns just nu på vald adress eller skärm – rutin, tavla eller svart. Välj en rutin eller tavla för att visa den här utan att skärmarna påverkas.": "Shows what is shown right now on the chosen address or screen – routine, board or black. Choose a routine or board to show it here without affecting the screens.",
   "Starta om på skärmen": "Restart on the screen",
   "senaste knapp: {0}": "last key: {0}",
   "Sidan på skärmen hördes senast av för {0} min sedan.": "The page on the screen was last heard from {0} min ago.",
@@ -1707,16 +1711,23 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _renderPreview() {
+    const pvBoard = String(this._pv.routine || "").startsWith("b:") ? this._bdData().boards.find((x) => `b:${x.id}` === this._pv.routine) : null;
+    const targets = this._bdTargets();
+    if (!targets.find(([k]) => k === this._pv.place)) this._pv.place = "http:full";
+    const placeView = this._pv.routine ? "" : (this._pv.place.match(/^https?:(timeline|now)$/) || [])[1] || "";
     const r = this._data.routines.find((x) => x.id === this._pv.routine);
     const total = r ? Math.round(this._total(r) * 60) : 0;
     const pos = Math.min(this._pv.position, total);
     const sizes = PREVIEW_SIZES.map(([k, label]) => `<option value="${k}" ${this._pv.size === k ? "selected" : ""}>${esc(T(label))}</option>`).join("");
-    const opts = [`<option value="">${esc(T("Som skärmarna visar just nu"))}</option>`]
-      .concat(this._data.routines.filter((x) => this._total(x) > 0).map((x) => `<option value="${x.id}" ${x.id === this._pv.routine ? "selected" : ""}>${esc(x.name)}</option>`)).join("");
+    const opts = [`<option value="">${esc(T("Som det ser ut just nu"))}</option>`,
+      `<optgroup label="${esc(T("Rutiner"))}">`, ...this._data.routines.filter((x) => this._total(x) > 0).map((x) => `<option value="${x.id}" ${x.id === this._pv.routine ? "selected" : ""}>${esc(x.name)}</option>`), "</optgroup>",
+      ...(this._bdData().boards.length ? [`<optgroup label="${esc(T("Tavlor"))}">`, ...this._bdData().boards.map((b) => `<option value="b:${b.id}" ${`b:${b.id}` === this._pv.routine ? "selected" : ""}>${esc(b.title || T(BOARD_NAMES[b.type]))}</option>`), "</optgroup>"] : [])].join("");
+    const places = targets.map(([k, label]) => `<option value="${esc(k)}" ${k === this._pv.place ? "selected" : ""}>${esc(label)}</option>`).join("");
     const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
     return `<div class="card">
       <div class="row">
         <label class="inl">${esc(T("Visa"))} <select data-pv="routine">${opts}</select></label>
+        ${this._pv.routine ? "" : `<label class="inl">${esc(T("på"))} <select data-pv="place">${places}</select></label>`}
         <label class="inl">${esc(T("Skärm"))} <select data-pv="size">${sizes}</select></label>
         <span style="flex:1"></span>
         <a class="btn" href="${esc(this._displayUrl())}" target="_blank" rel="noreferrer">${esc(T("Öppna helskärmssidan"))} ↗</a>
@@ -1725,8 +1736,9 @@ class BildschemaPanel extends HTMLElement {
         <button class="btn small" data-act="pvplay">${this._pv.playing ? "⏸" : "▶"}</button>
         <input type="range" min="0" max="${total}" step="1" value="${pos}" data-pv="position" style="flex:1;min-width:180px">
         <span class="muted" id="pvtime" style="font-variant-numeric:tabular-nums">${mmss(pos)} / ${mmss(total)}</span>
-      </div>` : `<p class="muted" style="margin-bottom:0">${esc(T("Visar det skärmarna visar just nu. Välj en rutin för att spela upp den här utan att skärmarna påverkas."))}</p>`}
-      <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div>
+      </div>` : pvBoard ? `<p class="muted" style="margin-bottom:0">${esc(T("Visar tavlan här utan att skärmarna påverkas."))}</p>`
+        : `<p class="muted" style="margin-bottom:0">${esc(T("Visar det som syns just nu på vald adress eller skärm – rutin, tavla eller svart. Välj en rutin eller tavla för att visa den här utan att skärmarna påverkas."))}</p>`}
+      <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}${placeView ? `&view=${placeView}` : ""}" scrolling="no"></iframe></div>
     </div>`;
   }
 
@@ -1745,9 +1757,10 @@ class BildschemaPanel extends HTMLElement {
     const fr = this.shadowRoot.getElementById("pvframe");
     if (!fr?.contentWindow) return;
     try {
-      const state = this._boardOpen()
-        ? await this._ws("preview_board", { boards: this._bdSel ? [this._bdSel] : [] })
-        : await this._ws("preview_state", this._pv.routine ? { routine: this._pv.routine, position: this._pv.position } : {});
+      const pvb = this._tab === "preview" && String(this._pv.routine || "").startsWith("b:") ? this._pv.routine.slice(2) : null;
+      const state = this._boardOpen() || pvb
+        ? await this._ws("preview_board", { boards: pvb ? [pvb] : this._bdSel ? [this._bdSel] : [] })
+        : await this._ws("preview_state", this._pv.routine ? { routine: this._pv.routine, position: this._pv.position } : { place: this._pv.place || "http:full" });
       fr.contentWindow.postMessage({ type: "bildschema-state", state }, location.origin);
     } catch (_e) { /* next tick tries again */ }
   }
@@ -2207,7 +2220,8 @@ class BildschemaPanel extends HTMLElement {
       this._render(); this._stillPreview(); this._paintGlass(); return;
     }
     if (t.dataset.view) { this._render(); this._stillPreview(); this._paintGlass(); return; }
-    if (t.dataset.pv === "routine") { this._pv.routine = t.value; this._pv.position = 0; this._pv.playing = !!t.value; this._render(); this._startPreview(); return; }
+    if (t.dataset.pv === "routine") { this._pv.routine = t.value; this._pv.position = 0; this._pv.playing = !!t.value && !t.value.startsWith("b:"); this._render(); this._startPreview(); return; }
+    if (t.dataset.pv === "place") { this._pv.place = t.value; this._render(); this._startPreview(); return; }
     if (t.dataset.pv === "size") { this._pv.size = t.value; this._render(); this._startPreview(); return; }
     if (t.dataset.f === "uploadsound") { this._uploadSounds([...t.files]); t.value = ""; return; }
     if (t.dataset.k === "upload" && t.dataset.scope) { this._uploadSounds([...t.files], t.dataset.scope, t.dataset.cue); t.value = ""; return; }
