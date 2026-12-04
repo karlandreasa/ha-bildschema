@@ -1,7 +1,7 @@
 """Constants for the Bildschema integration."""
 
 DOMAIN = "bildschema"
-VERSION = "0.0.56"
+VERSION = "0.0.57"
 
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1

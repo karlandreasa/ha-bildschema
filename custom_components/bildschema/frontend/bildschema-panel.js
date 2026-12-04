@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.56";
+const VERSION = "0.0.57";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -337,6 +337,7 @@ const EN = {
   "Highscore": "High score",
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
+  "Sök lampa …": "Search lamp …",
   "Så här ser soluppgången ut": "What the sunrise looks like",
   "Ljusstyrka i början": "Brightness at the start",
   "Ljusstyrka till slut": "Brightness at the end",
@@ -691,6 +692,8 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .ltlist { max-height: 220px; overflow: auto; border: 1px solid var(--divider-color); border-radius: 8px; padding: 4px 10px; margin: 4px 0 12px; }
 .ltrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
 .ltrow input[type=number] { width: 80px; }
+.ltpick { display: block; margin: 4px 0 14px; }
+.ltfilter { width: 100%; box-sizing: border-box; margin-top: 4px; }
 .sunbar { height: 22px; border-radius: 11px; border: 1px solid var(--divider-color); margin: 4px 0 14px; }
 .lgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; margin-bottom: 10px; }
 :host([mobile]) .lgrid { grid-template-columns: 1fr; }
@@ -956,6 +959,7 @@ class BildschemaPanel extends HTMLElement {
     if (lang !== LANG) { LANG = lang; if (!first) this._render(); }
     const menu = this.shadowRoot.querySelector("ha-menu-button");
     if (menu) menu.hass = hass;
+    if (this._ltPicker) this._ltPicker.hass = hass;
     // Fetch again when HA's connection is back (e.g. after the tab was in the background).
     if (hass.connection && hass.connection !== this._conn) {
       this._conn = hass.connection;
@@ -1136,6 +1140,7 @@ class BildschemaPanel extends HTMLElement {
     if (this._tab === "routines" && !this._settingsOpen) requestAnimationFrame(() => this._paintGlass());
     this._afterCal(wkScroll);
     this._refocus(keep);
+    if (this._lightModal != null) this._mountLightPicker();
   }
 
   /** A field you are typing in keeps focus (and the phone keyboard stays up) if the page is redrawn. */
@@ -2256,7 +2261,7 @@ class BildschemaPanel extends HTMLElement {
       case "closeview": this._viewModal = null; this._render(); break;
       case "viewreset": { const st = r.steps[this._viewModal]; st.view = { ...(st.view || {}), [el.dataset.vt]: { ...DEFAULT_VIEW } }; this._dirty = true; this._render(); this._stillPreview(); this._paintGlass(); break; }
       case "closestep": this._stepModal = null; this._render(); break;
-      case "steplight": this._lightModal = i; this._stepLight(r.steps[i]); this._render(); break;
+      case "steplight": this._lightModal = i; this._stepLight(r.steps[i]); this._loadPicker(); this._render(); break;
       case "closelight": this._lightModal = null; this._render(); break;
       case "lighttest": {
         const st = r.steps[this._lightModal];
@@ -2313,6 +2318,7 @@ class BildschemaPanel extends HTMLElement {
     }
     if (t.dataset.scr !== undefined && t.type !== "checkbox" && t.tagName !== "SELECT") { this._screenChange(t, false); return; }
     if (t.dataset.lt && t.type !== "checkbox" && t.tagName !== "SELECT") { this._lightChange(t, false); return; }
+    if (t.dataset.ltfilter) { this._ltFilter = t.value; this._render(); return; }
     const r = this._routine;
     if (t.dataset.scope && ((t.dataset.cue && ["text", "seconds"].includes(t.dataset.k)) || t.dataset.snd === "volume")) { this._soundChange(t, false); return; }
     if (!f || !r || f === "upload" || f === "calendar") return;
@@ -2356,7 +2362,7 @@ class BildschemaPanel extends HTMLElement {
       const st = this._routine.steps[Number(t.dataset.lton)], l = this._stepLight(st);
       l.on = t.checked; this._dirty = true;
       // First time: choose the lamps and the rest in the window.
-      if (t.checked && !l.lights.length) this._lightModal = Number(t.dataset.lton);
+      if (t.checked && !l.lights.length) { this._lightModal = Number(t.dataset.lton); this._loadPicker(); }
       this._render(); return;
     }
     if (t.dataset.kl !== undefined) { this._routine.keep_light = t.checked; this._dirty = true; this._render(); return; }
@@ -2588,7 +2594,8 @@ class BildschemaPanel extends HTMLElement {
       <label class="check"><input type="checkbox" data-lt="on" ${l.on ? "checked" : ""}>${esc(T("Väckningsljus på det här momentet"))}</label>
       ${prev ? `<p class="muted">${esc(T("Momentet före har också väckningsljus: lampan lyser vidare, inställningarna nedan gäller bara när ett väckningsljus börjar här."))}</p>` : ""}
       <div class="sublabel">${esc(T("Lampor"))}</div>
-      <div class="ltlist">${lights.length ? lights.map(([id, name]) => `<label class="check" style="margin:4px 0"><input type="checkbox" data-lt="light" value="${esc(id)}" ${l.lights.includes(id) ? "checked" : ""}>${esc(name)}</label>`).join("") : `<p class="muted">${esc(T("Inga lampor hittades i Home Assistant."))}</p>`}</div>
+      ${this._pickerOk ? `<div id="ltpick" class="ltpick"></div>` : `<input class="ltfilter" data-ltfilter="1" placeholder="${esc(T("Sök lampa …"))}" value="${esc(this._ltFilter || "")}">
+      <div class="ltlist">${lights.length ? lights.filter(([id, name]) => l.lights.includes(id) || !this._ltFilter || `${id} ${name}`.toLowerCase().includes(this._ltFilter.toLowerCase())).map(([id, name]) => `<label class="check" style="margin:4px 0"><input type="checkbox" data-lt="light" value="${esc(id)}" ${l.lights.includes(id) ? "checked" : ""}>${esc(name)}</label>`).join("") : `<p class="muted">${esc(T("Inga lampor hittades i Home Assistant."))}</p>`}</div>`}
       <div class="sublabel">${esc(T("Så här ser soluppgången ut"))}</div>
       <div class="sunbar" id="sunbar" style="${sunbarCss(l)}"></div>
       <div class="lgrid">
@@ -2605,6 +2612,45 @@ class BildschemaPanel extends HTMLElement {
       <div class="actions"><button class="btn primary" data-act="closelight">${esc(T("Klar"))}</button>
         <button class="btn" data-act="lighttest">▶ ${esc(T("Prova (30 s)"))}</button></div>
     </div></div>`;
+  }
+
+  /** Home Assistant's own entity picker (search, areas, icons), limited to lamps. It is only loaded by
+      HA when some page needs it, so it is loaded here; if that fails the plain list with a search box is used. */
+  async _loadPicker() {
+    if (this._pickerOk || this._pickerTried) return;
+    this._pickerTried = true;
+    try {
+      if (!customElements.get("ha-selector") && window.loadCardHelpers) {
+        const helpers = await window.loadCardHelpers();
+        const card = await helpers.createCardElement({ type: "entities", entities: [] });
+        await card?.constructor?.getConfigElement?.();
+      }
+      await Promise.race([customElements.whenDefined("ha-selector"), new Promise((_r, no) => setTimeout(no, 4000))]);
+      this._pickerOk = true;
+      if (this._lightModal != null) this._render();
+    } catch (_e) { /* the plain list is used */ }
+  }
+
+  _mountLightPicker() {
+    const box = this.shadowRoot.getElementById("ltpick");
+    const step = this._routine?.steps[this._lightModal];
+    if (!box || !step) return;
+    let el = this._ltPicker;
+    if (!el) {
+      el = this._ltPicker = document.createElement("ha-selector");
+      el.selector = { entity: { multiple: true, filter: { domain: "light" } } };
+      el.addEventListener("value-changed", (ev) => {
+        const st = this._routine?.steps[this._lightModal];
+        if (!st) return;
+        this._stepLight(st).lights = (ev.detail?.value || []).filter((x) => typeof x === "string" && x.startsWith("light."));
+        el.value = this._stepLight(st).lights;
+        this._dirty = true;
+        for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
+      });
+    }
+    el.hass = this._hass;
+    el.value = [...this._stepLight(step).lights];
+    box.appendChild(el);  // the same element is moved into each redraw, so an open list stays open
   }
 
   _lightChange(t, rerender) {
