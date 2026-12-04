@@ -8,7 +8,8 @@ Gör händelserna i en kalender (t.ex. Google Kalender) till en bild-tidslinje s
 
 1. **Rutiner** (fliken *Bildschema* i sidomenyn): skapa en rutin, t.ex. *Morgonrutin*, och lägg till moment med rubrik, längd i minuter och bild. Bilder laddas upp direkt i panelen eller väljs ur HA:s mediebibliotek, och sparas i ett eget bildbibliotek. Rörliga GIF:ar behåller sin animering, men rör sig bara när deras moment är aktivt. Övrig tid visas en stillbild, och med ⛶ väljer du vilken bildruta. Med ⛶ vid ett moment väljer du bildutsnitt för raden och för den stora bilden var för sig: hela bilden eller fyll rutan, zoom och vilken del som ska synas.
 2. **Kalender**: välj vilken kalender som styr (t.ex. Google Kalender, synkad via Home Assistant). Fliken visar en veckokalender där varje rutin ritas ut med den **sluttid den faktiskt får**. En händelse som **heter samma sak som en rutin** visar den rutinen. Rutinen startar när händelsen börjar, och momentens längd bestämmer när den slutar. Välj en rutin och klicka i kalendern: du ser direkt när den slutar och kan lägga in den, en gång eller upprepat: varje dag, varje vardag, varje vecka, varannan vecka, varje månad eller anpassat (var N:e dag/vecka/månad, valda veckodagar, slutdatum eller antal gånger). Klicka på en händelse för att ta bort den.
-3. **Visning**: helskärmssidan har en **egen liten webbserver** (standard `http://<HA-adress>:8124/`) och kräver ingen inloggning i Home Assistant. HTTPS och åtkomstnyckel är valbart.
+3. **Förhandsvisning**: se hur skärmarna ser ut just nu, eller spela upp en rutin i valfritt skärmformat utan att skärmarna påverkas.
+4. **Inställningar** (⚙ uppe till höger): helskärmssidan har en **egen liten webbserver** (standard `http://<HA-adress>:8124/`) och kräver ingen inloggning i Home Assistant. HTTPS och åtkomstnyckel är valbart. Här finns också ljud, utseende och skärmar.
 
 ## Helskärmssidan
 
@@ -16,7 +17,7 @@ Gör händelserna i en kalender (t.ex. Google Kalender) till en bild-tidslinje s
 - En ruta per moment, bredd i proportion till tiden (20 min = 4 × bredden av 5 min). Halvblekt bild som bakgrund och total tid nedtill.
 - Under varje ruta: rubrik i fetstil, en stapel som fylls från vänster till höger, och tid som gått. Färdiga staplar förblir fyllda, så raden blir en lång tidsstapel.
 - Underst, centrerat och större: momentet som gäller just nu, med sin stapel och tid kvar.
-- Före start visas rutinen med nedräkning, efter slut med ✓ Klart (tider ställs in under *Visning*). Annars visas klockan och nästa rutin.
+- Före start visas rutinen med nedräkning, efter slut med ✓ Klart (tider ställs in under *Inställningar*). Annars visas klockan och nästa rutin.
 - Allt skalas efter fönstret – fungerar från liggande mobil till 720p/1080p-tv. Tryck en gång för helskärm.
 
 ## Ljud
@@ -25,17 +26,17 @@ Varje rutin kan spela ljud eller läsa upp text **när ett moment börjar**, **e
 
 Det finns inbyggda ljud, och du kan ladda upp egna klipp, även ur videofiler. Med ffmpeg (finns i Home Assistant OS) konverteras de till mp3 med jämn ljudnivå. Klippen sparas i `config/bildschema_sounds/` och syns alltså inte bland din musik i HA:s mediabibliotek.
 
-- **Högtalare i Home Assistant**: Sonos fungerar direkt. AirPlay 2 fungerar via Music Assistant (öppen källkod) eller Apple TV-integrationen (HomePod). Music Assistant hanterar även Chromecast, Snapcast och Squeezebox. Högtalare med stöd för *utrop* (t.ex. Sonos och Music Assistant) pausar musiken och fortsätter efter ljudet. Ljuden spelas av HA, så de hörs även när ingen skärm är på. Uppläsning på högtalare kräver en TTS-tjänst (väljs under *Visning*).
+- **Högtalare i Home Assistant**: Sonos fungerar direkt. AirPlay 2 fungerar via Music Assistant (öppen källkod) eller Apple TV-integrationen (HomePod). Music Assistant hanterar även Chromecast, Snapcast och Squeezebox. Högtalare med stöd för *utrop* (t.ex. Sonos och Music Assistant) pausar musiken och fortsätter efter ljudet. Ljuden spelas av HA, så de hörs även när ingen skärm är på. Uppläsning på högtalare kräver en TTS-tjänst (väljs under *Inställningar*).
 - **I webbläsaren**: ljuden kan också spelas på helskärmssidan, och uppläsning görs då av webbläsarens egen talsyntes. Webbläsare spelar bara ljud efter ett tryck på skärmen. Chromium i kioskläge kan startas med `--autoplay-policy=no-user-gesture-required`.
 
 ## Skärmar som startas automatiskt
 
-Under *Visning* lägger du till skärmar som slås på och får helskärmssidan ett valfritt antal minuter före en rutin, och som kan stängas av när rutinen är klar. Du kan välja vilka rutiner som gäller för varje skärm.
+Under *Inställningar* lägger du till skärmar som slås på och får helskärmssidan ett valfritt antal minuter före en rutin, och som kan stängas av när rutinen är klar. Du kan välja vilka rutiner som gäller för varje skärm.
 
-- **LG-tv (webOS)**: kräver HA:s integration *LG webOS TV*. Tv:n väcks (även med Wake-on-LAN om du fyller i MAC-adressen) och sidan öppnas i tv:ns webbläsare. Slå på *Quick Start+* och *Slå på via Wi-Fi* i tv:n. Vid avstängning stängs webbläsaren och tv:n byter till vald ingång (standard HDMI 1) så att den startar där nästa gång.
+- **LG-tv (webOS)**: kräver HA:s integration *LG webOS TV*. Tv:n väcks (även med Wake-on-LAN om du fyller i MAC-adressen) och sidan öppnas i tv:ns webbläsare. Slå på *Quick Start+* och *Slå på via Wi-Fi* i tv:n. När sidan har öppnats trycker HA på OK, så att sidan går till helskärm utan webbläsarens list. Vid avstängning stängs webbläsaren och tv:n byter till vald ingång (standard HDMI 1) så att den startar där nästa gång.
 - **Raspberry Pi**: HA loggar in via SSH (med en egen nyckel som du lägger in på Pi:n med ett kommando som visas i panelen, eller med lösenord) och startar Chromium i kioskläge. Den kan också väcka skärmen och slå på eller stänga av tv:n via HDMI-CEC (paketet `cec-utils`). Fungerar med Raspberry Pi OS med skrivbord, både Wayland och X11.
 
-När ingen rutin visas är sidan helt svart (kan stängas av under *Visning → Utseende*).
+När ingen rutin visas är sidan helt svart (kan stängas av under *Inställningar → Utseende*).
 
 ## Tålig för att stå på dygnet runt
 

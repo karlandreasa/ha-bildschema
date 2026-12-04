@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.20";
+const VERSION = "0.0.21";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -141,7 +141,7 @@ const EN = {
   "Volym för utrop (0–100, tomt = oförändrad)": "Announcement volume (0–100, empty = unchanged)",
   "Volymen gäller högtalare med utrop, t.ex. Sonos och Music Assistant.": "The volume applies to speakers with announce, e.g. Sonos and Music Assistant.",
   "I uppläsningar kan du använda <code>{moment}</code>, <code>{nasta}</code>, <code>{sekunder}</code> och <code>{rutin}</code>.": "In read-aloud texts you can use <code>{step}</code>, <code>{next}</code>, <code>{seconds}</code> and <code>{routine}</code>.",
-  "Välj en uppläsningstjänst under Visning → Ljud för uppläsning på högtalare.": "Choose a text-to-speech engine under Display → Sound to read aloud on speakers.",
+  "Välj en uppläsningstjänst under Inställningar (⚙) → Ljud för uppläsning på högtalare.": "Choose a text-to-speech engine under Display → Sound to read aloud on speakers.",
   "Uppläsningstjänst (TTS) för högtalare": "Text-to-speech engine for speakers",
   "På helskärmssidan läser webbläsaren själv upp texten. Webbläsare spelar bara ljud efter att någon tryckt på skärmen en gång. I kioskläge (t.ex. Chromium på Raspberry Pi) kan du starta med --autoplay-policy=no-user-gesture-required.": "On the full-screen page the browser reads the text aloud itself. Browsers only play sound after someone has tapped the screen once. In kiosk mode (e.g. Chromium on a Raspberry Pi) you can start with --autoplay-policy=no-user-gesture-required.",
   "Ljudfiler": "Sound files",
@@ -186,6 +186,23 @@ const EN = {
   "Ta bort skärmen?": "Remove the screen?",
   "Klart.": "Done.",
   "Från Home Assistant": "From Home Assistant",
+  "Inställningar": "Settings",
+  "Visa": "Show",
+  "Skärm": "Screen",
+  "Som skärmarna visar just nu": "What the screens show right now",
+  "Öppna helskärmssidan": "Open the full-screen page",
+  "Visar det skärmarna visar just nu. Välj en rutin för att spela upp den här utan att skärmarna påverkas.": "Shows what the screens show right now. Choose a routine to play it here without affecting the screens.",
+  "Tv 16:9 (1080p)": "TV 16:9 (1080p)",
+  "Tv 16:9 (720p)": "TV 16:9 (720p)",
+  "Skärm 16:10": "Screen 16:10",
+  "Mobil liggande": "Phone, landscape",
+  "Stående surfplatta": "Tablet, portrait",
+  "helskärmssidan": "full-screen page",
+  "{0} högtalare": "{0} speakers",
+  "av": "off",
+  "Visa alla mediaspelare (även tv, telefoner, Jellyfin …)": "Show all media players (also TVs, phones, Jellyfin …)",
+  "Tryck OK på tv:n när sidan har öppnats (ger helskärm utan webbläsarens list)": "Press OK on the TV once the page has opened (full screen without the browser's bar)",
+  "Välj en uppläsningstjänst under Inställningar (⚙) → Ljud för uppläsning på högtalare.": "Choose a text-to-speech engine under Settings (⚙) → Sound to read aloud on speakers.",
   "Ansluter till Home Assistant igen …": "Reconnecting to Home Assistant …",
   "Försök nu": "Try now",
   "Anslutningen till Home Assistant bröts": "The connection to Home Assistant was lost",
@@ -305,6 +322,18 @@ function errText(err) {
   if (err.code) return String(err.code);
   try { return JSON.stringify(err); } catch (_e) { return String(err); }
 }
+/** Screen formats for the preview: key, label, size in CSS pixels. */
+const PREVIEW_SIZES = [["tv", "Tv 16:9 (1080p)", [1920, 1080]], ["tv720", "Tv 16:9 (720p)", [1280, 720]], ["wide", "Skärm 16:10", [1920, 1200]],
+  ["phone", "Mobil liggande", [844, 390]], ["portrait", "Stående surfplatta", [800, 1280]]];
+
+/** Media players that are speakers (or browsers) – everything else is hidden from the speaker lists. */
+const SPEAKER_PLATFORMS = ["sonos", "music_assistant", "mass", "cast", "apple_tv", "squeezebox", "snapcast", "dlna_dmr", "linkplay",
+  "bluesound", "heos", "yamaha_musiccast", "bose", "soundtouch", "openhome", "volumio", "mpd", "forked_daapd", "owntone", "frontier_silicon",
+  "russound_rio", "russound_rnet", "nad", "monoprice", "blackbird", "denonavr", "onkyo", "anthemav", "arcam_fmj", "songpal", "browser_mod",
+  "esphome", "slimproto", "sendspin", "airplay", "wiim", "harman_kardon_avr", "marantz", "pioneer", "yamaha", "lyngdorf"];
+const NOT_SPEAKERS = ["mobile_app", "jellyfin", "plex", "emby", "kodi", "spotify", "androidtv", "androidtv_remote", "webostv", "samsungtv",
+  "roku", "braviatv", "philips_js", "vizio", "panasonic_viera", "tautulli", "steam_online", "xbox", "playstation", "ps4", "universal",
+  "template", "media_extractor", "fully_kiosk", "lg_thinq", "directv", "dish", "tivo", "ytube_music_player"];
 const isImage = (c) => c.media_class === "image" || String(c.media_content_type || "").startsWith("image/");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Math.random().toString(16).slice(2, 14);
@@ -344,6 +373,16 @@ const CSS = `
 .tabs button { background: none; border: 0; color: inherit; opacity: .75; font: inherit; font-size: 15px; padding: 16px 14px; cursor: pointer;
   border-bottom: 3px solid transparent; white-space: nowrap; }
 .tabs button.on { opacity: 1; border-bottom-color: currentColor; }
+.collapse { display: flex; align-items: baseline; gap: 8px; width: 100%; margin-top: 20px; padding: 10px 4px; background: none; border: 0;
+  border-top: 1px solid var(--divider-color); color: inherit; font: inherit; font-size: 16px; cursor: pointer; text-align: left; }
+.collapse .muted { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.chev { display: inline-block; width: 1em; }
+.pvwrap { position: relative; margin-top: 14px; overflow: hidden; border-radius: 10px; background: #000; }
+.pvwrap iframe { position: absolute; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+.cog { background: none; border: 0; color: inherit; font-size: 24px; cursor: pointer; padding: 6px 10px; border-radius: 50%; opacity: .85; }
+.cog.on, .cog:hover { opacity: 1; background: rgba(255,255,255,.15); }
+.sethead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.sethead h2 { margin: 0; font-weight: 500; }
 main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 .card { background: var(--card-background-color, #fff); border-radius: var(--ha-card-border-radius, 12px);
   box-shadow: var(--ha-card-box-shadow, 0 1px 3px rgba(0,0,0,.15)); border: 1px solid var(--divider-color, transparent); padding: 16px; margin-bottom: 16px; }
@@ -482,6 +521,7 @@ class BildschemaPanel extends HTMLElement {
     this._rep = { mode: "none", interval: 2, freq: "WEEKLY", days: [], end: "never", until: "", count: 10 };
     this._draft = null;
     this._openEv = null;
+    this._pv = { routine: "", position: 0, playing: false, size: "tv" };
     this._settings = null;
     this._busy = false;
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
@@ -533,6 +573,13 @@ class BildschemaPanel extends HTMLElement {
   }
 
   connectedCallback() {
+    if (!this._onMsg) {
+      this._onMsg = (ev) => { if (ev.data?.type === "bildschema-ready") this._pvSend(); };
+      this._onResize = () => this._pvLayout();
+    }
+    window.addEventListener("message", this._onMsg);
+    window.addEventListener("resize", this._onResize);
+    if (this._tab === "preview" && !this._settingsOpen && this._data) this._startPreview();
     if (!this._onVisible) {
       this._onVisible = () => { if (document.visibilityState === "visible" && (this._loadError || !this._data)) this._load(); };
     }
@@ -541,6 +588,9 @@ class BildschemaPanel extends HTMLElement {
   }
 
   disconnectedCallback() {
+    window.removeEventListener("message", this._onMsg);
+    window.removeEventListener("resize", this._onResize);
+    this._stopPreview();
     document.removeEventListener("visibilitychange", this._onVisible);
   }
 
@@ -589,27 +639,31 @@ class BildschemaPanel extends HTMLElement {
     if (!this._hass) return;
     this._layers();
     const root = this._appEl;
-    const tabs = [["routines", T("Rutiner")], ["calendar", T("Kalender")], ["display", T("Visning")]];
+    const tabs = [["routines", T("Rutiner")], ["calendar", T("Kalender")], ["preview", T("Förhandsvisning")]];
     let body = "";
     if (!this._data && this._loadError) {
       body = `<div class="card"><h2>${esc(T("Ansluter till Home Assistant igen …"))}</h2>
         <p class="muted">${esc(this._loadError)}</p>
         <div class="actions"><button class="btn primary" data-act="retryload">${esc(T("Försök nu"))}</button></div></div>`;
     } else if (!this._data) body = `<div class="card muted">…</div>`;
-    else body = this._tab === "routines" ? this._renderRoutines() : this._tab === "calendar" ? this._renderCalendar() : this._renderDisplay();
+    else if (this._settingsOpen) body = this._renderSettings();
+    else body = this._tab === "routines" ? this._renderRoutines() : this._tab === "calendar" ? this._renderCalendar() : this._renderPreview();
     // After an update the panel file is new at once, but HA runs the old code until it is restarted.
     if (this._data && this._data.version && this._data.version !== VERSION) {
       body = `<div class="card warnbox"><b>${esc(T("Starta om Home Assistant för att slutföra uppdateringen."))}</b>
         <div class="muted">${esc(T("Panelen är version {0} men Home Assistant kör fortfarande {1}. Det går inte att spara säkert förrän efter omstarten.", VERSION, this._data.version))}</div></div>` + body;
     }
     root.innerHTML = `<div class="top"><ha-menu-button></ha-menu-button><h1>${esc(T("Bildschema"))}</h1>
-        <nav class="tabs">${tabs.map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${this._tab === k ? "on" : ""}">${esc(l)}</button>`).join("")}</nav></div>
+        <nav class="tabs">${tabs.map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${this._tab === k && !this._settingsOpen ? "on" : ""}">${esc(l)}</button>`).join("")}</nav>
+        <span style="flex:1"></span>
+        <button class="cog ${this._settingsOpen ? "on" : ""}" data-act="settings" title="${esc(T("Inställningar"))}">⚙</button></div>
       <main>${body}
         <footer class="muted">Bildschema ${VERSION} · <a href="https://servand.se" target="_blank" rel="noreferrer">SERVAND.se</a></footer>
       </main>
       ${this._picker ? this._renderPicker() : ""}${this._stepModal != null && this._tab === "routines" ? this._renderStepSound() : ""}${this._viewModal != null && this._tab === "routines" ? this._renderView() : ""}${this._tab === "calendar" ? this._renderCalModal() : ""}`;
     const menu = root.querySelector("ha-menu-button");
     if (menu) { menu.hass = this._hass; menu.narrow = this._narrow; }
+    if (this._tab === "preview" && !this._settingsOpen) requestAnimationFrame(() => this._pvLayout());
   }
 
   _renderRoutines() {
@@ -866,7 +920,77 @@ class BildschemaPanel extends HTMLElement {
     return `${proto}://${host.includes(":") ? `[${host}]` : host}:${s.port}/${key}`;
   }
 
-  _renderDisplay() {
+  // ------------------------------------------------------------ preview of the display page
+  _renderPreview() {
+    const r = this._data.routines.find((x) => x.id === this._pv.routine);
+    const total = r ? Math.round(this._total(r) * 60) : 0;
+    const pos = Math.min(this._pv.position, total);
+    const sizes = PREVIEW_SIZES.map(([k, label]) => `<option value="${k}" ${this._pv.size === k ? "selected" : ""}>${esc(T(label))}</option>`).join("");
+    const opts = [`<option value="">${esc(T("Som skärmarna visar just nu"))}</option>`]
+      .concat(this._data.routines.filter((x) => this._total(x) > 0).map((x) => `<option value="${x.id}" ${x.id === this._pv.routine ? "selected" : ""}>${esc(x.name)}</option>`)).join("");
+    const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+    return `<div class="card">
+      <div class="row">
+        <label class="inl">${esc(T("Visa"))} <select data-pv="routine">${opts}</select></label>
+        <label class="inl">${esc(T("Skärm"))} <select data-pv="size">${sizes}</select></label>
+        <span style="flex:1"></span>
+        <a class="btn" href="${esc(this._displayUrl())}" target="_blank" rel="noreferrer">${esc(T("Öppna helskärmssidan"))} ↗</a>
+      </div>
+      ${r ? `<div class="row" style="margin-top:12px">
+        <button class="btn small" data-act="pvplay">${this._pv.playing ? "⏸" : "▶"}</button>
+        <input type="range" min="0" max="${total}" step="1" value="${pos}" data-pv="position" style="flex:1;min-width:180px">
+        <span class="muted" id="pvtime" style="font-variant-numeric:tabular-nums">${mmss(pos)} / ${mmss(total)}</span>
+      </div>` : `<p class="muted" style="margin-bottom:0">${esc(T("Visar det skärmarna visar just nu. Välj en rutin för att spela upp den här utan att skärmarna påverkas."))}</p>`}
+      <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div>
+    </div>`;
+  }
+
+  _pvLayout() {
+    const wrap = this.shadowRoot.getElementById("pvwrap"), fr = this.shadowRoot.getElementById("pvframe");
+    if (!wrap || !fr) return;
+    const [w, h] = (PREVIEW_SIZES.find(([k]) => k === this._pv.size) || PREVIEW_SIZES[0])[2];
+    const avail = wrap.clientWidth, maxH = Math.max(240, window.innerHeight * 0.62);
+    const k = Math.min(avail / w, maxH / h);
+    fr.style.width = `${w}px`; fr.style.height = `${h}px`; fr.style.transform = `scale(${k})`;
+    wrap.style.height = `${h * k}px`;
+    fr.style.left = `${(avail - w * k) / 2}px`;
+  }
+
+  async _pvSend() {
+    const fr = this.shadowRoot.getElementById("pvframe");
+    if (!fr?.contentWindow) return;
+    try {
+      const state = await this._ws("preview_state", this._pv.routine ? { routine: this._pv.routine, position: this._pv.position } : {});
+      fr.contentWindow.postMessage({ type: "bildschema-state", state }, location.origin);
+    } catch (_e) { /* next tick tries again */ }
+  }
+
+  _startPreview() {
+    this._stopPreview();
+    requestAnimationFrame(() => this._pvLayout());
+    this._pvSend();
+    this._pvTimer = setInterval(() => {
+      if (this._tab !== "preview" || this._settingsOpen) return;
+      const r = this._data.routines.find((x) => x.id === this._pv.routine);
+      if (r && this._pv.playing) {
+        const total = Math.round(this._total(r) * 60);
+        this._pv.position = Math.min(total + 30, this._pv.position + 1);
+        const sl = this.shadowRoot.querySelector('[data-pv="position"]'), tl = this.shadowRoot.getElementById("pvtime");
+        if (sl) sl.value = Math.min(this._pv.position, total);
+        if (tl) tl.textContent = `${Math.floor(Math.min(this._pv.position, total) / 60)}:${String(Math.min(this._pv.position, total) % 60).padStart(2, "0")} / ${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+      }
+      this._pvSend();
+    }, 1000);
+  }
+
+  _stopPreview() { clearInterval(this._pvTimer); this._pvTimer = null; }
+
+  /** Settings open "on top" of the page you were on; the cog or ✕ takes you back there. */
+  _renderSettings() {
+    return `<div class="sethead"><h2>⚙ ${esc(T("Inställningar"))}</h2><button class="btn" data-act="settings">✕ ${esc(T("Stäng"))}</button></div>` + this._renderSettingsBody();
+  }
+
+  _renderSettingsBody() {
     const s = this._settings, srv = this._data.server || {};
     const url = this._displayUrl();
     const ov = this._data.override;
@@ -936,10 +1060,21 @@ class BildschemaPanel extends HTMLElement {
     const changed = () => { this._dirty = true; this._render(); };
     switch (act) {
       case "retryload": this._retries = 0; this._load(); break;
+      case "pvplay": this._pv.playing = !this._pv.playing; this._render(); this._startPreview(); break;
+      case "allplayers": this._allPlayers = !this._allPlayers; this._render(); break;
+      case "togglesound": this._soundOpen = !this._soundOpen; this._render(); break;
+      case "settings":
+        this._settingsOpen = !this._settingsOpen;
+        if (!this._settingsOpen) this._stopPreview?.();
+        this._render(); if (!this._settingsOpen && this._tab === "preview") this._startPreview(); break;
       case "tab":
+        this._settingsOpen = false;
+        this._stopPreview();
         this._tab = el.dataset.tab;
         if (this._tab === "calendar") this._loadEvents();
-        this._render(); break;
+        this._render();
+        if (this._tab === "preview") this._startPreview();
+        break;
       case "select": this._sel = el.dataset.id; this._render(); break;
       case "newroutine": {
         const nr = { id: uid(), name: T("Ny rutin"), steps: [{ id: uid(), title: "", minutes: 5, image: null }] };
@@ -1036,6 +1171,11 @@ class BildschemaPanel extends HTMLElement {
 
   _input(e) {
     const t = e.target, f = t.dataset.f;
+    if (t.dataset.pv === "position") {
+      this._pv.position = Number(t.value); this._pv.playing = false;
+      const b = this.shadowRoot.querySelector('[data-act="pvplay"]'); if (b) b.textContent = "▶";
+      this._pvSend(); return;
+    }
     if (t.dataset.view) { const v = this._viewObj(t.dataset.view); v[t.dataset.k] = t.dataset.k === "zoom" ? Number(t.value) : t.value; this._viewPaint(t.dataset.view); return; }
     if (t.dataset.still) {
       const step = this._routine.steps[this._viewModal], img = this._img(step.image);
@@ -1075,6 +1215,8 @@ class BildschemaPanel extends HTMLElement {
     if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
     if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
     if (t.dataset.view) { this._render(); this._stillPreview(); this._paintGlass(); return; }
+    if (t.dataset.pv === "routine") { this._pv.routine = t.value; this._pv.position = 0; this._pv.playing = !!t.value; this._render(); this._startPreview(); return; }
+    if (t.dataset.pv === "size") { this._pv.size = t.value; this._render(); this._startPreview(); return; }
     if (t.dataset.f === "uploadsound") { this._uploadSounds([...t.files]); t.value = ""; return; }
     if (t.dataset.k === "upload" && t.dataset.scope) { this._uploadSounds([...t.files], t.dataset.scope, t.dataset.cue); t.value = ""; return; }
     if (t.dataset.scope && (t.dataset.snd === "player" || t.dataset.snd === "browser" || t.dataset.snd === "own_targets" || t.dataset.k === "mode" || t.dataset.k === "sound")) { this._soundChange(t, true); return; }
@@ -1157,8 +1299,22 @@ class BildschemaPanel extends HTMLElement {
       ${this._uploading === `${scope}:${k}` ? `<span class="muted">${esc(T("Laddar upp …"))}</span>` : ""}</div></div>`;
   }
 
+  /** Speakers (and browsers) only, unless "show all" is ticked; chosen ones always stay visible. */
+  _isSpeaker(st) {
+    const ent = this._hass.entities?.[st.entity_id] || {};
+    const platform = ent.platform || "";
+    const dc = st.attributes.device_class;
+    if (SPEAKER_PLATFORMS.includes(platform)) return true;
+    if (NOT_SPEAKERS.includes(platform)) return false;
+    if (dc === "speaker" || dc === "receiver") return true;
+    if (dc === "tv") return false;
+    return false;
+  }
+
   _targetsHtml(scope, cfg) {
+    const chosen = new Set(cfg.players || []);
     const players = Object.values(this._hass.states).filter((st) => st.entity_id.startsWith("media_player."))
+      .filter((st) => this._allPlayers || chosen.has(st.entity_id) || this._isSpeaker(st))
       .sort((a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id));
     const plist = players.length ? players.map((st) => {
       const announce = (st.attributes.supported_features || 0) & 1048576;
@@ -1168,7 +1324,8 @@ class BildschemaPanel extends HTMLElement {
     return `<div class="sndgrid">
         <div><div class="sublabel">${esc(T("Spela upp på"))}</div>
           <label class="check"><input type="checkbox" data-scope="${scope}" data-snd="browser" ${cfg.browser ? "checked" : ""}>${esc(T("Helskärmssidan (webbläsaren)"))}</label>
-          <div class="players">${plist}</div></div>
+          <div class="players">${plist}</div>
+          <label class="check small"><input type="checkbox" data-act="allplayers" ${this._allPlayers ? "checked" : ""}>${esc(T("Visa alla mediaspelare (även tv, telefoner, Jellyfin …)"))}</label></div>
         <div><label class="field">${esc(T("Volym för utrop (0–100, tomt = oförändrad)"))}<input type="number" min="0" max="100" data-scope="${scope}" data-snd="volume" value="${cfg.volume ?? ""}" style="width:110px"></label>
           <p class="muted" style="margin-top:0">${esc(T("Volymen gäller högtalare med utrop, t.ex. Sonos och Music Assistant."))}</p></div>
       </div>`;
@@ -1178,11 +1335,17 @@ class BildschemaPanel extends HTMLElement {
     const snd = this._sound(r);
     const rows = CUE_KINDS.map((k) => this._cueRow("r", k, snd.cues[k], false, snd)).join("");
     const anyTts = CUE_KINDS.some((k) => snd.cues[k].mode === "tts") || r.steps.some((st) => Object.values(st.sound?.cues || {}).some((c) => c.mode === "tts"));
-    return `<h2 style="margin-top:24px">${esc(T("Ljud"))}</h2>
-      <p class="muted" style="margin-top:-6px">${esc(T("Gäller alla moment. Tryck på högtalaren vid ett moment för att välja annat för just det momentet."))}</p>
+    const on = CUE_KINDS.filter((k) => ["sound", "tts"].includes(snd.cues[k].mode)).map((k) => T(CUE_LABEL[k]).toLowerCase());
+    const where = [...(snd.browser ? [T("helskärmssidan")] : []), ...(snd.players.length ? [T("{0} högtalare", snd.players.length)] : [])];
+    const summary = on.length ? `${on.join(", ")}${where.length ? " · " + where.join(", ") : ""}` : T("av");
+    if (!this._soundOpen) {
+      return `<button class="collapse" data-act="togglesound"><span class="chev">▸</span> <b>${esc(T("Ljud"))}</b> <span class="muted">${esc(summary)}</span></button>`;
+    }
+    return `<button class="collapse" data-act="togglesound"><span class="chev">▾</span> <b>${esc(T("Ljud"))}</b> <span class="muted">${esc(summary)}</span></button>
+      <p class="muted" style="margin-top:4px">${esc(T("Gäller alla moment. Tryck på högtalaren vid ett moment för att välja annat för just det momentet."))}</p>
       <div class="cues">${rows}</div>
       ${anyTts ? `<p class="muted">${T("I uppläsningar kan du använda <code>{moment}</code>, <code>{nasta}</code>, <code>{sekunder}</code> och <code>{rutin}</code>.")}</p>` : ""}
-      ${anyTts && !this._data.settings.tts_engine ? `<p class="muted">${esc(T("Välj en uppläsningstjänst under Visning → Ljud för uppläsning på högtalare."))}</p>` : ""}
+      ${anyTts && !this._data.settings.tts_engine ? `<p class="muted">${esc(T("Välj en uppläsningstjänst under Inställningar (⚙) → Ljud för uppläsning på högtalare."))}</p>` : ""}
       ${this._targetsHtml("r", snd)}`;
   }
 
@@ -1293,6 +1456,7 @@ class BildschemaPanel extends HTMLElement {
           <label class="field">${esc(T("Tv (LG webOS-integrationen)"))}<select data-scr="${i}" data-k="entity"><option value="">${esc(T("– välj –"))}</option>
             ${players.map((x) => `<option value="${esc(x.entity_id)}" ${x.entity_id === sc.entity ? "selected" : ""}>${esc(x.attributes.friendly_name || x.entity_id)}</option>`).join("")}</select></label>
           ${f("mac", "MAC-adress för Wake-on-LAN (valfritt)", 'placeholder="AA:BB:CC:DD:EE:FF"')}
+          <label class="check" style="grid-column:1/-1"><input type="checkbox" data-scr="${i}" data-k="press_ok" ${sc.press_ok !== false ? "checked" : ""}>${esc(T("Tryck OK på tv:n när sidan har öppnats (ger helskärm utan webbläsarens list)"))}</label>
           <label class="field">${esc(T("Byt till ingång innan tv:n stängs av"))}<select data-scr="${i}" data-k="off_source">
             ${(() => {
               const list = (this._hass.states[sc.entity]?.attributes.source_list || []);
@@ -1346,7 +1510,7 @@ class BildschemaPanel extends HTMLElement {
     this._keyLoading = true;
     try { const res = await this._ws("ssh_key"); this._data.ssh_public_key = res.key; }
     catch (err) { this._toast(errText(err), true); }
-    if (this._tab === "display") this._render();
+    if (this._settingsOpen) this._render();
   }
 
   _screenChange(t, rerender) {

@@ -8,7 +8,8 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
 
 1. **Routines** (the *Visual schedule* tab in the sidebar): make a routine, e.g. *Morning routine*, and add steps with a title, length in minutes and a picture. Pictures are uploaded right in the panel or picked from HA's media library, and kept in a picture library of their own. Moving GIFs keep their animation, but only move while their step is active. The rest of the time a still is shown, and with ⛶ you choose which frame. With ⛶ next to a step you choose the framing for the row and for the big picture separately: whole picture or fill the box, zoom and which part shows.
 2. **Calendar**: choose the calendar in control (e.g. Google Calendar, synced through Home Assistant). The tab shows a week calendar where each routine is drawn with **the end time it will actually get**. An event **with the same name as a routine** shows that routine. The routine starts when the event begins, and the steps' lengths decide when it ends. Choose a routine and click in the calendar: you see right away when it ends and can add it once or repeating: every day, every weekday, every week, every other week, every month or custom (every N days/weeks/months, chosen weekdays, an end date or a number of times). Click an event to delete it.
-3. **Display**: the full-screen page has its **own small web server** (default `http://<HA address>:8124/`) and needs no Home Assistant login. HTTPS and an access key are optional.
+3. **Preview**: see what the screens show right now, or play a routine in any screen format without affecting the screens.
+4. **Settings** (⚙ top right): the full-screen page has its **own small web server** (default `http://<HA address>:8124/`) and needs no Home Assistant login. HTTPS and an access key are optional. Sound, appearance and screens are here too.
 
 ## The full-screen page
 
@@ -16,7 +17,7 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
 - One box per step, its width in proportion to the time (20 min = 4 × the width of 5 min), with a faded picture as background and the total time at the bottom.
 - Under each box: the title in bold, a bar filling from left to right, and the time passed. Finished bars stay full, so the row becomes one long time bar.
 - At the bottom, centred and larger: the current step with its bar and the time left.
-- Before the start the routine is shown with a countdown, after the end with ✓ Done (times set under *Display*). Otherwise the clock and the next routine are shown.
+- Before the start the routine is shown with a countdown, after the end with ✓ Done (times set under *Settings*). Otherwise the clock and the next routine are shown.
 - Everything scales to the window – from a phone in landscape to a 720p/1080p TV. Tap once for full screen.
 
 ## Sound
@@ -25,17 +26,17 @@ Each routine can play a sound or read text aloud **when a step starts**, **any n
 
 There are built-in sounds, and you can upload your own clips, even from video files. With ffmpeg (included in Home Assistant OS) they are converted to mp3 with an even loudness. The clips are kept in `config/bildschema_sounds/`, so they don't show up among your music in HA's media library.
 
-- **Home Assistant speakers**: Sonos works directly. AirPlay 2 works through Music Assistant (open source) or the Apple TV integration (HomePod). Music Assistant also handles Chromecast, Snapcast and Squeezebox. Speakers that support *announce* (e.g. Sonos and Music Assistant) pause the music and resume it after the sound. HA plays the sounds, so they are heard even when no display is on. Reading aloud on speakers needs a TTS engine (chosen under *Display*).
+- **Home Assistant speakers**: Sonos works directly. AirPlay 2 works through Music Assistant (open source) or the Apple TV integration (HomePod). Music Assistant also handles Chromecast, Snapcast and Squeezebox. Speakers that support *announce* (e.g. Sonos and Music Assistant) pause the music and resume it after the sound. HA plays the sounds, so they are heard even when no display is on. Reading aloud on speakers needs a TTS engine (chosen under *Settings*).
 - **In the browser**: the sounds can also play on the full-screen page, where the browser's own speech synthesis reads the text aloud. Browsers only play sound after a tap on the screen. Chromium in kiosk mode can be started with `--autoplay-policy=no-user-gesture-required`.
 
 ## Screens that start automatically
 
-Under *Display* you add screens that are turned on and given the full-screen page any number of minutes before a routine, and that can be turned off when the routine is done. You choose which routines apply to each screen.
+Under *Settings* you add screens that are turned on and given the full-screen page any number of minutes before a routine, and that can be turned off when the routine is done. You choose which routines apply to each screen.
 
-- **LG TV (webOS)**: needs HA's *LG webOS TV* integration. The TV is woken (with Wake-on-LAN too if you fill in the MAC address) and the page opens in the TV's browser. Turn on *Quick Start+* and *Turn on via Wi-Fi* on the TV. When turning off, the browser is closed and the TV switches to the chosen input (HDMI 1 by default) so it starts there next time.
+- **LG TV (webOS)**: needs HA's *LG webOS TV* integration. The TV is woken (with Wake-on-LAN too if you fill in the MAC address) and the page opens in the TV's browser. Turn on *Quick Start+* and *Turn on via Wi-Fi* on the TV. Once the page has opened, HA presses OK so the page goes full screen without the browser's bar. When turning off, the browser is closed and the TV switches to the chosen input (HDMI 1 by default) so it starts there next time.
 - **Raspberry Pi**: HA signs in over SSH (with its own key, which you add on the Pi with a command shown in the panel, or with a password) and starts Chromium in kiosk mode. It can also wake the screen and turn the TV on or off with HDMI-CEC (the `cec-utils` package). Works with Raspberry Pi OS with desktop, both Wayland and X11.
 
-When no routine is shown, the page is completely black (can be turned off under *Display → Appearance*).
+When no routine is shown, the page is completely black (can be turned off under *Settings → Appearance*).
 
 ## Built to stay on around the clock
 

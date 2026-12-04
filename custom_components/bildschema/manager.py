@@ -573,7 +573,10 @@ class BildschemaManager:
         image_url: Callable[[str], str],
         sound_url: Callable[[str], str] | None = None,
         still_url: Callable[[str, int], str] | None = None,
+        preview: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        """What the display shows now. With preview={"routine": id, "position": seconds} a routine
+        is shown as if it had started that many seconds ago (for the panel's preview only)."""
         events = await self._async_display_events()
         now = dt_util.utcnow()
         lead = timedelta(minutes=float(self.settings.get("lead_minutes") or 0))
@@ -597,6 +600,10 @@ class BildschemaManager:
             current = upcoming[0]
         elif finished:
             current = finished[-1]
+        if preview and (routine := self.routine(preview.get("routine") or "")):
+            start = now - timedelta(seconds=float(preview.get("position") or 0))
+            current = {"routine": routine, "start": start, "manual": False,
+                       "end": start + timedelta(minutes=self.total_minutes(routine))}
         nxt = min((i for i in instances if i["start"] > now and i is not current), key=lambda i: i["start"], default=None)
 
         def routine_json(inst: dict[str, Any]) -> dict[str, Any]:

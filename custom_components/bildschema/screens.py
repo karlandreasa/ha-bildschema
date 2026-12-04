@@ -279,10 +279,21 @@ class ScreenControl:
             await asyncio.sleep(6)
             source = str((self.hass.states.get(entity).attributes.get("source") if self.hass.states.get(entity) else "") or "")
             if last_err is None and not _is_input(source):
+                if screen.get("press_ok", True):
+                    await self._webos_press_ok(entity)
                 return tr(self.hass, "Sidan öppnad: {url}", url=url) + (f" ({source})" if source else "")
         if last_err is not None:
             raise HomeAssistantError(tr(self.hass, "Tv:n öppnade inte webbläsaren: {err}", err=last_err))
         raise HomeAssistantError(tr(self.hass, "Tv:n står kvar på {source}. Öppna webbläsaren på tv:n en gång för hand och försök igen.", source=source or "?"))
+
+    async def _webos_press_ok(self, entity: str) -> None:
+        """Browsers only allow full screen after a button press: press OK on the "remote" once the
+        page has loaded. The page turns that key into full screen (hides the browser's top bar)."""
+        await asyncio.sleep(5)
+        try:
+            await self.hass.services.async_call("webostv", "button", {"entity_id": entity, "button": "ENTER"}, blocking=True)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Pressing OK on %s: %s", entity, err)
 
     async def _webos_leave_browser(self, entity: str, wanted: str | None) -> None:
         """Close the web browser and switch to an input (e.g. HDMI 1), so the TV starts there next time."""

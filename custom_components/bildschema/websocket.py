@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+import time
 from datetime import timedelta
 from typing import Any
 
@@ -19,6 +20,7 @@ from homeassistant.helpers.http import KEY_HASS
 from .const import CUES, DOMAIN, VERSION
 
 IMAGE_API = "/api/bildschema/image"
+STILL_API = "/api/bildschema/still"
 
 CUE = vol.Schema(
     {
@@ -84,6 +86,7 @@ SCREEN = vol.Schema(
         vol.Optional("entity", default=""): vol.Any(None, str),
         vol.Optional("mac", default=""): vol.Any(None, str),
         vol.Optional("off_source"): vol.Any(None, str),
+        vol.Optional("press_ok", default=True): bool,
         vol.Optional("host", default=""): str,
         vol.Optional("port", default=22): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
         vol.Optional("username", default=""): str,
@@ -137,12 +140,14 @@ def async_register(hass: HomeAssistant) -> None:
         ws_test_screen,
         ws_import_media,
         ws_frame,
+        ws_preview_state,
         ws_ssh_key,
         ws_start_now,
         ws_stop_now,
     ):
         websocket_api.async_register_command(hass, handler)
     hass.http.register_view(ImageView())
+    hass.http.register_view(StillView())
 
 
 def _payload(hass: HomeAssistant, connection) -> dict[str, Any]:
@@ -309,6 +314,44 @@ async def ws_frame(hass, connection, msg) -> None:
 
 
 @websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "bildschema/preview_state",
+        vol.Optional("routine"): vol.Any(None, str),
+        vol.Optional("position", default=0): vol.Coerce(float),
+    }
+)
+@websocket_api.async_response
+async def ws_preview_state(hass, connection, msg) -> None:
+    """The display page's state for the panel's preview; pictures as signed addresses in HA."""
+
+    # The same signed address is reused for a while, so the preview doesn't redraw every second.
+    cache = hass.data.setdefault(f"{DOMAIN}_signed", {})
+    now = time.monotonic()
+
+    def signed(path: str) -> str:
+        key = (connection.refresh_token_id, path)
+        hit = cache.get(key)
+        if hit and now - hit[1] < 1800:
+            return hit[0]
+        url = async_sign_path(hass, path, timedelta(hours=1), refresh_token_id=connection.refresh_token_id)
+        cache[key] = (url, now)
+        return url
+
+    async def run():
+        preview = {"routine": msg.get("routine"), "position": msg["position"]} if msg.get("routine") else None
+        state = await _mgr(hass).async_display_state(
+            lambda image_id: signed(f"{IMAGE_API}/{image_id}"),
+            None,
+            lambda image_id, frame: signed(f"{STILL_API}/{image_id}/{frame}"),
+            preview=preview,
+        )
+        return state
+
+    await _run(connection, msg, run(), hass)
+
+
+@websocket_api.require_admin
 @websocket_api.websocket_command({vol.Required("type"): "bildschema/ssh_key"})
 @websocket_api.async_response
 async def ws_ssh_key(hass, connection, msg) -> None:
@@ -332,5 +375,24 @@ class ImageView(HomeAssistantView):
         mgr = hass.data.get(DOMAIN, {}).get("manager")
         path = mgr.image_path(image_id) if mgr else None
         if path is None or not await hass.async_add_executor_job(path.is_file):
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+
+
+class StillView(HomeAssistantView):
+    """Still frames of moving pictures, for the panel's preview (logged-in users, or a signed path)."""
+
+    url = STILL_API + "/{image_id}/{frame}"
+    name = "api:bildschema:still"
+    requires_auth = True
+
+    async def get(self, request: web.Request, image_id: str, frame: str) -> web.StreamResponse:
+        hass = request.app[KEY_HASS]
+        mgr = hass.data.get(DOMAIN, {}).get("manager")
+        try:
+            path = await mgr.async_still_path(image_id, int(frame)) if mgr else None
+        except ValueError:
+            path = None
+        if path is None:
             raise web.HTTPNotFound()
         return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})

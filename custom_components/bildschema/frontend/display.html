@@ -136,8 +136,14 @@
 <script>
 (function () {
   "use strict";
-  var BOOT = /*BOOT*/null || { lang: (navigator.language || "en").indexOf("sv") === 0 ? "sv" : "en", key: "", version: "dev", boot: "" };
+  var hashLang = (location.hash.match(/lang=([a-z]+)/) || [])[1];
+  var BOOT = /*BOOT*/null || { lang: hashLang || ((navigator.language || "en").indexOf("sv") === 0 ? "sv" : "en"), key: "", version: "dev", boot: "" };
   var SV = BOOT.lang === "sv";
+  // Preview inside the Home Assistant panel: the panel sends the state; nothing is fetched,
+  // played, reloaded or switched to full screen.
+  var PREVIEW = location.hash.indexOf("preview") >= 0;
+  // TVs (no touch screen): no "tap for full screen" text; the OK button on the remote works instead.
+  var TV = /web0s|webos|netcast|smart-?tv|tizen|hbbtv|bravia|philipstv|vidaa|tv safari|crkey|aft[a-z]/i.test(navigator.userAgent || "");
   var L = SV ? {
     next: "Nästa", nothing: "Inget inplanerat just nu", starts: "Börjar kl {0}", inn: "om {0}", left: "{0} kvar",
     done: "Klart!", tomorrow: "i morgon", fs: "Tryck för helskärm", manual: "startad för hand",
@@ -185,7 +191,7 @@
   var state = null, offset = 0, sig = null, cols = [], big = { key: null }, polling = false;
 
   function poll() {
-    if (polling) return;
+    if (polling || PREVIEW) return;
     polling = true;
     var xhr = new XMLHttpRequest(), done = false;
     function finish(fn, arg) { if (done) return; done = true; polling = false; fn(arg); }
@@ -516,6 +522,7 @@
   var audioCache = {}, firedCues = {}, soundSig = null, needUnlock = false;
 
   function playCue(cue) {
+    if (PREVIEW) return;
     try {
       if (cue.mode === "tts") {
         if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
@@ -587,6 +594,7 @@
     if (!stay) hintTimer = setTimeout(function () { setClass(h, "show", false); }, 4000);
   }
   function onClick() {
+    if (PREVIEW) return;
     unlockAudio();
     var inFs = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
     try {
@@ -632,9 +640,31 @@
     try { render(); } catch (e) { jsErrors++; }
   }
 
-  if (fsReq) hint(L.fs);
+  if (PREVIEW) {
+    window.addEventListener("message", function (ev) {
+      var d = ev.data;
+      if (!d || d.type !== "bildschema-state" || !d.state) return;
+      offset = d.state.now - Date.now();
+      state = d.state;
+      setClass(document.body, "light", state.theme === "light");
+      setClass(document.body, "nodim", state.dim_done === false);
+      render();
+    }, false);
+    if (window.parent && window.parent !== window) window.parent.postMessage({ type: "bildschema-ready" }, "*");
+  } else {
+    if (fsReq && !TV) hint(L.fs);
+    // OK on a TV remote (or Enter on a keyboard) also turns full screen on: browsers only allow
+    // full screen after a button press.
+    if (document.addEventListener) {
+      document.addEventListener("keydown", function (e) {
+        var k = e.keyCode || e.which;
+        var inFs = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
+        if ((k === 13 || k === 32) && !inFs) onClick();  // OK only turns full screen on, never off
+      }, false);
+    }
+    wake();
+  }
   layout();
-  wake();
   tick();
   setInterval(tick, 500);
 })();
