@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.39";
+const VERSION = "0.0.40";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,7 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "Töm fältet": "Clear the field",
   "Tusentalsavgränsare": "Thousands separator",
   "Tavlor": "Boards",
   "Bara tidslinjen": "Timeline only",
@@ -628,6 +629,15 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .err { color: var(--error-color, #c62828); }
 .checklist { list-style: none; padding: 0; margin: 8px 0; }
 .bdrow { margin: 4px 0; flex-wrap: nowrap; gap: 6px; }
+/* High score row: name | −1 | score (wide, with an "empty" button) | +1 | ✕; on a phone the name gets its own line. */
+.hsrow { display: grid; grid-template-columns: minmax(120px, 1fr) auto minmax(190px, 230px) auto auto; gap: 6px; align-items: center; margin: 6px 0; }
+.hsscore { position: relative; display: flex; }
+.hsscore input { width: 100%; min-width: 0; padding-right: 36px; font-variant-numeric: tabular-nums; font-size: 16px; }
+.hsscore input { -moz-appearance: textfield; appearance: textfield; }
+.hsscore input::-webkit-outer-spin-button, .hsscore input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.hsscore .icon { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); }
+:host([mobile]) .hsrow { grid-template-columns: auto 1fr auto auto; padding-bottom: 6px; border-bottom: 1px solid var(--divider-color); }
+:host([mobile]) .hsrow .hsname { grid-column: 1 / -1; }
 .bdpics { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .bdpic { position: relative; width: 96px; height: 64px; border-radius: 6px; background: #000 center / cover no-repeat; }
 .bdpic .icon { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,.55); color: #fff; }
@@ -1337,9 +1347,10 @@ class BildschemaPanel extends HTMLElement {
             ${[[".", "307.182.880"], ["\u202f", "307 182 880"], [",", "307,182,880"], ["", "307182880"]]
               .map(([v, l]) => `<option value="${esc(v)}" ${(b.sep ?? ".") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div>
         <div class="sublabel" style="margin-top:10px">${esc(T("Poäng"))}</div>
-        ${rows.map((r, k) => `<div class="row bdrow"><input data-bd="rname" data-b="${i}" data-r="${k}" value="${esc(r.name)}" placeholder="${esc(T("Namn"))}" style="flex:1">
+        ${rows.map((r, k) => `<div class="hsrow"><input class="hsname" data-bd="rname" data-b="${i}" data-r="${k}" value="${esc(r.name)}" placeholder="${esc(T("Namn"))}">
             <button class="btn small" data-act="bdpts" data-b="${i}" data-r="${k}" data-d="-1">−1</button>
-            <input type="number" step="any" data-bd="rscore" data-b="${i}" data-r="${k}" value="${esc(r.score ?? 0)}" style="width:100px">
+            <span class="hsscore"><input type="number" step="any" inputmode="decimal" data-bd="rscore" data-b="${i}" data-r="${k}" value="${esc(r.score ?? 0)}">
+              <button class="icon" data-act="bdclear" data-b="${i}" data-r="${k}" title="${esc(T("Töm fältet"))}">⌫</button></span>
             <button class="btn small" data-act="bdpts" data-b="${i}" data-r="${k}" data-d="1">+1</button>
             <button class="icon" data-act="bddelrow" data-b="${i}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>`).join("")}
         <div class="actions"><button class="btn" data-act="bdaddrow" data-b="${i}">+ ${esc(T("Person"))}</button></div>
@@ -1518,7 +1529,7 @@ class BildschemaPanel extends HTMLElement {
     const b = bd.boards[Number(t.dataset.b)], k = t.dataset.bd, r = Number(t.dataset.r);
     if (!b) return;
     if (k === "rname") b.rows[r].name = t.value;
-    else if (k === "rscore") b.rows[r].score = Number(t.value) || 0;
+    else if (k === "rscore") { if (t.value === "" || Number.isNaN(Number(t.value))) return; b.rows[r].score = Number(t.value); }
     else if (k === "itext") b.items[r].text = t.value;
     else if (k === "idone") {
       b.items[r].done = t.checked;
@@ -1558,6 +1569,11 @@ class BildschemaPanel extends HTMLElement {
         return;
       case "bddelrow": (b.type === "highscore" ? b.rows : b.items).splice(r, 1); this._bdChanged(true); return;
       case "bdmove": { const d = Number(el.dataset.d), a = b.items; [a[r], a[r + d]] = [a[r + d], a[r]]; this._bdChanged(true); return; }
+      case "bdclear": {
+        const inp = el.parentNode.querySelector("input");
+        if (inp) { inp.value = ""; inp.focus(); }
+        return;
+      }
       case "bdpts": b.rows[r].score = Math.round((Number(b.rows[r].score) || 0) + Number(el.dataset.d)); this._bdChanged(true); return;
       case "bdreset":
         this._ws("board_reset", { board: b.id }).then((res) => { for (const it of b.items) it.done = false; this._data.boards = res; this._render(); this._pvSend(); }, (err) => this._toast(errText(err), true));
