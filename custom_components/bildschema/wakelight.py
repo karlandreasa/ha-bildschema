@@ -59,6 +59,9 @@ def chains(routine: dict[str, Any], start: datetime) -> list[dict[str, Any]]:
     if cur is not None:
         cur["end"] = t
         out.append(cur)
+    if routine.get("keep_light") and out:
+        # The light stays on after the first sunrise, so a later one would only dim it and start over.
+        return out[:1]
     return out
 
 

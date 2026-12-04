@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.58";
+const VERSION = "0.0.59";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -309,7 +309,7 @@ const EN = {
   "Så visas tavlan": "How the board is shown",
   "<b>Från resten av Home Assistant</b>: varje adress och skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu, och varje skärm en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.": "<b>From the rest of Home Assistant</b>: each address and screen has a select (<i>select.bildschema_…</i>) for which board is shown now, and each screen a switch (<i>switch.bildschema_…</i>). The services <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> and <i>screen_off</i> work in automations.",
   "<b>Var</b> den visas väljer du under ⚙ Inställningar → <i>Tavlor – var de visas</i>, för varje adress och skärm.": "<b>Where</b> it is shown you choose under ⚙ Settings → <i>Boards – where they are shown</i>, for each address and screen.",
-  "<b>När ingen rutin pågår</b>: tavlan syns på skärmar som redan är på. Skärmen slås inte på för den.": "<b>When no routine is running</b>: the board shows on screens that are already on. The screen is not turned on for it.",
+  "<b>När ingen rutin pågår</b>: tavlan syns hela tiden när ingen rutin pågår. En skärm (tv/Pi) hålls då på, om inte \"Håll skärmen på\" är urkryssat – på natten släcks den om tavlorna släcks.": "<b>When no routine is running</b>: the board shows whenever no routine is running. A screen (TV/Pi) is then kept on, unless \"Keep the screen on\" is unticked – at night it is turned off if the boards are.",
   "<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, precis som en rutin. Skärmen kan slås på för den.": "<b>By the calendar</b>: the board shows while an event called <b>{0}</b> is on, just like a routine. The screen can be turned on for it.",
   "Rutiner går alltid före. En minut efter att en rutin är klar tar tavlorna över.": "Routines always come first. A minute after a routine is done, the boards take over.",
   "Visas just nu på: {0}": "Chosen for: {0}",
@@ -322,7 +322,7 @@ const EN = {
   "Om flera står i kalendern samtidigt: byt var": "If several are in the calendar at once: change every",
   "Slå på skärmen när tavlan står i kalendern": "Turn the screen on when the board is in the calendar",
   "Tavlor – var de visas": "Boards – where they are shown",
-  "Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem på skärmar som redan är på. \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans.": "Choose which boards each address and screen shows. \"When no routine is running\" shows them on screens that are already on. \"By the calendar\" shows a board while an event with the board's name is on, and can turn the screen on. Routines always come first. A screen with boards of its own uses those instead of the full-screen page's.",
+  "Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem så fort ingen rutin pågår, och en skärm hålls då på. \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans.": "Choose which boards each address and screen shows. \"When no routine is running\" shows them whenever no routine is running, and a screen is then kept on. \"By the calendar\" shows a board while an event with the board's name is on, and can turn the screen on. Routines always come first. A screen with boards of its own uses them instead of the full-screen page's.",
   "Ge tavlan ett namn först.": "Give the board a name first.",
   "visar en tavla": "shows a board",
   "Sluttid": "End time",
@@ -337,6 +337,11 @@ const EN = {
   "Highscore": "High score",
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
+  "Väckningsljuset släcks efter {0} och börjar om från början inför {1}.": "The wake-up light goes out after {0} and starts over from the beginning before {1}.",
+  "Kryssa i 🌅 på momenten emellan, eller \"Behåll morgonljuset tänt\" nedan, om lamporna ska lysa hela vägen.": "Tick 🌅 on the steps in between, or \"Keep the morning light on\" below, if the lamps should stay on all the way.",
+  "Håll skärmen på": "Keep the screen on",
+  "Skärmen hålls på och visar tavlorna när ingen rutin pågår (släcks på natten om tavlorna släcks då).": "The screen is kept on showing the boards when no routine is running (off at night if the boards are).",
+  "Skärmen slås på medan händelsen pågår.": "The screen is turned on while the event is on.",
   "Sök lampa …": "Search lamp …",
   "Så här ser soluppgången ut": "What the sunrise looks like",
   "Ljusstyrka i början": "Brightness at the start",
@@ -347,7 +352,7 @@ const EN = {
   "Väckningsljus": "Wake-up light",
   "Välj minst en lampa.": "Choose at least one lamp.",
   "Soluppgång på 30 sekunder, sedan återställs lamporna.": "A 30-second sunrise, then the lamps go back as they were.",
-  "Behåll morgonljuset tänt efter att rutinen är klar": "Keep the morning light on after the routine is done",
+  "Behåll morgonljuset tänt, även mellan moment utan 🌅 och efter rutinen": "Keep the morning light on, also between steps without 🌅 and after the routine",
   "Väckningsljus för \"{0}\"": "Wake-up light for \"{0}\"",
   "Väckningsljus på det här momentet": "Wake-up light on this step",
   "Momentet före har också väckningsljus: lampan lyser vidare, inställningarna nedan gäller bara när ett väckningsljus börjar här.": "The step before has a wake-up light too: the lamp stays on; the settings below only apply when a wake-up light starts here.",
@@ -694,6 +699,8 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .ltrow input[type=number] { width: 80px; }
 .ltpick { display: block; margin: 4px 0 14px; }
 .ltfilter { width: 100%; box-sizing: border-box; margin-top: 4px; }
+.lwarn { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; font-size: 14px; border-left: 4px solid var(--warning-color, #e65100);
+  background: rgba(230, 81, 0, .08); }
 .sunbar { height: 22px; border-radius: 11px; border: 1px solid var(--divider-color); margin: 4px 0 14px; }
 .lgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; margin-bottom: 10px; }
 :host([mobile]) .lgrid { grid-template-columns: 1fr; }
@@ -1194,13 +1201,14 @@ class BildschemaPanel extends HTMLElement {
         <h2>${esc(T("Moment"))}</h2>
         <div class="step muted" style="font-size:12px"><span></span><span>${esc(T("Rubrik"))}</span><span>${esc(T("Minuter"))}</span><span></span><span></span></div>
         <div class="steps">${steps}</div>
+        ${this._lightWarning(r)}
         <div class="actions" style="margin-top:8px"><button class="btn" data-act="addstep">${esc(T("+ Lägg till moment"))}</button>
           <span class="muted" id="total">${esc(T("Totalt {0}", dur(this._total(r))))}</span></div>
         <h2 style="margin-top:20px">${esc(T("Förhandsvisning"))}</h2>
         <div class="pwrap"><div class="preview" id="preview">${this._previewHtml(r)}</div></div>
         ${this._soundHtml(r)}
         ${this._routineScreensHtml(r)}
-        ${r.steps.some((x) => x.light?.on) ? `<label class="check" style="margin-top:10px"><input type="checkbox" data-kl="1" ${r.keep_light ? "checked" : ""}>🌅 ${esc(T("Behåll morgonljuset tänt efter att rutinen är klar"))}</label>` : ""}
+        ${r.steps.some((x) => x.light?.on) ? `<label class="check" style="margin-top:10px"><input type="checkbox" data-kl="1" ${r.keep_light ? "checked" : ""}>🌅 ${esc(T("Behåll morgonljuset tänt, även mellan moment utan 🌅 och efter rutinen"))}</label>` : ""}
         <div class="actions">
           <button class="btn primary" data-act="save" ${this._dirty ? "" : "disabled"}>${esc(T("Spara"))}</button>
           <button class="btn" data-act="revert" ${this._dirty ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
@@ -1503,7 +1511,7 @@ class BildschemaPanel extends HTMLElement {
       <div class="card"><h2>${esc(T("Så visas tavlan"))}</h2>
         <ul class="help">
           <li>${T("<b>Var</b> den visas väljer du under ⚙ Inställningar → <i>Tavlor – var de visas</i>, för varje adress och skärm.")}</li>
-          <li>${T("<b>När ingen rutin pågår</b>: tavlan syns på skärmar som redan är på. Skärmen slås inte på för den.")}</li>
+          <li>${T("<b>När ingen rutin pågår</b>: tavlan syns hela tiden när ingen rutin pågår. En skärm (tv/Pi) hålls då på, om inte \"Håll skärmen på\" är urkryssat – på natten släcks den om tavlorna släcks.")}</li>
           <li>${T("<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, precis som en rutin. Skärmen kan slås på för den.", esc(b.title || "…"))}</li>
           <li>${T("Rutiner går alltid före. En minut efter att en rutin är klar tar tavlorna över.")}</li>
           <li>${T("<b>Från resten av Home Assistant</b>: varje adress och skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu, och varje skärm en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.")}</li>
@@ -1628,14 +1636,14 @@ class BildschemaPanel extends HTMLElement {
         ${on ? `<div class="plbody">${chips || `<span class="muted">${esc(T("Skapa en tavla först (Rutiner → Tavlor)."))}</span>`}
           <span class="plsep"></span>
           <label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="night" ${p.night ? "checked" : ""}>${esc(T("Även på natten"))}</label>
-          ${kind === "screen" && mode === "calendar" ? `<label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="turn_on" ${p.turn_on ? "checked" : ""}>${esc(T("Slå på skärmen"))}</label>` : ""}
+          ${kind === "screen" ? `<label class="check" title="${esc(T(mode === "idle" ? "Skärmen hålls på och visar tavlorna när ingen rutin pågår (släcks på natten om tavlorna släcks då)." : "Skärmen slås på medan händelsen pågår."))}"><input type="checkbox" data-pl="${esc(key)}" data-k="turn_on" ${(p.turn_on ?? mode === "idle") ? "checked" : ""}>${esc(T(mode === "idle" ? "Håll skärmen på" : "Slå på skärmen"))}</label>` : ""}
           ${(p.boards || []).length > 1 ? `<span class="inl">${esc(T("Byt var"))} <input type="number" min="5" max="3600" data-pl="${esc(key)}" data-k="rotate" value="${esc(p.rotate || 30)}" style="width:64px"> s</span>` : ""}
         </div>` : ""}
       </div>`;
     }).join("");
     const n = bd.night;
     return `<div class="card" id="places"><h2>${esc(T("Tavlor – var de visas"))}</h2>
-      <p class="muted">${esc(T("Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem på skärmar som redan är på. \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans."))}</p>
+      <p class="muted">${esc(T("Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem så fort ingen rutin pågår, och en skärm hålls då på. \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans."))}</p>
       <div class="pllist">${rows}</div>
       <div class="row" style="margin-top:12px">
         <label class="check" style="margin:0"><input type="checkbox" data-nt="enabled" ${n.enabled ? "checked" : ""}>${esc(T("Släck tavlorna på natten"))}</label>
@@ -2566,6 +2574,22 @@ class BildschemaPanel extends HTMLElement {
     }
     this._dirty = true;
     this._render();
+  }
+
+  /** Ticked, then not, then ticked again: the lamps go out in between and a new sunrise starts. */
+  _lightWarning(r) {
+    if (r.keep_light) return "";
+    const name = (i) => `"${r.steps[i].title || T("moment {0}", i + 1)}"`;
+    const out = [];
+    let lastOn = -1, gap = false;
+    r.steps.forEach((st, i) => {
+      if (st.light?.on) {
+        if (gap && lastOn >= 0) out.push(T("Väckningsljuset släcks efter {0} och börjar om från början inför {1}.", name(lastOn), name(i)));
+        lastOn = i; gap = false;
+      } else if (lastOn >= 0) gap = true;
+    });
+    if (!out.length) return "";
+    return `<div class="lwarn">⚠️ ${out.map(esc).join(" ")} ${esc(T("Kryssa i 🌅 på momenten emellan, eller \"Behåll morgonljuset tänt\" nedan, om lamporna ska lysa hela vägen."))}</div>`;
   }
 
   /** A step's wake-up light; new ones copy the lamps and settings of another step in the routine. */
