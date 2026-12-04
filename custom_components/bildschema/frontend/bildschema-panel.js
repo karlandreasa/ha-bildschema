@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.35";
+const VERSION = "0.0.36";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -521,9 +521,11 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .thumb:hover .vimg.anim { background-image: var(--anim); }
 .pbox .vglass { filter: blur(3px) saturate(1.1); }
 .pbox span { z-index: 1; }
-.preview { display: flex; gap: 4px; margin-top: 8px; }
+/* Same proportions as the row on a 16:9 1080p screen: boxes 28 units high, 1.2 units apart, in 1877 units of width. */
+.preview { display: flex; gap: 4px; gap: 0.69cqw; margin-top: 8px; }
+.pwrap { container-type: inline-size; }
 .preview > div { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.preview .pbox { height: 64px; border-radius: 6px; border: 1px solid var(--divider-color); background: center / contain no-repeat; position: relative; }
+.preview .pbox { height: 64px; height: 16.1cqw; border-radius: 6px; border: 1px solid var(--divider-color); background: center / contain no-repeat; position: relative; }
 .preview .pbox span { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 700; }
 .preview .ptitle { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .preview .pbar { height: 6px; background: var(--divider-color); }
@@ -934,7 +936,7 @@ class BildschemaPanel extends HTMLElement {
         <div class="actions" style="margin-top:8px"><button class="btn" data-act="addstep">${esc(T("+ Lägg till moment"))}</button>
           <span class="muted" id="total">${esc(T("Totalt {0}", dur(this._total(r))))}</span></div>
         <h2 style="margin-top:20px">${esc(T("Förhandsvisning"))}</h2>
-        <div class="preview" id="preview">${this._previewHtml(r)}</div>
+        <div class="pwrap"><div class="preview" id="preview">${this._previewHtml(r)}</div></div>
         ${this._soundHtml(r)}
         ${this._routineScreensHtml(r)}
         <div class="actions">
