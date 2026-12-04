@@ -107,6 +107,15 @@
   #hint.show { opacity: 0.9; }
   body.idle #row, body.idle #now { display: none; }
 
+  /* ---------------- part views (?view=timeline / ?view=now) and transparent background */
+  body.v-timeline header, body.v-timeline #now, body.v-now header, body.v-now #row { display: none; }
+  body.v-timeline #app, body.v-now #app { padding: 1rem; }
+  body.v-timeline #row { -webkit-box-flex: 1; -webkit-flex: 1 1 0px; -ms-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; margin-bottom: 0; }
+  body.v-timeline .col .box { height: auto; -webkit-box-flex: 1; -webkit-flex: 1 1 0px; -ms-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; }
+  body.v-timeline .timer { -webkit-box-flex: 0; -webkit-flex: 0 0 auto; -ms-flex: 0 0 auto; flex: 0 0 auto; }
+  body.v-timeline.idle #app, body.v-now.idle #app { visibility: hidden; }
+  body.clear, body.clear.light, body.clear.idle.black { background: transparent; }
+
   /* ---------------- black screen when no routine is shown */
   body.idle.black, body.idle.black.light { background: #000; cursor: none; }
   body.idle.black #app { visibility: hidden; }
@@ -142,6 +151,10 @@
   // Preview inside the Home Assistant panel: the panel sends the state; nothing is fetched,
   // played, reloaded or switched to full screen.
   var PREVIEW = location.hash.indexOf("preview") >= 0;
+  // Parts of the page, e.g. for embedding in DAKboard: ?view=timeline (only the row of steps)
+  // or ?view=now (only the big box with its title, time and bar); &bg=transparent for no background.
+  var VIEW = ((location.search + location.hash).match(/view=(timeline|now)/) || [])[1] || "full";
+  var CLEAR = /bg=(transparent|none)/.test(location.search + location.hash);
   // TVs (no touch screen): no "tap for full screen" text; the OK button on the remote works instead.
   var TV = /web0s|webos|netcast|smart-?tv|tizen|hbbtv|bravia|philipstv|vidaa|tv safari|crkey|aft[a-z]/i.test(navigator.userAgent || "");
   var L = SV ? {
@@ -266,12 +279,14 @@
   function layout() {
     var w = window.innerWidth || document.documentElement.clientWidth;
     var h = window.innerHeight || document.documentElement.clientHeight;
-    unit = Math.max(2, Math.min(h / 100, w * 0.006));
+    // In the part views the content fills the window, so sizes follow its height more closely.
+    var hDiv = VIEW === "timeline" ? 36 : VIEW === "now" ? 55 : 100;
+    unit = Math.max(2, Math.min(h / hDiv, w * (VIEW === "full" ? 0.006 : 0.01)));
     document.documentElement.style.fontSize = unit + "px";
     // A phone in landscape is at most ~430 px high; anything larger counts as a big screen.
     setClass(document.body, "large", Math.min(w, h) >= 500);
     if (big.el) {
-      var bw = Math.min(w * 0.7, unit * 90);
+      var bw = VIEW === "now" ? w - 4 * unit : Math.min(w * 0.7, unit * 90);
       big.el.style.width = bw + "px";
       big.el.style.marginLeft = (-bw / 2) + "px";
     }
@@ -308,8 +323,9 @@
   var textUnit = 7;
   function fitCols() {
     var f = unit;
-    for (var i = 0; i < cols.length; i++) f = Math.min(f, cols[i].el.offsetWidth * 0.055);
+    for (var i = 0; i < cols.length; i++) if (cols[i].el.offsetWidth) f = Math.min(f, cols[i].el.offsetWidth * 0.055);
     f = Math.max(f, unit * 0.45);
+    if (VIEW === "now") f = unit;  // no row shown: the big box's title follows the window
     textUnit = f;
     for (var j = 0; j < cols.length; j++) cols[j].el.style.fontSize = f + "px";
     if (big.el) {
@@ -640,6 +656,8 @@
     try { render(); } catch (e) { jsErrors++; }
   }
 
+  if (VIEW !== "full") setClass(document.body, "v-" + VIEW, true);
+  if (CLEAR) setClass(document.body, "clear", true);
   if (PREVIEW) {
     window.addEventListener("message", function (ev) {
       var d = ev.data;
@@ -652,7 +670,9 @@
     }, false);
     if (window.parent && window.parent !== window) window.parent.postMessage({ type: "bildschema-ready" }, "*");
   } else {
-    if (fsReq && !TV) hint(L.fs);
+    var embedded = false;
+    try { embedded = window.top !== window.self; } catch (e) { embedded = true; }
+    if (fsReq && !TV && !embedded) hint(L.fs);
     // OK on a TV remote (or Enter on a keyboard) also turns full screen on: browsers only allow
     // full screen after a button press.
     if (document.addEventListener) {

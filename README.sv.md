@@ -29,6 +29,14 @@ Det finns inbyggda ljud, och du kan ladda upp egna klipp, även ur videofiler. M
 - **Högtalare i Home Assistant**: Sonos fungerar direkt. AirPlay 2 fungerar via Music Assistant (öppen källkod) eller Apple TV-integrationen (HomePod). Music Assistant hanterar även Chromecast, Snapcast och Squeezebox. Högtalare med stöd för *utrop* (t.ex. Sonos och Music Assistant) pausar musiken och fortsätter efter ljudet. Ljuden spelas av HA, så de hörs även när ingen skärm är på. Uppläsning på högtalare kräver en TTS-tjänst (väljs under *Inställningar*).
 - **I webbläsaren**: ljuden kan också spelas på helskärmssidan, och uppläsning görs då av webbläsarens egen talsyntes. Webbläsare spelar bara ljud efter ett tryck på skärmen. Chromium i kioskläge kan startas med `--autoplay-policy=no-user-gesture-required`.
 
+## Delsidor för inbäddning (t.ex. DAKboard)
+
+- `http://<HA-adress>:8124/?view=timeline` visar bara tidslinjen (rutorna och staplarna), utan klocka och stor ruta.
+- `http://<HA-adress>:8124/?view=now` visar bara den stora rutan med rubrik, tid och stapel.
+- Lägg till `&bg=transparent` för genomskinlig bakgrund.
+
+Adresserna finns färdiga att kopiera under *Inställningar*. DAKboard använder https och kan därför bara bädda in sidan om den också använder https (*Inställningar → Webbserver → Använd HTTPS*), med ett certifikat som skärmen litar på.
+
 ## Skärmar som startas automatiskt
 
 Under *Inställningar* lägger du till skärmar som slås på och får helskärmssidan ett valfritt antal minuter före en rutin, och som kan stängas av när rutinen är klar. Vilka skärmar en rutin startar väljer du under rutinen (*Rutiner → Skärmar*). Förvalet ställer du in under *Inställningar*, och från början gäller alla skärmar.

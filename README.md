@@ -29,6 +29,14 @@ There are built-in sounds, and you can upload your own clips, even from video fi
 - **Home Assistant speakers**: Sonos works directly. AirPlay 2 works through Music Assistant (open source) or the Apple TV integration (HomePod). Music Assistant also handles Chromecast, Snapcast and Squeezebox. Speakers that support *announce* (e.g. Sonos and Music Assistant) pause the music and resume it after the sound. HA plays the sounds, so they are heard even when no display is on. Reading aloud on speakers needs a TTS engine (chosen under *Settings*).
 - **In the browser**: the sounds can also play on the full-screen page, where the browser's own speech synthesis reads the text aloud. Browsers only play sound after a tap on the screen. Chromium in kiosk mode can be started with `--autoplay-policy=no-user-gesture-required`.
 
+## Part pages for embedding (e.g. DAKboard)
+
+- `http://<HA address>:8124/?view=timeline` shows only the timeline (the boxes and bars), without the clock and the big box.
+- `http://<HA address>:8124/?view=now` shows only the big box with its title, time and bar.
+- Add `&bg=transparent` for a transparent background.
+
+The addresses are ready to copy under *Settings*. DAKboard uses https and can therefore only embed the page if it uses https too (*Settings → Web server → Use HTTPS*), with a certificate the screen trusts.
+
 ## Screens that start automatically
 
 Under *Settings* you add screens that are turned on and given the full-screen page any number of minutes before a routine, and that can be turned off when the routine is done. Which screens a routine starts is chosen under the routine (*Routines → Screens*). The default is set under *Settings*, and from the start it is all screens.

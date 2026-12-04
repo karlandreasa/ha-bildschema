@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.27";
+const VERSION = "0.0.28";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -186,6 +186,11 @@ const EN = {
   "Klart.": "Done.",
   "Från Home Assistant": "From Home Assistant",
   "Inställningar": "Settings",
+  "Hela sidan": "The whole page",
+  "Bara tidslinjen (utan klocka och stor ruta)": "Only the timeline (no clock or big box)",
+  "Bara aktuellt moment (stora rutan med info)": "Only the current step (the big box with info)",
+  "Genomskinlig bakgrund på delsidorna (för inbäddning, t.ex. i DAKboard)": "Transparent background on the part pages (for embedding, e.g. in DAKboard)",
+  "DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https (Webbserver → Använd HTTPS, med ett certifikat som skärmen litar på).": "DAKboard and other pages using https can only embed the page if it uses https too (Web server → Use HTTPS, with a certificate the screen trusts).",
   "Skärmar": "Screens",
   "Förval för rutiner": "Default for routines",
   "Skärmarna som startas för en rutin om inget annat är valt under rutinen (Rutiner → Skärmar).": "The screens started for a routine unless something else is chosen under the routine (Routines → Screens).",
@@ -992,12 +997,16 @@ class BildschemaPanel extends HTMLElement {
     this._render();
   }
 
-  _displayUrl() {
+  /** Address of the display page; view = "timeline" or "now" for the part pages, clear = no background. */
+  _displayUrl(view = "", clear = false) {
     const s = this._data.settings;
     const proto = s.https ? "https" : "http";
     const host = location.hostname;
-    const key = s.require_key ? `?k=${encodeURIComponent(s.key)}` : "";
-    return `${proto}://${host.includes(":") ? `[${host}]` : host}:${s.port}/${key}`;
+    const q = [];
+    if (s.require_key) q.push(`k=${encodeURIComponent(s.key)}`);
+    if (view) q.push(`view=${view}`);
+    if (clear) q.push("bg=transparent");
+    return `${proto}://${host.includes(":") ? `[${host}]` : host}:${s.port}/${q.length ? "?" + q.join("&") : ""}`;
   }
 
   // ------------------------------------------------------------ preview of the display page
@@ -1080,10 +1089,16 @@ class BildschemaPanel extends HTMLElement {
       <div class="card"><h2>${esc(T("Helskärmssidan"))}</h2>
         <p class="muted">${esc(T("Sidan har en egen webbserver och kräver ingen inloggning i Home Assistant. Öppna adressen i webbläsaren på surfplattan, mobilen eller tv:n och tryck en gång för helskärm."))}</p>
         <p class="${srv.running ? "ok" : "err"}">${esc(srv.running ? T("Webbservern är igång.") : T("Webbservern är inte igång."))} ${srv.error ? esc(srv.error) : ""}</p>
-        <div class="url">${esc(url)}</div>
-        <div class="actions"><a class="btn primary" style="text-decoration:none;display:inline-block;padding:8px 14px;border-radius:8px;background:var(--primary-color);color:var(--text-primary-color,#fff)" href="${esc(url)}" target="_blank" rel="noreferrer">${esc(T("Öppna"))}</a>
-          <button class="btn" data-act="copy">${esc(T("Kopiera adress"))}</button></div>
-        <p class="muted">${esc(T("Använd Home Assistant-datorns adress i ditt lokala nätverk (inte Nabu Casa-adressen)."))}</p>
+        ${[["", "Hela sidan"], ["timeline", "Bara tidslinjen (utan klocka och stor ruta)"], ["now", "Bara aktuellt moment (stora rutan med info)"]].map(([view, label]) => {
+          const u = this._displayUrl(view, !!view && this._clearBg);
+          return `<div class="sublabel" style="margin-top:12px">${esc(T(label))}</div>
+            <div class="row" style="flex-wrap:nowrap"><div class="url" style="flex:1">${esc(u)}</div>
+              <a class="btn" href="${esc(u)}" target="_blank" rel="noreferrer" title="${esc(T("Öppna"))}">↗</a>
+              <button class="btn" data-act="copy" data-page="${view}" title="${esc(T("Kopiera adress"))}">⧉</button></div>`;
+        }).join("")}
+        <label class="check" style="margin-top:10px"><input type="checkbox" data-act="clearbg" ${this._clearBg ? "checked" : ""}>${esc(T("Genomskinlig bakgrund på delsidorna (för inbäddning, t.ex. i DAKboard)"))}</label>
+        <p class="muted">${esc(T("Använd Home Assistant-datorns adress i ditt lokala nätverk (inte Nabu Casa-adressen)."))}
+          ${esc(T("DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https (Webbserver → Använd HTTPS, med ett certifikat som skärmen litar på)."))}</p>
       </div>
       <div class="card"><h2>${esc(T("Just nu"))}</h2>
         ${ov ? `<div class="row"><span>${T("Startad för hand: <b>{0}</b>", esc(ovName || "?"))}</span><button class="btn" data-act="stopnow">${esc(T("Stoppa"))}</button></div>`
@@ -1213,8 +1228,9 @@ class BildschemaPanel extends HTMLElement {
       case "createev": this._createEvent(); break;
       case "delev": this._deleteEvent(el.dataset.range); break;
       case "copy":
-        navigator.clipboard?.writeText(this._displayUrl()).then(() => this._toast(T("Kopierat.")), () => {});
+        navigator.clipboard?.writeText(this._displayUrl(el.dataset.page || "", !!el.dataset.page && this._clearBg)).then(() => this._toast(T("Kopierat.")), () => {});
         break;
+      case "clearbg": this._clearBg = !this._clearBg; this._render(); break;
       case "newkey":
         if (!confirm(T("Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera."))) return;
         this._do(async () => { this._apply(await this._ws("new_key"), false); this._render(); });
