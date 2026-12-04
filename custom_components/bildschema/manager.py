@@ -224,8 +224,17 @@ class BildschemaManager:
             self.settings["key"] = secrets.token_urlsafe(12)
         await self.hass.async_add_executor_job(self.image_dir.mkdir, 0o755, True, True)
         await self.hass.async_add_executor_job(self.sound_dir.mkdir, 0o755, True, True)
-        # Pictures from older versions: find out which ones move.
+        # Older versions chose routines per screen; now each routine chooses its screens.
         changed = False
+        screens = self.settings.get("screens") or []
+        if any(sc.get("routines") for sc in screens):
+            for routine in self.routines:
+                if routine.get("screens") is None:
+                    routine["screens"] = [sc["id"] for sc in screens if not sc.get("routines") or routine["id"] in sc["routines"]]
+            for sc in screens:
+                sc["routines"] = []
+            changed = True
+        # Pictures from older versions: find out which ones move.
         for image in self.images:
             if (image.get("checked", 0) < 2 or "frames" not in image) and (path := self.image_path(image["id"])):
                 image["frames"], image["transparent"] = await self.hass.async_add_executor_job(_inspect_image, path)

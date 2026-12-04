@@ -31,7 +31,7 @@ There are built-in sounds, and you can upload your own clips, even from video fi
 
 ## Screens that start automatically
 
-Under *Settings* you add screens that are turned on and given the full-screen page any number of minutes before a routine, and that can be turned off when the routine is done. You choose which routines apply to each screen.
+Under *Settings* you add screens that are turned on and given the full-screen page any number of minutes before a routine, and that can be turned off when the routine is done. Which screens a routine starts is chosen under the routine (*Routines → Screens*). The default is set under *Settings*, and from the start it is all screens.
 
 - **LG TV (webOS)**: needs HA's *LG webOS TV* integration. The TV is woken (with Wake-on-LAN too if you fill in the MAC address) and the page opens in the TV's browser. Turn on *Quick Start+* and *Turn on via Wi-Fi* on the TV. Once the page has opened, HA presses OK so the page goes full screen without the browser's bar. When turning off, the browser is closed and the TV switches to the chosen input (HDMI 1 by default) so it starts there next time.
 - **Raspberry Pi**: HA signs in over SSH (with its own key, which you add on the Pi with a command shown in the panel, or with a password) and starts Chromium in kiosk mode. It can also wake the screen and turn the TV on or off with HDMI-CEC (the `cec-utils` package). Works with Raspberry Pi OS with desktop, both Wayland and X11.

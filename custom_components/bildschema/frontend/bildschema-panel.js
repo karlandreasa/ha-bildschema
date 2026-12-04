@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.23";
+const VERSION = "0.0.24";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -177,7 +177,6 @@ const EN = {
   "Starta": "Start",
   "minuter före rutinen": "minutes before the routine",
   "Stäng av när rutinen är klar (efter visningstiden)": "Turn off when the routine is done (after the display time)",
-  "Rutiner (inga valda = alla)": "Routines (none chosen = all)",
   "Testa anslutning": "Test connection",
   "Slå på och visa sidan": "Turn on and show the page",
   "Stäng av": "Turn off",
@@ -187,6 +186,15 @@ const EN = {
   "Klart.": "Done.",
   "Från Home Assistant": "From Home Assistant",
   "Inställningar": "Settings",
+  "Skärmar": "Screens",
+  "Förval för rutiner": "Default for routines",
+  "Skärmarna som startas för en rutin om inget annat är valt under rutinen (Rutiner → Skärmar).": "The screens started for a routine unless something else is chosen under the routine (Routines → Screens).",
+  "inga skärmar inställda": "no screens set up",
+  "som förvalet": "as the default",
+  "inga": "none",
+  "Inga skärmar är inställda. Lägg till en LG-tv eller Raspberry Pi under Inställningar (⚙).": "No screens are set up. Add an LG TV or Raspberry Pi under Settings (⚙).",
+  "Skärmarna som slås på och visar sidan när rutinen snart börjar.": "The screens that are turned on and show the page when the routine is about to start.",
+  "Som förvalet i inställningarna": "As the default in the settings",
   "Visa": "Show",
   "Skärm": "Screen",
   "Som skärmarna visar just nu": "What the screens show right now",
@@ -702,6 +710,7 @@ class BildschemaPanel extends HTMLElement {
         <h2 style="margin-top:20px">${esc(T("Förhandsvisning"))}</h2>
         <div class="preview" id="preview">${this._previewHtml(r)}</div>
         ${this._soundHtml(r)}
+        ${this._routineScreensHtml(r)}
         <div class="actions">
           <button class="btn primary" data-act="save" ${this._dirty ? "" : "disabled"}>${esc(T("Spara"))}</button>
           <button class="btn" data-act="revert" ${this._dirty ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
@@ -1065,6 +1074,7 @@ class BildschemaPanel extends HTMLElement {
       case "pvplay": this._pv.playing = !this._pv.playing; this._render(); this._startPreview(); break;
       case "allplayers": this._allPlayers = !this._allPlayers; this._render(); break;
       case "togglesound": this._soundOpen = !this._soundOpen; this._render(); break;
+      case "togglescreens": this._screensOpen = !this._screensOpen; this._render(); break;
       case "settings":
         this._settingsOpen = !this._settingsOpen;
         if (!this._settingsOpen) this._stopPreview?.();
@@ -1217,6 +1227,14 @@ class BildschemaPanel extends HTMLElement {
     const t = e.target;
     if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
     if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
+    if (t.dataset.ds !== undefined) {
+      const all = (this._settings.screens || []).map((x) => x.id);
+      const set = new Set(this._settings.default_screens ?? all);
+      t.checked ? set.add(t.dataset.ds) : set.delete(t.dataset.ds);
+      this._settings.default_screens = all.every((id) => set.has(id)) ? null : all.filter((id) => set.has(id));
+      return;
+    }
+    if (t.dataset.rs !== undefined) { this._routineScreens(t); return; }
     if (t.dataset.view && t.dataset.k === "lock_x") {
       const v = this._viewObj(t.dataset.view);
       v.lock_x = t.checked;
@@ -1359,6 +1377,39 @@ class BildschemaPanel extends HTMLElement {
       ${this._targetsHtml("r", snd)}`;
   }
 
+  /** Which screens a routine wakes: the default from the settings, or its own choice. */
+  _routineScreensHtml(r) {
+    const screens = this._data.settings.screens || [];
+    const def = this._data.settings.default_screens;
+    const defIds = def == null ? screens.map((x) => x.id) : def;
+    const own = Array.isArray(r.screens);
+    const ids = own ? r.screens : defIds;
+    const names = screens.filter((x) => ids.includes(x.id)).map((x) => x.name || x.type);
+    const summary = !screens.length ? T("inga skärmar inställda") : (own ? "" : T("som förvalet") + ": ") + (names.join(", ") || T("inga"));
+    const head = `<button class="collapse" data-act="togglescreens"><span class="chev">${this._screensOpen ? "▾" : "▸"}</span> <b>${esc(T("Skärmar"))}</b> <span class="muted">${esc(summary)}</span></button>`;
+    if (!this._screensOpen) return head;
+    if (!screens.length) return head + `<p class="muted">${esc(T("Inga skärmar är inställda. Lägg till en LG-tv eller Raspberry Pi under Inställningar (⚙)."))}</p>`;
+    return head + `<p class="muted" style="margin-top:4px">${esc(T("Skärmarna som slås på och visar sidan när rutinen snart börjar."))}</p>
+      <label class="check"><input type="checkbox" data-rs="default" ${own ? "" : "checked"}>${esc(T("Som förvalet i inställningarna"))}</label>
+      <div class="row" style="margin-left:26px">${screens.map((x) => `<label class="check inl2" style="${own ? "" : "opacity:.55"}"><input type="checkbox" data-rs="${esc(x.id)}" ${ids.includes(x.id) ? "checked" : ""} ${own ? "" : "disabled"}>${esc(x.name || x.type)}</label>`).join("")}</div>`;
+  }
+
+  _routineScreens(t) {
+    const r = this._routine;
+    if (!r) return;
+    const screens = this._data.settings.screens || [];
+    const def = this._data.settings.default_screens;
+    if (t.dataset.rs === "default") {
+      r.screens = t.checked ? null : [...(def == null ? screens.map((x) => x.id) : def)];
+    } else {
+      const set = new Set(r.screens || []);
+      t.checked ? set.add(t.dataset.rs) : set.delete(t.dataset.rs);
+      r.screens = screens.map((x) => x.id).filter((id) => set.has(id));
+    }
+    this._dirty = true;
+    this._render();
+  }
+
   _renderStepSound() {
     const r = this._routine;
     const i = this._stepModal;
@@ -1459,7 +1510,6 @@ class BildschemaPanel extends HTMLElement {
     const items = list.map((sc, i) => {
       const f = (k, label, extra = "") => `<label class="field">${esc(T(label))}<input data-scr="${i}" data-k="${k}" value="${esc(sc[k] ?? "")}" ${extra}></label>`;
       const c = (k, label) => `<label class="check"><input type="checkbox" data-scr="${i}" data-k="${k}" ${sc[k] ? "checked" : ""}>${esc(T(label))}</label>`;
-      const routines = this._data.routines.map((r) => `<label class="check inl2"><input type="checkbox" data-scr="${i}" data-k="routine" value="${r.id}" ${(sc.routines || []).includes(r.id) ? "checked" : ""}>${esc(r.name)}</label>`).join("");
       let specific = "";
       if (sc.type === "webos") {
         specific = `<div class="grid2">
@@ -1500,7 +1550,6 @@ class BildschemaPanel extends HTMLElement {
         ${specific}
         <div class="row" style="margin:6px 0 10px">${esc(T("Starta"))} <input type="number" min="0" max="120" step="0.5" data-scr="${i}" data-k="minutes_before" value="${esc(sc.minutes_before ?? 2)}" style="width:80px"> ${esc(T("minuter före rutinen"))}</div>
         ${c("turn_off", "Stäng av när rutinen är klar (efter visningstiden)")}
-        <div class="sublabel">${esc(T("Rutiner (inga valda = alla)"))}</div><div class="row">${routines}</div>
         <div class="actions">
           ${sc.type === "pi" ? `<button class="btn" data-act="scr" data-a="test" data-i="${i}">${esc(T("Testa anslutning"))}</button>` : ""}
           <button class="btn" data-act="scr" data-a="on" data-i="${i}">${esc(T("Slå på och visa sidan"))}</button>
@@ -1513,7 +1562,11 @@ class BildschemaPanel extends HTMLElement {
       <p class="muted">${esc(T("Slår på skärmen och öppnar helskärmssidan när en rutin snart börjar. Glöm inte att spara inställningarna."))}</p>
       ${items}
       <div class="actions"><button class="btn" data-act="addscreen" data-type="webos">+ ${esc(T("LG-tv (webOS)"))}</button>
-        <button class="btn" data-act="addscreen" data-type="pi">+ ${esc(T("Raspberry Pi (SSH)"))}</button></div></div>`;
+        <button class="btn" data-act="addscreen" data-type="pi">+ ${esc(T("Raspberry Pi (SSH)"))}</button></div>
+      ${list.length ? `<div class="scr" style="margin-top:14px"><b>${esc(T("Förval för rutiner"))}</b>
+        <p class="muted" style="margin:4px 0 8px">${esc(T("Skärmarna som startas för en rutin om inget annat är valt under rutinen (Rutiner → Skärmar)."))}</p>
+        <div class="row">${list.map((sc) => `<label class="check inl2"><input type="checkbox" data-ds="${esc(sc.id)}" ${this._settings.default_screens == null || this._settings.default_screens.includes(sc.id) ? "checked" : ""}>${esc(sc.name || sc.type)}</label>`).join("")}</div></div>` : ""}
+    </div>`;
   }
 
   async _loadKey() {
@@ -1561,6 +1614,7 @@ class BildschemaPanel extends HTMLElement {
           })),
         } : null,
       })),
+      screens: Array.isArray(r.screens) ? r.screens : null,
       sound: r.sound ? {
         players: r.sound.players || [], browser: !!r.sound.browser, volume: r.sound.volume ?? null,
         cues: Object.fromEntries(CUE_KINDS.map((k) => {
@@ -1588,7 +1642,7 @@ class BildschemaPanel extends HTMLElement {
 
   async _saveSettings() {
     const s = this._settings;
-    const send = { screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
+    const send = { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), https: !!s.https, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
     this._savingSettings = true; this._render();
     await this._do(async () => {

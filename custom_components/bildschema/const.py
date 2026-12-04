@@ -1,7 +1,7 @@
 """Constants for the Bildschema integration."""
 
 DOMAIN = "bildschema"
-VERSION = "0.0.23"
+VERSION = "0.0.24"
 
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1
@@ -49,6 +49,7 @@ DEFAULT_SETTINGS = {
     "calendar": None,
     "tts_engine": None,
     "screens": [],
+    "default_screens": None,
     "idle_black": True,
     "port": DEFAULT_PORT,
     "https": False,

@@ -31,7 +31,7 @@ Det finns inbyggda ljud, och du kan ladda upp egna klipp, även ur videofiler. M
 
 ## Skärmar som startas automatiskt
 
-Under *Inställningar* lägger du till skärmar som slås på och får helskärmssidan ett valfritt antal minuter före en rutin, och som kan stängas av när rutinen är klar. Du kan välja vilka rutiner som gäller för varje skärm.
+Under *Inställningar* lägger du till skärmar som slås på och får helskärmssidan ett valfritt antal minuter före en rutin, och som kan stängas av när rutinen är klar. Vilka skärmar en rutin startar väljer du under rutinen (*Rutiner → Skärmar*). Förvalet ställer du in under *Inställningar*, och från början gäller alla skärmar.
 
 - **LG-tv (webOS)**: kräver HA:s integration *LG webOS TV*. Tv:n väcks (även med Wake-on-LAN om du fyller i MAC-adressen) och sidan öppnas i tv:ns webbläsare. Slå på *Quick Start+* och *Slå på via Wi-Fi* i tv:n. När sidan har öppnats trycker HA på OK, så att sidan går till helskärm utan webbläsarens list. Vid avstängning stängs webbläsaren och tv:n byter till vald ingång (standard HDMI 1) så att den startar där nästa gång.
 - **Raspberry Pi**: HA loggar in via SSH (med en egen nyckel som du lägger in på Pi:n med ett kommando som visas i panelen, eller med lösenord) och startar Chromium i kioskläge. Den kan också väcka skärmen och slå på eller stänga av tv:n via HDMI-CEC (paketet `cec-utils`). Fungerar med Raspberry Pi OS med skrivbord, både Wayland och X11.

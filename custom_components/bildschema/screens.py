@@ -149,10 +149,12 @@ class ScreenControl:
     def _screens(self) -> list[dict[str, Any]]:
         return [s for s in self.manager.settings.get("screens") or [] if s.get("enabled", True)]
 
-    @staticmethod
-    def _wants(screen: dict[str, Any], routine_id: str) -> bool:
-        chosen = screen.get("routines") or []
-        return not chosen or routine_id in chosen
+    def _wants(self, screen: dict[str, Any], routine: dict[str, Any]) -> bool:
+        """The routine's own choice of screens, otherwise the default from the settings (None = all)."""
+        chosen = routine.get("screens")
+        if chosen is None:
+            chosen = self.manager.settings.get("default_screens")
+        return chosen is None or screen["id"] in chosen
 
     async def _plan(self, _now: datetime | None = None) -> None:
         screens = self._screens()
@@ -168,7 +170,7 @@ class ScreenControl:
         for screen in screens:
             before = timedelta(minutes=float(screen.get("minutes_before") or 0))
             for inst in instances:
-                if not self._wants(screen, inst["routine"]["id"]):
+                if not self._wants(screen, inst["routine"]):
                     continue
                 run = f"{screen['id']}|{inst['routine']['id']}|{inst['start'].timestamp():.0f}"
                 # On: from "minutes before" until the routine ends (so a manual start wakes it at once).
@@ -203,7 +205,7 @@ class ScreenControl:
         now = dt_util.utcnow()
         before = timedelta(minutes=float(screen.get("minutes_before") or 0)) + timedelta(minutes=5)
         for inst in self.manager._instances(self.manager._events):  # noqa: SLF001
-            if self._wants(screen, inst["routine"]["id"]) and inst["start"] - before <= now < inst["end"]:
+            if self._wants(screen, inst["routine"]) and inst["start"] - before <= now < inst["end"]:
                 return True
         return False
 

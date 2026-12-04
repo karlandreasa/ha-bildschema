@@ -73,6 +73,7 @@ ROUTINE = vol.Schema(
         vol.Required("name"): vol.All(str, vol.Length(min=1, max=120)),
         vol.Optional("steps", default=[]): [STEP],
         vol.Optional("sound"): vol.Any(None, SOUND),
+        vol.Optional("screens"): vol.Any(None, [str]),
     }
 )
 SCREEN = vol.Schema(
@@ -102,6 +103,7 @@ SETTINGS = vol.Schema(
         vol.Optional("calendar"): vol.Any(None, str),
         vol.Optional("tts_engine"): vol.Any(None, str),
         vol.Optional("screens"): [SCREEN],
+        vol.Optional("default_screens"): vol.Any(None, [str]),
         vol.Optional("idle_black"): bool,
         vol.Optional("port"): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
         vol.Optional("https"): bool,
