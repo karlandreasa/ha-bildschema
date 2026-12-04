@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.28";
+const VERSION = "0.0.29";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,57 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https – se HTTPS för DAKboard nedan.": "DAKboard and other pages using https can only embed the page if it uses https too – see HTTPS for DAKboard below.",
+  "HTTP (för tv, Raspberry Pi, surfplattor m.m.)": "HTTP (for TV, Raspberry Pi, tablets etc.)",
+  "HTTPS (på en egen port, för inbäddning i t.ex. DAKboard)": "HTTPS (on a port of its own, for embedding in e.g. DAKboard)",
+  "HTTPS-port": "HTTPS port",
+  "HTTPS för DAKboard": "HTTPS for DAKboard",
+  "Läser in …": "Loading …",
+  "DAKboard visar bara sidor med https. Här ordnar Bildschema det åt dig med ett gratis namn från DuckDNS som pekar på Home Assistant i ditt hemnät. Inga portar öppnas och ingenting går att nå från internet. Tv:n, Raspberry Pi:n och allt annat fortsätter använda vanlig http som förut – bara det du klistrar in en https-adress i berörs.": "DAKboard only shows pages with https. Bildschema sets that up for you with a free name from DuckDNS that points at Home Assistant on your home network. No ports are opened and nothing can be reached from the internet. The TV, the Raspberry Pi and everything else keep using plain http as before – only what you paste an https address into is affected.",
+  "Adresser att klistra in i DAKboard": "Addresses to paste into DAKboard",
+  "I DAKboard: redigera skärmen, lägg till ett block av typen \"Website\" (webbsida) och klistra in en av adresserna.": "In DAKboard: edit the screen, add a block of the type \"Website\" and paste one of the addresses.",
+  "Kryssa i \"Genomskinlig bakgrund på delsidorna\" ovan om DAKboards bakgrund ska synas igenom.": "Tick \"Transparent background on the part pages\" above if DAKboard's background should show through.",
+  "Sidan laddar om sig själv vid behov – ingen uppdateringsinställning behövs i DAKboard.": "The page reloads itself when needed – no refresh setting is needed in DAKboard.",
+  "Kontroll": "Check",
+  "DuckDNS-appen är igång": "The DuckDNS app is running",
+  "Status: {0}": "Status: {0}",
+  "Öppna appen": "Open the app",
+  "{0} pekar på Home Assistant ({1})": "{0} points at Home Assistant ({1})",
+  "Pekar just nu på {0}. Ändringar hos DuckDNS kan ta några minuter.": "Points at {0} right now. Changes at DuckDNS can take a few minutes.",
+  "Namnet går inte att slå upp just nu (DuckDNS nere, eller nyss skapat).": "The name cannot be looked up right now (DuckDNS down, or just created).",
+  "Certifikat från Let's Encrypt": "Certificate from Let's Encrypt",
+  "Gäller till {0}. Förnyas automatiskt av DuckDNS-appen, och Bildschema läser in det nya själv.": "Valid until {0}. Renewed automatically by the DuckDNS app, and Bildschema loads the new one by itself.",
+  "Finns inte ännu.": "Not there yet.",
+  "HTTPS är igång på port {0}": "HTTPS is running on port {0}",
+  "Den här webbläsaren når https-adressen": "This browser reaches the https address",
+  "Testa igen": "Test again",
+  "Fungerar bara när du är hemma. Är allt annat grönt spärrar routern troligen namn som pekar på lokala adresser (\"DNS rebind-skydd\"): lägg till {0} som undantag i routern, eller lägg in en lokal DNS-post {0} → {1}.": "Only works when you are at home. If everything else is green, the router probably blocks names that point at local addresses (\"DNS rebind protection\"): add {0} as an exception in the router, or add a local DNS entry {0} → {1}.",
+  "Om DuckDNS ligger nere": "If DuckDNS is down",
+  "Då kan bara DAKboard-rutan påverkas. Gardera dig genom att lägga in en lokal DNS-post i routern: {0} → {1}. Ge också Home Assistant en fast adress i routern (DHCP-reservation). Ändras adressen ändå uppdaterar Bildschema DuckDNS själv.": "Then only the DAKboard block can be affected. Guard against it by adding a local DNS entry in the router: {0} → {1}. Also give Home Assistant a fixed address in the router (DHCP reservation). If the address changes anyway, Bildschema updates DuckDNS by itself.",
+  "Vad syns utåt? Bara att namnet finns och att det pekar på en lokal adress ({0}) som ingen utanför ditt nät kan nå.": "What is visible from outside? Only that the name exists and that it points at a local address ({0}) that nobody outside your network can reach.",
+  "Kontrollerar namn och token hos DuckDNS": "Checking the name and token with DuckDNS",
+  "Pekar namnet på Home Assistants lokala adress ({0})": "Pointing the name at Home Assistant's local address ({0})",
+  "Installerar DuckDNS-appen": "Installing the DuckDNS app",
+  "Ställer in DuckDNS-appen": "Configuring the DuckDNS app",
+  "Startar DuckDNS-appen": "Starting the DuckDNS app",
+  "Hämtar certifikat från Let's Encrypt (tar oftast 1–3 minuter)": "Fetching a certificate from Let's Encrypt (usually takes 1–3 minutes)",
+  "Startar HTTPS på port {0}": "Starting HTTPS on port {0}",
+  "Ställer in …": "Setting up …",
+  "Inställningen stoppade": "The setup stopped",
+  "Öppna DuckDNS-appens logg": "Open the DuckDNS app's log",
+  "Den automatiska inställningen kräver Home Assistant OS (eller Supervised), där appar finns. Har du en annan installation: skaffa ett certifikat för ett namn som pekar på HA:s lokala adress, lägg filerna där HA når dem och fyll i sökvägarna under Webbserver → HTTPS.": "The automatic setup needs Home Assistant OS (or Supervised), where apps are available. With another installation: get a certificate for a name that points at HA's local address, put the files where HA can read them and fill in the paths under Web server → HTTPS.",
+  "Ställ in på nytt": "Set up again",
+  "Så här gör du (tar ett par minuter)": "How to do it (takes a couple of minutes)",
+  "Öppna DuckDNS och logga in, t.ex. med ditt Google- eller GitHub-konto.": "Open DuckDNS and sign in, e.g. with your Google or GitHub account.",
+  "Hitta på ett namn, skriv det i rutan under \"domains\" och tryck \"add domain\". Bry dig inte om adressen som står där – Bildschema ändrar den.": "Make up a name, type it in the box under \"domains\" and press \"add domain\". Never mind the address shown there – Bildschema changes it.",
+  "Namnet": "The name",
+  "t.ex. familjen-andersson": "e.g. the-smiths-home",
+  "Kopiera din token – den långa raden vid \"token\" överst på sidan – och klistra in här.": "Copy your token – the long line at \"token\" at the top of the page – and paste it here.",
+  "Jag godkänner Let's Encrypts <a href=\"https://letsencrypt.org/repository/\" target=\"_blank\" rel=\"noreferrer\">villkor</a> (gratis certifikat).": "I accept Let's Encrypt's <a href=\"https://letsencrypt.org/repository/\" target=\"_blank\" rel=\"noreferrer\">terms</a> (free certificates).",
+  "Ersätt nuvarande inställningar i DuckDNS-appen ({0}). Det som använder dem i dag slutar fungera.": "Replace the current settings in the DuckDNS app ({0}). Whatever uses them today stops working.",
+  "Tryck på knappen. Bildschema installerar och ställer in DuckDNS-appen, hämtar certifikatet och startar HTTPS.": "Press the button. Bildschema installs and configures the DuckDNS app, fetches the certificate and starts HTTPS.",
+  "Ställ in allt automatiskt": "Set it all up automatically",
+  "Byt namn eller ställ in på nytt": "Change the name or set up again",
 };
 function T(sv, ...args) {
   const s = LANG === "sv" ? sv : (EN[sv] ?? sv);
@@ -494,6 +545,14 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .url { font-family: monospace; font-size: 15px; padding: 10px; border-radius: 8px; background: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
   word-break: break-all; }
 .err { color: var(--error-color, #c62828); }
+.checklist { list-style: none; padding: 0; margin: 8px 0; }
+.checklist li { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+.checklist li:last-child { border-bottom: 0; }
+.checklist .ic { width: 1.4em; flex: none; text-align: center; font-weight: 700; }
+.checklist .ic.ok { color: var(--success-color, #2e7d32); } .checklist .ic.err { color: var(--error-color, #c62828); } .checklist .ic.run { color: var(--primary-color); } .checklist .ic.pending { color: var(--secondary-text-color); }
+.checklist .sub { font-size: 13px; color: var(--secondary-text-color); }
+.guide { margin: 6px 0 0 0; padding-left: 1.3em; } .guide li { margin: 6px 0; }
+.hint { padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--primary-color) 9%, transparent); font-size: 14px; margin-top: 10px; }
 .ok { color: var(--success-color, #2e7d32); }
 #toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .toast { background: #323232; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.3); max-width: 90vw; }
@@ -656,6 +715,7 @@ class BildschemaPanel extends HTMLElement {
     window.removeEventListener("message", this._onMsg);
     window.removeEventListener("resize", this._onResize);
     this._stopPreview();
+    clearTimeout(this._tlsTimer);
     document.removeEventListener("visibilitychange", this._onVisible);
   }
 
@@ -1000,13 +1060,24 @@ class BildschemaPanel extends HTMLElement {
   /** Address of the display page; view = "timeline" or "now" for the part pages, clear = no background. */
   _displayUrl(view = "", clear = false) {
     const s = this._data.settings;
-    const proto = s.https ? "https" : "http";
+    if (s.http === false && s.https) return this._httpsUrl(view, clear);
     const host = location.hostname;
     const q = [];
     if (s.require_key) q.push(`k=${encodeURIComponent(s.key)}`);
     if (view) q.push(`view=${view}`);
     if (clear) q.push("bg=transparent");
-    return `${proto}://${host.includes(":") ? `[${host}]` : host}:${s.port}/${q.length ? "?" + q.join("&") : ""}`;
+    return `http://${host.includes(":") ? `[${host}]` : host}:${s.port}/${q.length ? "?" + q.join("&") : ""}`;
+  }
+
+  /** HTTPS address (for DAKboard): the DuckDNS name when there is one. */
+  _httpsUrl(view = "", clear = false) {
+    const s = this._data.settings;
+    const host = s.tls_domain || location.hostname;
+    const q = [];
+    if (s.require_key) q.push(`k=${encodeURIComponent(s.key)}`);
+    if (view) q.push(`view=${view}`);
+    if (clear) q.push("bg=transparent");
+    return `https://${host}:${s.https_port || 8125}/${q.length ? "?" + q.join("&") : ""}`;
   }
 
   // ------------------------------------------------------------ preview of the display page
@@ -1074,6 +1145,144 @@ class BildschemaPanel extends HTMLElement {
 
   _stopPreview() { clearInterval(this._pvTimer); this._pvTimer = null; }
 
+  // ------------------------------------------------------------ HTTPS for DAKboard (DuckDNS, nothing reachable from outside)
+  async _tlsPoll() {
+    clearTimeout(this._tlsTimer);
+    if (!this._settingsOpen || !this._hass) return;
+    const wasRunning = this._tls?.job?.running;
+    try {
+      const st = await this._ws("tls_status");
+      const changed = JSON.stringify(st) !== JSON.stringify(this._tls);
+      this._tls = st; this._tlsErr = null;
+      if (wasRunning && !st.job?.running) {
+        // The setup changed the settings on the server (HTTPS on, certificate files, the name).
+        this._apply(await this._ws("get"), false);
+        this._tlsProbe(false);
+      } else if (changed && st.https?.running && st.domain && !this._probe) this._tlsProbe(false);
+      if (changed || wasRunning) this._render();
+    } catch (err) { this._tlsErr = errText(err); }
+    this._tlsTimer = setTimeout(() => this._tlsPoll(), this._tls?.job?.running ? 2000 : 15000);
+  }
+
+  _tlsReady() {
+    const f = this._tlsForm || {}, a = this._tls?.addon || {};
+    const other = (a.domains || []).length && !(a.domains || []).includes(this._tlsName(f.name));
+    return !!((f.name || "").trim() && (f.token || "").trim() && f.terms && (!other || f.replace) && !this._tls?.job?.running);
+  }
+
+  _tlsName(n) { n = (n || "").trim().toLowerCase().replace(/^[a-z]+:\/\//, "").split("/")[0].split(":")[0].replace(/\.duckdns\.org$/, ""); return n ? `${n}.duckdns.org` : ""; }
+
+  async _tlsSetup() {
+    const f = this._tlsForm || {};
+    try {
+      this._tls = await this._ws("tls_setup", { name: f.name, token: f.token, replace: !!f.replace });
+      this._tlsRedo = false; this._probe = null;
+      this._render();
+      this._tlsPoll();
+    } catch (err) { this._toast(errText(err), true); }
+  }
+
+  /** Can this browser reach the HTTPS address? (The answer for a DAKboard screen on the same network is the same.) */
+  async _tlsProbe(rerender) {
+    const st = this._tls;
+    if (!st?.domain) return;
+    this._probe = { state: "run" };
+    if (rerender) this._render();
+    const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = setTimeout(() => ctl?.abort(), 8000);
+    try {
+      const res = await fetch(`https://${st.domain}:${st.https_port}/ping`, { cache: "no-store", signal: ctl?.signal });
+      this._probe = { state: res.ok ? "ok" : "err" };
+    } catch (_e) { this._probe = { state: "err" }; }
+    clearTimeout(timer);
+    this._render();
+  }
+
+  _tlsHtml() {
+    const st = this._tls, s = this._data.settings;
+    const head = `<h2>${esc(T("HTTPS för DAKboard"))}</h2>`;
+    if (!st) return `<div class="card" id="tlscard">${head}<p class="muted">${esc(this._tlsErr || T("Läser in …"))}</p></div>`;
+    const icon = { ok: "✓", err: "✗", run: "⏳", pending: "○" };
+    const item = (state, title, sub = "") => `<li><span class="ic ${state}">${icon[state]}</span><div>${title}${sub ? `<div class="sub">${sub}</div>` : ""}</div></li>`;
+    const ip = st.local_ip || "?", dom = st.domain;
+    const job = st.job;
+    const ready = dom && st.https?.running;
+    let html = `<div class="card" id="tlscard">${head}
+      <p class="muted">${esc(T("DAKboard visar bara sidor med https. Här ordnar Bildschema det åt dig med ett gratis namn från DuckDNS som pekar på Home Assistant i ditt hemnät. Inga portar öppnas och ingenting går att nå från internet. Tv:n, Raspberry Pi:n och allt annat fortsätter använda vanlig http som förut – bara det du klistrar in en https-adress i berörs."))}</p>`;
+
+    if (ready) {
+      html += `<div class="sublabel" style="margin-top:12px">${esc(T("Adresser att klistra in i DAKboard"))}</div>`
+        + [["", "Hela sidan"], ["timeline", "Bara tidslinjen (utan klocka och stor ruta)"], ["now", "Bara aktuellt moment (stora rutan med info)"]].map(([view, label]) => {
+          const u = this._httpsUrl(view, !!view && this._clearBg);
+          return `<div class="sublabel" style="margin-top:8px">${esc(T(label))}</div>
+            <div class="row" style="flex-wrap:nowrap"><div class="url" style="flex:1">${esc(u)}</div>
+              <a class="btn" href="${esc(u)}" target="_blank" rel="noreferrer" title="${esc(T("Öppna"))}">↗</a>
+              <button class="btn" data-act="copyhttps" data-page="${view}" title="${esc(T("Kopiera adress"))}">⧉</button></div>`;
+        }).join("")
+        + `<ol class="guide">
+          <li>${esc(T("I DAKboard: redigera skärmen, lägg till ett block av typen \"Website\" (webbsida) och klistra in en av adresserna."))}</li>
+          <li>${esc(T("Kryssa i \"Genomskinlig bakgrund på delsidorna\" ovan om DAKboards bakgrund ska synas igenom."))}</li>
+          <li>${esc(T("Sidan laddar om sig själv vid behov – ingen uppdateringsinställning behövs i DAKboard."))}</li></ol>`;
+    }
+
+    // Checklist
+    if (dom && !job?.running) {
+      const a = st.addon || {};
+      const res = st.resolves_to || [];
+      const certOk = st.cert && !st.cert.missing && !st.cert.error && (st.cert.names || []).includes(dom);
+      const until = certOk ? new Date(st.cert.not_after).toLocaleDateString(LANG === "sv" ? "sv-SE" : undefined) : "";
+      const pr = this._probe?.state || "pending";
+      html += `<div class="sublabel" style="margin-top:14px">${esc(T("Kontroll"))}</div><ul class="checklist">`
+        + (st.supervisor ? item(a.state === "running" ? "ok" : "err", esc(T("DuckDNS-appen är igång")),
+            a.state === "running" ? "" : `${esc(T("Status: {0}", a.state || "?"))} · <a href="/hassio/addon/${"core_duckdns"}/info" target="_top">${esc(T("Öppna appen"))}</a>`) : "")
+        + (dom ? item(res.includes(ip) ? "ok" : "err", esc(T("{0} pekar på Home Assistant ({1})", dom, ip)),
+            res.includes(ip) ? "" : esc(res.length ? T("Pekar just nu på {0}. Ändringar hos DuckDNS kan ta några minuter.", res.join(", ")) : T("Namnet går inte att slå upp just nu (DuckDNS nere, eller nyss skapat)."))) : "")
+        + item(certOk ? "ok" : (job?.running ? "run" : "err"), esc(T("Certifikat från Let's Encrypt")),
+            certOk ? esc(T("Gäller till {0}. Förnyas automatiskt av DuckDNS-appen, och Bildschema läser in det nya själv.", until)) : esc(st.cert?.error || T("Finns inte ännu.")))
+        + item(st.https?.running ? "ok" : (job?.running ? "run" : "err"), esc(T("HTTPS är igång på port {0}", st.https_port)), st.https?.running ? "" : esc(st.https?.error || ""))
+        + (dom ? item(pr, `${esc(T("Den här webbläsaren når https-adressen"))} <button class="btn small" data-act="tlsprobe">${esc(T("Testa igen"))}</button>`,
+            pr === "err" ? esc(T("Fungerar bara när du är hemma. Är allt annat grönt spärrar routern troligen namn som pekar på lokala adresser (\"DNS rebind-skydd\"): lägg till {0} som undantag i routern, eller lägg in en lokal DNS-post {0} → {1}.", dom, ip)) : "") : "")
+        + `</ul>`;
+      if (ready) html += `<div class="hint"><b>${esc(T("Om DuckDNS ligger nere"))}</b><br>${esc(T("Då kan bara DAKboard-rutan påverkas. Gardera dig genom att lägga in en lokal DNS-post i routern: {0} → {1}. Ge också Home Assistant en fast adress i routern (DHCP-reservation). Ändras adressen ändå uppdaterar Bildschema DuckDNS själv.", dom, ip))}</div>
+        <p class="muted" style="margin-bottom:0">${esc(T("Vad syns utåt? Bara att namnet finns och att det pekar på en lokal adress ({0}) som ingen utanför ditt nät kan nå.", ip))}</p>`;
+    }
+
+    // Progress of a running/finished setup
+    if (job) {
+      const labels = { check: T("Kontrollerar namn och token hos DuckDNS"), point: T("Pekar namnet på Home Assistants lokala adress ({0})", ip), install: T("Installerar DuckDNS-appen"),
+        configure: T("Ställer in DuckDNS-appen"), start: T("Startar DuckDNS-appen"), cert: T("Hämtar certifikat från Let's Encrypt (tar oftast 1–3 minuter)"), https: T("Startar HTTPS på port {0}", st.https_port) };
+      if (job.running || (job.error && !ready)) {
+        html += `<div class="sublabel" style="margin-top:14px">${esc(job.running ? T("Ställer in …") : T("Inställningen stoppade"))}</div><ul class="checklist">`
+          + Object.keys(labels).map((k) => item(job.steps[k], esc(labels[k]), esc(job.detail?.[k] || ""))).join("") + `</ul>`;
+        if (job.error && job.steps.cert === "err") html += `<p><a href="/hassio/addon/core_duckdns/logs" target="_top">${esc(T("Öppna DuckDNS-appens logg"))} ↗</a></p>`;
+      }
+    }
+
+    // The setup form
+    if (!st.supervisor) {
+      html += `<div class="hint">${esc(T("Den automatiska inställningen kräver Home Assistant OS (eller Supervised), där appar finns. Har du en annan installation: skaffa ett certifikat för ett namn som pekar på HA:s lokala adress, lägg filerna där HA når dem och fyll i sökvägarna under Webbserver → HTTPS."))}</div>`;
+    } else if (!job?.running && (!dom || this._tlsRedo || (job?.error && !ready))) {
+      const f = (this._tlsForm ||= { name: dom ? dom.replace(/\.duckdns\.org$/, "") : "" });
+      const a = st.addon || {};
+      const other = (a.domains || []).filter((d) => d !== this._tlsName(f.name));
+      html += `<div class="sublabel" style="margin-top:14px">${esc(dom ? T("Ställ in på nytt") : T("Så här gör du (tar ett par minuter)"))}</div>
+        <ol class="guide">
+          <li>${esc(T("Öppna DuckDNS och logga in, t.ex. med ditt Google- eller GitHub-konto."))} <a class="btn small" href="https://www.duckdns.org" target="_blank" rel="noreferrer">duckdns.org ↗</a></li>
+          <li>${esc(T("Hitta på ett namn, skriv det i rutan under \"domains\" och tryck \"add domain\". Bry dig inte om adressen som står där – Bildschema ändrar den."))}
+            <label class="field">${esc(T("Namnet"))}<span class="row" style="flex-wrap:nowrap;gap:6px"><input data-tls="name" value="${esc(f.name || "")}" placeholder="${esc(T("t.ex. familjen-andersson"))}" autocomplete="off" style="flex:1"><span class="muted">.duckdns.org</span></span></label></li>
+          <li>${esc(T("Kopiera din token – den långa raden vid \"token\" överst på sidan – och klistra in här."))}
+            <label class="field">Token<input data-tls="token" type="password" value="${esc(f.token || "")}" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label></li>
+          <li><label class="check"><input type="checkbox" data-tls="terms" ${f.terms ? "checked" : ""}>${T("Jag godkänner Let's Encrypts <a href=\"https://letsencrypt.org/repository/\" target=\"_blank\" rel=\"noreferrer\">villkor</a> (gratis certifikat).")}</label>
+            ${other.length ? `<label class="check"><input type="checkbox" data-tls="replace" ${f.replace ? "checked" : ""}>${esc(T("Ersätt nuvarande inställningar i DuckDNS-appen ({0}). Det som använder dem i dag slutar fungera.", other.join(", ")))}</label>` : ""}</li>
+          <li>${esc(T("Tryck på knappen. Bildschema installerar och ställer in DuckDNS-appen, hämtar certifikatet och startar HTTPS."))}</li>
+        </ol>
+        <div class="actions"><button class="btn primary" data-act="tlssetup" ${this._tlsReady() ? "" : "disabled"}>${esc(T("Ställ in allt automatiskt"))}</button></div>`;
+    } else if (dom && !job?.running) {
+      html += `<div class="actions"><button class="btn" data-act="tlsredo">${esc(T("Byt namn eller ställ in på nytt"))}</button></div>`;
+    }
+    return html + `</div>`;
+  }
+
   /** Settings open "on top" of the page you were on; the cog or ✕ takes you back there. */
   _renderSettings() {
     return `<div class="sethead"><h2>⚙ ${esc(T("Inställningar"))}</h2><button class="btn" data-act="settings">✕ ${esc(T("Stäng"))}</button></div>` + this._renderSettingsBody();
@@ -1098,8 +1307,9 @@ class BildschemaPanel extends HTMLElement {
         }).join("")}
         <label class="check" style="margin-top:10px"><input type="checkbox" data-act="clearbg" ${this._clearBg ? "checked" : ""}>${esc(T("Genomskinlig bakgrund på delsidorna (för inbäddning, t.ex. i DAKboard)"))}</label>
         <p class="muted">${esc(T("Använd Home Assistant-datorns adress i ditt lokala nätverk (inte Nabu Casa-adressen)."))}
-          ${esc(T("DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https (Webbserver → Använd HTTPS, med ett certifikat som skärmen litar på)."))}</p>
+          ${esc(T("DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https – se HTTPS för DAKboard nedan."))}</p>
       </div>
+      ${this._tlsHtml()}
       <div class="card"><h2>${esc(T("Just nu"))}</h2>
         ${ov ? `<div class="row"><span>${T("Startad för hand: <b>{0}</b>", esc(ovName || "?"))}</span><button class="btn" data-act="stopnow">${esc(T("Stoppa"))}</button></div>`
              : `<p class="muted" style="margin:0">${esc(T("Ingen rutin är startad för hand. Kalendern styr."))}</p>`}
@@ -1129,9 +1339,11 @@ class BildschemaPanel extends HTMLElement {
       </div>
       ${this._screensHtml()}
       <div class="card"><h2>${esc(T("Webbserver"))}</h2>
-        <label class="field">${esc(T("Port"))}<input type="number" min="1024" max="65535" data-s="port" value="${esc(s.port)}"></label>
-        ${chk("https", "Använd HTTPS")}
-        ${s.https ? `<label class="field">${esc(T("Certifikatfil"))}<input data-s="cert_file" value="${esc(s.cert_file)}"></label>
+        ${chk("http", "HTTP (för tv, Raspberry Pi, surfplattor m.m.)")}
+        ${s.http !== false ? `<label class="field">${esc(T("Port"))}<input type="number" min="1024" max="65535" data-s="port" value="${esc(s.port)}"></label>` : ""}
+        ${chk("https", "HTTPS (på en egen port, för inbäddning i t.ex. DAKboard)")}
+        ${s.https ? `<label class="field">${esc(T("HTTPS-port"))}<input type="number" min="1024" max="65535" data-s="https_port" value="${esc(s.https_port || 8125)}"></label>
+          <label class="field">${esc(T("Certifikatfil"))}<input data-s="cert_file" value="${esc(s.cert_file)}"></label>
           <label class="field">${esc(T("Nyckelfil"))}<input data-s="key_file" value="${esc(s.key_file)}"></label>` : ""}
         ${chk("require_key", "Kräv åtkomstnyckel i adressen")}
         ${s.require_key ? `<div class="row"><button class="btn" data-act="newkey">${esc(T("Ny nyckel"))}</button></div>` : `<p class="muted">${esc(T("Utan nyckel kan alla i nätverket som når porten se sidan."))}</p>`}
@@ -1163,6 +1375,7 @@ class BildschemaPanel extends HTMLElement {
       case "settings":
         this._settingsOpen = !this._settingsOpen;
         if (!this._settingsOpen) this._stopPreview?.();
+        if (this._settingsOpen) this._tlsPoll(); else clearTimeout(this._tlsTimer);
         this._render(); if (!this._settingsOpen && this._tab === "preview") this._startPreview(); break;
       case "tab":
         this._settingsOpen = false;
@@ -1230,6 +1443,12 @@ class BildschemaPanel extends HTMLElement {
       case "copy":
         navigator.clipboard?.writeText(this._displayUrl(el.dataset.page || "", !!el.dataset.page && this._clearBg)).then(() => this._toast(T("Kopierat.")), () => {});
         break;
+      case "copyhttps":
+        navigator.clipboard?.writeText(this._httpsUrl(el.dataset.page || "", !!el.dataset.page && this._clearBg)).then(() => this._toast(T("Kopierat.")), () => {});
+        break;
+      case "tlssetup": this._tlsSetup(); break;
+      case "tlsprobe": this._tlsProbe(true); break;
+      case "tlsredo": this._tlsRedo = !this._tlsRedo; this._render(); break;
       case "clearbg": this._clearBg = !this._clearBg; this._render(); break;
       case "newkey":
         if (!confirm(T("Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera."))) return;
@@ -1356,10 +1575,17 @@ class BildschemaPanel extends HTMLElement {
       if (r && out) out.textContent = hm(new Date(s.getTime() + this._total(r) * 60000));
       return;
     }
+    if (t.dataset.tls) {
+      const f = (this._tlsForm ||= {});
+      f[t.dataset.tls] = t.type === "checkbox" ? t.checked : t.value;
+      const btn = this.shadowRoot.querySelector('[data-act="tlssetup"]');
+      if (btn) btn.disabled = !this._tlsReady();
+      return;
+    }
     if (t.dataset.s) {
       const k = t.dataset.s;
       this._settings[k] = t.type === "checkbox" ? t.checked : t.type === "number" ? Number(t.value) : t.value;
-      if (k === "https" || k === "require_key") this._render();
+      if (k === "https" || k === "http" || k === "require_key") this._render();
     }
   }
 
@@ -1729,7 +1955,7 @@ class BildschemaPanel extends HTMLElement {
   async _saveSettings() {
     const s = this._settings;
     const send = { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
-      port: Number(s.port), https: !!s.https, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
+      port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
     this._savingSettings = true; this._render();
     await this._do(async () => {
       this._screensSaved = true;

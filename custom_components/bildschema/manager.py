@@ -209,7 +209,7 @@ class BildschemaManager:
         self._events: list[dict[str, Any]] = []
         self._events_at = 0.0
         self._events_error: str | None = None
-        self.server_status: dict[str, Any] = {"running": False, "error": None, "url": None}
+        self.server_status: dict[str, Any] = {"running": False, "error": None, "url": None, "https": {"running": False, "error": None}}
         self._listeners: list[Callable[[], None]] = []
 
     # ------------------------------------------------------------------ storage
@@ -218,7 +218,11 @@ class BildschemaManager:
         self.routines = data.get("routines", [])
         self.images = data.get("images", [])
         self.sounds = data.get("sounds", [])
-        self.settings = {**DEFAULT_SETTINGS, **data.get("settings", {})}
+        stored = data.get("settings", {})
+        self.settings = {**DEFAULT_SETTINGS, **stored}
+        # Before 0.0.29 the port served either HTTP or HTTPS. Keep an HTTPS-only setup working as before.
+        if stored.get("https") and "https_port" not in stored:
+            self.settings.update(http=False, https_port=self.settings["port"])
         self.override = data.get("override")
         if not self.settings.get("key"):
             self.settings["key"] = secrets.token_urlsafe(12)

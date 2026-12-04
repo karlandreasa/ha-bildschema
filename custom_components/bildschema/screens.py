@@ -227,7 +227,10 @@ class ScreenControl:
         if host and ":" in host:
             host = f"[{host}]"
         key = f"?k={quote(s['key'])}" if s.get("require_key") else ""
-        return f"{'https' if s.get('https') else 'http'}://{host}:{s['port']}/{key}"
+        if s.get("http", True):
+            return f"http://{host}:{s['port']}/{key}"
+        # HTTPS only: the certificate is made for the DuckDNS name, so use that name when there is one.
+        return f"https://{s.get('tls_domain') or host}:{s['https_port']}/{key}"
 
     async def async_run(self, screen: dict[str, Any], action: str) -> str:
         if screen.get("type") == "webos":

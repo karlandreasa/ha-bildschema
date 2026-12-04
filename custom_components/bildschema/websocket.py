@@ -106,7 +106,9 @@ SETTINGS = vol.Schema(
         vol.Optional("default_screens"): vol.Any(None, [str]),
         vol.Optional("idle_black"): bool,
         vol.Optional("port"): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
+        vol.Optional("http"): bool,
         vol.Optional("https"): bool,
+        vol.Optional("https_port"): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
         vol.Optional("cert_file"): str,
         vol.Optional("key_file"): str,
         vol.Optional("require_key"): bool,
@@ -147,6 +149,8 @@ def async_register(hass: HomeAssistant) -> None:
         ws_ssh_key,
         ws_start_now,
         ws_stop_now,
+        ws_tls_status,
+        ws_tls_setup,
     ):
         websocket_api.async_register_command(hass, handler)
     hass.http.register_view(ImageView())
@@ -404,3 +408,30 @@ class StillView(HomeAssistantView):
         if path is None:
             raise web.HTTPNotFound()
         return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bildschema/tls_status"})
+@websocket_api.async_response
+async def ws_tls_status(hass, connection, msg) -> None:
+    await _run(connection, msg, hass.data[DOMAIN]["tls"].async_status(), hass)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "bildschema/tls_setup",
+        vol.Required("name"): str,
+        vol.Required("token"): str,
+        vol.Optional("replace", default=False): bool,
+    }
+)
+@websocket_api.async_response
+async def ws_tls_setup(hass, connection, msg) -> None:
+    tls = hass.data[DOMAIN]["tls"]
+
+    async def go():
+        tls.async_start_setup(msg["name"], msg["token"], msg["replace"])
+        return await tls.async_status()
+
+    await _run(connection, msg, go(), hass)

@@ -1,7 +1,7 @@
 """Constants for the Bildschema integration."""
 
 DOMAIN = "bildschema"
-VERSION = "0.0.28"
+VERSION = "0.0.29"
 
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1
@@ -36,6 +36,12 @@ STATIC_URL = "/bildschema_static"
 
 # The display page runs on its own small web server (no HA login needed).
 DEFAULT_PORT = 8124
+# HTTPS (for embedding in https pages such as DAKboard) runs on its own port next to plain HTTP.
+DEFAULT_HTTPS_PORT = 8125
+# Bildschema's own certificate files from the DuckDNS app (kept apart from fullchain.pem/privkey.pem that HA itself may use).
+TLS_CERT = "/ssl/bildschema-fullchain.pem"
+TLS_KEY = "/ssl/bildschema-privkey.pem"
+DUCKDNS_SLUG = "core_duckdns"
 DEFAULT_CERT = "/ssl/fullchain.pem"
 DEFAULT_KEYFILE = "/ssl/privkey.pem"
 
@@ -52,7 +58,11 @@ DEFAULT_SETTINGS = {
     "default_screens": None,
     "idle_black": True,
     "port": DEFAULT_PORT,
+    "http": True,
     "https": False,
+    "https_port": DEFAULT_HTTPS_PORT,
+    "tls_domain": None,  # e.g. "andreas.duckdns.org" once set up from the panel
+    "tls_managed": False,  # Bildschema set up the DuckDNS app and keeps its address up to date
     "cert_file": DEFAULT_CERT,
     "key_file": DEFAULT_KEYFILE,
     "require_key": False,

@@ -33,6 +33,20 @@ EN: dict[str, str] = {
     "Bilden finns inte": "The picture does not exist",
     "Webbservern kunde inte starta på port {port}: {err}": "The web server could not start on port {port}: {err}",
     "Certifikatet kunde inte läsas: {err}": "The certificate could not be read: {err}",
+    "Certifikatet finns inte ännu ({file}).": "The certificate does not exist yet ({file}).",
+    "DuckDNS svarar inte ({err}). Försök igen om en stund.": "DuckDNS does not answer ({err}). Try again in a while.",
+    "DuckDNS godkände inte namnet och token. Kontrollera att namnet finns under \"domains\" på duckdns.org och att token är rätt kopierad.": "DuckDNS did not accept the name and token. Check that the name is listed under \"domains\" on duckdns.org and that the token is copied correctly.",
+    "Inställningen pågår redan.": "The setup is already running.",
+    "Den automatiska inställningen kräver Home Assistant OS (eller Supervised), där appar finns.": "The automatic setup needs Home Assistant OS (or Supervised), where apps are available.",
+    "Namnet får bara innehålla a–z, 0–9 och bindestreck.": "The name may only contain a–z, 0–9 and hyphens.",
+    "Det där ser inte ut som en DuckDNS-token. Kopiera raden \"token\" överst på duckdns.org.": "That does not look like a DuckDNS token. Copy the \"token\" line at the top of duckdns.org.",
+    "Hittar inte Home Assistants lokala adress (Inställningar → System → Nätverk).": "Cannot find Home Assistant's local address (Settings → System → Network).",
+    "DuckDNS-appen används redan för {names}. Kryssa i \"Ersätt\" om Bildschema får ta över den.": "The DuckDNS app is already used for {names}. Tick \"Replace\" if Bildschema may take it over.",
+    "DuckDNS-appen finns inte att installera på den här datorn.": "The DuckDNS app cannot be installed on this computer.",
+    "Fanns redan": "Was already there",
+    "Inget certifikat ännu. Titta i DuckDNS-appens logg. Bildschema fortsätter vänta och startar HTTPS så fort certifikatet finns.": "No certificate yet. Look in the DuckDNS app's log. Bildschema keeps waiting and starts HTTPS as soon as the certificate is there.",
+    "Gäller till {date}": "Valid until {date}",
+    "HTTPS startade inte.": "HTTPS did not start.",
 }
 
 

@@ -9,7 +9,7 @@ Gör händelserna i en kalender (t.ex. Google Kalender) till en bild-tidslinje s
 1. **Rutiner** (fliken *Bildschema* i sidomenyn): skapa en rutin, t.ex. *Morgonrutin*, och lägg till moment med rubrik, längd i minuter och bild. Bilder laddas upp direkt i panelen eller väljs ur HA:s mediebibliotek, och sparas i ett eget bildbibliotek. Rörliga GIF:ar behåller sin animering, men rör sig bara när deras moment är aktivt. Övrig tid visas en stillbild, och med ⛶ väljer du vilken bildruta. Med ⛶ vid ett moment väljer du bildutsnitt för raden och för den stora bilden var för sig: hela bilden eller fyll rutan, zoom och vilken del som ska synas.
 2. **Kalender**: välj vilken kalender som styr (t.ex. Google Kalender, synkad via Home Assistant). Fliken visar en veckokalender där varje rutin ritas ut med den **sluttid den faktiskt får**. En händelse som **heter samma sak som en rutin** visar den rutinen. Rutinen startar när händelsen börjar, och momentens längd bestämmer när den slutar. Välj en rutin och klicka i kalendern: du ser direkt när den slutar och kan lägga in den, en gång eller upprepat: varje dag, varje vardag, varje vecka, varannan vecka, varje månad eller anpassat (var N:e dag/vecka/månad, valda veckodagar, slutdatum eller antal gånger). Klicka på en händelse för att ta bort den.
 3. **Förhandsvisning**: se hur skärmarna ser ut just nu, eller spela upp en rutin i valfritt skärmformat utan att skärmarna påverkas.
-4. **Inställningar** (⚙ uppe till höger): helskärmssidan har en **egen liten webbserver** (standard `http://<HA-adress>:8124/`) och kräver ingen inloggning i Home Assistant. HTTPS och åtkomstnyckel är valbart. Här finns också ljud, utseende och skärmar.
+4. **Inställningar** (⚙ uppe till höger): helskärmssidan har en **egen liten webbserver** (standard `http://<HA-adress>:8124/`) och kräver ingen inloggning i Home Assistant. HTTPS (för DAKboard, ställs in automatiskt) och åtkomstnyckel är valbart. Här finns också ljud, utseende och skärmar.
 
 ## Helskärmssidan
 
@@ -35,7 +35,23 @@ Det finns inbyggda ljud, och du kan ladda upp egna klipp, även ur videofiler. M
 - `http://<HA-adress>:8124/?view=now` visar bara den stora rutan med rubrik, tid och stapel.
 - Lägg till `&bg=transparent` för genomskinlig bakgrund.
 
-Adresserna finns färdiga att kopiera under *Inställningar*. DAKboard använder https och kan därför bara bädda in sidan om den också använder https (*Inställningar → Webbserver → Använd HTTPS*), med ett certifikat som skärmen litar på.
+Adresserna finns färdiga att kopiera under *Inställningar*. DAKboard använder https och kan därför bara bädda in sidan om den också använder https – se nedan.
+
+## HTTPS för DAKboard, utan att något syns från internet
+
+*Inställningar → HTTPS för DAKboard* ställer in allt med ett gratis namn från [DuckDNS](https://www.duckdns.org) som pekar på Home Assistants **lokala** adress. Du loggar in hos DuckDNS, lägger till ett namn och klistrar in namnet och din token i Bildschema. Sedan gör Bildschema själv följande:
+
+1. kontrollerar namn och token och pekar namnet på HA:s lokala adress (t.ex. `192.168.1.50`),
+2. installerar och ställer in den officiella appen **Duck DNS**, som hämtar ett certifikat från Let's Encrypt via DNS (inga öppna portar) till `/ssl/bildschema-fullchain.pem` / `bildschema-privkey.pem`, så att filer som HA själv kan använda lämnas orörda,
+3. startar HTTPS på port **8125** bredvid vanlig http på 8124 och visar färdiga https-adresser för DAKboard,
+4. håller det igång: förnyade certifikat läses in utan omstart, och om HA:s lokala adress ändras uppdateras DuckDNS.
+
+En checklista visar att appen är igång, att namnet pekar på HA, när certifikatet går ut, att HTTPS är igång och att din webbläsare når adressen.
+
+- **Ingenting går att nå utifrån**: inga portar öppnas. Det enda som syns offentligt är att namnet finns och att det pekar på en lokal adress.
+- **Bara DAKboard är beroende av DuckDNS**: tv:n, Raspberry Pi:n och allt annat fortsätter använda vanlig http. Om DuckDNS ligger nere håller en lokal DNS-post i routern (`<namn>.duckdns.org → <HA-adress>`) även DAKboard igång.
+- Vissa routrar spärrar namn som pekar på lokala adresser ("DNS rebind-skydd"). Lägg då till namnet som undantag, eller lägg in den lokala DNS-posten ovan.
+- Kräver Home Assistant OS (eller Supervised). På andra installationer kan du peka *Inställningar → Webbserver → HTTPS* på egna certifikatfiler.
 
 ## Skärmar som startas automatiskt
 
@@ -70,7 +86,7 @@ Google Kalender läggs till med Home Assistants egen integration *Google Calenda
 ## Bra att veta
 
 - Porten (standard 8124) måste vara nåbar från skärmen. Använd HA-datorns adress i det lokala nätverket.
-- För HTTPS används som standard `/ssl/fullchain.pem` och `/ssl/privkey.pem`.
+- Vanlig http (8124) och HTTPS (8125) kan slås på var för sig under *Inställningar → Webbserver*.
 - Bilder förminskas till max 1024 px vid uppladdning och sparas i `config/bildschema_images/`.
 
 [SERVAND.se](https://servand.se) · Licens: Apache 2.0

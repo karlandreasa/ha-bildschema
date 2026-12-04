@@ -18,6 +18,7 @@ from .i18n import tr
 from .manager import BildschemaManager, _norm
 from .server import DisplayServer
 from .screens import ScreenControl
+from .tls import TlsHelper
 from .sound import SoundScheduler, SoundView, UploadImageView, UploadSoundView
 
 
@@ -27,7 +28,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     server = DisplayServer(hass, manager)
     sounds = SoundScheduler(hass, manager)
     screens = ScreenControl(hass, manager)
-    hass.data[DOMAIN] = {"manager": manager, "server": server, "sounds": sounds, "screens": screens}
+    tls = TlsHelper(hass, manager, server)
+    hass.data[DOMAIN] = {"manager": manager, "server": server, "sounds": sounds, "screens": screens, "tls": tls}
 
     await _async_register_panel(hass)
     websocket.async_register(hass)
@@ -39,6 +41,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[f"{DOMAIN}_sound_view"] = True
     sounds.start()
     screens.start()
+    tls.start()
 
     async def _start(call: ServiceCall) -> None:
         wanted = _norm(call.data["routine"])
@@ -62,6 +65,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if data:
         data["sounds"].stop()
         data["screens"].stop()
+        data["tls"].stop()
         await data["server"].async_stop()
     frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
     return True

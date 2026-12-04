@@ -9,7 +9,7 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
 1. **Routines** (the *Visual schedule* tab in the sidebar): make a routine, e.g. *Morning routine*, and add steps with a title, length in minutes and a picture. Pictures are uploaded right in the panel or picked from HA's media library, and kept in a picture library of their own. Moving GIFs keep their animation, but only move while their step is active. The rest of the time a still is shown, and with ⛶ you choose which frame. With ⛶ next to a step you choose the framing for the row and for the big picture separately: whole picture or fill the box, zoom and which part shows.
 2. **Calendar**: choose the calendar in control (e.g. Google Calendar, synced through Home Assistant). The tab shows a week calendar where each routine is drawn with **the end time it will actually get**. An event **with the same name as a routine** shows that routine. The routine starts when the event begins, and the steps' lengths decide when it ends. Choose a routine and click in the calendar: you see right away when it ends and can add it once or repeating: every day, every weekday, every week, every other week, every month or custom (every N days/weeks/months, chosen weekdays, an end date or a number of times). Click an event to delete it.
 3. **Preview**: see what the screens show right now, or play a routine in any screen format without affecting the screens.
-4. **Settings** (⚙ top right): the full-screen page has its **own small web server** (default `http://<HA address>:8124/`) and needs no Home Assistant login. HTTPS and an access key are optional. Sound, appearance and screens are here too.
+4. **Settings** (⚙ top right): the full-screen page has its **own small web server** (default `http://<HA address>:8124/`) and needs no Home Assistant login. HTTPS (for DAKboard, set up automatically) and an access key are optional. Sound, appearance and screens are here too.
 
 ## The full-screen page
 
@@ -35,7 +35,23 @@ There are built-in sounds, and you can upload your own clips, even from video fi
 - `http://<HA address>:8124/?view=now` shows only the big box with its title, time and bar.
 - Add `&bg=transparent` for a transparent background.
 
-The addresses are ready to copy under *Settings*. DAKboard uses https and can therefore only embed the page if it uses https too (*Settings → Web server → Use HTTPS*), with a certificate the screen trusts.
+The addresses are ready to copy under *Settings*. DAKboard uses https and can therefore only embed the page if it uses https too – see below.
+
+## HTTPS for DAKboard, with nothing reachable from the internet
+
+*Settings → HTTPS for DAKboard* sets it all up with a free name from [DuckDNS](https://www.duckdns.org) that points at Home Assistant's **local** address. You sign in at DuckDNS, add a name and paste the name and token into Bildschema. Then Bildschema, on its own:
+
+1. checks the name and token and points the name at HA's local address (e.g. `192.168.1.50`),
+2. installs and configures the official **Duck DNS** app, which fetches a Let's Encrypt certificate through DNS (no open ports) into `/ssl/bildschema-fullchain.pem` / `bildschema-privkey.pem`, so files HA itself may use are left alone,
+3. starts HTTPS on port **8125** next to plain HTTP on 8124, and shows ready https addresses for DAKboard,
+4. keeps it working: renewed certificates are loaded without a restart, and if HA's local address changes, DuckDNS is updated.
+
+A checklist shows that the app is running, that the name points at HA, the certificate's expiry, that HTTPS is running and that your browser reaches the address.
+
+- **Nothing is reachable from outside**: no ports are opened. What is public is only that the name exists and that it points at a local address.
+- **Only DAKboard depends on DuckDNS**: the TV, the Raspberry Pi and everything else keep using plain http. If DuckDNS is down, a local DNS entry in the router (`<name>.duckdns.org → <HA address>`) keeps DAKboard working too.
+- Some routers block names that point at local addresses ("DNS rebind protection"); add the name as an exception, or add the local DNS entry above.
+- Needs Home Assistant OS (or Supervised). On other installations, point *Settings → Web server → HTTPS* at certificate files of your own.
 
 ## Screens that start automatically
 
@@ -70,7 +86,7 @@ Google Calendar is added with Home Assistant's own *Google Calendar* integration
 ## Good to know
 
 - The port (default 8124) must be reachable from the display. Use the HA computer's address on the local network.
-- HTTPS uses `/ssl/fullchain.pem` and `/ssl/privkey.pem` by default.
+- Plain HTTP (8124) and HTTPS (8125) can be turned on separately under *Settings → Web server*.
 - Pictures are shrunk to at most 1024 px on upload and kept in `config/bildschema_images/`.
 
 [SERVAND.se](https://servand.se) · License: Apache 2.0
