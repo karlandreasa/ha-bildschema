@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.24";
+const VERSION = "0.0.25";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -314,6 +314,15 @@ function ownView(step) {
   return !!(step.still || diff(step.view?.row) || diff(step.view?.big));
 }
 
+/** Picture as a background. Moving pictures show their still frame and move only while the
+    pointer is over them (the CSS swaps --still for --anim on hover). */
+function bgCss(img) {
+  if (!img) return "";
+  if (img.still_url) return `--still:url('${esc(img.still_url)}');--anim:url('${esc(img.url)}');`;
+  return `background-image:url('${esc(img.url)}');`;
+}
+const animCls = (img) => (img?.still_url ? "anim" : "");
+
 /** Same picture framing as on the display page. */
 function viewCss(v) {
   v = v || {};
@@ -449,6 +458,8 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .pbox { overflow: hidden; }
 .pbox .vimg { position: absolute; inset: 2px; }
 .crop.on { color: var(--primary-color); }
+.anim { background-image: var(--still); }
+.thumb.anim:hover, .tile.anim:hover, .pbox:hover .vimg.anim, .vprev:hover .vimg.anim { background-image: var(--anim); }
 .tile.folder { display: flex; align-items: center; justify-content: center; font-size: 40px; }
 .tile .del { position: absolute; top: 2px; right: 2px; background: var(--card-background-color); border-radius: 50%; }
 .tile .name { position: absolute; left: 4px; right: 4px; bottom: 2px; font-size: 11px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -686,7 +697,7 @@ class BildschemaPanel extends HTMLElement {
       const steps = r.steps.map((s, i) => {
         const img = this._img(s.image);
         return `<div class="step" data-i="${i}">
-          <div class="thumb ${img ? "has" : ""}" data-act="pick" data-i="${i}" title="${esc(T("Välj bild"))}" ${img ? `style="background-image:url('${esc(img.url)}')"` : ""}>${img ? "" : "🖼"}</div>
+          <div class="thumb ${img ? "has" : ""} ${animCls(img)}" data-act="pick" data-i="${i}" title="${esc(T("Välj bild"))}" ${img ? `style="${bgCss(img)}"` : ""}>${img ? "" : "🖼"}</div>
           <input data-f="title" data-i="${i}" value="${esc(s.title)}" placeholder="${esc(T("Rubrik"))}">
           <input data-f="minutes" data-i="${i}" type="number" min="0.5" step="0.5" value="${esc(s.minutes)}" title="${esc(T("Minuter"))}">
           <div class="row" style="flex-wrap:nowrap;gap:2px">
@@ -731,7 +742,7 @@ class BildschemaPanel extends HTMLElement {
   _previewHtml(r) {
     return r.steps.filter((s) => Number(s.minutes) > 0).map((s) => {
       const img = this._img(s.image);
-      return `<div style="flex:${Number(s.minutes)} 1 0"><div class="pbox">${img ? `<div class="vimg" style="background-image:url('${esc(img.url)}');${viewCss(s.view?.row)}"></div>` : ""}<span>${esc(dur(s.minutes))}</span></div>
+      return `<div style="flex:${Number(s.minutes)} 1 0"><div class="pbox">${img ? `<div class="vimg ${animCls(img)}" style="${bgCss(img)}${viewCss(s.view?.row)}"></div>` : ""}<span>${esc(dur(s.minutes))}</span></div>
         <div class="ptitle">${esc(s.title)}</div><div class="pbar"></div></div>`;
     }).join("");
   }
@@ -757,7 +768,7 @@ class BildschemaPanel extends HTMLElement {
       return `<div class="vblock"><div class="sublabel">${esc(T(label))}</div>
         <div class="vprev" data-vt="${where}" style="width:${w}px;height:${Math.round(w / ratios[where])}px">
           ${this._data.settings.blur_bg !== false && v.fit !== "cover" && !img.transparent ? `<canvas class="vglass" data-src="${esc(img.url)}"></canvas>` : ""}
-          <div class="vimg" style="background-image:url('${esc(img.url)}');${previewInset(where, v)}${viewCss(v)}"></div>
+          <div class="vimg ${animCls(img)}" style="${bgCss(img)}${previewInset(where, v)}${viewCss(v)}"></div>
           <div class="vdur">${esc(dur(step.minutes))}</div>
           <div class="vdot" style="left:${v.x}%;top:${v.y}%"></div></div>
         <div class="row" style="margin-top:8px">
@@ -824,9 +835,8 @@ class BildschemaPanel extends HTMLElement {
     if (!prev) return;
     const v = this._viewObj(where);
     const im = prev.querySelector(".vimg");
-    const url = im.style.backgroundImage;
-    im.setAttribute("style", `${previewInset(where, v)}${viewCss(v)}`);
-    im.style.backgroundImage = url;
+    const pic = this._img(this._routine.steps[this._viewModal].image);
+    im.setAttribute("style", `${bgCss(pic)}${previewInset(where, v)}${viewCss(v)}`);
     this._paintGlass();
     const dot = prev.querySelector(".vdot");
     dot.style.left = `${v.x}%`; dot.style.top = `${v.y}%`;
@@ -850,7 +860,7 @@ class BildschemaPanel extends HTMLElement {
     const r = this._routine;
     const cur = r?.steps[this._picker.step]?.image;
     const tiles = this._data.images.map((img) => `
-      <div class="tile ${img.id === cur ? "on" : ""}" data-act="choose" data-id="${img.id}" style="background-image:url('${esc(img.url)}')">
+      <div class="tile ${img.id === cur ? "on" : ""} ${animCls(img)}" data-act="choose" data-id="${img.id}" style="${bgCss(img)}">
         <button class="icon del" data-act="delimg" data-id="${img.id}" title="${esc(T("Ta bort"))}">✕</button>
         ${img.name ? `<div class="name">${esc(img.name)}</div>` : ""}</div>`).join("");
     return `<div class="modal" data-act="closepicker"><div class="card" data-stop="1">

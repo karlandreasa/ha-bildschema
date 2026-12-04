@@ -160,6 +160,11 @@ def _payload(hass: HomeAssistant, connection) -> dict[str, Any]:
         image["url"] = async_sign_path(
             hass, f"{IMAGE_API}/{image['id']}", timedelta(days=1), refresh_token_id=connection.refresh_token_id
         )
+        if int(image.get("frames") or 1) > 1:
+            # Moving pictures are shown still in the panel (they move when the pointer is over them).
+            image["still_url"] = async_sign_path(
+                hass, f"{STILL_API}/{image['id']}/0", timedelta(days=1), refresh_token_id=connection.refresh_token_id
+            )
     for sound in data["sounds"]:
         sound["url"] = f"/api/bildschema/sound/{sound['id']}"
     data["screen_status"] = dict(hass.data[DOMAIN]["screens"].last)
