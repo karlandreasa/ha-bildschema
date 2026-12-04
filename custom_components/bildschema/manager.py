@@ -135,6 +135,23 @@ def _shrink_animated(src, raw: bytes, max_side: int = 800) -> tuple[bytes, str]:
     return out.getvalue(), "gif"
 
 
+def _inspect_image(path: Path) -> tuple[int, bool]:
+    """(number of frames, has a see-through background). Pictures with a transparent
+    background (emoji, cut-outs) get no blurred "glass" behind them."""
+    try:
+        from PIL import Image  # noqa: PLC0415
+
+        with Image.open(path) as img:
+            frames = int(getattr(img, "n_frames", 1) or 1)
+            small = img.convert("RGBA")
+            small.thumbnail((96, 96))
+            alpha = small.getchannel("A")
+            see_through = sum(1 for a in alpha.getdata() if a < 128)
+            return frames, see_through > alpha.width * alpha.height * 0.02
+    except Exception:  # noqa: BLE001
+        return 1, False
+
+
 def _count_frames(path: Path) -> int:
     try:
         from PIL import Image  # noqa: PLC0415
@@ -204,8 +221,8 @@ class BildschemaManager:
         # Pictures from older versions: find out which ones move.
         changed = False
         for image in self.images:
-            if "frames" not in image and (path := self.image_path(image["id"])):
-                image["frames"] = await self.hass.async_add_executor_job(_count_frames, path)
+            if ("frames" not in image or "transparent" not in image) and (path := self.image_path(image["id"])):
+                image["frames"], image["transparent"] = await self.hass.async_add_executor_job(_inspect_image, path)
                 changed = True
         if changed:
             await self._store.async_save(
@@ -298,7 +315,7 @@ class BildschemaManager:
         image = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80]}
         path = self.image_dir / f"{image['id']}.{image['ext']}"
         await self.hass.async_add_executor_job(path.write_bytes, raw)
-        image["frames"] = await self.hass.async_add_executor_job(_count_frames, path)
+        image["frames"], image["transparent"] = await self.hass.async_add_executor_job(_inspect_image, path)
         self.images.append(image)
         await self.async_save()
         return image
@@ -313,7 +330,7 @@ class BildschemaManager:
         image = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80]}
         path = self.image_dir / f"{image['id']}.{ext}"
         await self.hass.async_add_executor_job(path.write_bytes, data)
-        image["frames"] = await self.hass.async_add_executor_job(_count_frames, path)
+        image["frames"], image["transparent"] = await self.hass.async_add_executor_job(_inspect_image, path)
         self.images.append(image)
         await self.async_save()
         return image
@@ -324,7 +341,7 @@ class BildschemaManager:
         image = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80]}
         path = self.image_dir / f"{image['id']}.{ext}"
         await self.hass.async_add_executor_job(path.write_bytes, data)
-        image["frames"] = await self.hass.async_add_executor_job(_count_frames, path)
+        image["frames"], image["transparent"] = await self.hass.async_add_executor_job(_inspect_image, path)
         self.images.append(image)
         await self.async_save()
         return image
@@ -439,6 +456,9 @@ class BildschemaManager:
         await self.async_save()
 
     # ------------------------------------------------------------------ still frames of moving pictures
+    def _image_meta(self, image_id: str | None) -> dict[str, Any]:
+        return next((i for i in self.images if i["id"] == image_id), None) or {}
+
     def frames(self, image_id: str | None) -> int:
         image = next((i for i in self.images if i["id"] == image_id), None)
         return int((image or {}).get("frames") or 1)
@@ -595,6 +615,7 @@ class BildschemaManager:
                         "still": still_url(s["image"], int(s.get("still") or 0))
                         if still_url and s.get("image") and self.frames(s["image"]) > 1 else None,
                         "view": s.get("view") or None,
+                        "transparent": bool(self._image_meta(s.get("image")).get("transparent")),
                     }
                     for s in routine.get("steps", [])
                     if float(s.get("minutes") or 0) > 0

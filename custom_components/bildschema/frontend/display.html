@@ -331,7 +331,7 @@
     var url = moving || !step.still ? step.image : step.still;
     // "Glass": the picture's own edges drawn out to the edges of the box and softened, so the
     // background meets the picture without a visible border (drawn by paintGlass below; from the still).
-    var glass = step.image && state && state.blur_bg && !(v && v.fit === "cover")
+    var glass = step.image && !step.transparent && state && state.blur_bg && !(v && v.fit === "cover")
       ? '<canvas class="glass" data-src="' + esc(step.still || step.image) + '" data-v="' + esc(JSON.stringify(v || {})) + '"></canvas>' : "";
     var img = step.image
       ? glass + '<div class="img' + (v && v.fit === "cover" ? " fill" : "") + '" style="background-image:url(\'' + esc(url) + '\');' + viewStyle(v) + '"></div>'
