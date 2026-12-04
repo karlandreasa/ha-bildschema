@@ -27,6 +27,7 @@ _LOGGER = logging.getLogger(__name__)
 
 CERT_CHECK_SECONDS = 60
 LONG_POLL_SECONDS = 20
+DONE_SHOWN_MS = 60000
 
 DISPLAY_HTML = Path(__file__).parent / "frontend" / "display.html"
 
@@ -241,7 +242,11 @@ class DisplayServer:
         state["boot"] = self.boot
         if boards:
             state["rev"] = boards.rev
-            if not state.get("routine"):
+            routine = state.get("routine")
+            # A routine that is over shows "✓ Done" for a minute; after that the boards take over
+            # (while the screen is still left on for a while after the routine).
+            over = bool(routine) and state["now"] > routine["start"] + sum(st["minutes"] for st in routine["steps"]) * 60000 + DONE_SHOWN_MS
+            if not routine or over:
                 # No routine (routines always come first): this address's boards, or night.
                 scheme = "https" if request.secure else "http"
                 view = request.query.get("view") or "full"
@@ -250,7 +255,9 @@ class DisplayServer:
                     state["board"] = await boards.async_board_state(
                         place, lambda image_id: f"image/{image_id}{suffix}", lambda board_id, k: f"photo/{board_id}/{k}{suffix}"
                     )
-                elif boards.night_now():
+                    if state["board"]:
+                        state["routine"] = None
+                elif boards.night_now() and not routine:
                     state["night"] = True
         return web.json_response(state, headers={"Cache-Control": "no-store"})
 
