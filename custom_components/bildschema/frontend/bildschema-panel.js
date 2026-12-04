@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.47";
+const VERSION = "0.0.48";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,7 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "Förhandsvisa": "Preview",
   "Som det ser ut just nu": "As it looks right now",
   "på": "on",
   "Visar tavlan här utan att skärmarna påverkas.": "Shows the board here without affecting the screens.",
@@ -1380,9 +1381,7 @@ class BildschemaPanel extends HTMLElement {
     if (!b) return `<div class="card muted">${esc(T("Skapa en tavla till vänster."))}</div>`;
     const status = this._bdSaving ? T("Sparar …") : this._bdSavedAt ? `✓ ${T("Sparat")}` : "";
     const where = this._bdWhere(b);
-    return `${this._showNowHtml(b)}${this._boardEditor(b)}
-      <div class="card"><div class="row"><h2 style="margin:0">${esc(T("Förhandsvisning"))}</h2><span style="flex:1"></span><span class="muted" id="bdstatus">${esc(status)}</span></div>
-        <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div></div>
+    return `${this._showNowHtml(b)}${this._boardEditor(b, status)}
       <div class="card"><h2>${esc(T("Så visas tavlan"))}</h2>
         <ul class="help">
           <li>${T("<b>Var</b> den visas väljer du under ⚙ Inställningar → <i>Tavlor – var de visas</i>, för varje adress och skärm.")}</li>
@@ -1418,7 +1417,7 @@ class BildschemaPanel extends HTMLElement {
     return this._bdTargets().filter(([key]) => { const p = bd.places[key]; return p && p.mode && p.mode !== "off" && (p.boards || []).includes(b.id); }).map(([, label]) => label);
   }
 
-  _boardEditor(b) {
+  _boardEditor(b, status = "") {
     const i = this._bd.boards.indexOf(b);
     const fld = (k, label, extra = "", val = b[k]) => `<label class="field">${esc(T(label))}<input data-bd="${k}" data-b="${i}" value="${esc(val ?? "")}" ${extra}></label>`;
     let body = "";
@@ -1481,7 +1480,9 @@ class BildschemaPanel extends HTMLElement {
       <label class="field">${esc(T("Namn"))}<input data-bd="title" data-b="${i}" value="${esc(b.title || "")}" placeholder="${esc(T(BOARD_NAMES[b.type]))}"></label>
       <div class="muted" style="margin:-4px 0 14px">${esc(T("Namnet används också i kalendern: en händelse som heter likadant visar tavlan."))}</div>
       ${body}
-      <div class="actions" style="margin-top:14px"><span style="flex:1"></span><button class="btn danger" data-act="bddel" data-b="${i}">${esc(T("Ta bort tavla"))}</button></div></div>`;
+      <div class="actions" style="margin-top:14px"><button class="btn" data-act="bdpreview" data-id="${b.id}">${esc(T("Förhandsvisa"))} →</button>
+        <span class="muted" id="bdstatus">${esc(status)}</span><span style="flex:1"></span>
+        <button class="btn danger" data-act="bddel" data-b="${i}">${esc(T("Ta bort tavla"))}</button></div></div>`;
   }
 
   _placesHtml() {
@@ -1628,6 +1629,9 @@ class BildschemaPanel extends HTMLElement {
     const bd = this._bdData();
     const b = bd.boards[Number(el.dataset.b)], r = Number(el.dataset.r);
     switch (act) {
+      case "bdpreview":
+        this._pv.routine = `b:${el.dataset.id}`; this._pv.playing = false; this._tab = "preview"; clearInterval(this._bdPoll);
+        this._render(); this._startPreview(); return;
       case "bdshow": case "bdstop": {
         const msg = act === "bdshow" ? { type: "board_show", board: el.dataset.id, place: this._showTarget } : { type: "board_stop", place: el.dataset.place };
         const { type, ...data } = msg;
