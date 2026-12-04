@@ -21,7 +21,18 @@ Gör händelserna i en kalender (t.ex. Google Kalender) till en bild-tidslinje s
 - Under varje ruta: rubrik i fetstil, en stapel som fylls från vänster till höger, och tid som gått. Färdiga staplar förblir fyllda, så raden blir en lång tidsstapel.
 - Underst, centrerat och större: momentet som gäller just nu, med sin stapel och tid kvar.
 - Före start visas rutinen med nedräkning, efter slut med ✓ Klart (tider ställs in under *Inställningar*). Annars visas klockan och nästa rutin.
-- Allt skalas efter fönstret – fungerar från liggande mobil till 720p/1080p-tv. Tryck en gång för helskärm.
+- Allt skalas efter fönstret – fungerar från liggande mobil till 720p/1080p-tv, och håller sig undan mobilens notch. Tryck en gång för helskärm.
+- **iPhone/iPad** (Safari, och Firefox/Chrome där): webbsidor kan inte visas i helskärm, så lägg till sidan på hemskärmen (*Dela → Lägg till på hemskärmen*). Öppnad därifrån visas den utan webbläsarens fält. Android kan göra likadant.
+
+## Tavlor: highscore, checklista och fotovisare
+
+Under **Tavlor** gör du saker att visa när ingen rutin pågår:
+
+- **Highscore**: namn och poäng, sorterade, med enhet (poäng, sidor, minuter …). Högst eller lägst först. Poäng ges i panelen (+1/−1) eller från automationer.
+- **Checklista**, t.ex. "När vi kommer hem": punkterna bockas av genom att trycka på skärmen (pekskärmar), i panelen eller från automationer. De bockas ur varje dag vid vald tid, eller bara för hand.
+- **Fotovisare**: bilderna tonar över i varandra med långsam zoom och panorering (Ken Burns). Ladda upp bilder och/eller välj en mapp i HA:s *Media* (även undermappar; bilderna förminskas automatiskt för skärmen).
+
+Under **Var och när** väljer du för var och en av helskärmssidans adresser (hela sidan, tidslinjen, aktuellt moment – över http, och https för DAKboard) och varje skärm (tv/Pi) vilka tavlor den visar: **när ingen rutin pågår**, eller **enligt schema** (dagar och tider). Flera tavlor turas om. En skärm med schema kan slås på för sina tavlor (och ställs tillbaka efteråt, precis som för rutiner). **På natten** kan tavlorna släckas (svart, eller genomskinligt i DAKboard); rutiner visas alltid, och en adress kan undantas. Ändringar syns på skärmarna direkt.
 
 ## Ljud
 
@@ -91,6 +102,9 @@ Google Kalender läggs till med Home Assistants egen integration *Google Calenda
 
 - `bildschema.start_routine` – visar en rutin direkt med start nu (`routine: Morgonrutin`).
 - `bildschema.stop_routine` – avbryter en rutin som startats för hand.
+- `bildschema.check_item` – bockar av en punkt i en checklista (`board: När vi kommer hem`, `item: Häng av jackan`, `done: true`).
+- `bildschema.reset_checklist` – bockar ur alla punkter.
+- `bildschema.add_points` – ger poäng i en highscore-lista (`board: Läsning`, `name: Elsa`, `points: 10`; minus drar av). `bildschema.set_score` sätter poängen.
 
 ## Bra att veta
 

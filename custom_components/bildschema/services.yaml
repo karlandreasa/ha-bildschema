@@ -6,3 +6,66 @@ start_routine:
       selector:
         text:
 stop_routine:
+check_item:
+  fields:
+    board:
+      required: true
+      example: När vi kommer hem
+      selector:
+        text:
+    item:
+      required: true
+      example: Häng av jackan
+      selector:
+        text:
+    done:
+      default: true
+      selector:
+        boolean:
+reset_checklist:
+  fields:
+    board:
+      required: true
+      example: När vi kommer hem
+      selector:
+        text:
+add_points:
+  fields:
+    board:
+      required: true
+      example: Läsning
+      selector:
+        text:
+    name:
+      required: true
+      example: Elsa
+      selector:
+        text:
+    points:
+      default: 1
+      selector:
+        number:
+          min: -1000000
+          max: 1000000
+          step: any
+          mode: box
+set_score:
+  fields:
+    board:
+      required: true
+      example: Läsning
+      selector:
+        text:
+    name:
+      required: true
+      example: Elsa
+      selector:
+        text:
+    points:
+      required: true
+      selector:
+        number:
+          min: -1000000
+          max: 1000000
+          step: any
+          mode: box

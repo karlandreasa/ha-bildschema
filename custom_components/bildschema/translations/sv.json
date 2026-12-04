@@ -6,14 +6,89 @@
         "description": "Lägger till fliken **Bildschema** i sidomenyn. Där skapar du rutiner, väljer kalender och hittar adressen till helskärmssidan."
       }
     },
-    "abort": { "already_configured": "Bildschema är redan installerat.", "single_instance_allowed": "Bildschema är redan installerat." }
+    "abort": {
+      "already_configured": "Bildschema är redan installerat.",
+      "single_instance_allowed": "Bildschema är redan installerat."
+    }
   },
   "services": {
     "start_routine": {
       "name": "Starta rutin nu",
       "description": "Visar en rutin på skärmen direkt, med start nu (oberoende av kalendern).",
-      "fields": { "routine": { "name": "Rutin", "description": "Rutinens namn." } }
+      "fields": {
+        "routine": {
+          "name": "Rutin",
+          "description": "Rutinens namn."
+        }
+      }
     },
-    "stop_routine": { "name": "Stoppa rutin", "description": "Avbryter en rutin som startats för hand." }
+    "stop_routine": {
+      "name": "Stoppa rutin",
+      "description": "Avbryter en rutin som startats för hand."
+    },
+    "check_item": {
+      "name": "Bocka av en punkt",
+      "description": "Bockar av (eller av-bockar) en punkt i en checklista på skärmen.",
+      "fields": {
+        "board": {
+          "name": "Tavla",
+          "description": "Checklistans namn (eller id)."
+        },
+        "item": {
+          "name": "Punkt",
+          "description": "Punktens text (eller id)."
+        },
+        "done": {
+          "name": "Klar",
+          "description": "Av = bocka ur igen."
+        }
+      }
+    },
+    "reset_checklist": {
+      "name": "Nollställ checklista",
+      "description": "Bockar ur alla punkter i en checklista.",
+      "fields": {
+        "board": {
+          "name": "Tavla",
+          "description": "Checklistans namn (eller id)."
+        }
+      }
+    },
+    "add_points": {
+      "name": "Ge poäng",
+      "description": "Lägger till poäng för någon i en highscore-lista (minus drar av).",
+      "fields": {
+        "board": {
+          "name": "Tavla",
+          "description": "Highscore-listans namn (eller id)."
+        },
+        "name": {
+          "name": "Namn",
+          "description": "Vem som får poängen. Finns namnet inte läggs det till."
+        },
+        "points": {
+          "name": "Poäng",
+          "description": "Antal poäng att lägga till."
+        }
+      }
+    },
+    "set_score": {
+      "name": "Sätt poäng",
+      "description": "Sätter någons poäng i en highscore-lista.",
+      "fields": {
+        "board": {
+          "name": "Tavla",
+          "description": "Highscore-listans namn (eller id)."
+        },
+        "name": {
+          "name": "Namn",
+          "description": "Vems poäng. Finns namnet inte läggs det till."
+        },
+        "points": {
+          "name": "Poäng",
+          "description": "Den nya poängen."
+        }
+      }
+    }
   }
 }

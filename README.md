@@ -21,7 +21,18 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
 - Under each box: the title in bold, a bar filling from left to right, and the time passed. Finished bars stay full, so the row becomes one long time bar.
 - At the bottom, centred and larger: the current step with its bar and the time left.
 - Before the start the routine is shown with a countdown, after the end with ✓ Done (times set under *Settings*). Otherwise the clock and the next routine are shown.
-- Everything scales to the window – from a phone in landscape to a 720p/1080p TV. Tap once for full screen.
+- Everything scales to the window – from a phone in landscape to a 720p/1080p TV, and stays clear of a phone's notch. Tap once for full screen.
+- **iPhone/iPad** (Safari, and Firefox/Chrome there): web pages can't go full screen, so add the page to the home screen (*Share → Add to Home Screen*). Opened from there it runs without the browser's bars. Android can do the same.
+
+## Boards: high score, checklist and photo frame
+
+Under **Boards** you make things to show when no routine is running:
+
+- **High score**: names and scores, sorted, with a unit (points, pages, minutes …). Highest or lowest first. Points are given in the panel (+1/−1) or from automations.
+- **Checklist**, e.g. "When we get home": items are ticked off by tapping the screen (touch screens), in the panel or from automations. Unticked again every day at a chosen time, or only by hand.
+- **Photo frame**: pictures fade into each other with a slow zoom and pan (Ken Burns). Upload pictures, and/or choose a folder in HA's *Media* (subfolders too; pictures are shrunk for the screen automatically).
+
+Under **Where and when** you choose, for each of the display's addresses (whole page, timeline, current step – over http, and https for DAKboard) and each screen (TV/Pi), which boards it shows: **when no routine is running**, or **on a schedule** (days and times). Several boards take turns. A scheduled screen can be turned on for its boards (and is put back afterwards, like for routines). **At night** the boards can be turned off (black, or transparent in DAKboard); routines are always shown, and an address can be exempted. Changes show up on the displays at once.
 
 ## Sound
 
@@ -91,6 +102,9 @@ Google Calendar is added with Home Assistant's own *Google Calendar* integration
 
 - `bildschema.start_routine` – shows a routine right away, starting now (`routine: Morning routine`).
 - `bildschema.stop_routine` – cancels a routine started by hand.
+- `bildschema.check_item` – ticks off an item in a checklist (`board: When we get home`, `item: Hang up your coat`, `done: true`).
+- `bildschema.reset_checklist` – unticks every item.
+- `bildschema.add_points` – gives points in a high score list (`board: Reading`, `name: Elsa`, `points: 10`; negative takes away). `bildschema.set_score` sets the score.
 
 ## Good to know
 

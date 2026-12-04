@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.37";
+const VERSION = "0.0.38";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,55 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "Tavlor": "Boards",
+  "Bara tidslinjen": "Timeline only",
+  "Bara aktuellt moment": "Current step only",
+  "skärm": "screen",
+  "Inga tavlor ännu.": "No boards yet.",
+  "Highscore": "High score",
+  "Checklista": "Checklist",
+  "Fotovisare": "Photo frame",
+  "Skapa en tavla till vänster. Under \"Var och när\" väljer du sedan på vilka skärmar och adresser den visas – när ingen rutin pågår eller enligt ett schema.": "Create a board on the left. Under \"Where and when\" you then choose which screens and addresses show it – when no routine is running, or on a schedule.",
+  "Enhet (t.ex. p, min, böcker)": "Unit (e.g. pts, min, books)",
+  "Ordning": "Order",
+  "Högst poäng först": "Highest first",
+  "Lägst först (t.ex. tider)": "Lowest first (e.g. times)",
+  "Visa antal": "Show how many",
+  "Poäng": "Scores",
+  "Person": "Person",
+  "Poäng kan också ges från automationer: tjänsten bildschema.add_points med tavlans namn, namnet och antal poäng.": "Points can also be given from automations: the bildschema.add_points service with the board's name, the name and the points.",
+  "T.ex. Häng av jackan": "E.g. Hang up your coat",
+  "Punkt": "Item",
+  "Bocka ur alla nu": "Untick all now",
+  "Nollställs": "Resets",
+  "varje dag kl": "every day at",
+  "bara för hand": "only by hand",
+  "Bocka av genom att trycka på skärmen (pekskärmar), här, eller från automationer med tjänsten bildschema.check_item.": "Tick off by tapping the screen (touch screens), here, or from automations with the bildschema.check_item service.",
+  "– ingen mapp –": "– no folder –",
+  "Bilder från en mapp i Media": "Pictures from a folder in Media",
+  "Sekunder per bild": "Seconds per picture",
+  "Även undermappar": "Subfolders too",
+  "Långsam zoom och panorering (Ken Burns)": "Slow zoom and pan (Ken Burns)",
+  "Blanda ordningen": "Shuffle",
+  "Uppladdade bilder": "Uploaded pictures",
+  "Bilderna i mappen förminskas automatiskt för skärmen. Nya bilder i mappen kommer med inom några minuter.": "Pictures in the folder are shrunk for the screen automatically. New pictures in the folder are included within a few minutes.",
+  "Ta bort tavlan": "Delete the board",
+  "Ta bort tavlan?": "Delete the board?",
+  "M,T,O,T,F,L,S": "M,T,W,T,F,S,S",
+  "Inga tavlor": "No boards",
+  "När ingen rutin pågår": "When no routine is running",
+  "Enligt schema": "On a schedule",
+  "Skapa en tavla först.": "Create a board first.",
+  "Byt tavla var": "Change board every",
+  "sekund": "seconds",
+  "Tid": "Time",
+  "Visa även på natten": "Show at night too",
+  "Slå på skärmen under schemat": "Turn the screen on during the schedule",
+  "Var och när": "Where and when",
+  "Välj vilka tavlor varje adress och skärm visar. Rutiner går alltid före, och en skärm som har sina egna tavlor använder dem i stället för helskärmssidans.": "Choose which boards each address and screen shows. Routines always come first, and a screen with boards of its own uses those instead of the full-screen page's.",
+  "Släck tavlorna på natten": "Turn the boards off at night",
+  "Skärmen blir svart (eller genomskinlig i DAKboard). Rutiner visas ändå, och en adress kan undantas med \"Visa även på natten\".": "The screen goes black (or transparent in DAKboard). Routines are still shown, and an address can be exempted with \"Show at night too\".",
+  "Laddar upp {0} av {1} …": "Uploading {0} of {1} …",
   "Samma som innan rutinen": "Same as before the routine",
   "Ingång efter rutinen": "Input after the routine",
   "Tv (integrationen LG webOS TV)": "TV (LG webOS TV integration)",
@@ -577,6 +626,14 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
   word-break: break-all; }
 .err { color: var(--error-color, #c62828); }
 .checklist { list-style: none; padding: 0; margin: 8px 0; }
+.bdrow { margin: 4px 0; flex-wrap: nowrap; gap: 6px; }
+.bdpics { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bdpic { position: relative; width: 96px; height: 64px; border-radius: 6px; background: #000 center / cover no-repeat; }
+.bdpic .icon { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,.55); color: #fff; }
+.bdup { height: 64px; display: inline-flex; align-items: center; }
+.dbtn { border: 1px solid var(--divider-color); background: none; color: var(--secondary-text-color); font: inherit; font-size: 13px; width: 28px; height: 28px;
+  border-radius: 50%; padding: 0; margin-right: 2px; cursor: pointer; }
+.dbtn.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
 .volrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
 .volrow input[type=range] { flex: 1; min-width: 160px; max-width: 320px; }
 .volrow output { min-width: 2.5em; font-variant-numeric: tabular-nums; }
@@ -836,6 +893,7 @@ class BildschemaPanel extends HTMLElement {
     this._ro?.disconnect();
     this._stopPreview();
     clearTimeout(this._tlsTimer);
+    clearInterval(this._bdPoll);
     document.removeEventListener("visibilitychange", this._onVisible);
   }
 
@@ -886,7 +944,7 @@ class BildschemaPanel extends HTMLElement {
     const root = this._appEl;
     const wkScroll = this._wkScroll();
     const tabs = [["routines", T("Rutiner"), T("Rutiner"), "mdi:format-list-checks"], ["calendar", T("Kalender"), T("Kalender"), "mdi:calendar-month"],
-      ["preview", T("Förhandsvisning"), T("Visning"), "mdi:monitor"]].filter(([k]) => !(k === "calendar" && this._wide));
+      ["boards", T("Tavlor"), T("Tavlor"), "mdi:view-dashboard-outline"], ["preview", T("Förhandsvisning"), T("Visning"), "mdi:monitor"]].filter(([k]) => !(k === "calendar" && this._wide));
     let body = "";
     if (!this._data && this._loadError) {
       body = `<div class="card"><h2>${esc(T("Ansluter till Home Assistant igen …"))}</h2>
@@ -895,7 +953,7 @@ class BildschemaPanel extends HTMLElement {
     } else if (!this._data) body = `<div class="card muted">…</div>`;
     else if (this._settingsOpen) body = this._renderSettings();
     else body = this._tab === "routines" ? (this._wide ? `<div class="merged"><div>${this._renderRoutines()}</div><div>${this._renderCalendar()}</div></div>` : this._renderRoutines())
-      : this._tab === "calendar" ? this._renderCalendar() : this._renderPreview();
+      : this._tab === "calendar" ? this._renderCalendar() : this._tab === "boards" ? this._renderBoards() : this._renderPreview();
     // After an update the panel file is new at once, but HA runs the old code until it is restarted.
     if (this._data && this._data.version && this._data.version !== VERSION) {
       body = (newer(this._data.version, VERSION) > 0
@@ -915,7 +973,7 @@ class BildschemaPanel extends HTMLElement {
       ${this._picker ? this._renderPicker() : ""}${this._stepModal != null && this._tab === "routines" ? this._renderStepSound() : ""}${this._viewModal != null && this._tab === "routines" ? this._renderView() : ""}${this._calVisible() ? this._renderCalModal() : ""}`;
     const menu = root.querySelector("ha-menu-button");
     if (menu) { menu.hass = this._hass; menu.narrow = this._narrow; }
-    if (this._tab === "preview" && !this._settingsOpen) requestAnimationFrame(() => this._pvLayout());
+    if ((this._tab === "preview" || this._tab === "boards") && !this._settingsOpen) requestAnimationFrame(() => this._pvLayout());
     if (this._tab === "routines" && !this._settingsOpen) requestAnimationFrame(() => this._paintGlass());
     this._afterCal(wkScroll);
   }
@@ -1125,7 +1183,7 @@ class BildschemaPanel extends HTMLElement {
   _renderPicker() {
     const r = this._routine;
     const cur = r?.steps[this._picker.step]?.image;
-    const tiles = this._data.images.map((img) => `
+    const tiles = this._data.images.filter((img) => !img.photo).map((img) => `
       <div class="tile ${img.id === cur ? "on" : ""} ${animCls(img)}" data-act="choose" data-id="${img.id}" style="${bgCss(img)}">
         <button class="icon del" data-act="delimg" data-id="${img.id}" title="${esc(T("Ta bort"))}">✕</button>
         ${img.name ? `<div class="name">${esc(img.name)}</div>` : ""}</div>`).join("");
@@ -1223,6 +1281,323 @@ class BildschemaPanel extends HTMLElement {
   }
 
   // ------------------------------------------------------------ preview of the display page
+  // ------------------------------------------------------------ boards (high score, checklist, photos)
+  _bdData() {
+    if (!this._bd) this._bd = clone(this._data.boards || { boards: [], places: {}, night: { enabled: false, from: "22:00", to: "06:00" } });
+    if (!this._bd.places) this._bd.places = {};
+    if (!this._bd.night) this._bd.night = { enabled: false, from: "22:00", to: "06:00" };
+    return this._bd;
+  }
+
+  /** The places boards can be shown: the display page's addresses and every screen. */
+  _bdTargets() {
+    const s = this._data.settings, out = [];
+    const views = [["full", T("Hela sidan")], ["timeline", T("Bara tidslinjen")], ["now", T("Bara aktuellt moment")]];
+    for (const [v, l] of views) out.push([`http:${v}`, `${T("Helskärmssidan")} · ${l}`, "http"]);
+    if (s.https) for (const [v, l] of views) out.push([`https:${v}`, `DAKboard (https) · ${l}`, "https"]);
+    for (const sc of s.screens || []) out.push([`screen:${sc.id}`, `${sc.name || sc.type} (${T("skärm")})`, "screen", sc]);
+    return out;
+  }
+
+  _renderBoards() {
+    const bd = this._bdData();
+    const list = bd.boards;
+    if (!list.find((b) => b.id === this._bdSel)) this._bdSel = list[0]?.id ?? null;
+    const b = list.find((x) => x.id === this._bdSel);
+    const icon = { highscore: "🏆", checklist: "☑️", photos: "🖼️" };
+    const items = list.map((x) => `<div class="item ${x.id === this._bdSel ? "sel" : ""}" data-act="bdsel" data-id="${x.id}">${icon[x.type]} ${esc(x.title || T(BOARD_NAMES[x.type]))}</div>`).join("");
+    const status = this._bdSaving ? T("Sparar …") : this._bdSavedAt ? `✓ ${T("Sparat")}` : "";
+    return `<div class="cols">
+      <div class="card list"><h2>${esc(T("Tavlor"))}</h2>${items || `<p class="muted">${esc(T("Inga tavlor ännu."))}</p>`}
+        <div class="actions" style="flex-direction:column;align-items:stretch">
+          <button class="btn" data-act="bdnew" data-type="highscore">+ ${esc(T("Highscore"))}</button>
+          <button class="btn" data-act="bdnew" data-type="checklist">+ ${esc(T("Checklista"))}</button>
+          <button class="btn" data-act="bdnew" data-type="photos">+ ${esc(T("Fotovisare"))}</button></div></div>
+      <div>
+        ${b ? this._boardEditor(b) : `<div class="card"><p class="muted">${esc(T("Skapa en tavla till vänster. Under \"Var och när\" väljer du sedan på vilka skärmar och adresser den visas – när ingen rutin pågår eller enligt ett schema."))}</p></div>`}
+        ${b ? `<div class="card"><div class="row"><h2 style="margin:0">${esc(T("Förhandsvisning"))}</h2><span style="flex:1"></span><span class="muted" id="bdstatus">${esc(status)}</span></div>
+          <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div></div>` : ""}
+        ${this._placesHtml()}
+      </div></div>`;
+  }
+
+  _boardEditor(b) {
+    const i = this._bd.boards.indexOf(b);
+    const fld = (k, label, extra = "", val = b[k]) => `<label class="field">${esc(T(label))}<input data-bd="${k}" data-b="${i}" value="${esc(val ?? "")}" ${extra}></label>`;
+    let body = "";
+    if (b.type === "highscore") {
+      const rows = (b.rows ||= []);
+      body = `<div class="grid2">${fld("unit", "Enhet (t.ex. p, min, böcker)")}
+          <label class="field">${esc(T("Ordning"))}<select data-bd="order" data-b="${i}">
+            <option value="desc" ${b.order !== "asc" ? "selected" : ""}>${esc(T("Högst poäng först"))}</option>
+            <option value="asc" ${b.order === "asc" ? "selected" : ""}>${esc(T("Lägst först (t.ex. tider)"))}</option></select></label>
+          ${fld("top", "Visa antal", 'type="number" min="1" max="50"', b.top ?? 10)}</div>
+        <div class="sublabel" style="margin-top:10px">${esc(T("Poäng"))}</div>
+        ${rows.map((r, k) => `<div class="row bdrow"><input data-bd="rname" data-b="${i}" data-r="${k}" value="${esc(r.name)}" placeholder="${esc(T("Namn"))}" style="flex:1">
+            <button class="btn small" data-act="bdpts" data-b="${i}" data-r="${k}" data-d="-1">−1</button>
+            <input type="number" step="any" data-bd="rscore" data-b="${i}" data-r="${k}" value="${esc(r.score ?? 0)}" style="width:100px">
+            <button class="btn small" data-act="bdpts" data-b="${i}" data-r="${k}" data-d="1">+1</button>
+            <button class="icon" data-act="bddelrow" data-b="${i}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>`).join("")}
+        <div class="actions"><button class="btn" data-act="bdaddrow" data-b="${i}">+ ${esc(T("Person"))}</button></div>
+        <p class="muted">${esc(T("Poäng kan också ges från automationer: tjänsten bildschema.add_points med tavlans namn, namnet och antal poäng."))}</p>`;
+    } else if (b.type === "checklist") {
+      const items = (b.items ||= []);
+      body = `${items.map((it, k) => `<div class="row bdrow"><label class="check" style="margin:0" title="${esc(T("Klar"))}"><input type="checkbox" data-bd="idone" data-b="${i}" data-r="${k}" ${it.done ? "checked" : ""}></label>
+            <input data-bd="itext" data-b="${i}" data-r="${k}" value="${esc(it.text)}" placeholder="${esc(T("T.ex. Häng av jackan"))}" style="flex:1">
+            <button class="icon" data-act="bdmove" data-b="${i}" data-r="${k}" data-d="-1" ${k === 0 ? "disabled" : ""}>↑</button>
+            <button class="icon" data-act="bdmove" data-b="${i}" data-r="${k}" data-d="1" ${k === items.length - 1 ? "disabled" : ""}>↓</button>
+            <button class="icon" data-act="bddelrow" data-b="${i}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>`).join("")}
+        <div class="actions"><button class="btn" data-act="bdaddrow" data-b="${i}">+ ${esc(T("Punkt"))}</button>
+          <button class="btn" data-act="bdreset" data-b="${i}">${esc(T("Bocka ur alla nu"))}</button></div>
+        <div class="row" style="margin-top:10px">
+          <label class="inl">${esc(T("Nollställs"))} <select data-bd="reset" data-b="${i}">
+            <option value="daily" ${b.reset !== "manual" ? "selected" : ""}>${esc(T("varje dag kl"))}</option>
+            <option value="manual" ${b.reset === "manual" ? "selected" : ""}>${esc(T("bara för hand"))}</option></select></label>
+          ${b.reset !== "manual" ? `<input type="time" data-bd="reset_time" data-b="${i}" value="${esc(b.reset_time || "03:00")}">` : ""}</div>
+        <p class="muted">${esc(T("Bocka av genom att trycka på skärmen (pekskärmar), här, eller från automationer med tjänsten bildschema.check_item."))}</p>`;
+    } else {
+      const imgs = (b.images ||= []);
+      const pics = imgs.map((id, k) => {
+        const im = this._data.images.find((x) => x.id === id);
+        return im ? `<div class="bdpic" style="background-image:url('${esc(im.url)}')"><button class="icon" data-act="bddelpic" data-b="${i}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>` : "";
+      }).join("");
+      const folders = this._mediaFolders;
+      if (!folders && !this._mfLoading) this._loadFolders();
+      const fopts = [`<option value="">${esc(T("– ingen mapp –"))}</option>`].concat((folders || []).concat(b.folder && !(folders || []).includes(b.folder) ? [b.folder] : [])
+        .map((f) => `<option value="${esc(f)}" ${f === b.folder ? "selected" : ""}>${esc(f.replace(/^local\//, "Media/").replace(/\/$/, ""))}</option>`)).join("");
+      body = `<div class="grid2">
+          <label class="field">${esc(T("Bilder från en mapp i Media"))}<select data-bd="folder" data-b="${i}">${fopts}</select></label>
+          ${fld("seconds", "Sekunder per bild", 'type="number" min="4" max="3600"', b.seconds ?? 12)}</div>
+        <div class="row">
+          <label class="check"><input type="checkbox" data-bd="subfolders" data-b="${i}" ${b.subfolders !== false ? "checked" : ""}>${esc(T("Även undermappar"))}</label>
+          <label class="check"><input type="checkbox" data-bd="kenburns" data-b="${i}" ${b.kenburns !== false ? "checked" : ""}>${esc(T("Långsam zoom och panorering (Ken Burns)"))}</label>
+          <label class="check"><input type="checkbox" data-bd="shuffle" data-b="${i}" ${b.shuffle ? "checked" : ""}>${esc(T("Blanda ordningen"))}</label></div>
+        <div class="sublabel" style="margin-top:10px">${esc(T("Uppladdade bilder"))}</div>
+        <div class="bdpics">${pics}<label class="btn bdup">+ ${esc(T("Ladda upp bilder"))}<input type="file" accept="image/*" multiple data-bdup="${i}" hidden></label></div>
+        <p class="muted">${esc(T("Bilderna i mappen förminskas automatiskt för skärmen. Nya bilder i mappen kommer med inom några minuter."))}</p>`;
+    }
+    return `<div class="card">
+      <div class="row"><input data-bd="title" data-b="${i}" value="${esc(b.title || "")}" placeholder="${esc(T(BOARD_NAMES[b.type]))}" style="flex:1;font-weight:600;font-size:18px">
+        <span class="badge no">${esc(T(BOARD_NAMES[b.type]))}</span>
+        <button class="icon" data-act="bddel" data-b="${i}" title="${esc(T("Ta bort tavlan"))}">✕</button></div>
+      ${body}</div>`;
+  }
+
+  _placesHtml() {
+    const bd = this._bdData();
+    const days = T("M,T,O,T,F,L,S").split(",");
+    const rows = this._bdTargets().map(([key, label, kind, sc]) => {
+      const p = bd.places[key] || { mode: "off", boards: [], schedule: [], rotate: 30 };
+      const on = p.mode && p.mode !== "off";
+      const chips = bd.boards.map((b) => `<label class="check inl2"><input type="checkbox" data-pl="${esc(key)}" data-k="board" value="${b.id}" ${(p.boards || []).includes(b.id) ? "checked" : ""}>${esc(b.title || T(BOARD_NAMES[b.type]))}</label>`).join("");
+      const sched = (p.schedule || []).map((w, k) => `<div class="row bdrow">
+          <span class="days">${days.map((d, di) => `<button class="dbtn ${(w.days || []).includes(di) ? "on" : ""}" data-act="pldays" data-pl="${esc(key)}" data-r="${k}" data-d="${di}">${esc(d)}</button>`).join("")}</span>
+          <input type="time" data-pl="${esc(key)}" data-k="from" data-r="${k}" value="${esc(w.from)}"> – <input type="time" data-pl="${esc(key)}" data-k="to" data-r="${k}" value="${esc(w.to)}">
+          <button class="icon" data-act="pldelw" data-pl="${esc(key)}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>`).join("");
+      return `<div class="scr">
+        <div class="row"><b style="flex:1">${esc(label)}</b>
+          <select data-pl="${esc(key)}" data-k="mode">
+            <option value="off" ${!on ? "selected" : ""}>${esc(T("Inga tavlor"))}</option>
+            <option value="idle" ${p.mode === "idle" ? "selected" : ""}>${esc(T("När ingen rutin pågår"))}</option>
+            <option value="schedule" ${p.mode === "schedule" ? "selected" : ""}>${esc(T("Enligt schema"))}</option></select></div>
+        ${on ? `<div class="row" style="margin-top:8px">${chips || `<span class="muted">${esc(T("Skapa en tavla först."))}</span>`}</div>
+          ${(p.boards || []).length > 1 ? `<div class="row" style="margin-top:6px">${esc(T("Byt tavla var"))} <input type="number" min="5" max="3600" data-pl="${esc(key)}" data-k="rotate" value="${esc(p.rotate || 30)}" style="width:80px"> ${esc(T("sekund"))}</div>` : ""}
+          ${p.mode === "schedule" ? `${sched}<div class="actions"><button class="btn small" data-act="pladdw" data-pl="${esc(key)}">+ ${esc(T("Tid"))}</button></div>` : ""}
+          <div class="row">
+            <label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="night" ${p.night ? "checked" : ""}>${esc(T("Visa även på natten"))}</label>
+            ${kind === "screen" && p.mode === "schedule" ? `<label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="turn_on" ${p.turn_on ? "checked" : ""}>${esc(T("Slå på skärmen under schemat"))}</label>` : ""}
+          </div>` : ""}
+      </div>`;
+    }).join("");
+    const n = bd.night;
+    return `<div class="card"><h2>${esc(T("Var och när"))}</h2>
+      <p class="muted">${esc(T("Välj vilka tavlor varje adress och skärm visar. Rutiner går alltid före, och en skärm som har sina egna tavlor använder dem i stället för helskärmssidans."))}</p>
+      ${rows}
+      <div class="scr"><div class="row">
+        <label class="check" style="margin:0"><input type="checkbox" data-nt="enabled" ${n.enabled ? "checked" : ""}>${esc(T("Släck tavlorna på natten"))}</label>
+        ${n.enabled ? `<input type="time" data-nt="from" value="${esc(n.from)}"> – <input type="time" data-nt="to" value="${esc(n.to)}">` : ""}</div>
+        <p class="muted" style="margin-bottom:0">${esc(T("Skärmen blir svart (eller genomskinlig i DAKboard). Rutiner visas ändå, och en adress kan undantas med \"Visa även på natten\"."))}</p></div>
+    </div>`;
+  }
+
+  async _loadFolders() {
+    this._mfLoading = true;
+    try { this._mediaFolders = (await this._ws("media_folders")).folders; } catch (_e) { this._mediaFolders = []; }
+    if (this._tab === "boards") this._render();
+  }
+
+  /** Changes are saved by themselves a moment after you stop typing, and the displays follow at once. */
+  _bdChanged(rerender) {
+    clearTimeout(this._bdTimer);
+    this._bdDirty = true;
+    this._bdTimer = setTimeout(() => this._bdSave(), 600);
+    if (rerender) this._render();
+  }
+
+  async _bdSave() {
+    const bd = this._bdData();
+    this._bdSaving = true; this._bdSetStatus();
+    try {
+      const res = await this._ws("save_boards", { boards: bd.boards.map(cleanBoard), places: bd.places, night: bd.night });
+      this._bdDirty = false;
+      this._data.boards = res;
+      this._bdMergeTicks(res);
+      this._bdSavedAt = Date.now();
+    } catch (err) { this._toast(errText(err), true); }
+    this._bdSaving = false; this._bdSetStatus();
+    this._pvSend();
+  }
+
+  /** Ticks and scores also change on the displays and from automations: take those from the server. */
+  _bdMergeTicks(res) {
+    const bd = this._bdData();
+    let changed = false;
+    for (const b of bd.boards) {
+      const sb = res.boards.find((x) => x.id === b.id);
+      if (!sb) continue;
+      if (b.type === "checklist") for (const it of b.items || []) {
+        const si = (sb.items || []).find((x) => x.id === it.id);
+        if (si && !!si.done !== !!it.done) { it.done = !!si.done; changed = true; }
+      }
+      if (b.type === "highscore") for (const r of sb.rows || []) {
+        const mine = (b.rows || []).find((x) => x.id === r.id);
+        if (!mine) { (b.rows ||= []).push(clone(r)); changed = true; }
+        else if (Number(mine.score) !== Number(r.score) && !this._bdDirty) { mine.score = r.score; changed = true; }
+      }
+    }
+    return changed;
+  }
+
+  _bdSetStatus() {
+    const el = this.shadowRoot.getElementById("bdstatus");
+    if (el) el.textContent = this._bdSaving ? T("Sparar …") : this._bdSavedAt ? `✓ ${T("Sparat")}` : "";
+  }
+
+  _bdStart() {
+    clearInterval(this._bdPoll);
+    this._bdPoll = setInterval(async () => {
+      if (this._tab !== "boards" || this._settingsOpen || this._bdDirty) return;
+      try {
+        const res = await this._ws("boards");
+        this._data.boards = res;
+        const focus = this.shadowRoot.activeElement;
+        if (this._bdMergeTicks(res) && !(focus && /INPUT|SELECT/.test(focus.tagName))) { this._render(); this._pvSend(); }
+      } catch (_e) { /* next time */ }
+    }, 5000);
+    requestAnimationFrame(() => this._pvLayout());
+  }
+
+  _bdInput(t, commit) {
+    const bd = this._bdData();
+    if (t.dataset.nt) {
+      bd.night[t.dataset.nt] = t.type === "checkbox" ? t.checked : t.value;
+      this._bdChanged(t.type === "checkbox");
+      return;
+    }
+    if (t.dataset.pl) {
+      const key = t.dataset.pl, k = t.dataset.k;
+      const p = (bd.places[key] ||= { mode: "off", boards: [], schedule: [], rotate: 30 });
+      if (k === "board") {
+        const set = new Set(p.boards || []);
+        t.checked ? set.add(t.value) : set.delete(t.value);
+        p.boards = bd.boards.map((b) => b.id).filter((id) => set.has(id));
+      } else if (k === "mode") {
+        p.mode = t.value;
+        if (p.mode !== "off" && !(p.boards || []).length && bd.boards.length) p.boards = [this._bdSel || bd.boards[0].id];
+        if (p.mode === "schedule" && !(p.schedule || []).length) p.schedule = [{ days: [0, 1, 2, 3, 4], from: "15:00", to: "18:00" }];
+      } else if (k === "from" || k === "to") p.schedule[Number(t.dataset.r)][k] = t.value;
+      else if (k === "rotate") p.rotate = Number(t.value) || 30;
+      else p[k] = t.checked;
+      this._bdChanged(k === "mode" || k === "board" || (t.type === "checkbox" && k !== "board"));
+      return;
+    }
+    const b = bd.boards[Number(t.dataset.b)], k = t.dataset.bd, r = Number(t.dataset.r);
+    if (!b) return;
+    if (k === "rname") b.rows[r].name = t.value;
+    else if (k === "rscore") b.rows[r].score = Number(t.value) || 0;
+    else if (k === "itext") b.items[r].text = t.value;
+    else if (k === "idone") {
+      b.items[r].done = t.checked;
+      this._ws("board_check", { board: b.id, item: b.items[r].id, done: t.checked }).then(() => this._pvSend(), (err) => this._toast(errText(err), true));
+      return;
+    } else if (["subfolders", "kenburns", "shuffle"].includes(k)) b[k] = t.checked;
+    else if (k === "top" || k === "seconds") b[k] = Number(t.value) || undefined;
+    else b[k] = t.value;
+    if (k === "title") { const it = this.shadowRoot.querySelector(`.item[data-id="${b.id}"]`); if (it) it.lastChild.textContent = ` ${t.value || T(BOARD_NAMES[b.type])}`; }
+    this._bdChanged(commit && (t.tagName === "SELECT" || t.type === "checkbox"));
+  }
+
+  _bdAction(act, el) {
+    const bd = this._bdData();
+    const b = bd.boards[Number(el.dataset.b)], r = Number(el.dataset.r);
+    switch (act) {
+      case "bdsel": this._bdSel = el.dataset.id; this._render(); this._pvSend(); return;
+      case "bdnew": {
+        const type = el.dataset.type;
+        const nb = { id: uid(), type, title: "" };
+        if (type === "highscore") Object.assign(nb, { unit: "p", order: "desc", top: 10, rows: [{ id: uid(), name: "", score: 0 }] });
+        if (type === "checklist") Object.assign(nb, { items: [{ id: uid(), text: "", done: false }], reset: "daily", reset_time: "03:00" });
+        if (type === "photos") Object.assign(nb, { images: [], folder: null, seconds: 12, kenburns: true, shuffle: false, subfolders: true });
+        bd.boards.push(nb); this._bdSel = nb.id;
+        this._bdChanged(true); return;
+      }
+      case "bddel":
+        if (!confirm(T("Ta bort tavlan?"))) return;
+        bd.boards.splice(bd.boards.indexOf(b), 1);
+        for (const p of Object.values(bd.places)) p.boards = (p.boards || []).filter((id) => id !== b.id);
+        this._bdChanged(true); return;
+      case "bdaddrow":
+        if (b.type === "highscore") b.rows.push({ id: uid(), name: "", score: 0 });
+        else b.items.push({ id: uid(), text: "", done: false });
+        this._bdChanged(true);
+        requestAnimationFrame(() => { const all = this.shadowRoot.querySelectorAll(`[data-bd="${b.type === "highscore" ? "rname" : "itext"}"]`); all[all.length - 1]?.focus(); });
+        return;
+      case "bddelrow": (b.type === "highscore" ? b.rows : b.items).splice(r, 1); this._bdChanged(true); return;
+      case "bdmove": { const d = Number(el.dataset.d), a = b.items; [a[r], a[r + d]] = [a[r + d], a[r]]; this._bdChanged(true); return; }
+      case "bdpts": b.rows[r].score = Math.round((Number(b.rows[r].score) || 0) + Number(el.dataset.d)); this._bdChanged(true); return;
+      case "bdreset":
+        this._ws("board_reset", { board: b.id }).then((res) => { for (const it of b.items) it.done = false; this._data.boards = res; this._render(); this._pvSend(); }, (err) => this._toast(errText(err), true));
+        return;
+      case "bddelpic": {
+        const id = b.images[r];
+        b.images.splice(r, 1);
+        this._bdChanged(true);
+        // Photos uploaded for the photo frame live only there.
+        const im = this._data.images.find((x) => x.id === id);
+        if (im?.photo) this._ws("delete_image", { image_id: id }).then((d) => this._apply(d, false), () => {});
+        return;
+      }
+      case "pladdw": { const p = bd.places[el.dataset.pl]; (p.schedule ||= []).push({ days: [0, 1, 2, 3, 4, 5, 6], from: "15:00", to: "18:00" }); this._bdChanged(true); return; }
+      case "pldelw": bd.places[el.dataset.pl].schedule.splice(r, 1); this._bdChanged(true); return;
+      case "pldays": {
+        const w = bd.places[el.dataset.pl].schedule[r], d = Number(el.dataset.d);
+        w.days = (w.days || []).includes(d) ? w.days.filter((x) => x !== d) : [...(w.days || []), d].sort();
+        this._bdChanged(true); return;
+      }
+    }
+  }
+
+  async _bdUpload(t) {
+    const b = this._bdData().boards[Number(t.dataset.bdup)];
+    const files = [...(t.files || [])];
+    t.value = "";
+    if (!b || !files.length) return;
+    let n = 0;
+    for (const file of files) {
+      this._toast(T("Laddar upp {0} av {1} …", ++n, files.length));
+      const fd = new FormData();
+      fd.append("file", file, file.name);
+      try {
+        const res = await this._hass.fetchWithAuth("/api/bildschema/upload_image?photo=1", { method: "POST", body: fd });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.message || res.statusText);
+        (b.images ||= []).push(body.image.id);
+      } catch (err) { this._toast(`${file.name}: ${errText(err)}`, true); }
+    }
+    this._apply(await this._ws("get"), false);
+    this._bdChanged(true);
+  }
+
   _renderPreview() {
     const r = this._data.routines.find((x) => x.id === this._pv.routine);
     const total = r ? Math.round(this._total(r) * 60) : 0;
@@ -1262,7 +1637,9 @@ class BildschemaPanel extends HTMLElement {
     const fr = this.shadowRoot.getElementById("pvframe");
     if (!fr?.contentWindow) return;
     try {
-      const state = await this._ws("preview_state", this._pv.routine ? { routine: this._pv.routine, position: this._pv.position } : {});
+      const state = this._tab === "boards"
+        ? await this._ws("preview_board", { boards: this._bdSel ? [this._bdSel] : [] })
+        : await this._ws("preview_state", this._pv.routine ? { routine: this._pv.routine, position: this._pv.position } : {});
       fr.contentWindow.postMessage({ type: "bildschema-state", state }, location.origin);
     } catch (_e) { /* next tick tries again */ }
   }
@@ -1512,6 +1889,7 @@ class BildschemaPanel extends HTMLElement {
     const act = el.dataset.act, i = Number(el.dataset.i);
     const r = this._routine;
     const changed = () => { this._dirty = true; this._render(); };
+    if (/^(bd|pl)/.test(act)) { this._bdAction(act, el); return; }
     switch (act) {
       case "retryload": this._retries = 0; this._load(); break;
       case "pvplay": this._pv.playing = !this._pv.playing; this._render(); this._startPreview(); break;
@@ -1529,6 +1907,7 @@ class BildschemaPanel extends HTMLElement {
         this._stopPreview();
         this._tab = el.dataset.tab;
         if (this._tab === "calendar") this._scrollToday = true;
+        if (this._tab === "boards") this._bdStart(); else clearInterval(this._bdPoll);
         this._render();
         if (this._tab === "preview") this._startPreview();
         break;
@@ -1650,6 +2029,7 @@ class BildschemaPanel extends HTMLElement {
 
   _input(e) {
     const t = e.target, f = t.dataset.f;
+    if ((t.dataset.bd || t.dataset.pl || t.dataset.nt) && t.type !== "checkbox" && t.tagName !== "SELECT") { this._bdInput(t, false); return; }
     if (t.dataset.pv === "position") {
       this._pv.position = Number(t.value); this._pv.playing = false;
       const b = this.shadowRoot.querySelector('[data-act="pvplay"]'); if (b) b.textContent = "▶";
@@ -1694,6 +2074,8 @@ class BildschemaPanel extends HTMLElement {
   _change(e) {
     const t = e.target;
     if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
+    if (t.dataset.bdup !== undefined) { this._bdUpload(t); return; }
+    if (t.dataset.bd || t.dataset.pl || t.dataset.nt) { if (t.type === "checkbox" || t.tagName === "SELECT") this._bdInput(t, true); return; }
     if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
     if (t.dataset.ds !== undefined) {
       const all = (this._settings.screens || []).map((x) => x.id);
@@ -2604,6 +2986,18 @@ const sameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() 
 /** Colours of the extra calendars, in the order they were turned on. */
 const XCOLORS = ["#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#d81b60", "#795548", "#039be5", "#7cb342"];
 const WIDE_PX = 1500;
+const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", photos: "Fotovisare" };
+/** What is sent for a board (the panel's own helper fields left out). */
+function cleanBoard(b) {
+  const out = { id: b.id, type: b.type, title: b.title || "" };
+  if (b.type === "highscore") Object.assign(out, { unit: b.unit || "", order: b.order || "desc", top: Number(b.top) || 10,
+    rows: (b.rows || []).filter((r) => (r.name || "").trim()).map((r) => ({ id: r.id, name: r.name.trim(), score: Number(r.score) || 0 })) });
+  if (b.type === "checklist") Object.assign(out, { reset: b.reset || "daily", reset_time: b.reset_time || "03:00",
+    items: (b.items || []).filter((x) => (x.text || "").trim()).map((x) => ({ id: x.id, text: x.text.trim(), image: x.image || null })) });
+  if (b.type === "photos") Object.assign(out, { images: b.images || [], folder: b.folder || null, subfolders: b.subfolders !== false,
+    seconds: Math.max(4, Number(b.seconds) || 12), kenburns: b.kenburns !== false, shuffle: !!b.shuffle });
+  return out;
+}
 const PREFS_KEY = "bildschema.ui";
 function loadPrefs() {
   let p = {};

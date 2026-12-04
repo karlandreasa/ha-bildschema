@@ -15,6 +15,7 @@ from homeassistant.exceptions import HomeAssistantError
 from . import websocket
 from .const import DOMAIN, PANEL_COMPONENT, PANEL_ICON, PANEL_TITLE, PANEL_URL_PATH, STATIC_URL, VERSION
 from .i18n import tr
+from .boards import BoardManager
 from .manager import BildschemaManager, _norm
 from .server import DisplayServer
 from .screens import ScreenControl
@@ -30,7 +31,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     screens = ScreenControl(hass, manager)
     await screens.async_load()
     tls = TlsHelper(hass, manager, server)
-    hass.data[DOMAIN] = {"manager": manager, "server": server, "sounds": sounds, "screens": screens, "tls": tls}
+    boards = BoardManager(hass, manager)
+    await boards.async_load()
+    hass.data[DOMAIN] = {"manager": manager, "server": server, "sounds": sounds, "screens": screens, "tls": tls, "boards": boards}
 
     await _async_register_panel(hass)
     websocket.async_register(hass)
@@ -41,6 +44,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.http.register_view(UploadImageView())
         hass.data[f"{DOMAIN}_sound_view"] = True
     sounds.start()
+    boards.start()
     screens.start()
     tls.start()
 
@@ -54,10 +58,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async def _stop(_call: ServiceCall) -> None:
         await manager.async_stop_now()
 
-    hass.services.async_register(DOMAIN, "start_routine", _start, schema=vol.Schema({vol.Required("routine"): str}))
-    hass.services.async_register(DOMAIN, "stop_routine", _stop)
-    entry.async_on_unload(lambda: hass.services.async_remove(DOMAIN, "start_routine"))
-    entry.async_on_unload(lambda: hass.services.async_remove(DOMAIN, "stop_routine"))
+    # Boards: tick off checklist items and give points from automations (boards by title or id).
+    async def _check(call: ServiceCall) -> None:
+        board = boards.find(call.data["board"], "checklist")
+        await boards.async_check(board["id"], call.data["item"], call.data.get("done", True))
+
+    async def _reset(call: ServiceCall) -> None:
+        await boards.async_reset(boards.find(call.data["board"], "checklist")["id"])
+
+    async def _points(call: ServiceCall) -> None:
+        board = boards.find(call.data["board"], "highscore")
+        await boards.async_score(board["id"], call.data["name"], float(call.data["points"]), "add" if call.service == "add_points" else "set")
+
+    services = {
+        "start_routine": (_start, vol.Schema({vol.Required("routine"): str})),
+        "stop_routine": (_stop, None),
+        "check_item": (_check, vol.Schema({vol.Required("board"): str, vol.Required("item"): str, vol.Optional("done", default=True): bool})),
+        "reset_checklist": (_reset, vol.Schema({vol.Required("board"): str})),
+        "add_points": (_points, vol.Schema({vol.Required("board"): str, vol.Required("name"): str, vol.Optional("points", default=1): vol.Coerce(float)})),
+        "set_score": (_points, vol.Schema({vol.Required("board"): str, vol.Required("name"): str, vol.Required("points"): vol.Coerce(float)})),
+    }
+    for name, (handler, schema) in services.items():
+        hass.services.async_register(DOMAIN, name, handler, schema=schema)
+        entry.async_on_unload(lambda name=name: hass.services.async_remove(DOMAIN, name))
     return True
 
 
@@ -65,6 +88,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     data = hass.data.pop(DOMAIN, None)
     if data:
         data["sounds"].stop()
+        data["boards"].stop()
         data["screens"].stop()
         data["tls"].stop()
         await data["server"].async_stop()

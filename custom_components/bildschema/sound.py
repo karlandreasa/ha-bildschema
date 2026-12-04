@@ -235,7 +235,7 @@ class UploadImageView(HomeAssistantView):
                 return self.json_message(tr(hass, "Filen är för stor (max {mb} MB)", mb=MAX_IMAGE_UPLOAD // 1048576), status_code=413)
             chunks.append(chunk)
         try:
-            image = await mgr.async_add_image_bytes(b"".join(chunks), Path(field.filename or "").stem)
+            image = await mgr.async_add_image_bytes(b"".join(chunks), Path(field.filename or "").stem, photo=request.query.get("photo") == "1")
         except HomeAssistantError as err:
             return self.json_message(str(err), status_code=400)
         return self.json({"image": image})

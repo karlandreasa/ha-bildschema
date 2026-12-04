@@ -7,6 +7,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta http-equiv="Cache-Control" content="no-store">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bildschema">
+<meta name="theme-color" content="#101418">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <title>Bildschema</title>
 <!--
   Written for old browsers too (smart TVs, Raspberry Pi kiosks): ES5 JavaScript only,
@@ -30,6 +36,12 @@
     -webkit-box-orient: vertical;
     padding: 1.5rem 2rem;
   }
+  /* Phones with a notch or rounded corners: keep everything inside the safe area
+     (browsers that don't know env()/calc() just ignore these lines). */
+  #app { padding-top: calc(1.5rem + env(safe-area-inset-top)); padding-right: calc(2rem + env(safe-area-inset-right));
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); padding-left: calc(2rem + env(safe-area-inset-left)); }
+  #safe { position: absolute; visibility: hidden; pointer-events: none; padding-top: env(safe-area-inset-top); padding-right: env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom); padding-left: env(safe-area-inset-left); }
 
   /* ---------------- clock */
   header { text-align: center; line-height: 1; -webkit-flex: 0 0 auto; -ms-flex: 0 0 auto; flex: 0 0 auto; margin-bottom: 1.5rem; }
@@ -110,6 +122,7 @@
   /* ---------------- part views (?view=timeline / ?view=now) and transparent background */
   body.v-timeline header, body.v-timeline #now, body.v-now header, body.v-now #row { display: none; }
   body.v-timeline #app, body.v-now #app { padding: 1rem; }
+  body.v-timeline #app, body.v-now #app { padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left)); }
   body.v-timeline #row { -webkit-box-flex: 1; -webkit-flex: 1 1 0px; -ms-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; margin-bottom: 0; }
   body.v-timeline .col .box { height: auto; -webkit-box-flex: 1; -webkit-flex: 1 1 0px; -ms-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; }
   body.v-timeline .timer { -webkit-box-flex: 0; -webkit-flex: 0 0 auto; -ms-flex: 0 0 auto; flex: 0 0 auto; }
@@ -119,6 +132,48 @@
   /* ---------------- black screen when no routine is shown */
   body.idle.black, body.idle.black.light { background: #000; cursor: none; }
   body.idle.black #app { visibility: hidden; }
+
+  /* ---------------- boards (high score, checklist, photos) when no routine is running */
+  #board { display: none; position: relative; -webkit-box-flex: 1; -webkit-flex: 1 1 0px; -ms-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; }
+  body.boarding #row, body.boarding #now { display: none; }
+  body.boarding #board { display: block; }
+  body.boarding #app { visibility: visible; }
+  body.boarding.v-timeline #app, body.boarding.v-now #app { visibility: visible; }
+  .bd { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
+  .bd h1 { margin: 0 0 0.4em; font-size: 1.6em; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bd h1 .cnt { color: #9aa4ae; font-weight: 600; margin-left: 0.5em; }
+  .hs .r { -webkit-box-align: center; -webkit-align-items: center; align-items: center; padding: 0.25em 0.6em; margin-bottom: 0.18em;
+    border-radius: 0.4em; background: #1c232b; border: 1px solid #2c3640; }
+  .hs .rk { width: 2.2em; text-align: center; font-weight: 800; color: #9aa4ae; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+  .hs .nm { -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .hs .sc { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: 0.6em; }
+  .hs .r.p1 { border-color: #ffc94d; } .hs .r.p1 .rk { color: #ffc94d; }
+  .hs .r.p2 .rk { color: #cfd6dd; } .hs .r.p3 .rk { color: #d39a6a; }
+  .cl .it { -webkit-box-align: center; -webkit-align-items: center; align-items: center; padding: 0.3em 0.6em; margin-bottom: 0.2em; border-radius: 0.4em;
+    background: #1c232b; border: 1px solid #2c3640; cursor: pointer; }
+  .cl .cb { width: 1.3em; height: 1.3em; line-height: 1.2em; border-radius: 0.25em; border: 0.12em solid #9aa4ae; text-align: center; font-weight: 800;
+    margin-right: 0.6em; -webkit-flex: 0 0 auto; flex: 0 0 auto; color: transparent; }
+  .cl .it.done .cb { background: #4caf7a; border-color: #4caf7a; color: #fff; }
+  .cl .it.done .tx { opacity: 0.5; text-decoration: line-through; }
+  .cl .it .pic { width: 1.8em; height: 1.8em; margin-right: 0.5em; -webkit-flex: 0 0 auto; flex: 0 0 auto; background: center / contain no-repeat; }
+  .cl .tx { -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cl .all { text-align: center; color: #4caf7a; font-weight: 800; font-size: 1.3em; margin-top: 0.3em; }
+  .ph { background: #000; }
+  .ph .pl { position: absolute; left: 0; top: 0; right: 0; bottom: 0; opacity: 0; -webkit-transition: opacity 1.5s; transition: opacity 1.5s; overflow: hidden; }
+  .ph .pl.on { opacity: 1; }
+  .ph .bg { position: absolute; left: -5%; top: -5%; right: -5%; bottom: -5%; background: center / cover no-repeat; -webkit-background-size: cover;
+    -webkit-filter: blur(2rem) brightness(0.6); filter: blur(2rem) brightness(0.6); }
+  .ph .fg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: center / contain no-repeat; -webkit-background-size: contain;
+    -webkit-transform-origin: 50% 50%; transform-origin: 50% 50%; }
+  body.photos #app { padding: 0; }
+  body.photos header { position: absolute; right: 5rem; bottom: 1.5rem; z-index: 2; margin: 0; text-shadow: 0 0 1rem rgba(0, 0, 0, 0.8); }
+  body.photos #clock { font-size: 6rem; }
+  body.photos #title { display: none; }
+  .ph .cap { position: absolute; left: 0; right: 0; top: 0; padding: 0.4em; text-align: center; font-weight: 700; font-size: 3rem;
+    background: rgba(0, 0, 0, 0.35); color: #fff; }
+  body.light .hs .r, body.light .cl .it { background: #fff; border-color: #d6dce2; }
+  body.light .bd h1 .cnt, body.light .hs .rk { color: #5d6873; }
+  body.boarding.clear .ph { background: transparent; }
 
   /* ---------------- light theme */
   body.light { background: #f4f6f8; color: #182028; }
@@ -139,8 +194,10 @@
   <header><div id="clock">--:--</div><div id="title"></div></header>
   <section id="row" class="flex"></section>
   <section id="now"></section>
+  <section id="board"></section>
 </div>
 <div id="status"></div>
+<div id="safe"></div>
 <div id="hint"></div>
 <script>
 (function () {
@@ -159,13 +216,13 @@
   var TV = /web0s|webos|netcast|smart-?tv|tizen|hbbtv|bravia|philipstv|vidaa|tv safari|crkey|aft[a-z]/i.test(navigator.userAgent || "");
   var L = SV ? {
     next: "Nästa", nothing: "Inget inplanerat just nu", starts: "Börjar kl {0}", inn: "om {0}", left: "{0} kvar",
-    done: "Klart!", tomorrow: "i morgon", fs: "Tryck för helskärm", manual: "startad för hand",
-    unlock: "Tryck på skärmen för att slå på ljudet", speech: "sv-SE",
+    done: "Klart!", tomorrow: "i morgon", fs: "Tryck för helskärm", ios: "Helskärm: Dela → Lägg till på hemskärmen, och öppna därifrån", manual: "startad för hand",
+    unlock: "Tryck på skärmen för att slå på ljudet", speech: "sv-SE", allDone: "Allt klart! 🎉",
     days: ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"]
   } : {
     next: "Next", nothing: "Nothing scheduled right now", starts: "Starts at {0}", inn: "in {0}", left: "{0} left",
-    done: "Done!", tomorrow: "tomorrow", fs: "Tap for full screen", manual: "started by hand",
-    unlock: "Tap the screen to turn on sound", speech: "en-US",
+    done: "Done!", tomorrow: "tomorrow", fs: "Tap for full screen", ios: "Full screen: Share → Add to Home Screen, and open it from there", manual: "started by hand",
+    unlock: "Tap the screen to turn on sound", speech: "en-US", allDone: "All done! 🎉",
     days: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
   };
 
@@ -214,8 +271,11 @@
     polling = true;
     var xhr = new XMLHttpRequest(), done = false;
     function finish(fn, arg) { if (done) return; done = true; polling = false; fn(arg); }
-    xhr.open("GET", "state" + qs() + "t=" + Date.now(), true);
-    try { xhr.timeout = 10000; } catch (e) { /* old browsers */ }
+    // Long polling: with "wait" the server answers as soon as something changes (or after ~20 s),
+    // so changes in the panel and ticks on another screen show up at once.
+    var wait = state && state.rev && !failedLast ? "wait=" + state.rev + "&" : "";
+    xhr.open("GET", "state" + qs() + (VIEW !== "full" ? "view=" + VIEW + "&" : "") + wait + "t=" + Date.now(), true);
+    try { xhr.timeout = 35000; } catch (e) { /* old browsers */ }
     xhr.onreadystatechange = function () {
       if (xhr.readyState !== 4) return;
       if (xhr.status !== 200) return finish(failed);
@@ -225,7 +285,7 @@
     };
     xhr.ontimeout = function () { finish(failed); };
     // Fallback for browsers without xhr.timeout.
-    setTimeout(function () { if (!done) { try { xhr.abort(); } catch (e) {} finish(failed); } }, 12000);
+    setTimeout(function () { if (!done) { try { xhr.abort(); } catch (e) {} finish(failed); } }, 37000);
     try { xhr.send(); } catch (e) { finish(failed); }
   }
 
@@ -243,13 +303,17 @@
     offset = s.now - now;
     state = s;
     lastOk = now;
+    failedLast = false;
+    if (s.rev) setTimeout(poll, 300);  // the next long poll
     setClass(document.body, "offline", false);
     setClass(document.body, "light", s.theme === "light");
     setClass(document.body, "nodim", s.dim_done === false);
     render();
   }
 
+  var failedLast = false;
   function failed() {
+    failedLast = true;
     setClass(document.body, "offline", true);
     if (Date.now() - lastOk > OUTAGE_MS) outage = true;
   }
@@ -285,6 +349,13 @@
   function layout() {
     var w = window.innerWidth || document.documentElement.clientWidth;
     var h = window.innerHeight || document.documentElement.clientHeight;
+    // Leave out what a notch or rounded corners cover.
+    var sf = $("safe");
+    if (sf && window.getComputedStyle) {
+      var cs = window.getComputedStyle(sf);
+      w -= (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      h -= (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    }
     // In the part views the content fills the window, so sizes follow its height more closely.
     var hDiv = VIEW === "timeline" ? 36 : VIEW === "now" ? 55 : 100;
     unit = Math.max(2, Math.min(h / hDiv, w * (VIEW === "full" ? 0.006 : 0.01)));
@@ -299,6 +370,7 @@
     fitCols();
     fitHeight();
     paintGlass();
+    fitBoard();
   }
 
   /** The big picture is at most 16:10. If that leaves room over (e.g. a screen standing on its
@@ -477,9 +549,20 @@
     var c = clock(now), clockEl = $("clock");
     if (clockEl._c !== c) { clockEl._c = c; clockEl.innerHTML = c; }
     var r = state && state.routine;
+    var bs = state && !r && state.board && state.board.list && state.board.list.length ? state.board : null;
+    setClass(document.body, "boarding", !!bs);
+    if (bs) {
+      setClass(document.body, "idle", false);
+      setClass(document.body, "black", false);
+      if (sig !== null) { sig = null; cols = []; big = { key: null }; $("row").innerHTML = ""; $("now").innerHTML = ""; }
+      setText($("title"), "");
+      try { renderBoard(bs, now); } catch (e) { jsErrors++; }
+      return;
+    }
+    if (boardKey) { boardKey = null; $("board").innerHTML = ""; setClass(document.body, "photos", false); }
     if (!r || !r.steps || !r.steps.length) {
       setClass(document.body, "idle", true);
-      setClass(document.body, "black", !!(state && state.idle_black));
+      setClass(document.body, "black", !!(state && (state.idle_black || state.night)));
       sig = null; cols = []; big = { key: null };
       var t = L.nothing, n = state && state.next;
       if (n) {
@@ -538,6 +621,124 @@
       big.bar.style.width = "100%";
       setText(big.left, mmss(total));
     }
+  }
+
+  /* ---------------------------------------------------------- boards */
+  var boardKey = null, board = null, slide = { idx: -1, layer: 0 }, photoCache = {};
+
+  function renderBoard(bs, now) {
+    var n = bs.list.length, rot = Math.max(5, bs.rotate || 30) * 1000;
+    var b = bs.list[n > 1 ? Math.floor(now / rot) % n : 0];
+    var key = JSON.stringify(b);
+    setClass(document.body, "photos", b.type === "photos");
+    if (key !== boardKey) {
+      boardKey = key; board = b;
+      buildBoard(b);
+    }
+    if (b.type === "photos") stepPhotos(b, now);
+  }
+
+  function buildBoard(b) {
+    var el = $("board"), html = "";
+    if (b.type === "highscore") {
+      html = '<div class="bd hs">' + (b.title ? "<h1>" + esc(b.title) + "</h1>" : "");
+      for (var i = 0; i < b.rows.length; i++) {
+        var row = b.rows[i];
+        html += '<div class="r flex p' + (i + 1) + '"><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(row.name) +
+          '</span><span class="sc">' + esc(fmtScore(row.score)) + (b.unit ? " " + esc(b.unit) : "") + "</span></div>";
+      }
+      html += "</div>";
+    } else if (b.type === "checklist") {
+      var done = 0;
+      for (var j = 0; j < b.items.length; j++) if (b.items[j].done) done++;
+      html = '<div class="bd cl"><h1>' + esc(b.title) + '<span class="cnt">' + done + "/" + b.items.length + "</span></h1>";
+      for (var k = 0; k < b.items.length; k++) {
+        var it = b.items[k];
+        html += '<div class="it flex' + (it.done ? " done" : "") + '" data-b="' + esc(b.id) + '" data-i="' + esc(it.id) + '"><span class="cb">&#10003;</span>' +
+          (it.image ? '<span class="pic" style="background-image:url(\'' + esc(it.image) + '\')"></span>' : "") + '<span class="tx">' + esc(it.text) + "</span></div>";
+      }
+      if (b.items.length && done === b.items.length) html += '<div class="all">' + esc(L.allDone) + "</div>";
+      html += "</div>";
+    } else {
+      html = '<div class="bd ph"><div class="pl"><div class="bg"></div><div class="fg"></div></div><div class="pl"><div class="bg"></div><div class="fg"></div></div>' +
+        (b.title ? '<div class="cap">' + esc(b.title) + "</div>" : "") + "</div>";
+      slide = { idx: -1, layer: 0 };
+    }
+    el.innerHTML = html;
+    fitBoard();
+  }
+
+  function fmtScore(v) { var x = Math.round(v * 100) / 100; return String(x); }
+
+  /** Text size so every row fits the board's height (and the longest name its width, roughly). */
+  function fitBoard() {
+    var el = $("board"), bd = el.firstChild;
+    if (!bd || !board || board.type === "photos") return;
+    var h = el.offsetHeight, w = el.offsetWidth;
+    var rows = (board.type === "highscore" ? board.rows.length : board.items.length);
+    var size = Math.min(h / (Math.max(rows, 3) * 2 + (board.title ? 2.7 : 0)), w / 16, unit * 8);
+    bd.style.fontSize = Math.max(8, size) + "px";
+    // Then shrink until everything fits (the estimate above can't know the fonts).
+    for (var i = 0; i < 6 && bd.scrollHeight > h + 1 && size > 8; i++) {
+      size = Math.max(8, size * h / bd.scrollHeight * 0.98);
+      bd.style.fontSize = size + "px";
+    }
+  }
+
+  function stepPhotos(b, now) {
+    if (!b.photos || !b.photos.length) return;
+    var ms = Math.max(4, b.seconds || 12) * 1000;
+    var idx = Math.floor(now / ms) % b.photos.length;
+    if (idx === slide.idx) return;
+    var first = slide.idx < 0;
+    slide.idx = idx;
+    var layers = byClassAll($("board"), "pl");
+    if (layers.length < 2) return;
+    slide.layer = first ? 0 : 1 - slide.layer;
+    var on = layers[slide.layer], off = layers[1 - slide.layer];
+    var url = b.photos[idx];
+    var fg = byClass(on, "fg"), bg = byClass(on, "bg");
+    // Start where the slow pan/zoom ("Ken Burns") begins, then move to its end over the photo's time.
+    var a = kb(idx), z = kb(idx + 7);
+    setTransform(fg, "none", a);
+    bg.style.backgroundImage = fg.style.backgroundImage = "url('" + url + "')";
+    // Fetch the next photo in time.
+    var next = b.photos[(idx + 1) % b.photos.length];
+    if (!photoCache[next]) { photoCache[next] = new Image(); photoCache[next].src = next; }
+    setTimeout(function () {
+      setClass(on, "on", true);
+      setClass(off, "on", false);
+      if (b.kenburns) setTransform(fg, "transform " + (ms + 1500) / 1000 + "s linear", z);
+    }, 60);
+  }
+
+  /** A start or end point for the pan/zoom: slightly zoomed in, moved a little from the middle. */
+  function kb(seed) {
+    var r1 = ((seed * 9301 + 49297) % 233280) / 233280, r2 = ((seed * 4096 + 150889) % 714025) / 714025;
+    return { s: 1.04 + 0.08 * r1, x: (r1 - 0.5) * 4, y: (r2 - 0.5) * 3 };
+  }
+  function setTransform(el, transition, p) {
+    var t = "scale(" + p.s.toFixed(3) + ") translate(" + p.x.toFixed(2) + "%," + p.y.toFixed(2) + "%)";
+    el.style.webkitTransition = transition === "none" ? "none" : "-webkit-" + transition;
+    el.style.transition = transition;
+    el.style.webkitTransform = t; el.style.transform = t;
+  }
+  function byClassAll(root, cls) {
+    var out = [], all = root.getElementsByTagName("*");
+    for (var i = 0; i < all.length; i++) if (hasClass(all[i], cls)) out.push(all[i]);
+    return out;
+  }
+
+  /** A tap on a checklist item: shown at once, then sent to Home Assistant. */
+  function tapItem(el) {
+    var b = el.getAttribute("data-b"), id = el.getAttribute("data-i");
+    var done = !hasClass(el, "done");
+    setClass(el, "done", done);
+    if (PREVIEW) return;
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", "check" + (BOOT.key ? "?k=" + encodeURIComponent(BOOT.key) : ""), true);
+    xhr.setRequestHeader("Content-Type", "application/json");
+    try { xhr.send(JSON.stringify({ board: b, item: id, done: done })); } catch (e) { /* the next poll shows the real state */ }
   }
 
   /* ---------------------------------------------------------- sound in the browser */
@@ -615,7 +816,12 @@
     clearTimeout(hintTimer);
     if (!stay) hintTimer = setTimeout(function () { setClass(h, "show", false); }, 4000);
   }
-  function onClick() {
+  function onClick(e) {
+    var t = e && (e.target || e.srcElement);
+    while (t && t !== document.body) {
+      if (t.getAttribute && t.getAttribute("data-i") && hasClass(t, "it")) { tapItem(t); unlockAudio(); return; }
+      t = t.parentNode;
+    }
     if (PREVIEW) return;
     unlockAudio();
     var inFs = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
@@ -678,7 +884,12 @@
   } else {
     var embedded = false;
     try { embedded = window.top !== window.self; } catch (e) { embedded = true; }
-    if (fsReq && !TV && !embedded) hint(L.fs);
+    // iPhones (Safari, and Firefox/Chrome there, which use Safari's engine) have no full screen for
+    // web pages; added to the home screen the page opens as an app without the browser's bars.
+    var IOS = /iP(hone|od|ad)/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
+    var standalone = navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches);
+    if (IOS && !standalone && !embedded) { hint(L.ios, true); setTimeout(function () { setClass($("hint"), "show", false); }, 10000); }
+    else if (fsReq && !TV && !embedded && !standalone) hint(L.fs);
     // OK on a TV remote (or Enter on a keyboard) also turns full screen on: browsers only allow
     // full screen after a button press.
     if (document.addEventListener) {

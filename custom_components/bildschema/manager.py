@@ -358,10 +358,13 @@ class BildschemaManager:
         await self.async_save()
         return image
 
-    async def async_add_image_bytes(self, raw: bytes, name: str) -> dict[str, Any]:
-        """An uploaded picture file (used for moving GIFs, which the panel can't shrink itself)."""
-        data, ext = await self.hass.async_add_executor_job(_shrink_image, raw)
+    async def async_add_image_bytes(self, raw: bytes, name: str, photo: bool = False) -> dict[str, Any]:
+        """An uploaded picture file (moving GIFs, which the panel can't shrink itself, and photos for
+        the photo frame, which are kept bigger: they fill a whole screen)."""
+        data, ext = await self.hass.async_add_executor_job(_shrink_image, raw, 1920 if photo else 1024)
         image = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80]}
+        if photo:
+            image["photo"] = True
         path = self.image_dir / f"{image['id']}.{ext}"
         await self.hass.async_add_executor_job(path.write_bytes, data)
         image["frames"], image["transparent"] = await self.hass.async_add_executor_job(_inspect_image, path)

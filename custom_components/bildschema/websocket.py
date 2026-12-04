@@ -21,6 +21,47 @@ from .const import CUES, DOMAIN, VERSION
 
 IMAGE_API = "/api/bildschema/image"
 STILL_API = "/api/bildschema/still"
+PHOTO_API = "/api/bildschema/photo"
+HM = vol.Match(r"^\d{1,2}:\d{2}$")
+BOARD = vol.Schema(
+    {
+        vol.Optional("id"): vol.Any(None, str),
+        vol.Required("type"): vol.In(["highscore", "checklist", "photos"]),
+        vol.Optional("title", default=""): vol.All(str, vol.Length(max=120)),
+        # high score
+        vol.Optional("unit"): vol.All(str, vol.Length(max=30)),
+        vol.Optional("order"): vol.In(["desc", "asc"]),
+        vol.Optional("top"): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
+        vol.Optional("rows"): [vol.Schema({vol.Optional("id"): vol.Any(None, str), vol.Required("name"): vol.All(str, vol.Length(max=60)),
+                                            vol.Optional("score", default=0): vol.Coerce(float)}, extra=vol.REMOVE_EXTRA)],
+        # checklist
+        vol.Optional("items"): [vol.Schema({vol.Optional("id"): vol.Any(None, str), vol.Required("text"): vol.All(str, vol.Length(max=200)),
+                                             vol.Optional("image"): vol.Any(None, str)}, extra=vol.REMOVE_EXTRA)],
+        vol.Optional("reset"): vol.In(["daily", "manual"]),
+        vol.Optional("reset_time"): HM,
+        # photo frame
+        vol.Optional("images"): [str],
+        vol.Optional("folder"): vol.Any(None, vol.All(str, vol.Length(max=400))),
+        vol.Optional("subfolders"): bool,
+        vol.Optional("seconds"): vol.All(vol.Coerce(int), vol.Range(min=4, max=3600)),
+        vol.Optional("kenburns"): bool,
+        vol.Optional("shuffle"): bool,
+    },
+    extra=vol.REMOVE_EXTRA,
+)
+PLACE = vol.Schema(
+    {
+        vol.Optional("boards", default=[]): [str],
+        vol.Optional("mode", default="off"): vol.In(["off", "idle", "schedule"]),
+        vol.Optional("schedule", default=[]): [vol.Schema({vol.Optional("days", default=[]): [vol.All(vol.Coerce(int), vol.Range(min=0, max=6))],
+                                                          vol.Required("from"): HM, vol.Required("to"): HM}, extra=vol.REMOVE_EXTRA)],
+        vol.Optional("night", default=False): bool,
+        vol.Optional("turn_on", default=False): bool,
+        vol.Optional("rotate", default=30): vol.All(vol.Coerce(int), vol.Range(min=5, max=3600)),
+    },
+    extra=vol.REMOVE_EXTRA,
+)
+NIGHT = vol.Schema({vol.Optional("enabled", default=False): bool, vol.Optional("from", default="22:00"): HM, vol.Optional("to", default="06:00"): HM})
 
 CUE = vol.Schema(
     {
@@ -153,15 +194,24 @@ def async_register(hass: HomeAssistant) -> None:
         ws_stop_now,
         ws_tls_status,
         ws_tls_setup,
+        ws_save_boards,
+        ws_boards,
+        ws_board_check,
+        ws_board_reset,
+        ws_media_folders,
+        ws_preview_board,
     ):
         websocket_api.async_register_command(hass, handler)
     hass.http.register_view(ImageView())
     hass.http.register_view(StillView())
+    hass.http.register_view(PhotoView())
 
 
 def _payload(hass: HomeAssistant, connection) -> dict[str, Any]:
     mgr = _mgr(hass)
     data = mgr.export()
+    if boards := hass.data[DOMAIN].get("boards"):
+        data["boards"] = boards.export()
     for image in data["images"]:
         image["url"] = async_sign_path(
             hass, f"{IMAGE_API}/{image['id']}", timedelta(days=1), refresh_token_id=connection.refresh_token_id
@@ -437,3 +487,108 @@ async def ws_tls_setup(hass, connection, msg) -> None:
         return await tls.async_status()
 
     await _run(connection, msg, go(), hass)
+
+
+def _boards(hass):
+    return hass.data[DOMAIN]["boards"]
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "bildschema/save_boards", vol.Required("boards"): [BOARD], vol.Required("places"): {str: PLACE}, vol.Required("night"): NIGHT}
+)
+@websocket_api.async_response
+async def ws_save_boards(hass, connection, msg) -> None:
+    async def run():
+        await _boards(hass).async_set(msg["boards"], msg["places"], msg["night"])
+        return _boards(hass).export()
+
+    await _run(connection, msg, run(), hass)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "bildschema/board_check", vol.Required("board"): str, vol.Required("item"): str, vol.Optional("done"): vol.Any(None, bool)}
+)
+@websocket_api.async_response
+async def ws_board_check(hass, connection, msg) -> None:
+    async def run():
+        await _boards(hass).async_check(msg["board"], msg["item"], msg.get("done"))
+        return _boards(hass).export()
+
+    await _run(connection, msg, run(), hass)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bildschema/board_reset", vol.Required("board"): str})
+@websocket_api.async_response
+async def ws_board_reset(hass, connection, msg) -> None:
+    async def run():
+        await _boards(hass).async_reset(msg["board"])
+        return _boards(hass).export()
+
+    await _run(connection, msg, run(), hass)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bildschema/media_folders"})
+@websocket_api.async_response
+async def ws_media_folders(hass, connection, msg) -> None:
+    async def run():
+        return {"folders": await _boards(hass).async_media_folders()}
+
+    await _run(connection, msg, run(), hass)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bildschema/preview_board", vol.Required("boards"): [str], vol.Optional("rotate", default=30): vol.Coerce(int)})
+@websocket_api.async_response
+async def ws_preview_board(hass, connection, msg) -> None:
+    """The display state with these boards, for the preview in the panel (signed addresses)."""
+    cache = hass.data.setdefault(f"{DOMAIN}_signed", {})
+    now = time.monotonic()
+
+    def signed(path: str) -> str:
+        key = (connection.refresh_token_id, path)
+        hit = cache.get(key)
+        if hit and now - hit[1] < 1800:
+            return hit[0]
+        url = async_sign_path(hass, path, timedelta(hours=1), refresh_token_id=connection.refresh_token_id)
+        cache[key] = (url, now)
+        return url
+
+    async def run():
+        state = await _mgr(hass).async_display_state(lambda image_id: signed(f"{IMAGE_API}/{image_id}"))
+        state["routine"] = None
+        state["board"] = await _boards(hass).async_board_state(
+            {"rotate": msg["rotate"]},
+            lambda image_id: signed(f"{IMAGE_API}/{image_id}"),
+            lambda board_id, key: signed(f"{PHOTO_API}/{board_id}/{key}"),
+            force=msg["boards"],
+        )
+        return state
+
+    await _run(connection, msg, run(), hass)
+
+
+class PhotoView(HomeAssistantView):
+    """Photos from a board's folder, for the panel's preview (logged-in users, or a signed path)."""
+
+    url = PHOTO_API + "/{board_id}/{key}"
+    name = "api:bildschema:photo"
+    requires_auth = True
+
+    async def get(self, request: web.Request, board_id: str, key: str) -> web.StreamResponse:
+        hass = request.app[KEY_HASS]
+        boards = hass.data.get(DOMAIN, {}).get("boards")
+        path = await boards.async_photo(board_id, key) if boards else None
+        if path is None:
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bildschema/boards"})
+@callback
+def ws_boards(hass, connection, msg) -> None:
+    connection.send_result(msg["id"], _boards(hass).export())

@@ -19,13 +19,14 @@ from aiohttp import web
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_track_time_interval
 
-from .const import SOUND_MIME, VERSION
+from .const import DOMAIN, SOUND_MIME, VERSION
 from .i18n import is_swedish, tr
 from .manager import BildschemaManager
 
 _LOGGER = logging.getLogger(__name__)
 
 CERT_CHECK_SECONDS = 60
+LONG_POLL_SECONDS = 20
 
 DISPLAY_HTML = Path(__file__).parent / "frontend" / "display.html"
 
@@ -58,6 +59,10 @@ class DisplayServer:
             app.router.add_get("/image/{image_id}", self._image)
             app.router.add_get("/sound/{sound_id}", self._sound)
             app.router.add_get("/still/{image_id}/{frame}", self._still)
+            app.router.add_post("/check", self._check)
+            app.router.add_get("/manifest.webmanifest", self._manifest)
+            app.router.add_get("/icon-{size:(180|192|512)}.png", self._icon)
+            app.router.add_get("/photo/{board_id}/{key}", self._photo)
             runner = web.AppRunner(app, access_log=None)
             await runner.setup()
             self._runner = runner
@@ -188,7 +193,29 @@ class DisplayServer:
         lang = "sv" if is_swedish(self.hass) else "en"
         boot = json.dumps({"lang": lang, "key": request.query.get("k", ""), "version": VERSION, "boot": self.boot})
         html = self._html.replace("/*BOOT*/null", boot).replace('lang="sv"', f'lang="{lang}"')
+        # "Add to home screen" opens the same address (key, part of the page, background).
+        keep = "&".join(f"{quote(k)}={quote(v)}" for k, v in request.query.items() if k in ("k", "view", "bg", "screen"))
+        if keep:
+            html = html.replace('href="manifest.webmanifest"', f'href="manifest.webmanifest?{keep}"')
         return web.Response(text=html, content_type="text/html", charset="utf-8", headers={"Cache-Control": "no-store"})
+
+    async def _manifest(self, request: web.Request) -> web.Response:
+        """Lets phones add the page to the home screen; it then opens without the browser's bars."""
+        keep = "&".join(f"{quote(k)}={quote(v)}" for k, v in request.query.items() if k in ("k", "view", "bg", "screen"))
+        data = {
+            "name": "Bildschema",
+            "short_name": "Bildschema",
+            "start_url": f"./?{keep}" if keep else "./",
+            "scope": "./",
+            "display": "fullscreen",
+            "background_color": "#101418",
+            "theme_color": "#101418",
+            "icons": [{"src": f"icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png"} for n in (192, 512)],
+        }
+        return web.json_response(data, content_type="application/manifest+json", headers={"Cache-Control": "no-store"})
+
+    async def _icon(self, request: web.Request) -> web.StreamResponse:
+        return web.FileResponse(DISPLAY_HTML.parent / f"icon-{request.match_info['size']}.png", headers={"Cache-Control": "public, max-age=604800"})
 
     async def _ping(self, _request: web.Request) -> web.Response:
         # Lets the settings page check that a browser at home reaches the HTTPS address (reveals nothing).
@@ -199,6 +226,11 @@ class DisplayServer:
             return self._forbidden()
         key = request.query.get("k", "")
         suffix = f"?k={quote(key)}" if key else ""
+        boards = self.hass.data.get(DOMAIN, {}).get("boards")
+        # Long polling: a display that already has revision "wait" gets an answer when something
+        # changes (a tick, a new score, a change in the panel) – or after a while anyway.
+        if boards and (wait := request.query.get("wait")) and wait == str(boards.rev):
+            await boards.async_wait(boards.rev, LONG_POLL_SECONDS)
         state = await self.manager.async_display_state(
             lambda image_id: f"image/{image_id}{suffix}",
             lambda sound_id: f"sound/{sound_id}{suffix}",
@@ -207,7 +239,41 @@ class DisplayServer:
         )
         state["version"] = VERSION
         state["boot"] = self.boot
+        if boards:
+            state["rev"] = boards.rev
+            if not state.get("routine"):
+                # No routine (routines always come first): this address's boards, or night.
+                scheme = "https" if request.secure else "http"
+                view = request.query.get("view") or "full"
+                place = boards.place_for(scheme, view, request.query.get("screen"))
+                if boards.place_active(place):
+                    state["board"] = await boards.async_board_state(
+                        place, lambda image_id: f"image/{image_id}{suffix}", lambda board_id, k: f"photo/{board_id}/{k}{suffix}"
+                    )
+                elif boards.night_now():
+                    state["night"] = True
         return web.json_response(state, headers={"Cache-Control": "no-store"})
+
+    async def _check(self, request: web.Request) -> web.Response:
+        """A tap on a checklist item on the display."""
+        if not self._allowed(request):
+            return self._forbidden()
+        boards = self.hass.data.get(DOMAIN, {}).get("boards")
+        try:
+            data = await request.json()
+            await boards.async_check(str(data["board"]), str(data["item"]), data.get("done"))
+        except Exception as err:  # noqa: BLE001
+            return web.json_response({"ok": False, "error": str(err)}, status=400)
+        return web.json_response({"ok": True, "rev": boards.rev}, headers={"Cache-Control": "no-store"})
+
+    async def _photo(self, request: web.Request) -> web.StreamResponse:
+        if not self._allowed(request):
+            return self._forbidden()
+        boards = self.hass.data.get(DOMAIN, {}).get("boards")
+        path = await boards.async_photo(request.match_info["board_id"], request.match_info["key"]) if boards else None
+        if path is None:
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=86400"})
 
     async def _image(self, request: web.Request) -> web.StreamResponse:
         if not self._allowed(request):

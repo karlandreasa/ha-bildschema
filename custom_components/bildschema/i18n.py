@@ -55,6 +55,8 @@ EN: dict[str, str] = {
     "Återställd": "Put back",
     "Välj tv:n från integrationen Android Debug Bridge eller Android TV Remote": "Choose the TV from the Android Debug Bridge or Android TV Remote integration",
     "Webbläsaren öppnad (den visar sin startsida, som ska vara {url})": "Browser opened (it shows its start page, which should be {url})",
+    "Tavlan finns inte": "The board does not exist",
+    "Punkten finns inte": "The item does not exist",
 }
 
 

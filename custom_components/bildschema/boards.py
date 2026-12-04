@@ -1,0 +1,418 @@
+"""Boards: things the display shows besides routines – high scores, checklists and a photo frame.
+
+Where they are shown is chosen per "place": each of the display page's addresses (full page,
+timeline, current step; over HTTP and over HTTPS for DAKboard) and each screen (TV/Pi).
+A place shows its boards either whenever no routine is running, or on a schedule. Routines
+always win, and at night the boards are hidden (unless a place overrides that).
+"""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import date, datetime, time as dtime, timedelta
+import hashlib
+import logging
+import os
+from pathlib import Path
+import random
+import time
+from typing import Any, Callable
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .i18n import tr
+
+_LOGGER = logging.getLogger(__name__)
+
+TYPES = ("highscore", "checklist", "photos")
+VIEWS = ("full", "timeline", "now")
+PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+PHOTO_MAX = 1920
+FOLDER_CACHE_SECONDS = 300
+MAX_FOLDER_PHOTOS = 2000
+
+
+def _new_id() -> str:
+    return hashlib.sha1(f"{time.time()}{random.random()}".encode()).hexdigest()[:12]
+
+
+def _hm(value: str | None, default: str) -> dtime:
+    try:
+        h, m = (value or default).split(":")
+        return dtime(int(h) % 24, int(m) % 60)
+    except (ValueError, AttributeError):
+        h, m = default.split(":")
+        return dtime(int(h), int(m))
+
+
+def in_window(now: datetime, start: dtime, end: dtime, days: list[int] | None = None) -> bool:
+    """now (local) inside start–end on one of the days (0 = Monday); end before start = over midnight."""
+    t = now.time()
+    if start == end:
+        inside, day = True, now.weekday()
+    elif start < end:
+        inside, day = start <= t < end, now.weekday()
+    elif t >= start:
+        inside, day = True, now.weekday()
+    else:
+        inside, day = t < end, (now.weekday() - 1) % 7  # after midnight: belongs to the day it started
+    return inside and (days is None or not days or day in days)
+
+
+def window_times(now: datetime, start: dtime, end: dtime, days: list[int] | None, ahead: timedelta) -> list[tuple[datetime, datetime]]:
+    """Start/end (local) of the windows that touch [now - 1 day, now + ahead]."""
+    out = []
+    for back in range(-1, ahead.days + 2):
+        d = (now + timedelta(days=back)).date()
+        if days and d.weekday() not in days:
+            continue
+        s = datetime.combine(d, start, now.tzinfo)
+        e = datetime.combine(d, end, now.tzinfo)
+        if e <= s:
+            e += timedelta(days=1)
+        if e > now - timedelta(days=1) and s < now + ahead:
+            out.append((s, e))
+    return out
+
+
+def _resize_photo(src: Path, dest: Path) -> None:
+    import io  # noqa: PLC0415
+
+    from PIL import Image, ImageOps  # noqa: PLC0415
+
+    with Image.open(src) as im:
+        img = ImageOps.exif_transpose(im)
+        img.thumbnail((PHOTO_MAX, PHOTO_MAX))
+        if img.mode != "RGB":
+            img = img.convert("RGB")
+        out = io.BytesIO()
+        img.save(out, "JPEG", quality=85, progressive=True)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".tmp")
+    tmp.write_bytes(out.getvalue())
+    tmp.replace(dest)
+
+
+class BoardManager:
+    def __init__(self, hass: HomeAssistant, manager) -> None:
+        self.hass = hass
+        self.manager = manager
+        self._store: Store = Store(hass, 1, "bildschema.boards")
+        self.boards: list[dict[str, Any]] = []
+        self.places: dict[str, dict[str, Any]] = {}
+        self.night: dict[str, Any] = {"enabled": False, "from": "22:00", "to": "06:00"}
+        self.rev = 1
+        self._changed = asyncio.Event()
+        self._unsub: list[Callable[[], None]] = []
+        self._folders: dict[str, tuple[float, list[tuple[str, str]]]] = {}  # board id -> (time, [(key, path)])
+        self._listeners: list[Callable[[], None]] = []
+        self.cache_dir = Path(hass.config.path("bildschema_cache", "photos"))
+
+    # ------------------------------------------------------------------ storage
+    async def async_load(self) -> None:
+        data = await self._store.async_load() or {}
+        self.boards = data.get("boards", [])
+        self.places = data.get("places", {})
+        self.night = {**self.night, **(data.get("night") or {})}
+
+    def start(self) -> None:
+        self._unsub.append(async_track_time_interval(self.hass, self._tick, timedelta(minutes=1)))
+        self._unsub.append(self.manager.async_add_listener(self.notify))
+        self.hass.async_create_task(self._tick())
+
+    def stop(self) -> None:
+        for unsub in self._unsub:
+            unsub()
+        self._unsub.clear()
+        self.notify()
+
+    async def async_save(self) -> None:
+        await self._store.async_save({"boards": self.boards, "places": self.places, "night": self.night})
+        self.notify()
+        for listener in list(self._listeners):
+            listener()
+
+    @callback
+    def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
+
+    @callback
+    def notify(self) -> None:
+        """Something the displays show has changed: wake the displays waiting for news."""
+        self.rev += 1
+        self._changed.set()
+        self._changed = asyncio.Event()
+
+    async def async_wait(self, rev: int, timeout: float) -> None:
+        """Wait until something changes (or timeout); returns at once if it already has."""
+        if rev != self.rev:
+            return
+        event = self._changed
+        try:
+            await asyncio.wait_for(event.wait(), timeout)
+        except TimeoutError:
+            pass
+
+    def export(self) -> dict[str, Any]:
+        return {"boards": self.boards, "places": self.places, "night": self.night}
+
+    def board(self, board_id: str) -> dict[str, Any]:
+        b = next((x for x in self.boards if x["id"] == board_id), None)
+        if b is None:
+            raise HomeAssistantError(tr(self.hass, "Tavlan finns inte"))
+        return b
+
+    def find(self, name_or_id: str, kind: str | None = None) -> dict[str, Any]:
+        """A board by id or by its title (for services written by hand)."""
+        low = (name_or_id or "").strip().lower()
+        for b in self.boards:
+            if (kind is None or b["type"] == kind) and (b["id"] == name_or_id or (b.get("title") or "").strip().lower() == low):
+                return b
+        raise HomeAssistantError(tr(self.hass, "Tavlan finns inte"))
+
+    async def async_set(self, boards: list[dict[str, Any]], places: dict[str, Any], night: dict[str, Any]) -> None:
+        old = {b["id"]: b for b in self.boards}
+        for b in boards:
+            b["id"] = b.get("id") or _new_id()
+            if b["type"] == "checklist":
+                prev = {i["id"]: i for i in (old.get(b["id"], {}).get("items") or [])}
+                for item in b.get("items", []):
+                    item["id"] = item.get("id") or _new_id()
+                    # Ticks come from the display and from automations too: the server's state wins.
+                    if item["id"] in prev:
+                        item["done"] = prev[item["id"]].get("done", False)
+                b["last_reset"] = old.get(b["id"], {}).get("last_reset")
+            elif b["type"] == "highscore":
+                for row in b.get("rows", []):
+                    row["id"] = row.get("id") or _new_id()
+            self._folders.pop(b["id"], None)
+        self.boards = boards
+        self.places = places
+        self.night = night
+        await self.async_save()
+
+    # ------------------------------------------------------------------ checklists
+    async def async_check(self, board_id: str, item_id: str | None, done: bool | None) -> dict[str, Any]:
+        b = self.board(board_id)
+        for item in b.get("items", []):
+            if item["id"] == item_id or (item_id and item.get("text", "").strip().lower() == item_id.strip().lower()):
+                item["done"] = (not item.get("done")) if done is None else bool(done)
+                item["at"] = time.time()
+                await self.async_save()
+                return b
+        raise HomeAssistantError(tr(self.hass, "Punkten finns inte"))
+
+    async def async_reset(self, board_id: str) -> None:
+        b = self.board(board_id)
+        for item in b.get("items", []):
+            item["done"] = False
+        b["last_reset"] = dt_util.now().date().isoformat()
+        await self.async_save()
+
+    async def _tick(self, _now=None) -> None:
+        """Every minute: daily resets of checklists, and a nudge to the displays when a schedule starts or ends."""
+        now = dt_util.now()
+        changed = False
+        for b in self.boards:
+            if b["type"] != "checklist" or b.get("reset", "daily") != "daily":
+                continue
+            at = _hm(b.get("reset_time"), "03:00")
+            today = now.date()
+            due = today if now.time() >= at else today - timedelta(days=1)
+            last = b.get("last_reset")
+            if last is None or date.fromisoformat(last) < due:
+                if last is not None:
+                    for item in b.get("items", []):
+                        item["done"] = False
+                b["last_reset"] = due.isoformat()
+                changed = True
+        if changed:
+            await self.async_save()
+        else:
+            self.notify()  # schedules and night are minute-based: displays re-check
+
+    # ------------------------------------------------------------------ high scores
+    async def async_score(self, board_id: str, name: str, points: float, mode: str) -> dict[str, Any]:
+        b = self.board(board_id)
+        rows = b.setdefault("rows", [])
+        low = name.strip().lower()
+        row = next((r for r in rows if r.get("name", "").strip().lower() == low), None)
+        if row is None:
+            row = {"id": _new_id(), "name": name.strip(), "score": 0}
+            rows.append(row)
+        row["score"] = round((float(row.get("score") or 0) + points) if mode == "add" else points, 3)
+        await self.async_save()
+        return b
+
+    # ------------------------------------------------------------------ where and when
+    def night_now(self, now: datetime | None = None) -> bool:
+        if not self.night.get("enabled"):
+            return False
+        now = now or dt_util.now()
+        return in_window(now, _hm(self.night.get("from"), "22:00"), _hm(self.night.get("to"), "06:00"))
+
+    def place_active(self, place: dict[str, Any] | None, now: datetime | None = None) -> bool:
+        if not place or not place.get("boards") or place.get("mode", "off") == "off":
+            return False
+        now = now or dt_util.now()
+        if self.night_now(now) and not place.get("night"):
+            return False
+        if place["mode"] == "idle":
+            return True
+        return any(
+            in_window(now, _hm(w.get("from"), "15:00"), _hm(w.get("to"), "18:00"), w.get("days"))
+            for w in place.get("schedule") or []
+        )
+
+    def screen_windows(self, screen_id: str, ahead: timedelta) -> list[tuple[datetime, datetime]]:
+        """When a screen should be on for its boards (scheduled places with "turn the screen on")."""
+        place = self.places.get(f"screen:{screen_id}")
+        if not place or place.get("mode") != "schedule" or not place.get("turn_on") or not place.get("boards"):
+            return []
+        now = dt_util.now()
+        out = []
+        for w in place.get("schedule") or []:
+            for s, e in window_times(now, _hm(w.get("from"), "15:00"), _hm(w.get("to"), "18:00"), w.get("days"), ahead):
+                if not place.get("night") and self.night.get("enabled"):
+                    # Cut the window where the night starts.
+                    for ns, ne in window_times(now, _hm(self.night.get("from"), "22:00"), _hm(self.night.get("to"), "06:00"), None, ahead):
+                        if s < ns < e:
+                            e = ns
+                        if s < ne < e and ns <= s:
+                            s = ne
+                if e > s:
+                    out.append((dt_util.as_utc(s), dt_util.as_utc(e)))
+        return out
+
+    def place_for(self, scheme: str, view: str, screen_id: str | None) -> dict[str, Any] | None:
+        if screen_id and (p := self.places.get(f"screen:{screen_id}")) and p.get("mode", "off") != "off":
+            return p
+        return self.places.get(f"{scheme}:{view if view in VIEWS else 'full'}")
+
+    # ------------------------------------------------------------------ for the display
+    async def async_board_state(
+        self, place: dict[str, Any] | None, image_url: Callable[[str], str], photo_url: Callable[[str, str], str], force: list[str] | None = None
+    ) -> dict[str, Any] | None:
+        ids = force if force is not None else (place or {}).get("boards") or []
+        out = []
+        for board_id in ids:
+            b = next((x for x in self.boards if x["id"] == board_id), None)
+            if b:
+                out.append(await self._board_json(b, image_url, photo_url))
+        if not out:
+            return None
+        return {"rotate": int((place or {}).get("rotate") or 30), "list": out}
+
+    async def _board_json(self, b: dict[str, Any], image_url, photo_url) -> dict[str, Any]:
+        base = {"id": b["id"], "type": b["type"], "title": b.get("title") or ""}
+        if b["type"] == "highscore":
+            rows = sorted(b.get("rows") or [], key=lambda r: float(r.get("score") or 0), reverse=b.get("order", "desc") == "desc")
+            return {**base, "unit": b.get("unit") or "", "rows": [{"name": r.get("name", ""), "score": r.get("score", 0)} for r in rows[: int(b.get("top") or 10)]]}
+        if b["type"] == "checklist":
+            return {
+                **base,
+                "items": [
+                    {"id": i["id"], "text": i.get("text", ""), "done": bool(i.get("done")),
+                     "image": image_url(i["image"]) if i.get("image") and self.manager.image_path(i["image"]) else None}
+                    for i in b.get("items") or []
+                ],
+            }
+        photos = [image_url(i) for i in b.get("images") or [] if self.manager.image_path(i)]
+        if b.get("folder"):
+            photos += [photo_url(b["id"], key) for key, _ in await self._folder(b)]
+        if b.get("shuffle"):
+            # The same order on every display (and for a day), so they stay in step.
+            rnd = random.Random(f"{b['id']}{dt_util.now().date()}")
+            rnd.shuffle(photos)
+        return {**base, "seconds": max(4, int(b.get("seconds") or 12)), "kenburns": b.get("kenburns", True) is not False, "photos": photos}
+
+    # ------------------------------------------------------------------ photo folders
+    def media_roots(self) -> dict[str, str]:
+        return dict(getattr(self.hass.config, "media_dirs", None) or {"local": self.hass.config.path("media")})
+
+    def _folder_path(self, folder: str) -> Path | None:
+        """"local/Semester 2024" -> /media/Semester 2024 (never outside the media folders)."""
+        source, _, rel = (folder or "").partition("/")
+        root = self.media_roots().get(source)
+        if not root:
+            return None
+        base = Path(root).resolve()
+        path = (base / rel).resolve()
+        if base != path and base not in path.parents:
+            return None
+        return path
+
+    async def _folder(self, b: dict[str, Any]) -> list[tuple[str, str]]:
+        cached = self._folders.get(b["id"])
+        if cached and time.monotonic() - cached[0] < FOLDER_CACHE_SECONDS:
+            return cached[1]
+        path = self._folder_path(b.get("folder") or "")
+
+        def scan() -> list[tuple[str, str]]:
+            if not path or not path.is_dir():
+                return []
+            found = []
+            for dirpath, dirnames, files in os.walk(path):
+                dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+                for name in sorted(files):
+                    if Path(name).suffix.lower() in PHOTO_EXT and not name.startswith("."):
+                        full = os.path.join(dirpath, name)
+                        found.append((hashlib.sha1(full.encode()).hexdigest()[:16], full))
+                        if len(found) >= MAX_FOLDER_PHOTOS:
+                            return found
+                if not b.get("subfolders", True):
+                    break
+            return found
+
+        files = await self.hass.async_add_executor_job(scan)
+        self._folders[b["id"]] = (time.monotonic(), files)
+        return files
+
+    async def async_photo(self, board_id: str, key: str) -> Path | None:
+        """A photo from a board's folder, shrunk for the screen (and kept in a cache)."""
+        b = next((x for x in self.boards if x["id"] == board_id), None)
+        if not b or not b.get("folder"):
+            return None
+        src = next((p for k, p in await self._folder(b) if k == key), None)
+        if not src:
+            return None
+        try:
+            stat = await self.hass.async_add_executor_job(os.stat, src)
+        except OSError:
+            return None
+        dest = self.cache_dir / f"{key}-{int(stat.st_mtime)}.jpg"
+        if not await self.hass.async_add_executor_job(dest.is_file):
+            try:
+                await self.hass.async_add_executor_job(_resize_photo, Path(src), dest)
+            except Exception as err:  # noqa: BLE001 – unreadable file: skip it
+                _LOGGER.debug("Bildschema: photo %s: %s", src, err)
+                return None
+        return dest
+
+    async def async_media_folders(self) -> list[str]:
+        """Folders in the media library (a few levels deep) to choose from."""
+
+        def scan() -> list[str]:
+            out = []
+            for source, root in self.media_roots().items():
+                base = Path(root)
+                if not base.is_dir():
+                    continue
+                out.append(f"{source}/")
+                for dirpath, dirnames, _ in os.walk(base):
+                    dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+                    rel = Path(dirpath).relative_to(base)
+                    if len(rel.parts) >= 3:
+                        dirnames[:] = []
+                    for d in dirnames:
+                        out.append(f"{source}/{(rel / d).as_posix()}")
+                    if len(out) > 400:
+                        return out
+            return out
+
+        return await self.hass.async_add_executor_job(scan)

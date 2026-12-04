@@ -160,6 +160,8 @@ class ScreenControl:
     def start(self) -> None:
         self._unsub.append(async_track_time_interval(self.hass, self._plan, PLAN_EVERY))
         self._unsub.append(self.manager.async_add_listener(self._reset))
+        if boards := self.hass.data.get(DOMAIN, {}).get("boards"):
+            self._unsub.append(boards.async_add_listener(self._reset))
         self.hass.async_create_task(self._plan())
 
     @callback
@@ -216,6 +218,14 @@ class ScreenControl:
                     off_at = inst["end"] + linger
                     if now - timedelta(seconds=30) <= off_at <= now + PLAN_AHEAD:
                         self._schedule(f"{run}|off", max(off_at, now), screen["id"], "end")
+            # Boards shown on a schedule can turn the screen on too.
+            for start, end in self._board_windows(screen["id"]):
+                run = f"{screen['id']}|board|{start.timestamp():.0f}"
+                on_at = start - before
+                if on_at <= now + PLAN_AHEAD and now < end:
+                    self._schedule(f"{run}|on", max(on_at, now), screen["id"], "on")
+                if now - timedelta(seconds=30) <= end <= now + PLAN_AHEAD:
+                    self._schedule(f"{run}|off", max(end, now), screen["id"], "end")
 
     @callback
     def _schedule(self, key: str, when: datetime, screen_id: str, action: str) -> None:
@@ -235,10 +245,17 @@ class ScreenControl:
 
         self._timers[key] = async_track_point_in_utc_time(self.hass, _fire, when)
 
+    def _board_windows(self, screen_id: str) -> list[tuple[datetime, datetime]]:
+        boards = self.hass.data.get(DOMAIN, {}).get("boards")
+        return boards.screen_windows(screen_id, timedelta(days=1)) if boards else []
+
     def _needed_soon(self, screen: dict[str, Any]) -> bool:
-        """Another routine for this screen is running or starts within its wake-up time + 5 min."""
+        """Another routine (or board time) for this screen is running or starts within its wake-up time + 5 min."""
         now = dt_util.utcnow()
         before = timedelta(minutes=float(screen.get("minutes_before") or 0)) + timedelta(minutes=5)
+        for start, end in self._board_windows(screen["id"]):
+            if start - before <= now < end - timedelta(seconds=30):
+                return True
         for inst in self.manager._instances(self.manager._events):  # noqa: SLF001
             if self._wants(screen, inst["routine"]) and inst["start"] - before <= now < inst["end"]:
                 return True

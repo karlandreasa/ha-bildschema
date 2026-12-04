@@ -6,14 +6,89 @@
         "description": "Adds a **Visual schedule** tab to the sidebar. There you create routines, choose a calendar and find the address of the full-screen page."
       }
     },
-    "abort": { "already_configured": "Visual schedule is already installed.", "single_instance_allowed": "Visual schedule is already installed." }
+    "abort": {
+      "already_configured": "Visual schedule is already installed.",
+      "single_instance_allowed": "Visual schedule is already installed."
+    }
   },
   "services": {
     "start_routine": {
       "name": "Start routine now",
       "description": "Shows a routine on the display right away, starting now (regardless of the calendar).",
-      "fields": { "routine": { "name": "Routine", "description": "The routine's name." } }
+      "fields": {
+        "routine": {
+          "name": "Routine",
+          "description": "The routine's name."
+        }
+      }
     },
-    "stop_routine": { "name": "Stop routine", "description": "Cancels a routine that was started by hand." }
+    "stop_routine": {
+      "name": "Stop routine",
+      "description": "Cancels a routine that was started by hand."
+    },
+    "check_item": {
+      "name": "Tick off an item",
+      "description": "Ticks off (or un-ticks) an item in a checklist on the display.",
+      "fields": {
+        "board": {
+          "name": "Board",
+          "description": "The checklist's name (or id)."
+        },
+        "item": {
+          "name": "Item",
+          "description": "The item's text (or id)."
+        },
+        "done": {
+          "name": "Done",
+          "description": "Off = untick it again."
+        }
+      }
+    },
+    "reset_checklist": {
+      "name": "Reset checklist",
+      "description": "Unticks every item in a checklist.",
+      "fields": {
+        "board": {
+          "name": "Board",
+          "description": "The checklist's name (or id)."
+        }
+      }
+    },
+    "add_points": {
+      "name": "Add points",
+      "description": "Adds points for someone in a high score list (negative takes away).",
+      "fields": {
+        "board": {
+          "name": "Board",
+          "description": "The high score list's name (or id)."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Who gets the points. Added if not on the list."
+        },
+        "points": {
+          "name": "Points",
+          "description": "Points to add."
+        }
+      }
+    },
+    "set_score": {
+      "name": "Set score",
+      "description": "Sets someone's score in a high score list.",
+      "fields": {
+        "board": {
+          "name": "Board",
+          "description": "The high score list's name (or id)."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Whose score. Added if not on the list."
+        },
+        "points": {
+          "name": "Points",
+          "description": "The new score."
+        }
+      }
+    }
   }
 }
