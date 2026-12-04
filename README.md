@@ -41,6 +41,10 @@ Under *Settings → Boards – where they are shown* you choose, for each of the
 
 High score lists with many names are laid out in two columns, and if they are still too long the list scrolls slowly.
 
+## Wake-up light
+
+Tick 🌅 on a step and the chosen lamps brighten slowly so they are fully lit when the step begins (or a chosen number of minutes before/after). In the window behind 🌅 you choose the lamps, how long it takes, brightness from–to (default 0–100 %) and white from–to (default warmest white to 3000 K). Colour lamps start red and go via orange to the same white light. Several steps in a row with 🌅: the light stays on. At the first step without 🌅, or when the routine ends or is stopped, the lamps fade out – unless *Keep the morning light on after the routine is done* is ticked. If someone turns a lamp off meanwhile, it stays off. *Try it* runs a 30-second sunrise and then puts the lamps back.
+
 ## Sound
 
 Each routine can play a sound or read text aloud **when a step starts**, **any number of seconds before a step ends**, **when a step ends** and **when the routine is done**. The routine's settings apply to all steps. With the **speaker symbol** next to a step you choose other sounds, texts and speakers for just that step.

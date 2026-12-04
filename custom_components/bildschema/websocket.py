@@ -96,6 +96,21 @@ VIEW = vol.Schema(
         vol.Optional("lock_x", default=False): bool,
     }
 )
+LIGHT = vol.Schema(
+    {
+        vol.Optional("on", default=False): bool,
+        vol.Optional("lights", default=[]): [vol.All(str, vol.Match(r"^light\.[a-z0-9_]+$"))],
+        vol.Optional("duration", default=30): vol.All(vol.Coerce(float), vol.Range(min=0, max=180)),
+        vol.Optional("offset", default=0): vol.All(vol.Coerce(float), vol.Range(min=-120, max=120)),
+        vol.Optional("bri_from", default=0): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+        vol.Optional("bri_to", default=100): vol.All(vol.Coerce(float), vol.Range(min=1, max=100)),
+        vol.Optional("k_from"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=1000, max=10000))),
+        vol.Optional("k_to", default=3000): vol.All(vol.Coerce(int), vol.Range(min=1000, max=10000)),
+        vol.Optional("color", default=True): bool,
+        vol.Optional("fade", default=2): vol.All(vol.Coerce(float), vol.Range(min=0, max=60)),
+    },
+    extra=vol.REMOVE_EXTRA,
+)
 STEP = vol.Schema(
     {
         vol.Optional("id"): vol.Any(None, str),
@@ -105,6 +120,7 @@ STEP = vol.Schema(
         vol.Optional("sound"): vol.Any(None, STEP_SOUND),
         vol.Optional("view"): vol.Any(None, {vol.Optional("row"): VIEW, vol.Optional("big"): VIEW}),
         vol.Optional("still"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0))),
+        vol.Optional("light"): vol.Any(None, LIGHT),
     }
 )
 SOUND = vol.Schema(
@@ -122,6 +138,7 @@ ROUTINE = vol.Schema(
         vol.Optional("steps", default=[]): [STEP],
         vol.Optional("sound"): vol.Any(None, SOUND),
         vol.Optional("screens"): vol.Any(None, [str]),
+        vol.Optional("keep_light", default=False): bool,
     }
 )
 SCREEN = vol.Schema(
@@ -193,6 +210,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_delete_sound,
         ws_test_sound,
         ws_test_screen,
+        ws_light_test,
         ws_import_media,
         ws_frame,
         ws_preview_state,
@@ -350,6 +368,15 @@ async def ws_test_sound(hass, connection, msg) -> None:
         await _run(connection, msg, test(), hass)
     except Exception as err:  # noqa: BLE001 – e.g. a speaker that refuses the URL
         connection.send_error(msg["id"], "failed", str(err))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "bildschema/light_test", vol.Required("light"): LIGHT})
+@websocket_api.async_response
+async def ws_light_test(hass, connection, msg) -> None:
+    """The whole wake-up light in 30 seconds, then the lamps go back as they were (runs on by itself)."""
+    hass.async_create_task(hass.data[DOMAIN]["wakelight"].async_test(msg["light"]))
+    connection.send_result(msg["id"], {"ok": True})
 
 
 @websocket_api.require_admin

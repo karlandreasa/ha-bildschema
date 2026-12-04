@@ -41,6 +41,10 @@ Under *Inställningar → Tavlor – var de visas* väljer du för var och en av
 
 Highscore-listor med många namn läggs i två kolumner, och blir de ändå för långa rullar listan långsamt.
 
+## Väckningsljus
+
+Kryssa i 🌅 på ett moment så tänds valda lampor långsamt och lyser fullt när momentet börjar (eller ett valt antal minuter före/efter). I rutan bakom 🌅 väljer du lampor, hur lång tid det tar, ljusstyrka från–till (förval 0–100 %) och vitt från–till (förval varmaste vitt till 3000 K). Färglampor börjar i rött och går via orange till samma vita ljus. Flera moment i rad med 🌅: ljuset lyser vidare. Vid första momentet utan 🌅, eller när rutinen slutar eller stoppas, släcks lamporna mjukt – om inte *Behåll morgonljuset tänt efter att rutinen är klar* är ikryssat. Släcker någon lampan under tiden får den vara släckt. *Prova* kör en soluppgång på 30 sekunder och ställer sedan tillbaka lamporna.
+
 ## Ljud
 
 Varje rutin kan spela ljud eller läsa upp text **när ett moment börjar**, **ett valfritt antal sekunder innan ett moment slutar**, **när ett moment slutar** och **när rutinen är klar**. Inställningarna för rutinen gäller alla moment. Med **högtalarsymbolen** vid ett moment väljer du andra ljud, texter och högtalare för just det momentet.

@@ -21,6 +21,7 @@ from .manager import BildschemaManager, _norm
 from .server import DisplayServer
 from .screens import ScreenControl
 from .tls import TlsHelper
+from .wakelight import WakeLight
 
 PLATFORMS = ["select", "switch"]
 from .sound import SoundScheduler, SoundView, UploadImageView, UploadSoundView
@@ -36,7 +37,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     tls = TlsHelper(hass, manager, server)
     boards = BoardManager(hass, manager)
     await boards.async_load()
-    hass.data[DOMAIN] = {"manager": manager, "server": server, "sounds": sounds, "screens": screens, "tls": tls, "boards": boards}
+    wakelight = WakeLight(hass, manager)
+    hass.data[DOMAIN] = {"manager": manager, "server": server, "sounds": sounds, "screens": screens, "tls": tls, "boards": boards, "wakelight": wakelight}
 
     await _async_register_panel(hass)
     websocket.async_register(hass)
@@ -50,6 +52,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     boards.start()
     screens.start()
     tls.start()
+    wakelight.start()
 
     async def _on_stop(_event) -> None:
         # Home Assistant is stopping: answer the displays' waiting requests and close the
@@ -120,6 +123,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         data["boards"].stop()
         data["screens"].stop()
         data["tls"].stop()
+        data["wakelight"].stop()
         await data["server"].async_stop()
     frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
     return True
