@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.22";
+const VERSION = "0.0.23";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -207,6 +207,7 @@ const EN = {
   "Försök nu": "Try now",
   "Anslutningen till Home Assistant bröts": "The connection to Home Assistant was lost",
   "Bildutsnitt": "Picture framing",
+  "Centrerad i sidled (dra bara upp och ner)": "Centred sideways (drag only up and down)",
   "Starta om Home Assistant för att slutföra uppdateringen.": "Restart Home Assistant to finish the update.",
   "Panelen är version {0} men Home Assistant kör fortfarande {1}. Det går inte att spara säkert förrän efter omstarten.": "The panel is version {0} but Home Assistant still runs {1}. Saving is not safe until after the restart.",
   "Rörlig bild: den rör sig bara när momentet är aktivt. Övrig tid visas den här bildrutan:": "Moving picture: it only moves while the step is active. The rest of the time this frame is shown:",
@@ -291,7 +292,7 @@ function drawGlass(c, box, fg, img, v) {
 }
 
 /** New pictures start centred and filling the box (cropped, proportions kept). */
-const DEFAULT_VIEW = { fit: "cover", x: 50, y: 50, zoom: 1 };
+const DEFAULT_VIEW = { fit: "cover", x: 50, y: 50, zoom: 1, lock_x: true };
 function setStepImage(step, id) {
   if (step.image !== id && id) {
     step.view = { row: { ...DEFAULT_VIEW }, big: { ...DEFAULT_VIEW } };
@@ -301,7 +302,7 @@ function setStepImage(step, id) {
 }
 /** The framing differs from the default (shown by a blue ⛶). */
 function ownView(step) {
-  const diff = (v) => v && (v.fit !== DEFAULT_VIEW.fit || v.x !== 50 || v.y !== 50 || Number(v.zoom) !== 1);
+  const diff = (v) => v && (v.fit !== DEFAULT_VIEW.fit || v.x !== 50 || v.y !== 50 || Number(v.zoom) !== 1 || !v.lock_x);
   return !!(step.still || diff(step.view?.row) || diff(step.view?.big));
 }
 
@@ -754,7 +755,8 @@ class BildschemaPanel extends HTMLElement {
           <select data-view="${where}" data-k="fit"><option value="contain" ${v.fit !== "cover" ? "selected" : ""}>${esc(T("Hela bilden"))}</option>
             <option value="cover" ${v.fit === "cover" ? "selected" : ""}>${esc(T("Fyll rutan"))}</option></select>
           <label class="inl">${esc(T("Zoom"))} <input type="range" min="1" max="4" step="0.05" data-view="${where}" data-k="zoom" value="${v.zoom}"></label>
-          <button class="btn small" data-act="viewreset" data-vt="${where}">${esc(T("Återställ"))}</button></div></div>`;
+          <button class="btn small" data-act="viewreset" data-vt="${where}">${esc(T("Återställ"))}</button></div>
+        <label class="check" style="margin:8px 0 0"><input type="checkbox" data-view="${where}" data-k="lock_x" ${v.lock_x ? "checked" : ""}>${esc(T("Centrerad i sidled (dra bara upp och ner)"))}</label></div>`;
     };
     return `<div class="modal" data-act="closeview"><div class="card" data-stop="1" style="width:min(820px,100%)">
       <h2>⛶ ${esc(T("Bildutsnitt för \"{0}\"", step.title || T("moment {0}", i + 1)))}</h2>
@@ -830,7 +832,7 @@ class BildschemaPanel extends HTMLElement {
     if (!this._drag) return;
     const box = this.shadowRoot.querySelector(`.vprev[data-vt="${this._drag}"]`).getBoundingClientRect();
     const v = this._viewObj(this._drag);
-    v.x = Math.round(Math.max(0, Math.min(100, (e.clientX - box.left) / box.width * 100)));
+    v.x = v.lock_x ? 50 : Math.round(Math.max(0, Math.min(100, (e.clientX - box.left) / box.width * 100)));
     v.y = Math.round(Math.max(0, Math.min(100, (e.clientY - box.top) / box.height * 100)));
     this._viewPaint(this._drag);
   }
@@ -1176,6 +1178,7 @@ class BildschemaPanel extends HTMLElement {
       const b = this.shadowRoot.querySelector('[data-act="pvplay"]'); if (b) b.textContent = "▶";
       this._pvSend(); return;
     }
+    if (t.dataset.view && t.dataset.k === "lock_x") return;  // handled on change
     if (t.dataset.view) { const v = this._viewObj(t.dataset.view); v[t.dataset.k] = t.dataset.k === "zoom" ? Number(t.value) : t.value; this._viewPaint(t.dataset.view); return; }
     if (t.dataset.still) {
       const step = this._routine.steps[this._viewModal], img = this._img(step.image);
@@ -1214,6 +1217,13 @@ class BildschemaPanel extends HTMLElement {
     const t = e.target;
     if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
     if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
+    if (t.dataset.view && t.dataset.k === "lock_x") {
+      const v = this._viewObj(t.dataset.view);
+      v.lock_x = t.checked;
+      if (t.checked) v.x = 50;
+      this._dirty = true;
+      this._render(); this._stillPreview(); this._paintGlass(); return;
+    }
     if (t.dataset.view) { this._render(); this._stillPreview(); this._paintGlass(); return; }
     if (t.dataset.pv === "routine") { this._pv.routine = t.value; this._pv.position = 0; this._pv.playing = !!t.value; this._render(); this._startPreview(); return; }
     if (t.dataset.pv === "size") { this._pv.size = t.value; this._render(); this._startPreview(); return; }

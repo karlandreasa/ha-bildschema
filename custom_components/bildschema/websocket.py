@@ -45,6 +45,7 @@ VIEW = vol.Schema(
         vol.Optional("x", default=50): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
         vol.Optional("y", default=50): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
         vol.Optional("zoom", default=1): vol.All(vol.Coerce(float), vol.Range(min=1, max=4)),
+        vol.Optional("lock_x", default=False): bool,
     }
 )
 STEP = vol.Schema(
