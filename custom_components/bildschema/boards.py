@@ -312,7 +312,7 @@ class BoardManager:
         base = {"id": b["id"], "type": b["type"], "title": b.get("title") or ""}
         if b["type"] == "highscore":
             rows = sorted(b.get("rows") or [], key=lambda r: float(r.get("score") or 0), reverse=b.get("order", "desc") == "desc")
-            return {**base, "unit": b.get("unit") or "", "rows": [{"name": r.get("name", ""), "score": r.get("score", 0)} for r in rows[: int(b.get("top") or 10)]]}
+            return {**base, "unit": b.get("unit") or "", "sep": b.get("sep", "."), "rows": [{"name": r.get("name", ""), "score": r.get("score", 0)} for r in rows[: int(b.get("top") or 10)]]}
         if b["type"] == "checklist":
             return {
                 **base,

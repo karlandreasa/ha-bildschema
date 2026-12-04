@@ -31,6 +31,7 @@ BOARD = vol.Schema(
         # high score
         vol.Optional("unit"): vol.All(str, vol.Length(max=30)),
         vol.Optional("order"): vol.In(["desc", "asc"]),
+        vol.Optional("sep"): vol.In([".", ",", " ", "\u202f", ""]),
         vol.Optional("top"): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
         vol.Optional("rows"): [vol.Schema({vol.Optional("id"): vol.Any(None, str), vol.Required("name"): vol.All(str, vol.Length(max=60)),
                                             vol.Optional("score", default=0): vol.Coerce(float)}, extra=vol.REMOVE_EXTRA)],

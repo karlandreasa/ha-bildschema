@@ -645,7 +645,7 @@
       for (var i = 0; i < b.rows.length; i++) {
         var row = b.rows[i];
         html += '<div class="r flex p' + (i + 1) + '"><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(row.name) +
-          '</span><span class="sc">' + esc(fmtScore(row.score)) + (b.unit ? " " + esc(b.unit) : "") + "</span></div>";
+          '</span><span class="sc">' + esc(fmtScore(row.score, b.sep)) + (b.unit ? " " + esc(b.unit) : "") + "</span></div>";
       }
       html += "</div>";
     } else if (b.type === "checklist") {
@@ -668,7 +668,16 @@
     fitBoard();
   }
 
-  function fmtScore(v) { var x = Math.round(v * 100) / 100; return String(x); }
+  /** 307182880 -> "307.182.880" (separator chosen per board; decimals after a comma, or a dot with ","). */
+  function fmtScore(v, sep) {
+    sep = sep == null ? "." : sep;
+    var neg = v < 0, x = Math.round(Math.abs(v) * 100) / 100, parts = String(x).split(".");
+    var whole = parts[0], out = "";
+    while (whole.length > 3) { out = sep + whole.slice(-3) + out; whole = whole.slice(0, -3); }
+    out = whole + out;
+    if (parts[1]) out += (sep === "," ? "." : ",") + parts[1];
+    return (neg ? "\u2212" : "") + out;
+  }
 
   /** Text size so every row fits the board's height (and the longest name its width, roughly). */
   function fitBoard() {

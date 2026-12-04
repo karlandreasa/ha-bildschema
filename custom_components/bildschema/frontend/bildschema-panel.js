@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.38";
+const VERSION = "0.0.39";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,7 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "Tusentalsavgränsare": "Thousands separator",
   "Tavlor": "Boards",
   "Bara tidslinjen": "Timeline only",
   "Bara aktuellt moment": "Current step only",
@@ -1331,7 +1332,10 @@ class BildschemaPanel extends HTMLElement {
           <label class="field">${esc(T("Ordning"))}<select data-bd="order" data-b="${i}">
             <option value="desc" ${b.order !== "asc" ? "selected" : ""}>${esc(T("Högst poäng först"))}</option>
             <option value="asc" ${b.order === "asc" ? "selected" : ""}>${esc(T("Lägst först (t.ex. tider)"))}</option></select></label>
-          ${fld("top", "Visa antal", 'type="number" min="1" max="50"', b.top ?? 10)}</div>
+          ${fld("top", "Visa antal", 'type="number" min="1" max="50"', b.top ?? 10)}
+          <label class="field">${esc(T("Tusentalsavgränsare"))}<select data-bd="sep" data-b="${i}">
+            ${[[".", "307.182.880"], ["\u202f", "307 182 880"], [",", "307,182,880"], ["", "307182880"]]
+              .map(([v, l]) => `<option value="${esc(v)}" ${(b.sep ?? ".") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div>
         <div class="sublabel" style="margin-top:10px">${esc(T("Poäng"))}</div>
         ${rows.map((r, k) => `<div class="row bdrow"><input data-bd="rname" data-b="${i}" data-r="${k}" value="${esc(r.name)}" placeholder="${esc(T("Namn"))}" style="flex:1">
             <button class="btn small" data-act="bdpts" data-b="${i}" data-r="${k}" data-d="-1">−1</button>
@@ -2990,7 +2994,7 @@ const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", photos: "
 /** What is sent for a board (the panel's own helper fields left out). */
 function cleanBoard(b) {
   const out = { id: b.id, type: b.type, title: b.title || "" };
-  if (b.type === "highscore") Object.assign(out, { unit: b.unit || "", order: b.order || "desc", top: Number(b.top) || 10,
+  if (b.type === "highscore") Object.assign(out, { unit: b.unit || "", order: b.order || "desc", top: Number(b.top) || 10, sep: b.sep ?? ".",
     rows: (b.rows || []).filter((r) => (r.name || "").trim()).map((r) => ({ id: r.id, name: r.name.trim(), score: Number(r.score) || 0 })) });
   if (b.type === "checklist") Object.assign(out, { reset: b.reset || "daily", reset_time: b.reset_time || "03:00",
     items: (b.items || []).filter((x) => (x.text || "").trim()).map((x) => ({ id: x.id, text: x.text.trim(), image: x.image || null })) });
