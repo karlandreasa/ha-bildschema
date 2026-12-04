@@ -18,6 +18,7 @@ from typing import Any, Callable
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 _LOGGER = logging.getLogger(__name__)
@@ -73,13 +74,24 @@ def kelvin_to_rgb(k: float) -> tuple[int, int, int]:
 
 
 class WakeLight:
+    """Each sunrise (one run of a routine, one chain of ticked steps) has a record that is kept on disk:
+    which lamps it has turned on, which someone turned off by hand, whether it has reached full light and
+    whether its lamps are still on. So a restart of Home Assistant neither lights a lamp again that was
+    turned off, nor starts a sunrise that has already been, nor forgets to turn the lamps off afterwards."""
+
     def __init__(self, hass: HomeAssistant, manager) -> None:
         self.hass = hass
         self.manager = manager
         self._unsub: list[Callable[[], None]] = []
         self._tasks: dict[str, asyncio.Task] = {}
-        self._lit: dict[str, dict[str, Any]] = {}  # chain key -> chain, while Bildschema has the lamps on
-        self._done: dict[str, float] = {}          # chain keys already handled (so they don't run twice)
+        self._store = Store(hass, 1, "bildschema.wakelight")
+        self._rec: dict[str, dict[str, Any]] = {}
+
+    async def async_load(self) -> None:
+        self._rec = (await self._store.async_load() or {}).get("sunrises", {})
+
+    def _save(self) -> None:
+        self._store.async_delay_save(lambda: {"sunrises": self._rec}, 2)
 
     @callback
     def start(self) -> None:
@@ -102,10 +114,9 @@ class WakeLight:
         except Exception:  # noqa: BLE001
             return
         now = dt_util.utcnow()
-        mono = time.monotonic()
-        for key, at in list(self._done.items()):
-            if mono - at > 2 * 86400:
-                del self._done[key]
+        for key, rec in list(self._rec.items()):
+            if not rec.get("lit") and time.time() - rec.get("at", 0) > 2 * 86400:
+                del self._rec[key]
         wanted: dict[str, dict[str, Any]] = {}
         for inst in self.manager._instances(events):  # noqa: SLF001
             routine = inst["routine"]
@@ -114,13 +125,19 @@ class WakeLight:
                 ch["keep"] = bool(routine.get("keep_light"))
                 ch["key"] = key
                 wanted[key] = ch
-                if key in self._done or key in self._tasks:
+                if key in self._tasks:
                     continue
+                rec = self._rec.get(key)
+                if rec is not None and rec.get("finished"):
+                    continue  # already at full light (or over): leave the lamps as they are
                 # Also when the routine was started by hand with the light due already: straight to full.
+                # A record that isn't finished: Home Assistant restarted in the middle – carry on.
                 if ch["begin"] - PLAN_EVERY <= now < ch["end"]:
                     self._run(key, self._sunrise(ch))
         # Sunrises that are over, or whose routine was stopped / changed / removed: fade down.
-        for key, ch in list(self._lit.items()):
+        for key, rec in list(self._rec.items()):
+            if not rec.get("lit"):
+                continue
             cur = wanted.get(key)
             if cur is not None and now < cur["end"]:
                 continue
@@ -128,14 +145,15 @@ class WakeLight:
                 if cur is not None:
                     continue  # still brightening
                 self._tasks[key].cancel()
-            self._lit.pop(key, None)
-            if not ch.get("keep"):
-                self._run(f"{key}|fade", self._fade(ch))
+            rec["lit"] = False
+            self._save()
+            if not rec.get("keep"):
+                lamps = [x for x in rec.get("started", []) if x not in rec.get("dropped", [])]
+                self._run(f"{key}|fade", self._fade(lamps, float(rec.get("fade") or 0)))
 
     def _run(self, key: str, coro) -> None:
         task = self.hass.async_create_task(coro)
         self._tasks[key] = task
-        self._done[key.split("|fade")[0] if key.endswith("|fade") else key] = time.monotonic()
 
         def _gone(_t) -> None:
             if self._tasks.get(key) is task:
@@ -173,41 +191,65 @@ class WakeLight:
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Bildschema: wake-up light %s failed: %s", entity, err)
 
+    def _turned_off(self, entity: str, rec: dict[str, Any]) -> bool:
+        """Off – and it went off after Bildschema turned it on (a lamp that is slow to report "on"
+        isn't mistaken for one that someone turned off)."""
+        st = self.hass.states.get(entity)
+        if st is None or st.state != "off":
+            return False
+        sent = (rec.get("sent") or {}).get(entity)
+        changed = getattr(st, "last_changed", None)
+        return sent is None or changed is None or changed.timestamp() > sent + 1
+
     def _is_on(self, entity: str) -> bool:
         st = self.hass.states.get(entity)
         return bool(st and st.state == "on")
 
-    async def _sunrise(self, ch: dict[str, Any], speed: float = 1.0) -> None:
+    async def _sunrise(self, ch: dict[str, Any], rec: dict[str, Any] | None = None) -> None:
         """From now (or where the sunrise should be by now) to full light at ch["full"]."""
         c = ch["cfg"]
-        lights = list(c["lights"])
+        if rec is None:
+            key = ch.get("key")
+            rec = self._rec.get(key) if key else None
+            if rec is None:
+                rec = {"started": [], "dropped": [], "finished": False, "lit": True}
+                if key:
+                    self._rec[key] = rec
+            rec.update({"at": time.time(), "lit": True, "keep": bool(ch.get("keep")), "fade": c["fade"]})
+            save = self._save if key else (lambda: None)
+        else:
+            save = lambda: None  # noqa: E731 – the panel's "try it"
+        lights = [x for x in c["lights"] if x not in rec["dropped"]]
         total = max(1.0, (ch["full"] - ch["begin"]).total_seconds())
         tick = max(3.0, min(20.0, total / 150))
-        if ch.get("key"):
-            self._lit[ch["key"]] = ch
-        started = set()
+        save()
         while True:
             now = dt_util.utcnow()
             p = max(0.0, min(1.0, (now - ch["begin"]).total_seconds() / total))
             nxt = min(1.0, p + tick / total)
             for entity in list(lights):
-                if entity in started and not self._is_on(entity):
-                    # Someone turned the lamp off: leave it off.
+                started = entity in rec["started"]
+                if started and self._turned_off(entity, rec):
+                    # Someone turned the lamp off: leave it off (also after a restart).
                     lights.remove(entity)
+                    rec["dropped"].append(entity)
+                    save()
                     continue
-                caps = self._caps(entity)
-                await self._set(entity, self._values(c, caps, nxt if entity in started else p), 0 if entity not in started else tick)
-                started.add(entity)
+                await self._set(entity, self._values(c, self._caps(entity), nxt if started else p), tick if started else 0)
+                if not started:
+                    rec["started"].append(entity)
+                    rec.setdefault("sent", {})[entity] = time.time()
+                    save()
             if not lights or p >= 1:
                 break
             await asyncio.sleep(max(0.5, min(tick, (ch["full"] - now).total_seconds())))
-        ch["lights_on"] = lights
+        rec["finished"] = True
+        save()
 
-    async def _fade(self, ch: dict[str, Any]) -> None:
-        """Down to off over the step's fade time."""
-        c = ch["cfg"]
-        secs = max(1.0, float(c["fade"]) * 60)
-        for entity in ch.get("lights_on", c["lights"]):
+    async def _fade(self, lamps: list[str], minutes: float) -> None:
+        """Down to off over the fade time (lamps someone has turned off are left alone)."""
+        secs = max(1.0, minutes * 60)
+        for entity in lamps:
             if not self._is_on(entity):
                 continue
             try:
@@ -230,7 +272,7 @@ class WakeLight:
             scene = None
         now = dt_util.utcnow()
         ch = {"cfg": c, "begin": now, "full": now + timedelta(seconds=seconds)}
-        await self._sunrise(ch)
+        await self._sunrise(ch, {"started": [], "dropped": [], "finished": False})
         await asyncio.sleep(5)
         if scene:
             await self.hass.services.async_call("scene", "turn_on", {"entity_id": scene, "transition": 2}, blocking=True)

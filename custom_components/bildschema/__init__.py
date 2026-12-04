@@ -38,6 +38,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     boards = BoardManager(hass, manager)
     await boards.async_load()
     wakelight = WakeLight(hass, manager)
+    await wakelight.async_load()
     hass.data[DOMAIN] = {"manager": manager, "server": server, "sounds": sounds, "screens": screens, "tls": tls, "boards": boards, "wakelight": wakelight}
 
     await _async_register_panel(hass)
