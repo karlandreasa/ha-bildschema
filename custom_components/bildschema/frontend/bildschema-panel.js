@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.29";
+const VERSION = "0.0.30";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,17 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "Från {0} – visas bara, styr inte skärmarna": "From {0} \u2013 only shown, does not drive the screens",
+  "Styr skärmarna": "Drives the screens",
+  "Visa även": "Also show",
+  "Förra månaden": "Previous month",
+  "Nästa månad": "Next month",
+  "Vecka": "Week",
+  "Månad": "Month",
+  "Klicka på en dag för att lägga in {0}.": "Click a day to add {0}.",
+  "Klicka i kalendern för att lägga in {0} – du ser direkt när den slutar.": "Click in the calendar to add {0} – you see right away when it ends.",
+  "+{0} till": "+{0} more",
+  "Kunde inte läsa: {0}": "Could not read: {0}",
   "DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https – se HTTPS för DAKboard nedan.": "DAKboard and other pages using https can only embed the page if it uses https too – see HTTPS for DAKboard below.",
   "HTTP (för tv, Raspberry Pi, surfplattor m.m.)": "HTTP (for TV, Raspberry Pi, tablets etc.)",
   "HTTPS (på en egen port, för inbäddning i t.ex. DAKboard)": "HTTPS (on a port of its own, for embedding in e.g. DAKboard)",
@@ -563,15 +574,16 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 label.inl { display: flex; align-items: center; gap: 6px; font-size: 14px; }
 .wk { margin-top: 12px; overflow: auto; max-height: 68vh; position: relative; }
 .dhrow, .adrow, .wkbody { display: grid; grid-template-columns: 48px repeat(7, minmax(84px, 1fr)); min-width: 640px; }
-.dhrow, .adrow { position: sticky; z-index: 2; background: var(--card-background-color); }
-.dhrow { top: 0; }
+.dhrow, .adrow { background: var(--card-background-color); }
+.wkhead { position: sticky; top: 0; z-index: 4; background: var(--card-background-color); min-width: 640px; }
+/* the hour column stays put when a narrow screen scrolls sideways */
+.dhrow .hl, .adrow .hl, .wkbody .hl { position: sticky; left: 0; z-index: 3; background: var(--card-background-color); }
 .dh { text-align: center; padding: 6px 2px; font-size: 13px; border-bottom: 1px solid var(--divider-color); }
 .dh.today { color: var(--primary-color); }
 .dh b { font-size: 16px; }
 .adrow .ad { border-left: 1px solid var(--divider-color); padding: 2px; min-height: 24px; border-bottom: 1px solid var(--divider-color); }
 .adrow .cev { position: static; margin-bottom: 2px; }
 .wkbody { position: relative; padding-top: 8px; }
-.wkbody .hl { position: relative; }
 .hr:first-child { transform: none; }
 .hr { position: absolute; right: 6px; font-size: 11px; color: var(--secondary-text-color); transform: translateY(-6px); }
 .day { position: relative; border-left: 1px solid var(--divider-color); cursor: copy;
@@ -604,6 +616,58 @@ label.check.inl2 { margin: 0 12px 6px 0; }
 .soundlist .snd { border-bottom: 1px solid var(--divider-color); padding: 2px 0; flex-wrap: nowrap; }
 code { font-size: 13px; padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); }
 footer { text-align: center; padding: 8px 0 24px; }
+/* calendar beside the editor on very wide screens */
+main.wide { max-width: none; }
+.merged { display: grid; grid-template-columns: minmax(720px, 1fr) minmax(600px, 1.1fr); gap: 16px; align-items: start; }
+.merged .calcard { position: sticky; top: 8px; }
+.merged .wk { max-height: calc(100vh - 260px); }
+.cev.x { background: color-mix(in srgb, var(--c) 20%, var(--card-background-color)); border-left-color: var(--c); }
+.cev.sel { box-shadow: 0 0 0 2px var(--primary-color); z-index: 2; }
+.day.today { background-color: color-mix(in srgb, var(--primary-color) 5%, transparent); }
+.seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: none; color: inherit; font: inherit; font-size: 14px; padding: 6px 12px; cursor: pointer; }
+.seg button.on { background: color-mix(in srgb, var(--primary-color) 18%, transparent); color: var(--primary-color); font-weight: 600; }
+.xcals { gap: 6px 12px; margin: 8px 0 2px; font-size: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.chip i { width: 10px; height: 10px; border-radius: 3px; border: 1px solid var(--divider-color); display: inline-block; }
+/* month view */
+.mon { margin-top: 12px; overflow: auto; }
+.mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--divider-color); border-left: 1px solid var(--divider-color); }
+.mh { text-align: center; font-size: 13px; padding: 6px 2px; color: var(--secondary-text-color); border-right: 1px solid var(--divider-color); border-bottom: 1px solid var(--divider-color); }
+.mday { min-height: 104px; padding: 3px; border-right: 1px solid var(--divider-color); border-bottom: 1px solid var(--divider-color); cursor: copy; min-width: 0; }
+.mday.out { background: color-mix(in srgb, var(--primary-text-color) 3%, transparent); }
+.mday.out .mnum { opacity: .45; }
+.mnum { font-size: 13px; padding: 1px 4px; display: inline-block; border-radius: 10px; margin-bottom: 2px; }
+.mday.today .mnum { background: var(--primary-color); color: var(--text-primary-color, #fff); font-weight: 600; }
+.mcev { position: static; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; padding: 1px 4px; border-radius: 4px; font-size: 12px; cursor: pointer;
+  background: color-mix(in srgb, var(--primary-color) 22%, var(--card-background-color)); border-left: 3px solid var(--primary-color); }
+.mcev.no { background: color-mix(in srgb, var(--secondary-text-color) 14%, var(--card-background-color)); border-left-color: var(--secondary-text-color); color: var(--secondary-text-color); }
+.mcev.x { background: color-mix(in srgb, var(--c) 20%, var(--card-background-color)); border-left-color: var(--c); }
+.mcev.sel { box-shadow: inset 0 0 0 1px var(--primary-color); }
+.mmore { border: 0; background: none; color: var(--primary-color); font: inherit; font-size: 12px; padding: 0 4px; cursor: pointer; }
+/* tabs: icons only at the bottom on phones */
+.tabs ha-icon { display: none; }
+:host([mobile]) .top h1 { font-size: 18px; margin-right: 0; flex: 1; }
+:host([mobile]) .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; justify-content: space-around; gap: 0; padding: 0 0 env(safe-area-inset-bottom);
+  background: var(--card-background-color, #fff); border-top: 1px solid var(--divider-color); overflow: hidden; }
+:host([mobile]) .tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px 6px; font-size: 11px;
+  color: var(--secondary-text-color); opacity: 1; border-bottom: none; border-top: 3px solid transparent; min-width: 0; }
+:host([mobile]) .tabs ha-icon { display: block; --mdc-icon-size: 22px; }
+:host([mobile]) .tabs button.on { color: var(--primary-color); border-top-color: var(--primary-color); }
+:host([mobile]) main { padding: 12px 10px 90px; }
+:host([mobile]) #toasts { bottom: 84px; }
+:host([mobile]) .mday { min-height: 70px; padding: 2px; }
+:host([mobile]) .mcev { font-size: 10px; padding: 0 2px; border-left-width: 2px; }
+:host([mobile]) .mcev b { display: none; }
+:host([mobile]) .step { grid-template-columns: 56px auto 1fr 64px; gap: 4px 8px; padding-bottom: 6px; border-bottom: 1px solid var(--divider-color); }
+:host([mobile]) .step > :nth-child(1) { grid-row: 1 / span 2; }
+:host([mobile]) .step > :nth-child(2) { grid-column: 2 / span 3; }
+:host([mobile]) .step > :nth-child(3) { grid-column: 4; grid-row: 2; }
+:host([mobile]) .step > :nth-child(4) { grid-column: 2; grid-row: 2; }
+:host([mobile]) .step > :nth-child(5) { grid-column: 3; grid-row: 2; justify-self: end; }
+:host([mobile]) .step.muted { display: none; }
+:host([mobile]) .cols { grid-template-columns: minmax(0, 1fr); }
+:host([mobile]) .card { padding: 12px; }
 footer a { color: inherit; }
 `;
 
@@ -619,7 +683,11 @@ class BildschemaPanel extends HTMLElement {
     this._picker = null; // { step: index }
     this._cal = null;
     this._calErr = null;
+    // The calendar always opens on today; the kind of view and the extra calendars are remembered.
+    this._prefs = loadPrefs();
     this._week = mondayOf(new Date());
+    this._month = monthOf(new Date());
+    this._scrollToday = true;
     this._calRoutine = null;
     this._rep = { mode: "none", interval: 2, freq: "WEEKLY", days: [], end: "never", until: "", count: 10 };
     this._draft = null;
@@ -691,7 +759,23 @@ class BildschemaPanel extends HTMLElement {
     return true;
   }
 
+  /** Phone: tabs at the bottom. Very wide screen: the calendar sits beside the routine editor. */
+  _sizeCheck() {
+    const w = this.clientWidth || window.innerWidth;
+    const mobile = w < 700, wide = w >= WIDE_PX;
+    if (mobile === this._mobile && wide === this._wide) return;
+    const wasWide = this._wide;
+    this._mobile = mobile; this._wide = wide;
+    this.toggleAttribute("mobile", mobile);
+    if (wide && this._tab === "calendar") this._tab = "routines";
+    if (wide !== wasWide) this._scrollToday = true;
+    if (this._data) this._render();
+  }
+
   connectedCallback() {
+    if (!this._ro && typeof ResizeObserver !== "undefined") { this._ro = new ResizeObserver(() => this._sizeCheck()); }
+    this._ro?.observe(this);
+    this._sizeCheck();
     if (!this._onMsg) {
       this._onMsg = (ev) => { if (ev.data?.type === "bildschema-ready") this._pvSend(); };
       this._onResize = () => this._pvLayout();
@@ -714,6 +798,7 @@ class BildschemaPanel extends HTMLElement {
   disconnectedCallback() {
     window.removeEventListener("message", this._onMsg);
     window.removeEventListener("resize", this._onResize);
+    this._ro?.disconnect();
     this._stopPreview();
     clearTimeout(this._tlsTimer);
     document.removeEventListener("visibilitychange", this._onVisible);
@@ -764,7 +849,9 @@ class BildschemaPanel extends HTMLElement {
     if (!this._hass) return;
     this._layers();
     const root = this._appEl;
-    const tabs = [["routines", T("Rutiner")], ["calendar", T("Kalender")], ["preview", T("Förhandsvisning")]];
+    const wkScroll = this._wkScroll();
+    const tabs = [["routines", T("Rutiner"), T("Rutiner"), "mdi:format-list-checks"], ["calendar", T("Kalender"), T("Kalender"), "mdi:calendar-month"],
+      ["preview", T("Förhandsvisning"), T("Visning"), "mdi:monitor"]].filter(([k]) => !(k === "calendar" && this._wide));
     let body = "";
     if (!this._data && this._loadError) {
       body = `<div class="card"><h2>${esc(T("Ansluter till Home Assistant igen …"))}</h2>
@@ -772,7 +859,8 @@ class BildschemaPanel extends HTMLElement {
         <div class="actions"><button class="btn primary" data-act="retryload">${esc(T("Försök nu"))}</button></div></div>`;
     } else if (!this._data) body = `<div class="card muted">…</div>`;
     else if (this._settingsOpen) body = this._renderSettings();
-    else body = this._tab === "routines" ? this._renderRoutines() : this._tab === "calendar" ? this._renderCalendar() : this._renderPreview();
+    else body = this._tab === "routines" ? (this._wide ? `<div class="merged"><div>${this._renderRoutines()}</div><div>${this._renderCalendar()}</div></div>` : this._renderRoutines())
+      : this._tab === "calendar" ? this._renderCalendar() : this._renderPreview();
     // After an update the panel file is new at once, but HA runs the old code until it is restarted.
     if (this._data && this._data.version && this._data.version !== VERSION) {
       body = (newer(this._data.version, VERSION) > 0
@@ -783,17 +871,18 @@ class BildschemaPanel extends HTMLElement {
             <div class="muted">${esc(T("Panelen är version {0} men Home Assistant kör fortfarande {1}. Det går inte att spara säkert förrän efter omstarten.", VERSION, this._data.version))}</div></div>`) + body;
     }
     root.innerHTML = `<div class="top"><ha-menu-button></ha-menu-button><h1>${esc(T("Bildschema"))}</h1>
-        <nav class="tabs">${tabs.map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${this._tab === k && !this._settingsOpen ? "on" : ""}">${esc(l)}</button>`).join("")}</nav>
+        <nav class="tabs">${tabs.map(([k, l, short, icon]) => `<button data-act="tab" data-tab="${k}" class="${this._tab === k && !this._settingsOpen ? "on" : ""}"><ha-icon icon="${icon}"></ha-icon><span>${esc(this._mobile ? short : l)}</span></button>`).join("")}</nav>
         <span style="flex:1"></span>
         <button class="cog ${this._settingsOpen ? "on" : ""}" data-act="settings" title="${esc(T("Inställningar"))}">⚙</button></div>
-      <main>${body}
+      <main class="${this._wide && this._tab === "routines" && !this._settingsOpen ? "wide" : ""}">${body}
         <footer class="muted">Bildschema ${VERSION} · <a href="https://servand.se" target="_blank" rel="noreferrer">SERVAND.se</a></footer>
       </main>
-      ${this._picker ? this._renderPicker() : ""}${this._stepModal != null && this._tab === "routines" ? this._renderStepSound() : ""}${this._viewModal != null && this._tab === "routines" ? this._renderView() : ""}${this._tab === "calendar" ? this._renderCalModal() : ""}`;
+      ${this._picker ? this._renderPicker() : ""}${this._stepModal != null && this._tab === "routines" ? this._renderStepSound() : ""}${this._viewModal != null && this._tab === "routines" ? this._renderView() : ""}${this._calVisible() ? this._renderCalModal() : ""}`;
     const menu = root.querySelector("ha-menu-button");
     if (menu) { menu.hass = this._hass; menu.narrow = this._narrow; }
     if (this._tab === "preview" && !this._settingsOpen) requestAnimationFrame(() => this._pvLayout());
     if (this._tab === "routines" && !this._settingsOpen) requestAnimationFrame(() => this._paintGlass());
+    this._afterCal(wkScroll);
   }
 
   _renderRoutines() {
@@ -1357,6 +1446,12 @@ class BildschemaPanel extends HTMLElement {
     const el = e.target.closest("[data-act]");
     if (!el) {
       // A click on an empty spot in the week view places the chosen routine there.
+      const mday = e.target.closest(".mday");
+      if (mday && this._canWrite() && this._calRoutineObj()) {
+        const d = new Date(this._monthDays()[Number(mday.dataset.i)]);
+        const [h, m] = (this._lastTime || "07:00").split(":").map(Number); d.setHours(h, m, 0, 0);
+        this._draft = { start: d }; this._rep.days = [DAYS[(d.getDay() + 6) % 7]]; this._render(); return;
+      }
       const day = e.target.closest(".day");
       if (day && this._canWrite() && this._calRoutineObj()) { this._draft = { start: this._slot(day, e.clientY).start }; this._rep.days = [DAYS[(this._draft.start.getDay() + 6) % 7]]; this._render(); }
       return;
@@ -1381,7 +1476,7 @@ class BildschemaPanel extends HTMLElement {
         this._settingsOpen = false;
         this._stopPreview();
         this._tab = el.dataset.tab;
-        if (this._tab === "calendar") this._loadEvents();
+        if (this._tab === "calendar") this._scrollToday = true;
         this._render();
         if (this._tab === "preview") this._startPreview();
         break;
@@ -1433,10 +1528,25 @@ class BildschemaPanel extends HTMLElement {
           this._render();
         });
         break;
-      case "wkprev": case "wknext": case "wktoday":
-        this._week = act === "wktoday" ? mondayOf(new Date()) : addDays(this._week, act === "wkprev" ? -7 : 7);
-        this._cal = null; this._render(); this._loadEvents(); break;
-      case "openev": this._openEv = this._cal[Number(el.dataset.ev)]; this._render(); break;
+      case "wkprev": case "wknext": case "wktoday": {
+        const month = this._prefs.calView === "month";
+        if (act === "wktoday") { this._week = mondayOf(new Date()); this._month = monthOf(new Date()); this._scrollToday = true; }
+        else if (month) this._month = new Date(this._month.getFullYear(), this._month.getMonth() + (act === "wkprev" ? -1 : 1), 1);
+        else this._week = addDays(this._week, act === "wkprev" ? -7 : 7);
+        this._cal = null; this._refreshCal(); break;
+      }
+      case "calview": {
+        const v = el.dataset.v;
+        if (v === this._prefs.calView) break;
+        // Keep looking at the same period: today if it is in view, else the start of what was shown.
+        const now = new Date();
+        if (v === "month") this._month = monthOf(this._week <= now && now < addDays(this._week, 7) ? now : addDays(this._week, 3));
+        else this._week = mondayOf(sameMonth(this._month, now) ? now : this._month);
+        this._prefs.calView = v; savePrefs(this._prefs);
+        this._scrollToday = true; this._cal = null; this._refreshCal(); break;
+      }
+      case "mweek": this._week = mondayOf(this._monthDays()[Number(el.dataset.i)]); this._prefs.calView = "week"; savePrefs(this._prefs); this._cal = null; this._scrollToday = true; this._refreshCal(); break;
+      case "openev": this._openEv = this._events()[Number(el.dataset.ev)]; this._render(); break;
       case "closecal": this._draft = null; this._openEv = null; this._render(); break;
       case "createev": this._createEvent(); break;
       case "delev": this._deleteEvent(el.dataset.range); break;
@@ -1526,6 +1636,7 @@ class BildschemaPanel extends HTMLElement {
     if (total) total.textContent = T("Totalt {0}", dur(this._total(r)));
     const prev = this.shadowRoot.getElementById("preview");
     if (prev) { prev.innerHTML = this._previewHtml(r); requestAnimationFrame(() => this._paintGlass()); }
+    if (f === "minutes" || f === "name") this._refreshCal();
   }
 
   _change(e) {
@@ -1556,9 +1667,16 @@ class BildschemaPanel extends HTMLElement {
     if (t.dataset.f === "calendar") {
       this._do(async () => {
         this._apply(await this._ws("save_settings", { settings: { calendar: t.value || null } }), false);
-        this._cal = null; this._render(); this._loadEvents();
+        this._cal = null; this._render();
       });
       return;
+    }
+    if (t.dataset.xcal) {
+      const set = new Set(this._prefs.calExtra);
+      t.checked ? set.add(t.dataset.xcal) : set.delete(t.dataset.xcal);
+      // Keep the order they were chosen in, so each calendar keeps its colour.
+      this._prefs.calExtra = [...this._prefs.calExtra.filter((x) => set.has(x)), ...[...set].filter((x) => !this._prefs.calExtra.includes(x))];
+      savePrefs(this._prefs); this._cal = null; this._refreshCal(); return;
     }
     if (t.dataset.c === "routine") { this._calRoutine = t.value; return; }
     if (t.dataset.r) {
@@ -1570,7 +1688,7 @@ class BildschemaPanel extends HTMLElement {
     }
     if (t.dataset.c === "dstart" && this._draft && t.value) {
       const [h, m] = t.value.split(":").map(Number);
-      const s = new Date(this._draft.start); s.setHours(h, m, 0, 0); this._draft.start = s;
+      const s = new Date(this._draft.start); s.setHours(h, m, 0, 0); this._draft.start = s; this._lastTime = t.value;
       const r = this._calRoutineObj(), out = this.shadowRoot.getElementById("dend");
       if (r && out) out.textContent = hm(new Date(s.getTime() + this._total(r) * 60000));
       return;
@@ -2008,49 +2126,134 @@ class BildschemaPanel extends HTMLElement {
   _canDelete() { return ((this._hass.states[this._calEntity()]?.attributes.supported_features) || 0) & 2; }
 
   _calRoutineObj() {
-    const list = this._data.routines.filter((r) => this._total(r) > 0);
+    // Beside the editor, the routine being edited is the one to put in the calendar.
+    if (this._wide && this._tab === "routines" && this._routine && this._total(this._routine) > 0) return this._routine;
+    const list = this._routines.filter((r) => this._total(r) > 0);
     return list.find((r) => r.id === this._calRoutine) || list[0] || null;
   }
 
-  /** Same rule as the display: same name, or the longest routine name found in the title. */
+  /** Same rule as the display: same name, or the longest routine name found in the title.
+      Uses the routines as edited (not yet saved), so the end times follow while you edit. */
   _match(summary) {
     const norm = (s) => String(s || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
     const t = norm(summary);
     if (!t) return null;
-    const rs = this._data.routines.filter((r) => this._total(r) > 0);
+    const rs = this._routines.filter((r) => this._total(r) > 0);
     return rs.find((r) => norm(r.name) === t)
       || rs.filter((r) => norm(r.name) && t.includes(norm(r.name))).sort((a, b) => b.name.length - a.name.length)[0] || null;
   }
 
-  _calEvent(e) {
+  _calEvent(e, cal) {
     const allDay = !e.start?.dateTime;
     const s = allDay ? dateOnly(e.start.date) : new Date(e.start.dateTime);
     const calEnd = allDay ? dateOnly(e.end?.date || e.start.date) : new Date(e.end?.dateTime || e.start.dateTime);
-    const routine = allDay ? null : this._match(e.summary);
+    const main = cal === this._calEntity();
+    // Only the calendar Bildschema listens to starts routines; the others are just shown.
+    const routine = allDay || !main ? null : this._match(e.summary);
     const end = routine ? new Date(s.getTime() + this._total(routine) * 60000) : calEnd;
-    return { raw: e, summary: e.summary || "", s, end, calEnd, allDay, routine, recurring: !!(e.rrule || e.recurrence_id) };
+    const xi = this._prefs.calExtra.indexOf(cal);
+    return { raw: e, cal, main, color: main ? null : XCOLORS[Math.max(0, xi) % XCOLORS.length], summary: e.summary || "", s, end, calEnd, allDay, routine, recurring: !!(e.rrule || e.recurrence_id) };
   }
 
-  _renderCalendar() {
+  /** The events of the loaded period, worked out again on every draw (routine lengths may have changed). */
+  _events() { return (this._cal || []).map((x) => this._calEvent(x.raw, x.cal)); }
+
+  _calVisible() { return !this._settingsOpen && (this._tab === "calendar" || (this._wide && this._tab === "routines")); }
+  _extraCals() { const main = this._calEntity(); return this._prefs.calExtra.filter((c) => c !== main && this._hass.states[c]); }
+  _monthDays() { const first = mondayOf(this._month); return [...Array(42)].map((_, i) => addDays(first, i)); }
+  _calRange() {
+    if (this._prefs.calView === "month") { const d = this._monthDays(); return [d[0], addDays(d[41], 1)]; }
+    return [this._week, addDays(this._week, 7)];
+  }
+  _calKey() { const [a, b] = this._calRange(); return [this._calEntity(), ...this._extraCals(), a.getTime(), b.getTime()].join("|"); }
+
+  /** Redraw only the calendar when it is beside the editor (keeps the cursor in the field you type in). */
+  _refreshCal() {
+    const wrap = this.shadowRoot.getElementById("calwrap");
+    if (!wrap || this._draft || this._openEv) { this._render(); return; }
+    const sc = this._wkScroll();
+    wrap.innerHTML = this._calInner();
+    this._afterCal(sc);
+  }
+
+  _wkScroll() { const wk = this.shadowRoot?.querySelector(".wk"); return wk ? [wk.scrollLeft, wk.scrollTop] : null; }
+
+  _afterCal(sc) {
+    if (!this._calVisible() || !this._calEntity()) return;
+    if (this._calLoaded !== this._calKey() && !this._calLoading) this._loadEvents();
+    const wk = this.shadowRoot.querySelector(".wk");
+    if (!wk) return;
+    if (this._scrollToday && this._cal) {
+      // After a reload or "Today": make sure today (and the morning) is in view, also on a narrow phone.
+      this._scrollToday = false;
+      const td = wk.querySelector(".dh.today");
+      if (td) wk.scrollLeft = Math.max(0, td.offsetLeft - 48 - (wk.clientWidth - 48 - td.offsetWidth) / 2);
+      const first = this._events().filter((e) => !e.allDay && dayKey(e.s) === dayKey(new Date())).sort((a, b) => a.s - b.s)[0];
+      const h = first ? first.s.getHours() : Math.max(this._h0, new Date().getHours() - 1);
+      wk.scrollTop = Math.max(0, (h - this._h0) * HOUR - 10);
+    } else if (sc) { wk.scrollLeft = sc[0]; wk.scrollTop = sc[1]; }
+  }
+
+  _renderCalendar() { return `<div class="card calcard" id="calwrap">${this._calInner()}</div>`; }
+
+  _calInner() {
     const cals = Object.values(this._hass.states).filter((s) => s.entity_id.startsWith("calendar."));
     const cur = this._calEntity();
+    const name = (c) => this._hass.states[c]?.attributes.friendly_name || c;
     const opts = [`<option value="">${esc(T("– ingen –"))}</option>`]
-      .concat(cals.map((c) => `<option value="${esc(c.entity_id)}" ${c.entity_id === cur ? "selected" : ""}>${esc(c.attributes.friendly_name || c.entity_id)}</option>`))
-      .join("");
-    const pick = `<div class="card"><div class="row"><h2 style="margin:0">${esc(T("Kalender"))}</h2>
-        ${cals.length ? `<select data-f="calendar">${opts}</select>` : ""}</div>
-        ${cals.length ? "" : `<p class="muted">${esc(T("Inga kalendrar hittades. Lägg till t.ex. Google Kalender under Inställningar → Enheter och tjänster."))}</p>`}
-        <p class="muted" style="margin-bottom:0">${esc(T("Händelser med samma namn som en rutin visar den rutinen. Rutinen startar när händelsen börjar och momentens längd bestämmer när den slutar. Heldagshändelser används inte."))}</p></div>`;
-    if (!cur) return pick;
+      .concat(cals.map((c) => `<option value="${esc(c.entity_id)}" ${c.entity_id === cur ? "selected" : ""}>${esc(name(c.entity_id))}</option>`)).join("");
+    const head = `<div class="row"><h2 style="margin:0">${esc(T("Kalender"))}</h2>
+        ${cals.length ? `<label class="inl">${esc(T("Styr skärmarna"))} <select data-f="calendar">${opts}</select></label>` : ""}</div>
+        ${cals.length ? "" : `<p class="muted">${esc(T("Inga kalendrar hittades. Lägg till t.ex. Google Kalender under Inställningar → Enheter och tjänster."))}</p>`}`;
+    const about = `<p class="muted" style="margin:6px 0 0">${esc(T("Händelser med samma namn som en rutin visar den rutinen. Rutinen startar när händelsen börjar och momentens längd bestämmer när den slutar. Heldagshändelser används inte."))}</p>`;
+    if (!cur) return head + about;
 
-    const wk = this._week, days = [...Array(7)].map((_, i) => addDays(wk, i));
     const loc = LANG === "sv" ? "sv-SE" : "en-GB";
-    const range = `${days[0].toLocaleDateString(loc, { day: "numeric", month: "short" })} – ${days[6].toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" })}`;
+    const month = this._prefs.calView === "month";
+    const others = cals.filter((c) => c.entity_id !== cur);
+    const extras = others.length ? `<div class="row xcals"><span class="muted">${esc(T("Visa även"))}</span>${others.map((c) => {
+        const xi = this._prefs.calExtra.indexOf(c.entity_id);
+        const col = xi >= 0 ? XCOLORS[xi % XCOLORS.length] : "transparent";
+        return `<label class="chip"><input type="checkbox" data-xcal="${esc(c.entity_id)}" ${xi >= 0 ? "checked" : ""}><i style="background:${col}"></i>${esc(name(c.entity_id))}</label>`;
+      }).join("")}</div>` : "";
     const rsel = this._calRoutineObj();
-    const routineOpts = this._data.routines.filter((r) => this._total(r) > 0)
+    const routineOpts = this._wide && this._tab === "routines" ? "" : this._routines.filter((r) => this._total(r) > 0)
       .map((r) => `<option value="${r.id}" ${rsel?.id === r.id ? "selected" : ""}>${esc(r.name)} (${esc(dur(this._total(r)))})</option>`).join("");
+    let range;
+    if (month) range = this._month.toLocaleDateString(loc, { month: "long", year: "numeric" });
+    else {
+      const d6 = addDays(this._week, 6);
+      range = `${this._week.toLocaleDateString(loc, { day: "numeric", month: "short" })} – ${d6.toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" })} · ${T("v.")} ${isoWeek(this._week)}`;
+    }
+    const status = this._calErr ? `<p class="err">${esc(this._calErr)}</p>` : this._calXErr ? `<p class="err" style="font-size:13px">${esc(this._calXErr)}</p>` : "";
+    const writeHint = !this._canWrite()
+      ? `<p class="err">${esc(T("Kalendern går inte att lägga in händelser i från Home Assistant. För Google Kalender: ge integrationen läs- och skrivbehörighet."))}</p>`
+      : rsel ? `<p class="muted" style="margin:6px 0 0">${esc(month ? T("Klicka på en dag för att lägga in {0}.", rsel.name) : T("Klicka i kalendern för att lägga in {0} – du ser direkt när den slutar.", rsel.name))}</p>`
+      : `<p class="muted" style="margin:6px 0 0">${esc(T("Skapa en rutin med moment först."))}</p>`;
+    return `${head}
+        <div class="row calbar">
+          <button class="btn" data-act="wkprev" title="${esc(month ? T("Förra månaden") : T("Förra veckan"))}">◀</button>
+          <button class="btn" data-act="wktoday">${esc(T("Idag"))}</button>
+          <button class="btn" data-act="wknext" title="${esc(month ? T("Nästa månad") : T("Nästa vecka"))}">▶</button>
+          <span class="wkname">${esc(range)}</span>
+          <span style="flex:1"></span>
+          <span class="seg"><button class="${month ? "" : "on"}" data-act="calview" data-v="week">${esc(T("Vecka"))}</button><button class="${month ? "on" : ""}" data-act="calview" data-v="month">${esc(T("Månad"))}</button></span>
+          ${routineOpts ? `<label class="inl">${esc(T("Rutin"))} <select data-c="routine">${routineOpts}</select></label>` : ""}
+        </div>
+        ${extras}${writeHint}${status}
+        ${!this._cal ? `<p class="muted">…</p>` : month ? this._monthHtml(loc) : this._weekHtml(loc)}
+        ${this._wide && this._tab === "routines" ? "" : about}`;
+  }
 
-    const evs = this._cal || [];
+  _evCls(e) {
+    const sel = this._wide && this._tab === "routines" && e.routine && e.routine.id === this._sel;
+    return `cev ${e.main ? (e.routine ? "yes" : "no") : "x"}${sel ? " sel" : ""}`;
+  }
+  _evStyle(e) { return e.color ? `--c:${e.color};` : ""; }
+
+  _weekHtml(loc) {
+    const days = [...Array(7)].map((_, i) => addDays(this._week, i));
+    const evs = this._events();
     const timed = evs.filter((e) => !e.allDay);
     let h0 = 6, h1 = 22;
     for (const e of timed) { h0 = Math.min(h0, e.s.getHours()); h1 = Math.max(h1, Math.min(24, e.end.getHours() + (e.end.getMinutes() ? 1 : 0) + (dayKey(e.end) !== dayKey(e.s) ? 24 : 0))); }
@@ -2059,7 +2262,7 @@ class BildschemaPanel extends HTMLElement {
     const today = dayKey(new Date());
     const hdr = days.map((d) => `<div class="dh ${dayKey(d) === today ? "today" : ""}">${esc(d.toLocaleDateString(loc, { weekday: "short" }))} <b>${d.getDate()}</b></div>`).join("");
     const allDayRow = evs.some((e) => e.allDay) ? `<div class="adrow"><div class="hl"></div>${days.map((d) => `<div class="ad">${
-      evs.filter((e) => e.allDay && e.s <= d && e.calEnd > d).map((e) => `<div class="cev no" data-act="openev" data-ev="${evs.indexOf(e)}">${esc(e.summary)}</div>`).join("")}</div>`).join("")}</div>` : "";
+      evs.filter((e) => e.allDay && e.s <= d && e.calEnd > d).map((e) => `<div class="${e.main ? "cev no" : "cev x"}" style="${this._evStyle(e)}" data-act="openev" data-ev="${evs.indexOf(e)}">${esc(e.summary)}</div>`).join("")}</div>`).join("")}</div>` : "";
     const hours = [...Array(h1 - h0)].map((_, i) => `<div class="hr" style="top:${i * HOUR}px">${String(h0 + i).padStart(2, "0")}:00</div>`).join("");
     const cols = days.map((d, di) => {
       const mine = timed.filter((e) => dayKey(e.s) === dayKey(d)).sort((a, b) => a.s - b.s);
@@ -2069,38 +2272,38 @@ class BildschemaPanel extends HTMLElement {
         const mins = Math.max(15, (e.end - e.s) / 60000);
         const h = Math.min(mins / 60 * HOUR, (h1 - h0) * HOUR - top);
         const w = 100 / e.lanes;
-        return `<div class="cev ${e.routine ? "yes" : "no"}" data-act="openev" data-ev="${evs.indexOf(e)}"
-          style="top:${top}px;height:${h - 2}px;left:calc(${e.lane * w}% + 2px);width:calc(${w}% - 4px)">
+        return `<div class="${this._evCls(e)}" data-act="openev" data-ev="${evs.indexOf(e)}"
+          style="${this._evStyle(e)}top:${top}px;height:${h - 2}px;left:calc(${e.lane * w}% + 2px);width:calc(${w}% - 4px)">
           <b>${esc(hm(e.s))}–${esc(hm(e.end))}</b> ${e.recurring ? "↻ " : ""}${esc(e.summary)}</div>`;
       }).join("");
       const now = new Date();
       const nowLine = dayKey(d) === today && now.getHours() >= h0 && now.getHours() < h1
         ? `<div class="nowline" style="top:${((now.getHours() - h0) * 60 + now.getMinutes()) / 60 * HOUR}px"></div>` : "";
-      return `<div class="day" data-day="${di}">${blocks}${nowLine}<div class="ghost"></div></div>`;
+      return `<div class="day ${dayKey(d) === today ? "today" : ""}" data-day="${di}">${blocks}${nowLine}<div class="ghost"></div></div>`;
     }).join("");
-
-    const status = this._calErr ? `<p class="err">${esc(this._calErr)}</p>` : !this._cal ? `<p class="muted">…</p>` : "";
-    const writeHint = !this._canWrite()
-      ? `<p class="err">${esc(T("Kalendern går inte att lägga in händelser i från Home Assistant. För Google Kalender: ge integrationen läs- och skrivbehörighet."))}</p>`
-      : rsel ? `<p class="muted" style="margin:6px 0 0">${esc(T("Klicka i kalendern för att lägga in vald rutin – du ser direkt när den slutar."))}</p>`
-      : `<p class="muted" style="margin:6px 0 0">${esc(T("Skapa en rutin med moment först."))}</p>`;
-    return `${pick}
-      <div class="card">
-        <div class="row calbar">
-          <button class="btn" data-act="wkprev" title="${esc(T("Förra veckan"))}">◀</button>
-          <button class="btn" data-act="wktoday">${esc(T("Idag"))}</button>
-          <button class="btn" data-act="wknext" title="${esc(T("Nästa vecka"))}">▶</button>
-          <span class="wkname">${esc(range)} · ${esc(T("v."))} ${isoWeek(wk)}</span>
-          <span style="flex:1"></span>
-          ${routineOpts ? `<label class="inl">${esc(T("Rutin"))} <select data-c="routine">${routineOpts}</select></label>` : ""}
-        </div>
-        ${writeHint}${status}
-        <div class="wk" style="--hour:${HOUR}px">
-          <div class="dhrow"><div class="hl"></div>${hdr}</div>
-          ${allDayRow}
+    return `<div class="wk" style="--hour:${HOUR}px">
+          <div class="wkhead"><div class="dhrow"><div class="hl"></div>${hdr}</div>
+          ${allDayRow}</div>
           <div class="wkbody"><div class="hl" style="height:${(h1 - h0) * HOUR}px">${hours}</div>${cols}</div>
-        </div>
-      </div>`;
+        </div>`;
+  }
+
+  _monthHtml(loc) {
+    const days = this._monthDays(), evs = this._events(), today = dayKey(new Date());
+    const MAX = this._mobile ? 2 : 4;
+    const hdr = days.slice(0, 7).map((d) => `<div class="mh">${esc(d.toLocaleDateString(loc, { weekday: this._mobile ? "narrow" : "short" }))}</div>`).join("");
+    const cells = days.map((d, i) => {
+      const mine = evs.filter((e) => (e.allDay ? e.s <= d && e.calEnd > d : dayKey(e.s) === dayKey(d)))
+        .sort((a, b) => (b.allDay - a.allDay) || (a.s - b.s));
+      const shown = mine.slice(0, mine.length > MAX ? MAX - 1 : MAX);
+      const more = mine.length - shown.length;
+      const items = shown.map((e) => `<div class="m${this._evCls(e)}" style="${this._evStyle(e)}" data-act="openev" data-ev="${evs.indexOf(e)}" title="${esc(e.allDay ? e.summary : `${hm(e.s)}–${hm(e.end)} ${e.summary}`)}">${
+          e.allDay ? "" : `<b>${esc(hm(e.s))}${e.routine ? `–${esc(hm(e.end))}` : ""}</b> `}${esc(e.summary)}</div>`).join("");
+      return `<div class="mday ${sameMonth(d, this._month) ? "" : "out"} ${dayKey(d) === today ? "today" : ""}" data-i="${i}">
+        <div class="mnum">${d.getDate() === 1 ? esc(d.toLocaleDateString(loc, { day: "numeric", month: "short" })) : d.getDate()}</div>${items}
+        ${more > 0 ? `<button class="mmore" data-act="mweek" data-i="${i}">${esc(T("+{0} till", more))}</button>` : ""}</div>`;
+    }).join("");
+    return `<div class="mon"><div class="mgrid">${hdr}${cells}</div></div>`;
   }
 
   _renderCalModal() {
@@ -2125,13 +2328,13 @@ class BildschemaPanel extends HTMLElement {
     if (this._openEv) {
       const e = this._openEv;
       const loc = LANG === "sv" ? "sv-SE" : "en-GB";
-      const canDel = this._canDelete() && e.raw.uid;
+      const canDel = e.main && this._canDelete() && e.raw.uid;
       const diff = e.routine && Math.abs(e.calEnd - e.end) > 60000
         ? `<p class="muted">${esc(T("I kalendern slutar händelsen {0}, men skärmen följer rutinens längd.", hm(e.calEnd)))}</p>` : "";
       return `<div class="modal" data-act="closecal"><div class="card" data-stop="1" style="width:min(460px,100%)">
         <h2>${e.recurring ? "↻ " : ""}${esc(e.summary)}</h2>
         <p style="margin:4px 0">${esc(e.s.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" }))}${e.allDay ? "" : ` · <b>${esc(hm(e.s))}–${esc(hm(e.end))}</b>`}</p>
-        <p>${e.allDay ? `<span class="badge no">${esc(T("heldag – används inte"))}</span>` : e.routine
+        <p>${!e.main ? `<span class="badge no" style="border-left:4px solid ${e.color}">${esc(T("Från {0} – visas bara, styr inte skärmarna", this._hass.states[e.cal]?.attributes.friendly_name || e.cal))}</span>` : e.allDay ? `<span class="badge no">${esc(T("heldag – används inte"))}</span>` : e.routine
           ? `<span class="badge ok">✓ ${esc(e.routine.name)} · ${esc(dur(this._total(e.routine)))}</span>` : `<span class="badge no">${esc(T("ingen rutin heter så"))}</span>`}</p>
         ${e.raw.rrule ? `<p class="muted">↻ ${esc(describeRrule(e.raw.rrule))}</p>` : ""}
         ${diff}
@@ -2220,15 +2423,25 @@ class BildschemaPanel extends HTMLElement {
   async _loadEvents() {
     const cal = this._calEntity();
     if (!cal) return;
-    const start = this._week, end = addDays(start, 7);
-    try {
-      const evs = await this._hass.callApi("GET", `calendars/${cal}?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`);
-      this._cal = evs.map((e) => this._calEvent(e));
-      this._calErr = null;
-    } catch (err) {
-      this._calErr = errText(err);
-    }
-    if (this._tab === "calendar" && !this._draft && !this._openEv) this._render();
+    const key = this._calKey();
+    const [start, end] = this._calRange();
+    const q = `?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`;
+    const list = [cal, ...this._extraCals()];
+    this._calLoading = true;
+    const res = await Promise.allSettled(list.map((c) => this._hass.callApi("GET", `calendars/${c}${q}`)));
+    this._calLoading = false;
+    if (key !== this._calKey()) { if (this._calVisible()) this._afterCal(null); return; } // moved on meanwhile: fetch again
+    const out = [], bad = [];
+    res.forEach((r, i) => {
+      if (r.status === "fulfilled") out.push(...r.value.map((raw) => ({ raw, cal: list[i] })));
+      else if (i === 0) this._calErr = errText(r.reason);
+      else bad.push(this._hass.states[list[i]]?.attributes.friendly_name || list[i]);
+    });
+    if (res[0].status === "fulfilled") this._calErr = null;
+    this._calXErr = bad.length ? T("Kunde inte läsa: {0}", bad.join(", ")) : null;
+    this._cal = out;
+    this._calLoaded = key;
+    if (this._calVisible() && !this._draft && !this._openEv) this._refreshCal();
   }
 
   async _createEvent() {
@@ -2242,8 +2455,8 @@ class BildschemaPanel extends HTMLElement {
       await this._hass.callWS({ type: "calendar/event/create", entity_id: this._calEntity(), event });
       this._draft = null;
       this._toast(T("Händelsen är inlagd."));
+      this._cal = null; this._calLoaded = null;
       this._render();
-      await this._loadEvents();
     });
   }
 
@@ -2257,8 +2470,8 @@ class BildschemaPanel extends HTMLElement {
       await this._hass.callWS(msg);
       this._openEv = null;
       this._toast(T("Borttagen."));
+      this._cal = null; this._calLoaded = null;
       this._render();
-      await this._loadEvents();
     });
   }
 }
@@ -2292,6 +2505,18 @@ const hm = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const dateOnly = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function monthOf(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
+const sameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+/** Colours of the extra calendars, in the order they were turned on. */
+const XCOLORS = ["#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#d81b60", "#795548", "#039be5", "#7cb342"];
+const WIDE_PX = 1500;
+const PREFS_KEY = "bildschema.ui";
+function loadPrefs() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") || {}; } catch (_e) { /* private mode etc. */ }
+  return { calView: p.calView === "month" ? "month" : "week", calExtra: Array.isArray(p.calExtra) ? p.calExtra.filter((x) => typeof x === "string") : [] };
+}
+function savePrefs(p) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (_e) { /* not kept, fine */ } }
 function mondayOf(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
 function isoWeek(d) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
