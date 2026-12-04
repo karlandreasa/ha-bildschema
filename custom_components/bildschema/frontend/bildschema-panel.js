@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.50";
+const VERSION = "0.0.51";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -259,6 +259,10 @@ const EN = {
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
   "Ladda upp ljudklipp": "Upload sound clips",
+  "Även på natten": "At night too",
+  "Slå på skärmen": "Turn the screen on",
+  "Byt var": "Change every",
+  "Skärmen blir svart (eller genomskinlig i DAKboard). Rutiner visas ändå, och en adress kan undantas med \"Även på natten\".": "The screen goes black (or transparent in DAKboard). Routines are still shown, and an address can be exempted with \"At night too\".",
   "Tv:n går tillbaka till appen den visade efteråt. En tv som redan var på lämnas på.": "Afterwards the TV goes back to the app it showed. A TV that was already on is left on.",
   "Volymen noteras innan och ställs tillbaka efteråt, och tv:n går tillbaka till appen den visade. En tv som redan var på lämnas på.": "The volume is noted before and put back afterwards, and the TV goes back to the app it showed. A TV that was already on is left on.",
   "Ingången noteras innan tv:n byter och ställs tillbaka efteråt. En tv som redan var på lämnas på.": "The input is noted before the TV switches and put back afterwards. A TV that was already on is left on.",
@@ -712,6 +716,15 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .dbtn { border: 1px solid var(--divider-color); background: none; color: var(--secondary-text-color); font: inherit; font-size: 13px; width: 28px; height: 28px;
   border-radius: 50%; padding: 0; margin-right: 2px; cursor: pointer; }
 .dbtn.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
+.pllist { border: 1px solid var(--divider-color); border-radius: 10px; }
+.plrow { padding: 6px 10px; border-top: 1px solid var(--divider-color); }
+.plrow:first-child { border-top: 0; }
+.plhead { display: flex; align-items: center; gap: 10px; }
+.pllabel { flex: 1; font-weight: 600; font-size: 14px; }
+.plhead select { font-size: 14px; padding: 4px 6px; }
+.plbody { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: 2px 0 2px; font-size: 14px; }
+.plbody .check { margin: 0; }
+.plsep { width: 1px; height: 16px; background: var(--divider-color); }
 .scr.folded { padding: 0; }
 .scrhead { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .scrhead .chev { color: var(--secondary-text-color); }
@@ -1507,28 +1520,28 @@ class BildschemaPanel extends HTMLElement {
       const mode = p.mode === "schedule" ? "calendar" : (p.mode || "off");
       const on = mode !== "off";
       const chips = bd.boards.map((b) => `<label class="check inl2"><input type="checkbox" data-pl="${esc(key)}" data-k="board" value="${b.id}" ${(p.boards || []).includes(b.id) ? "checked" : ""}>${esc(b.title || T(BOARD_NAMES[b.type]))}</label>`).join("");
-      return `<div class="scr">
-        <div class="row"><b style="flex:1">${esc(label)}</b>
+      return `<div class="plrow ${on ? "on" : ""}">
+        <div class="plhead"><span class="pllabel">${esc(label)}</span>
           <select data-pl="${esc(key)}" data-k="mode">
             <option value="off" ${!on ? "selected" : ""}>${esc(T("Inga tavlor"))}</option>
             <option value="idle" ${mode === "idle" ? "selected" : ""}>${esc(T("När ingen rutin pågår"))}</option>
             <option value="calendar" ${mode === "calendar" ? "selected" : ""}>${esc(T("Enligt kalendern"))}</option></select></div>
-        ${on ? `<div class="row" style="margin-top:8px">${chips || `<span class="muted">${esc(T("Skapa en tavla först (Rutiner → Tavlor)."))}</span>`}</div>
-          ${(p.boards || []).length > 1 ? `<div class="row" style="margin-top:6px">${esc(T(mode === "calendar" ? "Om flera står i kalendern samtidigt: byt var" : "Byt tavla var"))} <input type="number" min="5" max="3600" data-pl="${esc(key)}" data-k="rotate" value="${esc(p.rotate || 30)}" style="width:80px"> ${esc(T("sekund"))}</div>` : ""}
-          <div class="row">
-            <label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="night" ${p.night ? "checked" : ""}>${esc(T("Visa även på natten"))}</label>
-            ${kind === "screen" && mode === "calendar" ? `<label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="turn_on" ${p.turn_on ? "checked" : ""}>${esc(T("Slå på skärmen när tavlan står i kalendern"))}</label>` : ""}
-          </div>` : ""}
+        ${on ? `<div class="plbody">${chips || `<span class="muted">${esc(T("Skapa en tavla först (Rutiner → Tavlor)."))}</span>`}
+          <span class="plsep"></span>
+          <label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="night" ${p.night ? "checked" : ""}>${esc(T("Även på natten"))}</label>
+          ${kind === "screen" && mode === "calendar" ? `<label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="turn_on" ${p.turn_on ? "checked" : ""}>${esc(T("Slå på skärmen"))}</label>` : ""}
+          ${(p.boards || []).length > 1 ? `<span class="inl">${esc(T("Byt var"))} <input type="number" min="5" max="3600" data-pl="${esc(key)}" data-k="rotate" value="${esc(p.rotate || 30)}" style="width:64px"> s</span>` : ""}
+        </div>` : ""}
       </div>`;
     }).join("");
     const n = bd.night;
     return `<div class="card" id="places"><h2>${esc(T("Tavlor – var de visas"))}</h2>
       <p class="muted">${esc(T("Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem på skärmar som redan är på. \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans."))}</p>
-      ${rows}
-      <div class="scr"><div class="row">
+      <div class="pllist">${rows}</div>
+      <div class="row" style="margin-top:12px">
         <label class="check" style="margin:0"><input type="checkbox" data-nt="enabled" ${n.enabled ? "checked" : ""}>${esc(T("Släck tavlorna på natten"))}</label>
         ${n.enabled ? `<input type="time" data-nt="from" value="${esc(n.from)}"> – <input type="time" data-nt="to" value="${esc(n.to)}">` : ""}</div>
-        <p class="muted" style="margin-bottom:0">${esc(T("Skärmen blir svart (eller genomskinlig i DAKboard). Rutiner visas ändå, och en adress kan undantas med \"Visa även på natten\"."))}</p></div>
+        <p class="muted" style="margin:4px 0 0">${esc(T("Skärmen blir svart (eller genomskinlig i DAKboard). Rutiner visas ändå, och en adress kan undantas med \"Även på natten\"."))}</p>
     </div>`;
   }
 
@@ -1967,7 +1980,6 @@ class BildschemaPanel extends HTMLElement {
         <p class="muted">${esc(T("Använd Home Assistant-datorns adress i ditt lokala nätverk (inte Nabu Casa-adressen)."))}
           ${esc(T("DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https – se HTTPS för DAKboard nedan."))}</p>
       </div>
-      ${this._tlsHtml()}
       <div class="card"><h2>${esc(T("Just nu"))}</h2>
         ${ov ? `<div class="row"><span>${T("Startad för hand: <b>{0}</b>", esc(ovName || "?"))}</span><button class="btn" data-act="stopnow">${esc(T("Stoppa"))}</button></div>`
              : `<p class="muted" style="margin:0">${esc(T("Ingen rutin är startad för hand. Kalendern styr."))}</p>`}
@@ -2008,7 +2020,8 @@ class BildschemaPanel extends HTMLElement {
         ${s.require_key ? `<div class="row"><button class="btn" data-act="newkey">${esc(T("Ny nyckel"))}</button></div>` : `<p class="muted">${esc(T("Utan nyckel kan alla i nätverket som når porten se sidan."))}</p>`}
       </div>
       <div class="actions"><button class="btn primary" data-act="savesettings" ${this._savingSettings ? "disabled" : ""}>${esc(this._savingSettings ? T("Sparar …") : T("Spara inställningar"))}</button>
-        ${this._savedAt ? `<span class="saved">✓ ${esc(T("Sparat {0}", this._savedAt))}</span>` : ""}</div>`;
+        ${this._savedAt ? `<span class="saved">✓ ${esc(T("Sparat {0}", this._savedAt))}</span>` : ""}</div>
+      ${this._tlsHtml()}`;
   }
 
   // ------------------------------------------------------------ events
