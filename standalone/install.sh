@@ -1,9 +1,12 @@
 #!/bin/bash
 # Bildschema without Home Assistant – installation and update.
 #   Install:  curl -fsSL https://raw.githubusercontent.com/karlandreasa/ha-bildschema/main/standalone/install.sh | sudo bash
-#   Update:   sudo bildschema update
-# For Raspberry Pi OS Lite 64-bit (Trixie) and Debian 13. Program in /opt/bildschema, data in /var/lib/bildschema,
-# the service runs as the user "bildschema" (not root). Nothing is opened to the internet.
+#   Update:   sudo bildschema update   (only Bildschema)
+# For Raspberry Pi OS Lite 64-bit (Trixie) and Debian 13 – can be the first thing run after the first boot:
+# the first installation waits for the clock and for apt, updates the whole system, picks the local time zone
+# (if it is still the default) and restarts the computer at the end if the update needs it.
+# Program in /opt/bildschema, data in /var/lib/bildschema, the service runs as the user "bildschema" (not root).
+# Nothing is opened to the internet.
 # SERVAND.se
 set -euo pipefail
 
@@ -22,11 +25,71 @@ die() { say "Fel: $1" "Error: $2" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "kör med sudo." "run with sudo."
 command -v apt-get >/dev/null || die "det här skriptet är för Raspberry Pi OS och Debian." "this script is for Raspberry Pi OS and Debian."
 
-say "== Bildschema: installerar paket …" "== Bildschema: installing packages …"
+LOG=/var/log/bildschema-install.log
+: > "$LOG"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq python3 python3-aiohttp python3-voluptuous python3-cryptography ffmpeg qrencode \
-  curl ca-certificates sudo tzdata console-setup >/dev/null
+# Waits for apt if the system is already updating itself (common just after the first boot).
+APT=(apt-get -y -q -o DPkg::Lock::Timeout=900 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+apt_run() {
+  "${APT[@]}" "$@" >>"$LOG" 2>&1 || { tail -n 15 "$LOG" >&2; die "apt misslyckades (se $LOG)." "apt failed (see $LOG)."; }
+}
+apt_update() {
+  for _ in $(seq 1 30); do
+    "${APT[@]}" update >>"$LOG" 2>&1 && return 0
+    sleep 10
+  done
+  tail -n 15 "$LOG" >&2
+  die "paketlistorna kunde inte hämtas – finns det nätverk? (se $LOG)" "the package lists could not be fetched – is there a network? (see $LOG)"
+}
+has_users() {
+  python3 - "$DATA/.storage/bildschema.users" <<'PY' 2>/dev/null
+import json, sys
+sys.exit(0 if json.load(open(sys.argv[1]))["data"]["users"] else 1)
+PY
+}
+# What decides whether a restart is needed after the update.
+boot_packages() {
+  dpkg-query -W -f '${Package} ${Version}\n' 'linux-image*' 'raspi-firmware' 'raspberrypi-kernel' 'libc6' 'systemd' 2>/dev/null || true
+}
+
+# The first administrator is asked for at once, so the rest can run without anyone watching.
+ADMIN_USER=""
+if ! has_users; then
+  [ -r /dev/tty ] || die "ingen terminal att fråga i – kör skriptet i en terminal." "no terminal to ask in – run the script in a terminal."
+  say "== Skapa administratören (loggar in på Bildschemas webbsida)" "== Create the administrator (logs in on Bildschema's web page)"
+  while true; do
+    read -r -p "$(say "Användarnamn: " "User name: ")" ADMIN_USER </dev/tty
+    read -r -s -p "$(say "Lösenord (minst 4 tecken): " "Password (at least 4 characters): ")" ADMIN_PASS </dev/tty; echo
+    read -r -s -p "$(say "Lösenord igen: " "Password again: ")" ADMIN_PASS2 </dev/tty; echo
+    if [ -z "$ADMIN_USER" ] || [ "${#ADMIN_PASS}" -lt 4 ]; then say "Ange ett användarnamn och minst 4 tecken." "Give a user name and at least 4 characters."; continue; fi
+    if [ "$ADMIN_PASS" != "$ADMIN_PASS2" ]; then say "Lösenorden är olika, försök igen." "The passwords differ, try again."; continue; fi
+    break
+  done
+  unset ADMIN_PASS2
+fi
+
+REBOOT=0
+if [ $UPDATE = 0 ]; then
+  # A Raspberry Pi has no clock of its own: apt refuses packages while the time is wrong.
+  if command -v timedatectl >/dev/null && [ "$(timedatectl show -p NTP --value 2>/dev/null)" = yes ] \
+     && [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" != yes ]; then
+    say "== Väntar på att klockan ställs …" "== Waiting for the clock to be set …"
+    for _ in $(seq 1 90); do
+      [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] && break
+      sleep 2
+    done
+  fi
+  say "== Uppdaterar hela systemet (kan ta en stund) …" "== Updating the whole system (may take a while) …"
+  apt_update
+  BEFORE=$(boot_packages)
+  apt_run full-upgrade
+  if [ "$BEFORE" != "$(boot_packages)" ] || [ -f /run/reboot-required ]; then REBOOT=1; fi
+fi
+
+say "== Bildschema: installerar paket …" "== Bildschema: installing packages …"
+[ $UPDATE = 1 ] && apt_update
+apt_run install python3 python3-aiohttp python3-voluptuous python3-cryptography ffmpeg qrencode \
+  curl ca-certificates sudo tzdata console-setup
 
 say "== Hämtar Bildschema …" "== Downloading Bildschema …"
 TMP=$(mktemp -d)
@@ -73,19 +136,24 @@ run_as() { runuser -u bildschema -- env PYTHONPATH="$APP/core:$APP/standalone" p
 LANGCODE=en; [ $SV = 1 ] && LANGCODE=sv
 run_as setup --language "$LANGCODE"
 
-# The first administrator (only if there are no accounts yet).
-if [ "$(run_as users)" = "0" ]; then
-  [ -r /dev/tty ] || die "ingen terminal att fråga i – kör skriptet i en terminal." "no terminal to ask in – run the script in a terminal."
-  say "== Skapa administratören (loggar in på Bildschemas webbsida)" "== Create the administrator (logs in on Bildschema's web page)"
-  while true; do
-    read -r -p "$(say "Användarnamn: " "User name: ")" ADMIN_USER </dev/tty
-    read -r -s -p "$(say "Lösenord (minst 4 tecken): " "Password (at least 4 characters): ")" ADMIN_PASS </dev/tty; echo
-    read -r -s -p "$(say "Lösenord igen: " "Password again: ")" ADMIN_PASS2 </dev/tty; echo
-    if [ -z "$ADMIN_USER" ] || [ "${#ADMIN_PASS}" -lt 4 ]; then say "Ange ett användarnamn och minst 4 tecken." "Give a user name and at least 4 characters."; continue; fi
-    if [ "$ADMIN_PASS" != "$ADMIN_PASS2" ]; then say "Lösenorden är olika, försök igen." "The passwords differ, try again."; continue; fi
-    if printf '%s\n%s\n' "$ADMIN_USER" "$ADMIN_PASS" | run_as adduser --admin; then break; fi
-  done
-  unset ADMIN_PASS ADMIN_PASS2
+if [ -n "$ADMIN_USER" ] && [ "$(run_as users)" = "0" ]; then
+  printf '%s\n%s\n' "$ADMIN_USER" "$ADMIN_PASS" | run_as adduser --admin \
+    || die "administratören kunde inte skapas." "the administrator could not be created."
+fi
+unset ADMIN_PASS
+
+# The local time zone, if the computer still has the default one (it can be changed under Settings → The computer).
+if [ $UPDATE = 0 ]; then
+  CUR=$(timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone 2>/dev/null || true)
+  case "$CUR" in
+    ""|UTC|Etc/UTC|Etc/Universal|Europe/London)
+      TZ_NEW=$(curl -fsS --max-time 8 https://ipapi.co/timezone 2>/dev/null || curl -fsS --max-time 8 "http://ip-api.com/line/?fields=timezone" 2>/dev/null || true)
+      TZ_NEW=$(echo "$TZ_NEW" | head -n 1 | tr -d '\r ')
+      if [ -n "$TZ_NEW" ] && [ "$TZ_NEW" != "$CUR" ] && /usr/local/sbin/bildschema-system timezone "$TZ_NEW" >>"$LOG" 2>&1; then
+        say "== Tidszon: $TZ_NEW (ändras under Inställningar → Datorn)" "== Time zone: $TZ_NEW (change it under Settings → The computer)"
+      fi
+      ;;
+  esac
 fi
 
 systemctl daemon-reload
@@ -115,6 +183,16 @@ if [ $UPDATE = 1 ]; then
 else
   say "Bildschema $VERSION är installerat. Öppna $URL och logga in som administratören:" \
       "Bildschema $VERSION is installed. Open $URL and log in as the administrator:"
+fi
+if [ $REBOOT = 1 ]; then
+  # The update needs a restart. Bildschema starts by itself afterwards, at the same address.
+  if systemd-run --on-active=60 --unit=bildschema-reboot /usr/bin/systemctl reboot >>"$LOG" 2>&1; then
+    say "Datorn startar om om en minut för att uppdateringen ska bli klar – sedan startar Bildschema av sig självt." \
+        "The computer restarts in a minute to finish the update – Bildschema then starts by itself."
+  else
+    say "Starta om datorn när det passar (sudo reboot) för att uppdateringen ska bli klar." \
+        "Restart the computer when it suits you (sudo reboot) to finish the update."
+  fi
 fi
 # The QR code is the last thing written, so it stays on the screen.
 case "$(locale charmap 2>/dev/null)" in
