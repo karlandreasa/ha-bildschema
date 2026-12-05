@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.71";
+const VERSION = "0.0.72";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -337,6 +337,7 @@ const EN = {
   "Highscore": "High score",
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
+  "Logga ut": "Log out",
   "Fjärrkontroll": "Remote control",
   "Fjärrkontroll – användare": "Remote control – users",
   "Nytt lösenord (tomt = oförändrat)": "New password (empty = unchanged)",
@@ -1012,6 +1013,11 @@ class BildschemaPanel extends HTMLElement {
   /** HA administrators see everything; other HA users only the remote control. */
   get _admin() { return !!this._hass?.user?.is_admin; }
 
+  /** True in the standalone version: its page hands the panel a small stand-in for "hass" with standalone: true
+   *  (same commands, its own websocket). Things only Home Assistant has – wake-up light, DuckDNS, text-to-speech,
+   *  the sidebar – are then left out. */
+  get _standalone() { return !!this._hass?.standalone; }
+
   async _load() {
     if (!this._admin) { this._tab = "remote"; this._render(); return; }
     if (this._loading || !this._hass) return;
@@ -1169,10 +1175,11 @@ class BildschemaPanel extends HTMLElement {
             <div class="muted">${esc(T("Panelen är version {0} men Home Assistant kör fortfarande {1}. Det går inte att spara säkert förrän efter omstarten.", VERSION, this._data.version))}</div></div>`) + body;
     }
     const keep = this._focusKey();
-    root.innerHTML = `<div class="top"><ha-menu-button></ha-menu-button>
+    root.innerHTML = `<div class="top">${this._standalone ? "" : "<ha-menu-button></ha-menu-button>"}
         <nav class="tabs">${tabs.map(([k, l, short, icon]) => `<button data-act="tab" data-tab="${k}" class="${this._tab === k && !this._settingsOpen ? "on" : ""}"><ha-icon icon="${icon}"></ha-icon><span>${esc(this._mobile ? short : l)}</span></button>`).join("")}</nav>
         <span style="flex:1"></span>
-        ${this._admin ? `<button class="cog ${this._settingsOpen ? "on" : ""}" data-act="settings" title="${esc(T("Inställningar"))}">⚙</button>` : ""}</div>
+        ${this._admin ? `<button class="cog ${this._settingsOpen ? "on" : ""}" data-act="settings" title="${esc(T("Inställningar"))}">⚙</button>` : ""}
+        ${this._standalone && this._hass.logout ? `<button class="cog" data-act="logout" title="${esc(T("Logga ut"))}">⎋</button>` : ""}</div>
       <main class="${this._wide && this._tab === "routines" && !this._settingsOpen ? "wide" : ""}">${body}
         <footer class="muted">Bildschema ${VERSION} · <a href="https://servand.se" target="_blank" rel="noreferrer">SERVAND.se</a></footer>
       </main>
@@ -1228,7 +1235,7 @@ class BildschemaPanel extends HTMLElement {
           <div class="row" style="flex-wrap:nowrap;gap:2px">
             <button class="icon crop ${ownView(s) ? "on" : ""}" data-act="stepview" data-i="${i}" title="${esc(T("Bildutsnitt"))}" ${img ? "" : "disabled"}>⛶</button>
             ${ag ? "" : `<button class="icon spk ${this._hasOwnSound(s) ? "on" : ""}" data-act="stepsound" data-i="${i}" title="${esc(T("Ljud för det här momentet"))}">${this._hasOwnSound(s) ? "🔊" : "🔈"}</button>
-            <span class="sun ${s.light?.on ? "on" : ""}"><input type="checkbox" data-lton="${i}" ${s.light?.on ? "checked" : ""} title="${esc(T("Väckningsljus: lamporna tänds långsamt så att de lyser fullt när momentet börjar"))}"><button class="icon" data-act="steplight" data-i="${i}" title="${esc(T("Väckningsljus"))}">🌅</button></span>`}</div>
+            ${this._standalone ? "" : `<span class="sun ${s.light?.on ? "on" : ""}"><input type="checkbox" data-lton="${i}" ${s.light?.on ? "checked" : ""} title="${esc(T("Väckningsljus: lamporna tänds långsamt så att de lyser fullt när momentet börjar"))}"><button class="icon" data-act="steplight" data-i="${i}" title="${esc(T("Väckningsljus"))}">🌅</button></span>`}`}</div>
           <div class="row" style="flex-wrap:nowrap">
             <button class="icon" data-act="up" data-i="${i}" title="${esc(T("Flytta upp"))}" ${i === 0 ? "disabled" : ""}>▲</button>
             <button class="icon" data-act="down" data-i="${i}" title="${esc(T("Flytta ner"))}" ${i === r.steps.length - 1 ? "disabled" : ""}>▼</button>
@@ -1251,7 +1258,7 @@ class BildschemaPanel extends HTMLElement {
         <div class="pwrap"><div class="preview" id="preview">${this._previewHtml(r)}</div></div>
         ${ag ? "" : this._soundHtml(r)}
         ${this._routineScreensHtml(r)}
-        ${!ag && r.steps.some((x) => x.light?.on) ? `<label class="check" style="margin-top:10px"><input type="checkbox" data-kl="1" ${r.keep_light ? "checked" : ""}>🌅 ${esc(T("Behåll morgonljuset tänt efter att rutinen är klar"))}</label>` : ""}
+        ${!ag && !this._standalone && r.steps.some((x) => x.light?.on) ? `<label class="check" style="margin-top:10px"><input type="checkbox" data-kl="1" ${r.keep_light ? "checked" : ""}>🌅 ${esc(T("Behåll morgonljuset tänt efter att rutinen är klar"))}</label>` : ""}
         <div class="actions">
           <button class="btn primary" data-act="save" ${this._dirty ? "" : "disabled"}>${esc(T("Spara"))}</button>
           <button class="btn" data-act="revert" ${this._dirty ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
@@ -1973,7 +1980,7 @@ class BildschemaPanel extends HTMLElement {
   // ------------------------------------------------------------ HTTPS for DAKboard (DuckDNS, nothing reachable from outside)
   async _tlsPoll() {
     clearTimeout(this._tlsTimer);
-    if (!this._settingsOpen || !this._hass) return;
+    if (!this._settingsOpen || !this._hass || this._standalone) return;
     const wasRunning = this._tls?.job?.running;
     try {
       const st = await this._ws("tls_status");
@@ -2033,7 +2040,7 @@ class BildschemaPanel extends HTMLElement {
 
   /** Whether the remote control's accounts can be administrators – only in the standalone version (step 4);
    *  in Home Assistant all are users and Home Assistant's own accounts decide who administers Bildschema. */
-  get _webAdmins() { return false; }
+  get _webAdmins() { return this._standalone; }
 
   _usersHtml() {
     const list = this._users, ed = this._userEdit, roles = this._webAdmins;
@@ -2132,6 +2139,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _tlsHtml() {
+    if (this._standalone) return "";
     const st = this._tls, s = this._data.settings;
     const head = `<h2>${esc(T("HTTPS för DAKboard"))}</h2>`;
     if (!st) return `<div class="card" id="tlscard">${head}<p class="muted">${esc(this._tlsErr || T("Läser in …"))}</p></div>`;
@@ -2246,10 +2254,10 @@ class BildschemaPanel extends HTMLElement {
              : `<p class="muted" style="margin:0">${esc(T("Ingen rutin är startad för hand. Kalendern styr."))}</p>`}
       </div>
       <div class="card"><h2>${esc(T("Ljud"))}</h2>
-        <label class="field">${esc(T("Uppläsningstjänst (TTS) för högtalare"))}<select data-s="tts_engine">
+        ${this._standalone ? "" : `<label class="field">${esc(T("Uppläsningstjänst (TTS) för högtalare"))}<select data-s="tts_engine">
           <option value="">${esc(T("– ingen –"))}</option>
           ${Object.values(this._hass.states).filter((x) => x.entity_id.startsWith("tts.")).map((x) => `<option value="${esc(x.entity_id)}" ${x.entity_id === s.tts_engine ? "selected" : ""}>${esc(x.attributes.friendly_name || x.entity_id)}</option>`).join("")}
-        </select></label>
+        </select></label>`}
         <p class="muted">${esc(T("På helskärmssidan läser webbläsaren själv upp texten. Webbläsare spelar bara ljud efter att någon tryckt på skärmen en gång. I kioskläge (t.ex. Chromium på Raspberry Pi) kan du starta med --autoplay-policy=no-user-gesture-required."))}</p>
         <div class="sublabel">${esc(T("Ljudfiler"))}</div>
         <div class="soundlist">${this._data.sounds.map((x) => `<div class="row snd"><button class="icon" data-act="playsound" data-id="${esc(x.id)}">▶</button><span style="flex:1">${esc(x.name)}</span>
@@ -2313,6 +2321,7 @@ class BildschemaPanel extends HTMLElement {
       case "allplayers": this._allPlayers = !this._allPlayers; this._render(); break;
       case "togglesound": this._soundOpen = !this._soundOpen; this._render(); break;
       case "backupdl": this._backupDownload(); break;
+      case "logout": this._hass.logout(); break;
       case "usernew": this._userEdit = { role: "user" }; this._render(); break;
       case "useredit": this._userEdit = { ...(this._users || []).find((u) => u.id === el.dataset.id) }; this._render(); break;
       case "usercancel": this._userEdit = null; this._render(); break;

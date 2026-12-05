@@ -104,6 +104,13 @@ Ordning (HA-versionen ska fungera efter varje steg):
    - 2d ✅ panelens kommandon till kärnan, HA-websocket som tunna omslag
 3. Användare/behörigheter + den gemensamma sidan med avbockning (i HA först) ✅ (0.0.69: fliken/sidan heter Fjärrkontroll)
 4. Fristående skal: server, lagring, inloggning, visningsskärm, installationsskript
+   - 4a ✅ (0.0.72) panelen klarar en ersättare för `hass` med `standalone: true` (+ `logout()`): döljer
+        väckningsljus, DuckDNS, TTS, HA-sidomenyn; rollval för konton. HA oförändrat.
+   - 4b fristående skal på port 8124 (panel på `/`, visningssida, fjärrkontroll), lagring i `/var/lib/bildschema`
+        i samma format som HA (säkerhetskopior går att flytta), systemd som användaren `bildschema`, program i
+        `/opt/bildschema`, installation `curl … | sudo bash` (ingen .deb), `sudo bildschema update`.
+        Installationsskriptet frågar efter första administratören och visar sedan en QR-kod till panelen i
+        terminalen (inget skrivs efter den). Språk, tidszon och tangentbordslayout ändras under Inställningar.
 5. Kalendrar (Google, CalDAV)
 6. Enhetssökning, tv, högtalare (inkl. AirPlay 2)
 7. Tailscale m.fl. från enhetssidan
