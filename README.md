@@ -123,6 +123,18 @@ Google Calendar is added with Home Assistant's own *Google Calendar* integration
 
 **Signed out of Google after a few days?** Then the Google project is in *Testing* mode, where the sign-in expires after 7 days. Open Google Cloud Console → *APIs & Services* → *OAuth consent screen* → *Audience* and choose **Publish app** (no review is needed for your own use). Then sign in once more in HA. Bildschema shows a notification in HA if the calendar stops answering, and the display keeps going with the events it has already fetched (up to 3 days ahead).
 
+## Without Home Assistant (test version)
+
+Bildschema can also run on its own on a Raspberry Pi (Raspberry Pi OS Lite 64-bit, Trixie) or a computer with Debian 13 – no Docker. In a terminal on that computer:
+
+```
+curl -fsSL https://raw.githubusercontent.com/karlandreasa/ha-bildschema/main/standalone/install.sh | sudo bash
+```
+
+The script installs what is needed, asks for the first administrator and ends by showing the address with a QR code. Open it and log in: administrators see the whole panel, users only the remote control. Users and their permission (**User** or **Administrator**) are created under *Settings*, as are the language, the time zone and the keyboard layout (the last two change the computer's own). The display page has the same addresses as in Home Assistant (`http://<computer>:8124/?k=…`). Update with `sudo bildschema update`.
+
+Still missing in this version: calendars (Google, CalDAV – until then routines are started with *Show on the screen now*), switching TVs and speakers, and the wake-up light (only in Home Assistant). Backups move between Home Assistant and the standalone version. The program is in `/opt/bildschema`, the data in `/var/lib/bildschema`, and the service `bildschema` runs as its own user (not root), which may only change the time zone and keyboard layout as root.
+
 ## Services
 
 - `bildschema.start_routine` – shows a routine right away, starting now (`routine: Morning routine`).

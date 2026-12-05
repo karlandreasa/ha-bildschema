@@ -87,6 +87,7 @@ class DisplayServer:
             app.router.add_post("/fjarrkontroll/api", self._remote_api)
             app.router.add_get("/fjarrkontroll/image/{image_id}", self._remote_image)
             app.router.add_get("/fjarrkontroll/still/{image_id}/{frame}", self._remote_still)
+            self._add_routes(app)
             try:
                 # Don't hold up a restart of HA waiting for displays' long polls.
                 runner = web.AppRunner(app, access_log=None, shutdown_timeout=2)
@@ -95,6 +96,9 @@ class DisplayServer:
             await runner.setup()
             self._runner = runner
         return self._runner
+
+    def _add_routes(self, app: web.Application) -> None:
+        """More addresses on the same server (the standalone program adds its panel and login here)."""
 
     async def async_apply(self) -> None:
         """Start, or restart whichever part (HTTP/HTTPS) whose settings changed."""

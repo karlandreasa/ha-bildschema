@@ -1,0 +1,16 @@
+[Unit]
+Description=Bildschema
+After=network-online.target time-sync.target
+Wants=network-online.target
+
+[Service]
+User=bildschema
+Group=bildschema
+Environment=PYTHONPATH=/opt/bildschema/app/core:/opt/bildschema/app/standalone
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m bildschema_standalone serve --data /var/lib/bildschema
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

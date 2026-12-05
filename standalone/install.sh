@@ -1,0 +1,123 @@
+#!/bin/bash
+# Bildschema without Home Assistant – installation and update.
+#   Install:  curl -fsSL https://raw.githubusercontent.com/karlandreasa/ha-bildschema/main/standalone/install.sh | sudo bash
+#   Update:   sudo bildschema update
+# For Raspberry Pi OS Lite 64-bit (Trixie) and Debian 13. Program in /opt/bildschema, data in /var/lib/bildschema,
+# the service runs as the user "bildschema" (not root). Nothing is opened to the internet.
+# SERVAND.se
+set -euo pipefail
+
+REPO="karlandreasa/ha-bildschema"
+APP=/opt/bildschema/app
+DATA=/var/lib/bildschema
+UPDATE=0
+[ "${1:-}" = "--update" ] && UPDATE=1
+# BILDSCHEMA_SOURCE=<folder with the repository> installs from there instead of GitHub (for testing).
+SOURCE="${BILDSCHEMA_SOURCE:-}"
+
+case "${LC_ALL:-${LANG:-}}" in sv*) SV=1 ;; *) SV=0 ;; esac
+say() { if [ $SV = 1 ]; then echo "$1"; else echo "$2"; fi; }
+die() { say "Fel: $1" "Error: $2" >&2; exit 1; }
+
+[ "$(id -u)" = 0 ] || die "kör med sudo." "run with sudo."
+command -v apt-get >/dev/null || die "det här skriptet är för Raspberry Pi OS och Debian." "this script is for Raspberry Pi OS and Debian."
+
+say "== Bildschema: installerar paket …" "== Bildschema: installing packages …"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq python3 python3-aiohttp python3-voluptuous python3-cryptography ffmpeg qrencode \
+  curl ca-certificates sudo tzdata console-setup >/dev/null
+
+say "== Hämtar Bildschema …" "== Downloading Bildschema …"
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+if [ -n "$SOURCE" ]; then
+  cp -r "$SOURCE" "$TMP/src"
+else
+  curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/main" | tar xz -C "$TMP"
+  mv "$TMP"/ha-bildschema-* "$TMP/src"
+fi
+[ -f "$TMP/src/core/bildschema_core/const.py" ] && [ -d "$TMP/src/standalone/bildschema_standalone" ] \
+  || die "nedladdningen saknar filer." "the download is missing files."
+
+mkdir -p /opt/bildschema
+rm -rf "$APP.new"
+mkdir -p "$APP.new/core" "$APP.new/standalone"
+cp -r "$TMP/src/core/bildschema_core" "$APP.new/core/"
+cp -r "$TMP/src/standalone/bildschema_standalone" "$APP.new/standalone/"
+find "$APP.new" -name __pycache__ -prune -exec rm -rf {} +
+python3 -m compileall -q "$APP.new" >/dev/null || true
+install -m 0755 -o root -g root "$TMP/src/standalone/bildschema-system" /usr/local/sbin/bildschema-system
+install -m 0755 -o root -g root "$TMP/src/standalone/bildschema" /usr/local/bin/bildschema
+install -m 0644 -o root -g root "$TMP/src/standalone/bildschema.service" /etc/systemd/system/bildschema.service
+VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$TMP/src/core/bildschema_core/const.py")
+
+# The service's own user, which may run only the helper above as root.
+if ! id bildschema >/dev/null 2>&1; then
+  useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin bildschema
+fi
+mkdir -p "$DATA"
+chown -R bildschema:bildschema "$DATA"
+chmod 750 "$DATA"
+echo "bildschema ALL=(root) NOPASSWD: /usr/local/sbin/bildschema-system" > "$TMP/sudoers"
+visudo -cqf "$TMP/sudoers" || die "sudo-regeln blev fel." "the sudo rule is wrong."
+install -m 0440 -o root -g root "$TMP/sudoers" /etc/sudoers.d/bildschema
+
+systemctl stop bildschema 2>/dev/null || true
+rm -rf "$APP.old"
+[ -d "$APP" ] && mv "$APP" "$APP.old"
+mv "$APP.new" "$APP"
+rm -rf "$APP.old"
+
+run_as() { runuser -u bildschema -- env PYTHONPATH="$APP/core:$APP/standalone" python3 -m bildschema_standalone "$@" --data "$DATA"; }
+LANGCODE=en; [ $SV = 1 ] && LANGCODE=sv
+run_as setup --language "$LANGCODE"
+
+# The first administrator (only if there are no accounts yet).
+if [ "$(run_as users)" = "0" ]; then
+  [ -r /dev/tty ] || die "ingen terminal att fråga i – kör skriptet i en terminal." "no terminal to ask in – run the script in a terminal."
+  say "== Skapa administratören (loggar in på Bildschemas webbsida)" "== Create the administrator (logs in on Bildschema's web page)"
+  while true; do
+    read -r -p "$(say "Användarnamn: " "User name: ")" ADMIN_USER </dev/tty
+    read -r -s -p "$(say "Lösenord (minst 4 tecken): " "Password (at least 4 characters): ")" ADMIN_PASS </dev/tty; echo
+    read -r -s -p "$(say "Lösenord igen: " "Password again: ")" ADMIN_PASS2 </dev/tty; echo
+    if [ -z "$ADMIN_USER" ] || [ "${#ADMIN_PASS}" -lt 4 ]; then say "Ange ett användarnamn och minst 4 tecken." "Give a user name and at least 4 characters."; continue; fi
+    if [ "$ADMIN_PASS" != "$ADMIN_PASS2" ]; then say "Lösenorden är olika, försök igen." "The passwords differ, try again."; continue; fi
+    if printf '%s\n%s\n' "$ADMIN_USER" "$ADMIN_PASS" | run_as adduser --admin; then break; fi
+  done
+  unset ADMIN_PASS ADMIN_PASS2
+fi
+
+systemctl daemon-reload
+systemctl enable bildschema >/dev/null 2>&1
+systemctl restart bildschema
+
+PORT=$(python3 - "$DATA/.storage/bildschema.data" <<'PY' 2>/dev/null || echo 8124
+import json, sys
+try:
+    print(int(json.load(open(sys.argv[1]))["data"]["settings"]["port"]))
+except Exception:
+    print(8124)
+PY
+)
+for _ in $(seq 1 40); do
+  curl -fs "http://127.0.0.1:$PORT/ping" >/dev/null 2>&1 && break
+  sleep 1
+done
+curl -fs "http://127.0.0.1:$PORT/ping" >/dev/null 2>&1 \
+  || die "tjänsten svarar inte – se: journalctl -u bildschema" "the service doesn't answer – see: journalctl -u bildschema"
+
+IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+URL="http://${IP:-$(hostname)}:$PORT/"
+echo
+if [ $UPDATE = 1 ]; then
+  say "Bildschema $VERSION är uppdaterat." "Bildschema $VERSION is updated."
+else
+  say "Bildschema $VERSION är installerat. Öppna $URL och logga in som administratören:" \
+      "Bildschema $VERSION is installed. Open $URL and log in as the administrator:"
+fi
+# The QR code is the last thing written, so it stays on the screen.
+case "$(locale charmap 2>/dev/null)" in
+  UTF-8) qrencode -t ANSIUTF8 -m 2 "$URL" ;;
+  *) qrencode -t ANSI -m 2 "$URL" ;;
+esac

@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.72";
+const VERSION = "0.0.73";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -337,6 +337,12 @@ const EN = {
   "Highscore": "High score",
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
+  "Språket gäller Bildschema. Tidszon och tangentbordslayout ändras för hela datorn.": "The language is Bildschema's. Time zone and keyboard layout are changed for the whole computer.",
+  "Ändrat.": "Changed.",
+  "Tangentbordslayout": "Keyboard layout",
+  "Tidszon": "Time zone",
+  "Språk": "Language",
+  "Datorn": "The computer",
   "Logga ut": "Log out",
   "Fjärrkontroll": "Remote control",
   "Fjärrkontroll – användare": "Remote control – users",
@@ -1154,7 +1160,7 @@ class BildschemaPanel extends HTMLElement {
     const wkScroll = this._wkScroll();
     const tabs = [["routines", T("Rutiner"), T("Rutiner"), "mdi:format-list-checks"], ["calendar", T("Kalender"), T("Kalender"), "mdi:calendar-month"],
       ["preview", T("Förhandsvisning"), T("Visning"), "mdi:monitor"], ["remote", T("Fjärrkontroll"), T("Fjärrkontroll"), "mdi:remote"]]
-      .filter(([k]) => !(k === "calendar" && this._wide)).filter(([k]) => this._admin || k === "remote");
+      .filter(([k]) => !(k === "calendar" && (this._wide || this._standalone))).filter(([k]) => this._admin || k === "remote");
     let body = "";
     if (this._tab === "remote" && !this._settingsOpen) body = `<div class="card"><div id="remotebox"></div></div>`;
     else if (!this._data && this._loadError) {
@@ -1179,7 +1185,7 @@ class BildschemaPanel extends HTMLElement {
         <nav class="tabs">${tabs.map(([k, l, short, icon]) => `<button data-act="tab" data-tab="${k}" class="${this._tab === k && !this._settingsOpen ? "on" : ""}"><ha-icon icon="${icon}"></ha-icon><span>${esc(this._mobile ? short : l)}</span></button>`).join("")}</nav>
         <span style="flex:1"></span>
         ${this._admin ? `<button class="cog ${this._settingsOpen ? "on" : ""}" data-act="settings" title="${esc(T("Inställningar"))}">⚙</button>` : ""}
-        ${this._standalone && this._hass.logout ? `<button class="cog" data-act="logout" title="${esc(T("Logga ut"))}">⎋</button>` : ""}</div>
+        ${this._standalone && this._hass.logout ? `<button class="cog" data-act="logout" style="font-size:14px;width:auto;padding:0 8px">${esc(T("Logga ut"))}</button>` : ""}</div>
       <main class="${this._wide && this._tab === "routines" && !this._settingsOpen ? "wide" : ""}">${body}
         <footer class="muted">Bildschema ${VERSION} · <a href="https://servand.se" target="_blank" rel="noreferrer">SERVAND.se</a></footer>
       </main>
@@ -2030,6 +2036,37 @@ class BildschemaPanel extends HTMLElement {
     this._render();
   }
 
+  // ------------------------------------------------------------ the computer (standalone version only)
+  _systemHtml() {
+    if (!this._standalone) return "";
+    const sy = this._system;
+    if (!sy) return `<div class="card" id="system"><h2>🖥 ${esc(T("Datorn"))}</h2><p class="muted">${esc(this._systemErr || T("Läser in …"))}</p></div>`;
+    const opts = (list, cur) => list.map(([v, label]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(label)}</option>`).join("");
+    const kbs = Object.entries(sy.keyboards || {}).sort((a, b) => a[1].localeCompare(b[1]));
+    return `<div class="card" id="system"><h2>🖥 ${esc(T("Datorn"))}</h2>
+      <div class="grid2"><label class="field">${esc(T("Språk"))}<select data-sys="language">${opts(Object.entries(sy.languages), sy.language)}</select></label>
+        <label class="field">${esc(T("Tidszon"))}<select data-sys="time_zone">${opts(sy.time_zones.map((z) => [z, z.replace(/_/g, " ")]), sy.time_zone)}</select></label></div>
+      <div class="grid2"><label class="field">${esc(T("Tangentbordslayout"))}<select data-sys="keyboard">
+          ${sy.keyboard && !sy.keyboards[sy.keyboard] ? `<option value="" selected>${esc(sy.keyboard)}</option>` : !sy.keyboard ? `<option value="" selected>–</option>` : ""}
+          ${opts(kbs, sy.keyboard)}</select></label><span></span></div>
+      <p class="muted">${esc(T("Språket gäller Bildschema. Tidszon och tangentbordslayout ändras för hela datorn."))}</p></div>`;
+  }
+
+  async _systemLoad() {
+    try { this._system = await this._ws("system"); this._systemErr = null; } catch (err) { this._systemErr = errText(err); }
+    if (this._settingsOpen) this._render();
+  }
+
+  async _systemSet(key, value) {
+    if (!value) return;
+    try {
+      this._system = await this._ws("system_set", { [key]: value });
+      if (key === "language") { location.reload(); return; }
+      this._toast(T("Ändrat."));
+    } catch (err) { this._toast(errText(err), true); }
+    this._render();
+  }
+
   // ------------------------------------------------------------ users of the remote control web page
   _remoteUrls() {
     const s = this._data.settings, host = location.hostname, h = host.includes(":") ? `[${host}]` : host, out = [];
@@ -2288,6 +2325,7 @@ class BildschemaPanel extends HTMLElement {
         ${chk("require_key", "Kräv åtkomstnyckel i adressen")}
         ${s.require_key ? `<div class="row"><button class="btn" data-act="newkey">${esc(T("Ny nyckel"))}</button></div>` : `<p class="muted">${esc(T("Utan nyckel kan alla i nätverket som når porten se sidan."))}</p>`}
       </div>
+      ${this._systemHtml()}
       ${this._usersHtml()}
       ${this._tlsHtml()}
       ${this._backupHtml()}
@@ -2342,6 +2380,7 @@ class BildschemaPanel extends HTMLElement {
         if (this._settingsOpen) this._tlsPoll(); else clearTimeout(this._tlsTimer);
         if (this._settingsOpen) this._backupInfo();
         if (this._settingsOpen) this._usersLoad();
+        if (this._settingsOpen && this._standalone) this._systemLoad();
         if (this._settingsOpen) clearInterval(this._bdPoll); else if (this._boardOpen()) this._bdStart();
         this._render(); if (!this._settingsOpen && this._tab === "preview") this._startPreview();
         if (this._settingsOpen && el.dataset.scroll) requestAnimationFrame(() => this.shadowRoot.getElementById(el.dataset.scroll)?.scrollIntoView({ block: "start", behavior: "smooth" }));
@@ -2510,6 +2549,7 @@ class BildschemaPanel extends HTMLElement {
     if (t.dataset.scr !== undefined && t.type !== "checkbox" && t.tagName !== "SELECT") { this._screenChange(t, false); return; }
     if (t.dataset.lt && t.type !== "checkbox" && t.tagName !== "SELECT") { this._lightChange(t, false); return; }
     if (t.dataset.us && this._userEdit) { this._userEdit[t.dataset.us] = t.value; return; }
+    if (t.dataset.sys) { this._systemSet(t.dataset.sys, t.value); return; }
     if (t.dataset.ltfilter) { this._ltFilter = t.value; this._render(); return; }
     const r = this._routine;
     if (t.dataset.scope && ((t.dataset.cue && ["text", "seconds"].includes(t.dataset.k)) || t.dataset.snd === "volume")) { this._soundChange(t, false); return; }

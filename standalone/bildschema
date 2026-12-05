@@ -1,0 +1,13 @@
+#!/bin/bash
+# The "bildschema" command: sudo bildschema update
+REPO="karlandreasa/ha-bildschema"
+case "${1:-}" in
+  update)
+    if [ "$(id -u)" != 0 ]; then exec sudo "$0" "$@"; fi
+    curl -fsSL "https://raw.githubusercontent.com/$REPO/main/standalone/install.sh" | bash -s -- --update
+    ;;
+  *)
+    echo "sudo bildschema update"
+    exit 1
+    ;;
+esac

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#03a9f4">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-192.png">
+<title>Bildschema</title>
+<style>
+  :root { color-scheme: light dark; --primary-color: #03a9f4; --divider-color: #d6dade; --card-background-color: #fff;
+    --primary-background-color: #f4f6f8; --secondary-background-color: #eef1f4; --primary-text-color: #1c1c1c;
+    --secondary-text-color: #5f6b76; --text-primary-color: #fff; --success-color: #2e7d32; --warning-color: #ef6c00;
+    --error-color: #c62828; --app-header-background-color: #03a9f4; --app-header-text-color: #fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --divider-color: #2f3a44; --card-background-color: #1c232b; --primary-background-color: #11161b;
+      --secondary-background-color: #161c22; --primary-text-color: #eef2f5; --secondary-text-color: #9aa7b2;
+      --app-header-background-color: #1c232b; }
+  }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--primary-background-color);
+    color: var(--primary-text-color); }
+  bildschema-panel { display: block; min-height: 100%; }
+  .login { max-width: 360px; margin: 12vh auto 0; padding: 0 16px; }
+  .card { background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 14px; padding: 20px; }
+  .login h1 { margin: 0 0 16px; font-size: 22px; }
+  label { display: block; font-size: 14px; color: var(--secondary-text-color); margin: 0 0 12px; }
+  input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 12px; font-size: 17px; border-radius: 10px;
+    border: 1px solid var(--divider-color); background: var(--secondary-background-color); color: var(--primary-text-color); }
+  button.main { width: 100%; padding: 12px; border: 0; border-radius: 10px; background: var(--primary-color); color: #fff;
+    font: inherit; font-weight: 600; font-size: 17px; cursor: pointer; }
+  .err { color: var(--error-color); min-height: 1.3em; margin: 8px 0 0; }
+  footer { text-align: center; color: var(--secondary-text-color); font-size: 12px; padding: 24px; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+const BOOT = /*BOOT*/null || { version: "", lang: "en" };
+const SV = { title: "Logga in i Bildschema", user: "Användarnamn", pass: "Lösenord", go: "Logga in", failed: "Inloggningen misslyckades." };
+const EN = { title: "Log in to Bildschema", user: "User name", pass: "Password", go: "Log in", failed: "Logging in failed." };
+let lang = BOOT.lang === "sv" ? "sv" : "en";
+const T = () => (lang === "sv" ? SV : EN);
+const app = document.getElementById("app");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+async function post(url, body) {
+  const res = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  let data = null;
+  try { data = await res.json(); } catch (_e) { /* no JSON */ }
+  if (res.status === 401 && url !== "/api/bildschema/login") { location.reload(); throw new Error("login"); }
+  if (!res.ok) throw new Error((data && (data.error || data.message)) || `HTTP ${res.status}`);
+  return data;
+}
+
+// The panel's icons in the tab bar on phones (Home Assistant's ha-icon is not here).
+const GLYPHS = { "mdi:format-list-checks": "☰", "mdi:calendar-month": "▦", "mdi:monitor": "▭", "mdi:remote": "◉" };
+customElements.define("ha-icon", class extends HTMLElement {
+  static get observedAttributes() { return ["icon"]; }
+  connectedCallback() { this.attributeChangedCallback(); }
+  attributeChangedCallback() { this.textContent = GLYPHS[this.getAttribute("icon")] || ""; this.style.fontSize = "20px"; this.style.lineHeight = "22px"; }
+});
+
+function login(error) {
+  const t = T();
+  app.innerHTML = `<div class="login"><form class="card"><h1>${esc(t.title)}</h1>
+      <label>${esc(t.user)}<input name="username" autocomplete="username" autocapitalize="off" required></label>
+      <label>${esc(t.pass)}<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="main">${esc(t.go)}</button><p class="err">${esc(error || "")}</p></form></div>
+    <footer>Bildschema ${esc(BOOT.version)} · <a href="https://servand.se" target="_blank" rel="noreferrer">SERVAND.se</a></footer>`;
+  const form = app.querySelector("form");
+  form.username.focus();
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      await post("/api/bildschema/login", { username: form.username.value, password: form.password.value });
+      start();
+    } catch (err) {
+      login(err.message || t.failed);
+    }
+  });
+}
+
+async function start() {
+  const me = await (await fetch("/api/bildschema/me", { credentials: "same-origin", cache: "no-store" })).json();
+  lang = me.language === "sv" ? "sv" : "en";
+  document.documentElement.lang = lang;
+  if (!me.user) return login();
+  await import(`/bildschema_static/bildschema-panel.js?v=${encodeURIComponent(BOOT.version)}`);
+  const hass = {
+    standalone: true,
+    language: lang,
+    locale: { language: lang },
+    user: { name: me.user.name, is_admin: !!me.user.is_admin },
+    states: {},
+    entities: {},
+    callWS: (msg) => post("/api/bildschema/ws", msg),
+    callApi: () => Promise.reject(new Error(lang === "sv" ? "Finns inte i den fristående versionen ännu" : "Not in the standalone version yet")),
+    fetchWithAuth: (url, opts = {}) => fetch(url, { ...opts, credentials: "same-origin" }),
+    logout: async () => { try { await post("/api/bildschema/logout"); } catch (_e) { /* logged out anyway */ } location.reload(); },
+  };
+  const panel = document.createElement("bildschema-panel");
+  const narrow = () => { panel.narrow = innerWidth < 870; };
+  narrow();
+  addEventListener("resize", narrow);
+  panel.hass = hass;
+  app.replaceChildren(panel);
+}
+
+start();
+</script>
+</body>
+</html>

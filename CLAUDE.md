@@ -36,6 +36,9 @@ Samsung, Raspberry Pi) slås på/återställs automatiskt, ljud spelas i högtal
   - Panelen: `python3 -m http.server 8710` i `dev/harness`, öppna t.ex. `panel_bd.html` (objektet `p` = panelen,
     `window.calls` = websocket-anrop).
   - Fjärrkontrollens webbsida: `python3 dev/harness/remote_mock.py <port>` (elsa/hemlig, admin/admin1).
+  - Fristående: `python3 dev/harness/standalone_server.py <port>` (admin/admin1, elsa/hemlig), UI-test
+    `dev/harness/standalone_ui.py`; `dev/stubtests/standalone.py` kör servern på riktigt. aiohttp finns inte här:
+    ersättaren `dev/stubtests/_aiohttp` används då (bara för test). install.sh har provats med låtsas-apt/systemctl.
   - Visningssidan: `python3 dev/harness/mock.py <läge> <port>` (lägen: running, idle, board-hs/-cl/-ph, board-nNN,
     board-web, agenda, agenda2, agendaall). Starta servrar i samma kommando som testet (bakgrundsprocesser dör).
 - Nytt kommando i panelen = ny `@command` i `core/bildschema_core/api.py` (registreras automatiskt i HA).
@@ -56,6 +59,14 @@ admin=…)`, `run(p, caller, msg)`, `payload`, scheman; `Caller` = admin?, token
 `server.py`/`screens.py`/`sound.py`/`wakelight.py` är underklasser som ger kärnans klasser HA som plattform
 (och behåller `.hass`); `screens.py` (tv/Pi via HA-tjänster och SSH), `sound.py` (`_deliver` via media_player/TTS +
 HTTP-vyer för ljud/uppladdning) och `wakelight.py` (`_light*` via lampor/scener) innehåller drivrutinerna; `backup.py` = bara HTTP-vyerna; `const.py` genväg, `i18n.py` omslag (`tr(hass, …)`).
+
+`standalone/` (fristående skalet): `bildschema_standalone/` – `app.py` (alla delar + servern: panel/inloggning på
+`/`, visningssidan på `/?k=`, panelens kommandon via `POST /api/bildschema/ws`, bilder/ljud/uppladdning/säkerhetskopia;
+`Screens`/`Sounds` utan drivrutiner ännu), `platform.py`, `dt.py` (som HA:s dt_util), `store.py` (JSON i
+`.storage/` med HA:s format), `system.py` (språk, tidszon, tangentbord + kommandona `system`/`system_set`),
+`__main__.py` (`serve|setup|adduser|users --data`), `web/index.html` (inloggning + ersättare för `hass`);
+`install.sh`, `bildschema` (`update`), `bildschema-system` (enda root-hjälpen, via sudoers), `bildschema.service`.
+Kärnans server har kroken `_add_routes(app)`.
 
 `custom_components/bildschema/` (HA-skalet): `websocket.py` (registrerar kärnans kommandon i HA:s websocket +
 HTTP-vyer för bilder), `control.py` (omslag med `hass`), `tls.py` (DuckDNS – bara HA), `select.py`/`switch.py`/
@@ -106,7 +117,7 @@ Ordning (HA-versionen ska fungera efter varje steg):
 4. Fristående skal: server, lagring, inloggning, visningsskärm, installationsskript
    - 4a ✅ (0.0.72) panelen klarar en ersättare för `hass` med `standalone: true` (+ `logout()`): döljer
         väckningsljus, DuckDNS, TTS, HA-sidomenyn; rollval för konton. HA oförändrat.
-   - 4b fristående skal på port 8124 (panel på `/`, visningssida, fjärrkontroll), lagring i `/var/lib/bildschema`
+   - 4b ✅ (0.0.73) fristående skal på port 8124 (panel på `/`, visningssida, fjärrkontroll), lagring i `/var/lib/bildschema`
         i samma format som HA (säkerhetskopior går att flytta), systemd som användaren `bildschema`, program i
         `/opt/bildschema`, installation `curl … | sudo bash` (ingen .deb), `sudo bildschema update`.
         Installationsskriptet frågar efter första administratören och visar sedan en QR-kod till panelen i

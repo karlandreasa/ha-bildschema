@@ -123,6 +123,18 @@ Google Kalender läggs till med Home Assistants egen integration *Google Calenda
 
 **Blir du utloggad från Google efter några dagar?** Då står Google-projektet i läget *Testing*, och då går inloggningen ut efter 7 dagar. Öppna Google Cloud Console → *APIs & Services* → *OAuth consent screen* → *Audience* och välj **Publish app** (ingen granskning behövs för eget bruk). Logga sedan in en gång till i HA. Bildschema visar en avisering i HA om kalendern slutar svara, och skärmen fortsätter med de händelser den redan hämtat (upp till 3 dygn framåt).
 
+## Utan Home Assistant (testversion)
+
+Bildschema kan också köras fristående på en Raspberry Pi (Raspberry Pi OS Lite 64-bit, Trixie) eller en dator med Debian 13 – utan Docker. I en terminal på den datorn:
+
+```
+curl -fsSL https://raw.githubusercontent.com/karlandreasa/ha-bildschema/main/standalone/install.sh | sudo bash
+```
+
+Skriptet installerar det som behövs, frågar efter den första administratören och visar till sist adressen med en QR-kod. Öppna den och logga in: administratörer ser hela panelen, användare bara fjärrkontrollen. Användare och deras behörighet (**Användare** eller **Administratör**) skapas under *Inställningar*, liksom språk, tidszon och tangentbordslayout (de två sista ändrar datorns egna). Visningssidan har samma adresser som i Home Assistant (`http://<dator>:8124/?k=…`). Uppdatera med `sudo bildschema update`.
+
+Det som saknas ännu i den här versionen: kalendrar (Google, CalDAV – till dess startas rutiner med *Visa på skärmen nu*), styrning av tv och högtalare, och väckningsljus (bara i Home Assistant). Säkerhetskopior går att flytta mellan Home Assistant och den fristående versionen. Programmet ligger i `/opt/bildschema`, datan i `/var/lib/bildschema`, och tjänsten `bildschema` körs som en egen användare (inte root) som bara får ändra tidszon och tangentbordslayout som root.
+
 ## Tjänster
 
 - `bildschema.start_routine` – visar en rutin direkt med start nu (`routine: Morgonrutin`).

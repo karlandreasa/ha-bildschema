@@ -1,0 +1,32 @@
+#!/bin/bash
+# Bildschema: the only things the service may do as root (see /etc/sudoers.d/bildschema):
+#   bildschema-system timezone <Area/City>    the computer's time zone
+#   bildschema-system keyboard <layout>       the computer's keyboard layout (console and local screen)
+set -eu
+case "${1:-}" in
+  timezone)
+    tz="${2:-}"
+    if ! [[ "$tz" =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$ ]] || [ ! -f "/usr/share/zoneinfo/$tz" ]; then
+      echo "unknown time zone: $tz"; exit 2
+    fi
+    if ! { command -v timedatectl >/dev/null && timedatectl set-timezone "$tz" 2>/dev/null; }; then
+      ln -sf "/usr/share/zoneinfo/$tz" /etc/localtime
+      echo "$tz" > /etc/timezone
+    fi
+    ;;
+  keyboard)
+    kb="${2:-}"
+    if ! [[ "$kb" =~ ^[a-z]{2,3}$ ]]; then echo "unknown layout: $kb"; exit 2; fi
+    f=/etc/default/keyboard
+    if [ -f "$f" ] && grep -q '^XKBLAYOUT=' "$f"; then
+      sed -i -e "s/^XKBLAYOUT=.*/XKBLAYOUT=\"$kb\"/" -e 's/^XKBVARIANT=.*/XKBVARIANT=""/' "$f"
+    else
+      printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT=""\nXKBOPTIONS=""\nBACKSPACE="guess"\n' "$kb" > "$f"
+    fi
+    if command -v setupcon >/dev/null; then setupcon -k --force </dev/null >/dev/null 2>&1 || true; fi
+    if command -v udevadm >/dev/null; then udevadm trigger --subsystem-match=input --action=change >/dev/null 2>&1 || true; fi
+    ;;
+  *)
+    echo "usage: bildschema-system timezone <Area/City> | keyboard <layout>"; exit 2
+    ;;
+esac
