@@ -91,6 +91,8 @@ Beslut för den fristående versionen:
   (dagordningar, mer kommer), Administratör ser allt. Visningsskärmen når alla.
 - I HA: panelen får vara upplåst för alla HA-användare (visar bara avbockning för icke-admin; servern nekar resten),
   plus samma sida som html-sida i Bildschemas server med Bildschema-inloggning.
+  Bildschemas egna konton är i HA alltid Användare (rollvalet visas bara fristående; `_webAdmins` i panelen,
+  `admin_url()` = None i HA).
 
 Ordning (HA-versionen ska fungera efter varje steg):
 1. CLAUDE.md, testmiljö i repot ✅

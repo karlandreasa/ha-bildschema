@@ -32,7 +32,7 @@ An agenda (under *Routines → Agendas*) looks like a routine on the screen, but
 
 The **Remote control** tab in the panel shows the agendas that are running and all checklist boards, to tick off. Every Home Assistant user can open the panel; users who aren't administrators see only this tab (the server refuses everything else).
 
-The same page is also a web page in Bildschema's own server: `http://<HA address>:8124/fjarrkontroll` (and `https://…:8125/fjarrkontroll` with HTTPS on) – for phones and tablets without a Home Assistant account. You log in with Bildschema's own accounts, created under *Settings → Remote control – users* (name, user name, password and permission **User** or **Administrator**). Passwords are stored hashed, a login lasts 90 days on each device, and after repeated wrong passwords the login pauses for a while. An administrator also sees a link to the Home Assistant panel. Changing a password logs that user out everywhere. Like everything else, the page is only reachable in the home network (or via Tailscale).
+The same page is also a web page in Bildschema's own server: `http://<HA address>:8124/fjarrkontroll` (and `https://…:8125/fjarrkontroll` with HTTPS on) – for phones and tablets without a Home Assistant account. You log in with Bildschema's own accounts, created under *Settings → Remote control – users* (name, user name and password). Passwords are stored hashed, a login lasts 90 days on each device, and after repeated wrong passwords the login pauses for a while. Changing a password logs that user out everywhere. Like everything else, the page is only reachable in the home network (or via Tailscale).
 
 ## Boards: high score, checklist, photo frame and web page
 

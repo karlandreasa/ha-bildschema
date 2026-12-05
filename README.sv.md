@@ -32,7 +32,7 @@ En dagordning (under *Rutiner → Dagordningar*) ser ut som en rutin på skärme
 
 Fliken **Fjärrkontroll** i panelen visar dagordningar som pågår och alla checklistetavlor, för avbockning. Alla Home Assistant-användare kan öppna panelen; den som inte är administratör ser bara den här fliken (servern nekar allt annat).
 
-Samma sida finns också som webbsida i Bildschemas egen server: `http://<HA-adress>:8124/fjarrkontroll` (och `https://…:8125/fjarrkontroll` med HTTPS påslaget) – för mobiler och plattor utan Home Assistant-konto. Man loggar in med Bildschemas egna konton, som skapas under *Inställningar → Fjärrkontroll – användare* (namn, användarnamn, lösenord och behörighet **Användare** eller **Administratör**). Lösenorden sparas hashade, en inloggning gäller 90 dagar på varje enhet och efter upprepade felaktiga lösenord pausas inloggningen en stund. En administratör ser även en länk till panelen i Home Assistant. Byter man lösenord loggas användaren ut överallt. Liksom allt annat nås sidan bara i hemnätverket (eller via Tailscale).
+Samma sida finns också som webbsida i Bildschemas egen server: `http://<HA-adress>:8124/fjarrkontroll` (och `https://…:8125/fjarrkontroll` med HTTPS påslaget) – för mobiler och plattor utan Home Assistant-konto. Man loggar in med Bildschemas egna konton, som skapas under *Inställningar → Fjärrkontroll – användare* (namn, användarnamn och lösenord). Lösenorden sparas hashade, en inloggning gäller 90 dagar på varje enhet och efter upprepade felaktiga lösenord pausas inloggningen en stund. Byter man lösenord loggas användaren ut överallt. Liksom allt annat nås sidan bara i hemnätverket (eller via Tailscale).
 
 ## Tavlor: highscore, checklista, fotovisare och webbsida
 

@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.70";
+const VERSION = "0.0.71";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -350,7 +350,7 @@ const EN = {
   "Användaren är sparad.": "The user is saved.",
   "Ta bort användaren \"{0}\"?": "Delete the user \"{0}\"?",
   "Fjärrkontrollen är en webbsida där man bockar av dagordningar och checklistor, på vilken enhet som helst i hemnätverket. Man loggar in med ett av kontona nedan (de är Bildschemas egna, inte Home Assistants). Här i Home Assistant finns samma sak under fliken Fjärrkontroll.": "The remote control is a web page for ticking off agendas and checklists, on any device in the home network. You log in with one of the accounts below (Bildschema's own, not Home Assistant's). Here in Home Assistant the same thing is in the Remote control tab.",
-  "Administratörer ser samma sak som användare på fjärrkontrollen, plus en länk hit. Inloggningen gäller 90 dagar på varje enhet.": "Administrators see the same as users on the remote control, plus a link here. A login lasts 90 days on each device.",
+  "Inloggningen gäller 90 dagar på varje enhet.": "A login lasts 90 days on each device.",
   "Säkerhetskopia": "Backup",
   "Allt i Bildschema i en zip-fil: rutiner, dagordningar, tavlor (med poäng och avbockningar), alla inställningar, uppladdade bilder och ljudklipp. Filen innehåller också nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi – förvara den säkert.": "Everything in Bildschema in one zip file: routines, agendas, boards (with scores and ticks), all settings, uploaded pictures and sound clips. The file also holds the key in the display addresses and the SSH key for Raspberry Pi – keep it safe.",
   "Ladda ner säkerhetskopia": "Download backup",
@@ -2031,19 +2031,23 @@ class BildschemaPanel extends HTMLElement {
     return out;
   }
 
+  /** Whether the remote control's accounts can be administrators – only in the standalone version (step 4);
+   *  in Home Assistant all are users and Home Assistant's own accounts decide who administers Bildschema. */
+  get _webAdmins() { return false; }
+
   _usersHtml() {
-    const list = this._users, ed = this._userEdit;
+    const list = this._users, ed = this._userEdit, roles = this._webAdmins;
     const role = (r) => T(r === "admin" ? "Administratör" : "Användare");
     const rows = (list || []).map((u) => `<div class="row" style="flex-wrap:nowrap;margin:6px 0">
-        <span style="flex:1"><b>${esc(u.name)}</b> <span class="muted">${esc(u.username)} · ${esc(role(u.role))}</span></span>
+        <span style="flex:1"><b>${esc(u.name)}</b> <span class="muted">${esc(u.username)}${roles ? ` · ${esc(role(u.role))}` : ""}</span></span>
         <button class="btn small" data-act="useredit" data-id="${esc(u.id)}">${esc(T("Ändra"))}</button>
         <button class="btn small danger" data-act="userdel" data-id="${esc(u.id)}">${esc(T("Ta bort"))}</button></div>`).join("");
     const form = ed ? `<div class="card" style="margin:10px 0 0;padding:12px">
         <div class="grid2"><label class="field">${esc(T("Namn"))}<input data-us="name" value="${esc(ed.name || "")}"></label>
           <label class="field">${esc(T("Användarnamn"))}<input data-us="username" value="${esc(ed.username || "")}" autocapitalize="off" autocomplete="off"></label></div>
         <div class="grid2"><label class="field">${esc(T(ed.id ? "Nytt lösenord (tomt = oförändrat)" : "Lösenord"))}<input data-us="password" type="password" autocomplete="new-password" value="${esc(ed.password || "")}"></label>
-          <label class="field">${esc(T("Behörighet"))}<select data-us="role"><option value="user" ${ed.role !== "admin" ? "selected" : ""}>${esc(T("Användare"))}</option>
-            <option value="admin" ${ed.role === "admin" ? "selected" : ""}>${esc(T("Administratör"))}</option></select></label></div>
+          ${roles ? `<label class="field">${esc(T("Behörighet"))}<select data-us="role"><option value="user" ${ed.role !== "admin" ? "selected" : ""}>${esc(T("Användare"))}</option>
+            <option value="admin" ${ed.role === "admin" ? "selected" : ""}>${esc(T("Administratör"))}</option></select></label>` : ""}</div>
         <div class="actions"><button class="btn primary" data-act="usersave">${esc(T("Spara användare"))}</button><button class="btn" data-act="usercancel">${esc(T("Avbryt"))}</button></div></div>` : "";
     return `<div class="card" id="users"><h2>📱 ${esc(T("Fjärrkontroll – användare"))}</h2>
       <p class="muted">${esc(T("Fjärrkontrollen är en webbsida där man bockar av dagordningar och checklistor, på vilken enhet som helst i hemnätverket. Man loggar in med ett av kontona nedan (de är Bildschemas egna, inte Home Assistants). Här i Home Assistant finns samma sak under fliken Fjärrkontroll."))}</p>
@@ -2051,7 +2055,7 @@ class BildschemaPanel extends HTMLElement {
         <a class="btn" href="${esc(u)}" target="_blank" rel="noreferrer" title="${esc(T("Öppna"))}">↗</a></div>`).join("")}
       ${list == null ? `<p class="muted">${esc(T("Läser in …"))}</p>` : rows || `<p class="muted">${esc(T("Inga användare ännu."))}</p>`}
       ${form || `<div class="actions"><button class="btn" data-act="usernew">+ ${esc(T("Ny användare"))}</button></div>`}
-      <p class="muted">${esc(T("Administratörer ser samma sak som användare på fjärrkontrollen, plus en länk hit. Inloggningen gäller 90 dagar på varje enhet."))}</p>
+      <p class="muted">${esc(T("Inloggningen gäller 90 dagar på varje enhet."))}</p>
     </div>`;
   }
 
