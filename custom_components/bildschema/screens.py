@@ -143,8 +143,7 @@ class ScreenControl:
         # Kept on disk so a restart of HA in the middle of a routine still restores it.
         self._store: Store = Store(hass, 1, "bildschema.screen_state")
         self.snap: dict[str, dict[str, Any]] = {}
-        self.pi_on: dict[str, bool] = {}
-        self._idle_on: set[str] = set()  # screens kept on for their boards "when no routine is running"  # Raspberry Pi screens: did Bildschema last open the page (True) or close it (False)?
+        self.pi_on: dict[str, bool] = {}  # Raspberry Pi screens: did Bildschema last open the page (True) or close it (False)?
         self._listeners: list[Callable[[], None]] = []
 
     @callback
@@ -242,18 +241,9 @@ class ScreenControl:
                     off_at = inst["end"] + linger
                     if now - timedelta(seconds=30) <= off_at <= now + PLAN_AHEAD:
                         self._schedule(f"{run}|off", max(off_at, now), screen["id"], "end")
-            # Boards shown on a schedule can turn the screen on too ("idle": kept on when no routine runs).
-            windows = self._board_windows(screen["id"])
-            idle = self._idle(screen["id"])
-            if idle and windows:
-                self._idle_on.add(screen["id"])
-            elif screen["id"] in self._idle_on:
-                # It was kept on for its boards, and no longer is: put it back unless something else needs it.
-                self._idle_on.discard(screen["id"])
-                if self.is_showing(screen, strict=True) and not self._needed_soon(screen):
-                    self.hass.async_create_task(self._safe(screen, "end"))
-            for start, end in windows:
-                run = f"{screen['id']}|{'idle' if idle else 'board'}|{start.timestamp():.0f}"
+            # Boards shown on a schedule can turn the screen on too.
+            for start, end in self._board_windows(screen["id"]):
+                run = f"{screen['id']}|board|{start.timestamp():.0f}"
                 on_at = start - before
                 if on_at <= now + PLAN_AHEAD and now < end:
                     self._schedule(f"{run}|on", max(on_at, now), screen["id"], "on")
@@ -274,8 +264,6 @@ class ScreenControl:
                 return
             if action == "end" and self._needed_soon(screen):
                 return
-            if action == "on" and "|idle|" in key and self.is_showing(screen, strict=True):
-                return  # already showing the page (a new day, or after a routine): leave it be
             self.hass.async_create_task(self._safe(screen, action))
 
         self._timers[key] = async_track_point_in_utc_time(self.hass, _fire, when)
@@ -293,10 +281,6 @@ class ScreenControl:
     def _board_windows(self, screen_id: str) -> list[tuple[datetime, datetime]]:
         boards = self.hass.data.get(DOMAIN, {}).get("boards")
         return boards.screen_windows(screen_id, timedelta(days=1)) if boards else []
-
-    def _idle(self, screen_id: str) -> bool:
-        boards = self.hass.data.get(DOMAIN, {}).get("boards")
-        return bool(boards) and (boards.places.get(f"screen:{screen_id}") or {}).get("mode") == "idle"
 
     def _needed_soon(self, screen: dict[str, Any]) -> bool:
         """Another routine (or board time) for this screen is running or starts within its wake-up time + 5 min."""
