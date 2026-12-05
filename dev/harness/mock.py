@@ -1,0 +1,49 @@
+import json, sys, time, http.server, pathlib
+REPO = pathlib.Path(__file__).resolve().parents[2]
+HTML_PATH = REPO / "custom_components/bildschema/frontend/display.html"
+BOOTID = ["b1"]
+MODE = sys.argv[1] if len(sys.argv) > 1 else "running"
+EMO = {"wake":"⏰","dress":"👕","eat":"🥣","teeth":"🪥","coat":"🧥","walk":"🚶"}
+PHOTO='<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200" viewBox="0 0 300 200"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a3c"/><stop offset="1" stop-color="#c2185b"/></linearGradient></defs><rect width="300" height="200" fill="url(#g)"/><circle cx="220" cy="70" r="35" fill="#ffe082"/><path d="M0 160 L80 90 L150 150 L210 110 L300 170 L300 200 L0 200Z" fill="#2e7d32"/></svg>'
+PINK='<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><defs><radialGradient id="p" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#ffd1e6"/><stop offset="1" stop-color="#f48fb1"/></radialGradient></defs><rect width="400" height="400" fill="url(#p)"/><circle cx="200" cy="210" r="95" fill="#fff59d" stroke="#5d4037" stroke-width="8"/><circle cx="165" cy="190" r="12" fill="#5d4037"/><circle cx="235" cy="190" r="12" fill="#5d4037"/><path d="M150 240 Q200 285 250 240" stroke="#5d4037" stroke-width="9" fill="none"/></svg>'
+def svg(e): return f'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 100 100"><text x="50" y="72" font-size="70" text-anchor="middle">{e}</text></svg>'
+steps=[("Vakna","wake",5),("Klä på dig","dress",10),("Frukost","eat",20),("Borsta tänderna","teeth",5),("Ytterkläder","coat",5),("Gå till skolan","walk",15)]
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self,*a): pass
+    def send(self, body, ct):
+        b = body.encode(); self.send_response(200); self.send_header("Content-Type", ct); self.send_header("Content-Length", len(b)); self.end_headers(); self.wfile.write(b)
+    def do_POST(self):
+        self.server.posts = getattr(self.server, "posts", []) + [self.rfile.read(int(self.headers.get("Content-Length",0))).decode()]
+        return self.send('{"ok":true}', "application/json")
+    def do_GET(self):
+        if self.path.startswith("/posts"): return self.send(json.dumps(getattr(self.server,"posts",[])), "application/json")
+        p = self.path.split("?")[0]
+        if p == "/": self.server.pages = getattr(self.server, "pages", 0) + 1; return self.send(HTML_PATH.read_text().replace("/*BOOT*/null", json.dumps({"lang":"sv","key":"","version":"t","boot":BOOTID[0]})), "text/html; charset=utf-8")
+        if p == "/reboot": BOOTID[0] = "b2"; return self.send("ok","text/plain")
+        if p == "/pages": return self.send(str(getattr(self.server,"pages",0)),"text/plain")
+        if p.startswith("/sound/"):
+            b=open(REPO / "custom_components/bildschema/sounds/pling.wav","rb").read(); self.send_response(200); self.send_header("Content-Type","audio/wav"); self.send_header("Content-Length",len(b)); self.end_headers(); self.wfile.write(b); return
+        if p.startswith("/image/"): return self.send(PINK if p[7:]=="eat" else PHOTO if p[7:]=="dress" else svg(EMO[p[7:]]), "image/svg+xml")
+        if p.startswith("/still/"): return self.send(svg("⏸"), "image/svg+xml")
+        now = int(time.time()*1000)
+        start = {"warn": now-35*60000+12000, "soon": now-15*60000+3000, "running": now-17.5*60000, "pending": now+8*60000, "finished": now-62*60000}.get(MODE, now)
+        board = None
+        if MODE.startswith("board"):
+            kind = MODE.split("-")[1]
+            b = None if kind[0] in "nw" else {"hs":{"id":"b1","type":"highscore","title":"Läsning","unit":"sidor","rows":[{"name":"Elsa","score":312},{"name":"Ville","score":290},{"name":"Pappa","score":120},{"name":"Mamma","score":88}]},
+                 "cl":{"id":"b2","type":"checklist","title":"När vi kommer hem","items":[{"id":"i1","text":"Häng av jackan","done":True,"image":None},{"id":"i2","text":"Skorna i hallen","done":False,"image":"image/coat"},{"id":"i3","text":"Packa upp matlådan","done":False,"image":None},{"id":"i4","text":"Tvätta händerna","done":False,"image":None}]},
+                 "ph":{"id":"b3","type":"photos","title":"","seconds":5,"kenburns":True,"photos":["image/dress","image/eat"]}}.get(kind)
+            board = {"rotate":30,"list":[b]}
+        if MODE.startswith("board-n"):
+            n=int(MODE[7:]); board={"rotate":30,"list":[{"id":"bx","type":"highscore","title":"Läsning","unit":"p","sep":".","rows":[{"name":f"Spelare nummer {i+1}","score":307182880-i*1234567} for i in range(n)]}]}
+        if MODE=="board-web":
+            board={"rotate":30,"list":[{"id":"bw","type":"web","title":"Webb","url":"http://127.0.0.1:8710/embed.html","zoom":100}]}
+        r = None if (MODE=="idle" or board) else {"id":"r1","name":"Morgonrutin","start":int(start),"manual":False,
+             "steps":[{"title":t,"minutes":m,"image":(f"image/{i}" if i!="walk" else None),"still":None,"transparent":(i in ("wake","teeth","coat")),"view":({"row":{"fit":"contain","x":50,"y":50,"zoom":1},"big":{"fit":"contain","x":50,"y":50,"zoom":1}} if i=="eat" else None)} for t,i,m in steps],
+             "cues":[{"at":15*60000,"key":"2start","mode":"sound","url":"sound/builtin:pling"},{"at":35*60000-10000,"key":"2warn","mode":"tts","text":"10 sekunder kvar av Frukost"}]}
+        if MODE.startswith("agenda"):
+            done = {"agenda": set(), "agenda2": {"Klä på dig","Borsta tänderna"}, "agendaall": {t for t,_,_ in steps}}[MODE]
+            r = {"id":"a1","name":"Lördag","agenda":True,"start":now-3600000,"end":now+3600000,"manual":False,
+                 "steps":[{"id":i,"title":t,"minutes":1,"done":t in done,"image":(f"image/{i}" if i!="walk" else None),"still":None,"transparent":(i in ("wake","teeth","coat")),"view":None} for t,i,m in steps],"cues":None}
+        self.send(json.dumps({"now":now,"time_zone":"Europe/Stockholm","routine":r,"next":{"name":"Kvällsrutin","start":now+3*3600000},"theme":"dark","show_seconds":True,"show_total":False,"dim_done":False,"blur_bg":True,"error":None,"utc_offset":3600,"version":"t","boot":BOOTID[0],"board":board,"rev":None}), "application/json")
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[2])), H).serve_forever()

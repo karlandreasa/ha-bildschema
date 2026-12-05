@@ -1,0 +1,31 @@
+import subprocess, time
+from playwright.sync_api import sync_playwright
+procs=[subprocess.Popen(["python3","-m","http.server","8710"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL), subprocess.Popen(["python3","mock.py","board-web","8740"])]
+time.sleep(1)
+with sync_playwright() as p:
+    b=p.chromium.launch(); errs=[]
+    pg=b.new_page(viewport={"width":1280,"height":720}); pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto("http://127.0.0.1:8740/"); pg.wait_for_timeout(1500); pg.screenshot(path="web_disp.png")
+    print("iframe", pg.evaluate("(()=>{const f=document.querySelector('#board iframe'); const r=f.getBoundingClientRect(); return [f.src, r.width, r.height]})()"))
+    pg.close()
+    pg=b.new_page(viewport={"width":390,"height":800}, has_touch=True, is_mobile=True); pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto("http://127.0.0.1:8710/panel_bd.html"); pg.wait_for_timeout(700); P=pg.locator("bildschema-panel")
+    P.locator('[data-act="bdnew"][data-type="highscore"]').tap(); pg.wait_for_timeout(300)
+    P.locator('[data-bd="rscore"]').first.tap(); P.locator('[data-bd="rscore"]').first.press_sequentially("12")
+    pg.evaluate("p._render()")
+    print("refocus", pg.evaluate("p.shadowRoot.activeElement && p.shadowRoot.activeElement.dataset.bd"))
+    P.locator('[data-act="bdnew"][data-type="web"]').tap(); pg.wait_for_timeout(300)
+    P.locator('[data-bd="url"]').fill("http://example.com"); P.locator('[data-bd="zoom"]').fill("150"); pg.wait_for_timeout(1000)
+    pg.screenshot(path="web_ed.png", full_page=True)
+    print(pg.evaluate("JSON.stringify(window.calls.filter(c=>c.type==='bildschema/save_boards').slice(-1)[0].boards.slice(-1))"))
+    P.locator('[data-act="settings"]').first.tap(); pg.wait_for_timeout(500)
+    print("status", P.locator("#setstatus").inner_text())
+    P.locator('[data-s="lead_minutes"]').fill("20"); pg.wait_for_timeout(200)
+    print("status2", P.locator("#setstatus").inner_text())
+    pg.screenshot(path="set_mobile.png")
+    P.locator('[data-act="savesettings"]').tap(); pg.wait_for_timeout(500); print("status3", P.locator("#setstatus").inner_text())
+    pg.close()
+    pg=b.new_page(viewport={"width":1300,"height":800}); pg.goto("http://127.0.0.1:8710/panel_bd.html"); pg.wait_for_timeout(700)
+    pg.locator("bildschema-panel").locator('[data-act="settings"]').first.click(); pg.wait_for_timeout(500); pg.screenshot(path="set_desk.png")
+    print(errs); b.close()
+for x in procs: x.kill()
