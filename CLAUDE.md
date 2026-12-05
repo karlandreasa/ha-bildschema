@@ -128,7 +128,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
 5. Kalendrar (Google, CalDAV)
 6. Enhetssökning, tv, högtalare (inkl. AirPlay 2)
 7. Tailscale m.fl. från enhetssidan
-8. Lokal skärm + HDMI-CEC
+8. Lokal skärm + HDMI-CEC (ordningen behålls). Valet "visa på den här datorns skärm" görs under Inställningar (inte i
+   installationsskriptet). Förslag: cage + Chromium eller cog som egen användare via systemd mot localhost, CEC med cec-utils.
 
 ## Öppna frågor / väntar
 - Varning när väckningsljus tänds igen senare i samma rutin – användaren vill vänta med det.
