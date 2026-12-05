@@ -24,7 +24,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SOUND_MIME
 from .i18n import is_swedish, tr
-from .sound_cues import cue_times, fill
+from .core.sound_cues import cue_times, fill
 
 _LOGGER = logging.getLogger(__name__)
 

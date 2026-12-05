@@ -30,7 +30,7 @@ CERT_CHECK_SECONDS = 60
 LONG_POLL_SECONDS = 20
 DONE_SHOWN_MS = 60000
 
-DISPLAY_HTML = Path(__file__).parent / "frontend" / "display.html"
+DISPLAY_HTML = Path(__file__).parent / "core" / "web" / "display.html"
 
 
 class DisplayServer:

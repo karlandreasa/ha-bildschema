@@ -1,6 +1,6 @@
 import json, sys, time, http.server, pathlib
 REPO = pathlib.Path(__file__).resolve().parents[2]
-HTML_PATH = REPO / "custom_components/bildschema/frontend/display.html"
+HTML_PATH = REPO / "core/bildschema_core/web/display.html"
 BOOTID = ["b1"]
 MODE = sys.argv[1] if len(sys.argv) > 1 else "running"
 EMO = {"wake":"⏰","dress":"👕","eat":"🥣","teeth":"🪥","coat":"🧥","walk":"🚶"}
@@ -22,7 +22,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == "/reboot": BOOTID[0] = "b2"; return self.send("ok","text/plain")
         if p == "/pages": return self.send(str(getattr(self.server,"pages",0)),"text/plain")
         if p.startswith("/sound/"):
-            b=open(REPO / "custom_components/bildschema/sounds/pling.wav","rb").read(); self.send_response(200); self.send_header("Content-Type","audio/wav"); self.send_header("Content-Length",len(b)); self.end_headers(); self.wfile.write(b); return
+            b=open(REPO / "core/bildschema_core/sounds/pling.wav","rb").read(); self.send_response(200); self.send_header("Content-Type","audio/wav"); self.send_header("Content-Length",len(b)); self.end_headers(); self.wfile.write(b); return
         if p.startswith("/image/"): return self.send(PINK if p[7:]=="eat" else PHOTO if p[7:]=="dress" else svg(EMO[p[7:]]), "image/svg+xml")
         if p.startswith("/still/"): return self.send(svg("⏸"), "image/svg+xml")
         now = int(time.time()*1000)

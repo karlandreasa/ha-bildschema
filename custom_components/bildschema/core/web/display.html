@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta http-equiv="Cache-Control" content="no-store">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bildschema">
+<meta name="theme-color" content="#101418">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Bildschema</title>
+<!--
+  Written for old browsers too (smart TVs, Raspberry Pi kiosks): ES5 JavaScript only,
+  no CSS variables, min(), gap or container queries. Sizes are set from JavaScript:
+  1rem = one "unit" that fits both a wide TV and a short landscape phone.
+-->
+<style>
+  * { -webkit-box-sizing: border-box; box-sizing: border-box; }
+  html { font-size: 7px; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+  body {
+    background: #101418; color: #f3f5f7;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-user-select: none; user-select: none; cursor: default;
+  }
+  body.hide-cursor, body.hide-cursor * { cursor: none; }
+  .flex { display: -webkit-box; display: -webkit-flex; display: -ms-flexbox; display: flex; }
+  #app {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    -webkit-flex-direction: column; -ms-flex-direction: column; flex-direction: column;
+    -webkit-box-orient: vertical;
+    padding: 1.5rem 2rem;
+  }
+  /* Phones with a notch or rounded corners: keep everything inside the safe area
+     (browsers that don't know env()/calc() just ignore these lines). */
+  #app { padding-top: calc(1.5rem + env(safe-area-inset-top)); padding-right: calc(2rem + env(safe-area-inset-right));
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); padding-left: calc(2rem + env(safe-area-inset-left)); }
+  #safe { position: absolute; visibility: hidden; pointer-events: none; padding-top: env(safe-area-inset-top); padding-right: env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom); padding-left: env(safe-area-inset-left); }
+
+  /* ---------------- clock */
+  header { text-align: center; line-height: 1; -webkit-flex: 0 0 auto; -ms-flex: 0 0 auto; flex: 0 0 auto; margin-bottom: 1.5rem; }
+  #clock { font-size: 13rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* Hours:minutes sit in the middle; the seconds hang outside on the right so they don't push them off centre. */
+  #clock .hm { position: relative; display: inline-block; }
+  #clock .sec { position: absolute; left: 100%; top: 0.08em; font-size: 0.45em; color: #9aa4ae; margin-left: 0.15em; line-height: 1; }
+  #title { font-size: 3rem; color: #9aa4ae; margin-top: 0.4rem; line-height: 1.3; padding: 0 1em; min-height: 1.3em;
+    text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.idle #clock { font-size: 26rem; margin-top: 12rem; }
+  /* Bigger than a phone: half-size clock during a routine, more room for the pictures. */
+  body.large #clock { font-size: 6.5rem; }
+  body.large #title { font-size: 2.4rem; margin-top: 0.3rem; }
+  body.large .box { height: 28rem; }
+  body.large.idle #clock { font-size: 26rem; }
+  body.large.idle #title { font-size: 4.5rem; }
+  body.idle #title { font-size: 4.5rem; margin-top: 3rem; white-space: normal; }
+
+  /* ---------------- the row of steps */
+  #row { -webkit-flex: 0 0 auto; -ms-flex: 0 0 auto; flex: 0 0 auto; margin-bottom: 1.5rem; -webkit-box-align: stretch; -webkit-align-items: stretch; align-items: stretch; }
+  .col { min-width: 0; width: 0; margin-right: 1.2rem; -webkit-flex-direction: column; -ms-flex-direction: column; flex-direction: column; -webkit-box-orient: vertical; }
+  .col.last { margin-right: 0; }
+  body.agenda #row { -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
+  body.agenda .col { margin: 0; padding: 0 0.6rem; -webkit-box-sizing: border-box; box-sizing: border-box; }
+  body.agenda .col.gone { display: none; }
+  body.agenda .box .dur, body.agenda .timer .bar, body.agenda .timer .elapsed, body.agenda .big .bar { display: none; }
+  .box { position: relative; height: 24rem; border-radius: 1.2rem; background: #1c232b; border: 2px solid #2c3640; overflow: hidden; }
+  .box .img { position: absolute; left: 6%; top: 6%; right: 6%; bottom: 6%; background-position: center; background-repeat: no-repeat; -webkit-background-size: contain; background-size: contain; }
+  .box .noimg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; padding: 6%; text-align: center; color: #9aa4ae; font-weight: 600; font-size: 3em;
+    word-wrap: break-word; overflow: hidden; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+    -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
+  .box .dur { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-weight: 700; padding: 0.3em 2px; font-size: 3em; white-space: nowrap;
+    background: rgba(28, 35, 43, 0.75); }
+  /* "Glass": a blurred, enlarged copy of the picture fills the box behind it. */
+  .box canvas.glass { position: absolute; left: -3%; top: -3%; width: 106%; height: 106%;
+    -webkit-filter: blur(0.7rem) saturate(1.1); filter: blur(0.7rem) saturate(1.1); }
+  /* "Fill the box": the picture uses the whole box (cropped around the focus point). */
+  .box .img.fill, .big .box .img.fill { left: 0; top: 0; right: 0; bottom: 0; }
+  .col.current .box { border-color: #ffc94d; -webkit-box-shadow: 0 0 0 2px #ffc94d; box-shadow: 0 0 0 2px #ffc94d; }
+  .col.done .box { opacity: 0.55; }
+  body.nodim .col.done .box { opacity: 1; }
+
+  .timer { margin-top: 0.8rem; border-radius: 1rem; background: #1c232b; border: 1px solid #2c3640; padding: 0.8rem 0.7rem;
+    -webkit-box-flex: 1; -webkit-flex: 1 1 auto; -ms-flex: 1 1 auto; flex: 1 1 auto; }
+  .timer .name { font-weight: 800; line-height: 1.15; font-size: 2.6em; height: 2.4em; overflow: hidden; word-wrap: break-word;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .timer .elapsed { margin-top: 0.6rem; font-variant-numeric: tabular-nums; color: #9aa4ae; white-space: nowrap; overflow: hidden; font-size: 2.4em; }
+  .col.current .timer .elapsed { color: #f3f5f7; font-weight: 700; }
+  .bar { position: relative; margin-top: 0.6rem; height: 2.2rem; background: #2a333d; overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #4caf7a; }
+  .col.done .bar i { background: #3b8a60; }
+  /* Neighbouring bars meet so the row reads as one long time bar. */
+  .col.first .bar { border-radius: 1.1rem 0 0 1.1rem; }
+  .col.last .bar { border-radius: 0 1.1rem 1.1rem 0; }
+  .col.first.last .bar { border-radius: 1.1rem; }
+
+  /* ---------------- the current step, large */
+  #now { position: relative; -webkit-box-flex: 1; -webkit-flex: 1 1 0; -ms-flex: 1 1 0; flex: 1 1 0; min-height: 0; }
+  .big { position: absolute; top: 0; bottom: 0; left: 50%; -webkit-flex-direction: column; -ms-flex-direction: column; flex-direction: column; -webkit-box-orient: vertical; }
+  .big .box { -webkit-box-flex: 1; -webkit-flex: 1 1 0; -ms-flex: 1 1 0; flex: 1 1 0; height: auto; min-height: 0; border-color: #ffc94d; font-size: 1rem; }
+  .big .box .img { opacity: 1; left: 5%; top: 5%; right: 5%; bottom: 5.5rem; }
+  .big .box .noimg { font-size: 6rem; color: #f3f5f7; }
+  .big .box .dur { font-size: 3.2rem; }
+  .big .head { margin-top: 0.8rem; -webkit-box-align: baseline; -webkit-align-items: baseline; align-items: baseline;
+    -webkit-box-pack: justify; -webkit-justify-content: space-between; justify-content: space-between; }
+  .big .name { font-weight: 800; font-size: 2.6em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+    -webkit-box-flex: 1; -webkit-flex: 1 1 auto; -ms-flex: 1 1 auto; flex: 1 1 auto; margin-right: 2rem; }
+  .big .left { font-variant-numeric: tabular-nums; font-size: 2.4em; font-weight: 700; white-space: nowrap; }
+  .big .bar { height: 2.6rem; border-radius: 1.3rem; margin-top: 0.8rem; }
+  .big .bar i { border-radius: 1.3rem; }
+  .big.pending .box, .big.finished .box { border-color: #2c3640; }
+  .big .badge { color: #ffc94d; }
+  .big.finished .noimg { font-size: 14rem; color: #4caf7a; }
+
+  #status { position: fixed; right: 1rem; bottom: 1rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: #e05050; display: none; }
+  body.offline #status { display: block; }
+  #hint { position: fixed; left: 0; right: 0; top: 1rem; text-align: center; color: #9aa4ae; font-size: 2rem; opacity: 0;
+    -webkit-transition: opacity 0.6s; transition: opacity 0.6s; pointer-events: none; }
+  #hint.show { opacity: 0.9; }
+  body.idle #row, body.idle #now { display: none; }
+
+  /* ---------------- part views (?view=timeline / ?view=now) and transparent background */
+  body.v-timeline header, body.v-timeline #now, body.v-now header, body.v-now #row { display: none; }
+  body.v-timeline #app, body.v-now #app { padding: 1rem; }
+  body.v-timeline #app, body.v-now #app { padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left)); }
+  body.v-timeline #row { -webkit-box-flex: 1; -webkit-flex: 1 1 0px; -ms-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; margin-bottom: 0; }
+  body.v-timeline .col .box { height: auto; -webkit-box-flex: 1; -webkit-flex: 1 1 0px; -ms-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; }
+  body.v-timeline .timer { -webkit-box-flex: 0; -webkit-flex: 0 0 auto; -ms-flex: 0 0 auto; flex: 0 0 auto; }
+  body.v-timeline.idle #app, body.v-now.idle #app { visibility: hidden; }
+  body.clear, body.clear.light, body.clear.idle.black { background: transparent; }
+
+  /* ---------------- black screen when no routine is shown */
+  body.idle.black, body.idle.black.light { background: #000; cursor: none; }
+  body.idle.black #app { visibility: hidden; }
+
+  /* ---------------- boards (high score, checklist, photos) when no routine is running */
+  #board { display: none; position: relative; -webkit-box-flex: 1; -webkit-flex: 1 1 0px; -ms-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; }
+  body.boarding #row, body.boarding #now { display: none; }
+  body.boarding #board { display: block; }
+  body.boarding #app { visibility: visible; }
+  body.boarding.v-timeline #app, body.boarding.v-now #app { visibility: visible; }
+  .bd { position: absolute; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
+  .bd h1 { margin: 0 0 0.4em; font-size: 1.6em; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bd h1 .cnt { color: #9aa4ae; font-weight: 600; margin-left: 0.5em; }
+  .bd .vp { position: absolute; left: 0; right: 0; bottom: 0; top: 0; overflow: hidden; }
+  .bd .rows.two .col { -webkit-box-flex: 1; -webkit-flex: 1 1 0px; flex: 1 1 0px; min-width: 0; }
+  .bd .rows.two .col + .col { margin-left: 1.2em; }
+  .hs .r { -webkit-box-align: center; -webkit-align-items: center; align-items: center; padding: 0.25em 0.6em; margin-bottom: 0.18em;
+    border-radius: 0.4em; background: #1c232b; border: 1px solid #2c3640; }
+  .hs .rk { width: 2.2em; text-align: center; font-weight: 800; color: #9aa4ae; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+  .hs .nm { -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .hs .sc { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; margin-left: 0.6em; }
+  .hs .r.p1 { border-color: #ffc94d; } .hs .r.p1 .rk { color: #ffc94d; }
+  .hs .r.p2 .rk { color: #cfd6dd; } .hs .r.p3 .rk { color: #d39a6a; }
+  .cl .it { -webkit-box-align: center; -webkit-align-items: center; align-items: center; padding: 0.3em 0.6em; margin-bottom: 0.2em; border-radius: 0.4em;
+    background: #1c232b; border: 1px solid #2c3640; cursor: pointer; }
+  .cl .cb { width: 1.3em; height: 1.3em; line-height: 1.2em; border-radius: 0.25em; border: 0.12em solid #9aa4ae; text-align: center; font-weight: 800;
+    margin-right: 0.6em; -webkit-flex: 0 0 auto; flex: 0 0 auto; color: transparent; }
+  .cl .it.done .cb { background: #4caf7a; border-color: #4caf7a; color: #fff; }
+  .cl .it.done .tx { opacity: 0.5; text-decoration: line-through; }
+  .cl .it .pic { width: 1.8em; height: 1.8em; margin-right: 0.5em; -webkit-flex: 0 0 auto; flex: 0 0 auto; background: center / contain no-repeat; }
+  .cl .tx { -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cl .all { text-align: center; color: #4caf7a; font-weight: 800; font-size: 1.3em; margin-top: 0.3em; }
+  .ph { background: #000; }
+  .ph .pl { position: absolute; left: 0; top: 0; right: 0; bottom: 0; opacity: 0; -webkit-transition: opacity 1.5s; transition: opacity 1.5s; overflow: hidden; }
+  .ph .pl.on { opacity: 1; }
+  .ph .bg { position: absolute; left: -5%; top: -5%; right: -5%; bottom: -5%; background: center / cover no-repeat; -webkit-background-size: cover;
+    -webkit-filter: blur(2rem) brightness(0.6); filter: blur(2rem) brightness(0.6); }
+  .ph .fg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: center / contain no-repeat; -webkit-background-size: contain;
+    -webkit-transform-origin: 50% 50%; transform-origin: 50% 50%; }
+  body.photos #app, body.webfull #app { padding: 0; }
+  body.webfull header { display: none; }
+  .web { background: #fff; }
+  .web iframe { position: absolute; left: 0; top: 0; border: 0; -webkit-transform-origin: 0 0; transform-origin: 0 0; background: #fff; }
+  body.photos header { position: absolute; right: 5rem; bottom: 1.5rem; z-index: 2; margin: 0; text-shadow: 0 0 1rem rgba(0, 0, 0, 0.8); }
+  body.photos #clock { font-size: 6rem; }
+  body.photos #title { display: none; }
+  .ph .cap { position: absolute; left: 0; right: 0; top: 0; padding: 0.4em; text-align: center; font-weight: 700; font-size: 3rem;
+    background: rgba(0, 0, 0, 0.35); color: #fff; }
+  body.light .hs .r, body.light .cl .it { background: #fff; border-color: #d6dce2; }
+  body.light .bd h1 .cnt, body.light .hs .rk { color: #5d6873; }
+  body.boarding.clear .ph { background: transparent; }
+
+  /* ---------------- light theme */
+  body.light { background: #f4f6f8; color: #182028; }
+  body.light #clock .sec, body.light #title, body.light .box .noimg, body.light .timer .elapsed, body.light #hint { color: #5d6873; }
+  body.light .box, body.light .timer { background: #fff; border-color: #d6dce2; }
+  body.light .box .dur { background: rgba(255, 255, 255, 0.8); }
+  body.light .bar { background: #dfe5ea; }
+  body.light .bar i { background: #2e9b62; }
+  body.light .col.done .bar i { background: #5bb486; }
+  body.light .col.current .timer .elapsed, body.light .big .box .noimg { color: #182028; }
+  body.light .col.current .box, body.light .big .box { border-color: #e09a00; }
+  body.light .big.pending .box, body.light .big.finished .box { border-color: #d6dce2; }
+  body.light .big .badge { color: #b87d00; }
+</style>
+</head>
+<body class="idle">
+<div id="app" class="flex">
+  <header><div id="clock">--:--</div><div id="title"></div></header>
+  <section id="row" class="flex"></section>
+  <section id="now"></section>
+  <section id="board"></section>
+</div>
+<div id="status"></div>
+<div id="safe"></div>
+<div id="hint"></div>
+<script>
+(function () {
+  "use strict";
+  var hashLang = (location.hash.match(/lang=([a-z]+)/) || [])[1];
+  var BOOT = /*BOOT*/null || { lang: hashLang || ((navigator.language || "en").indexOf("sv") === 0 ? "sv" : "en"), key: "", version: "dev", boot: "" };
+  var SV = BOOT.lang === "sv";
+  // Preview inside the Home Assistant panel: the panel sends the state; nothing is fetched,
+  // played, reloaded or switched to full screen.
+  var PREVIEW = location.hash.indexOf("preview") >= 0;
+  // Parts of the page, e.g. for embedding in DAKboard: ?view=timeline (only the row of steps)
+  // or ?view=now (only the big box with its title, time and bar); &bg=transparent for no background.
+  var VIEW = ((location.search + location.hash).match(/view=(timeline|now)/) || [])[1] || "full";
+  var CLEAR = /bg=(transparent|none)/.test(location.search + location.hash);
+  // TVs (no touch screen): no "tap for full screen" text; the OK button on the remote works instead.
+  var TV = /web0s|webos|netcast|smart-?tv|tizen|hbbtv|bravia|philipstv|vidaa|tv safari|crkey|aft[a-z]/i.test(navigator.userAgent || "");
+  var L = SV ? {
+    next: "Nästa", nothing: "Inget inplanerat just nu", starts: "Börjar kl {0}", inn: "om {0}", left: "{0} kvar",
+    done: "Klart!", tomorrow: "i morgon", fs: "Tryck för helskärm", ios: "Helskärm: Dela → Lägg till på hemskärmen, och öppna därifrån", manual: "startad för hand",
+    unlock: "Tryck på skärmen för att slå på ljudet", speech: "sv-SE", allDone: "Allt klart! 🎉",
+    days: ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"]
+  } : {
+    next: "Next", nothing: "Nothing scheduled right now", starts: "Starts at {0}", inn: "in {0}", left: "{0} left",
+    done: "Done!", tomorrow: "tomorrow", fs: "Tap for full screen", ios: "Full screen: Share → Add to Home Screen, and open it from there", manual: "started by hand",
+    unlock: "Tap the screen to turn on sound", speech: "en-US", allDone: "All done! 🎉",
+    days: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+  };
+
+  /* ---------------------------------------------------------- reload rules */
+  var PAGE_START = Date.now();
+  var POLL_MS = 15000;
+  var IDLE_RELOAD_MS = 6 * 3600 * 1000;   // reload when idle and the page is older than this
+  var HARD_RELOAD_MS = 26 * 3600 * 1000;  // reload even during a routine after this long
+  var OUTAGE_MS = 120000;                 // after an outage this long, reload once the server answers
+  var lastOk = Date.now(), outage = false, jsErrors = 0, reloading = false;
+
+  function f(s) { var a = arguments; return s.replace(/\{(\d)\}/g, function (_, i) { return a[+i + 1]; }); }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function hasClass(el, c) { return (" " + el.className + " ").indexOf(" " + c + " ") >= 0; }
+  function setClass(el, c, on) {
+    var has = hasClass(el, c);
+    if (on && !has) el.className = (el.className + " " + c).replace(/^\s+/, "");
+    else if (!on && has) el.className = (" " + el.className + " ").replace(" " + c + " ", " ").replace(/^\s+|\s+$/g, "");
+  }
+  // Set when Bildschema opened the page on one of its screens (a TV that may also be a speaker).
+  var SCREEN = (/[?&]screen=([^&#]+)/.exec(location.search) || [])[1] || "";
+  function qs() { return (BOOT.key ? "?k=" + encodeURIComponent(BOOT.key) + "&" : "?") + (SCREEN ? "screen=" + SCREEN + "&" : ""); }
+
+  function reload() {
+    if (reloading) return;
+    reloading = true;
+    // A fresh URL beats caches on old TV browsers; the server ignores "r". Everything else in the
+    // address (key, view=…, bg=…, screen=…) is kept.
+    var parts = location.search.replace(/^\?/, "").split("&"), keep = [];
+    for (var i = 0; i < parts.length; i++) if (parts[i] && parts[i].indexOf("r=") !== 0) keep.push(parts[i]);
+    keep.push("r=" + Date.now());
+    location.replace(location.pathname + "?" + keep.join("&") + location.hash);
+  }
+
+  /* ---------------------------------------------------------- data */
+  var state = null, offset = 0, sig = null, cols = [], big = { key: null }, polling = false;
+
+  function poll() {
+    if (polling || PREVIEW) return;
+    polling = true;
+    var xhr = new XMLHttpRequest(), done = false;
+    function finish(fn, arg) { if (done) return; done = true; polling = false; fn(arg); }
+    // Long polling: with "wait" the server answers as soon as something changes (or after ~20 s),
+    // so changes in the panel and ticks on another screen show up at once.
+    var wait = state && state.rev && !failedLast ? "wait=" + state.rev + "&" : "";
+    xhr.open("GET", "state" + qs() + (VIEW !== "full" ? "view=" + VIEW + "&" : "") + wait + diag() + "t=" + Date.now(), true);
+    try { xhr.timeout = 35000; } catch (e) { /* old browsers */ }
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) return;
+      if (xhr.status !== 200) return finish(failed);
+      var s;
+      try { s = JSON.parse(xhr.responseText); } catch (e) { return finish(failed); }
+      finish(ok, s);
+    };
+    xhr.ontimeout = function () { finish(failed); };
+    // Fallback for browsers without xhr.timeout.
+    setTimeout(function () { if (!done) { try { xhr.abort(); } catch (e) {} finish(failed); } }, 37000);
+    try { xhr.send(); } catch (e) { finish(failed); }
+  }
+
+  function ok(s) {
+    var now = Date.now();
+    // Reloads only happen here, right after the server has answered, so a display
+    // can never end up stuck on a browser error page.
+    if (BOOT.boot && s.boot && s.boot !== BOOT.boot) return reload();       // HA or the integration restarted
+    if (BOOT.version !== "dev" && s.version && s.version !== BOOT.version) return reload();
+    var age = now - PAGE_START;
+    if (outage) return reload();                                            // back after a long outage
+    if (jsErrors > 0 && age > 300000) return reload();                      // something went wrong (at most every 5 min)
+    if (age > HARD_RELOAD_MS || (age > IDLE_RELOAD_MS && !s.routine)) return reload();
+
+    offset = s.now - now;
+    state = s;
+    lastOk = now;
+    failedLast = false;
+    if (s.rev) setTimeout(poll, 300);  // the next long poll
+    setClass(document.body, "offline", false);
+    setClass(document.body, "light", s.theme === "light");
+    setClass(document.body, "nodim", s.dim_done === false);
+    render();
+  }
+
+  /** On Bildschema's own screens: how the page is shown (window vs screen size, full screen,
+      sound), so the panel can tell whether e.g. the browser's bar is still there. */
+  function diag() {
+    if (!SCREEN) return "";
+    var inFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement || document.webkitIsFullScreen || document.mozFullScreenElement || document.msFullscreenElement);
+    var w = window.innerWidth, h = window.innerHeight, sw = (window.screen && screen.width) || 0, shh = (window.screen && screen.height) || 0;
+    return "d=" + encodeURIComponent([w + "x" + h, sw + "x" + shh, inFs ? 1 : 0, unlocked ? 1 : 0, needUnlock ? 1 : 0, fsTried, lastKey].join("|")) + "&";
+  }
+  var fsTried = 0, lastKey = "";
+  var failedLast = false;
+  function failed() {
+    failedLast = true;
+    setClass(document.body, "offline", true);
+    if (Date.now() - lastOk > OUTAGE_MS) outage = true;
+  }
+
+  /* ---------------------------------------------------------- time */
+  // HA's local time = UTC + the offset the server sends (no Intl time zone support needed).
+  function local(ms) {
+    var off = state && typeof state.utc_offset === "number" ? state.utc_offset * 1000 : -new Date(ms).getTimezoneOffset() * 60000;
+    return new Date(ms + off);
+  }
+  function hhmm(ms) { var d = local(ms); return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()); }
+  function dayNo(ms) { return Math.floor(local(ms).getTime() / 86400000); }
+  function clock(ms) {
+    var d = local(ms);
+    var t = pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes());
+    if (!state || state.show_seconds !== false) t += '<span class="sec">' + pad(d.getUTCSeconds()) + "</span>";
+    return '<span class="hm">' + t + "</span>";
+  }
+  function mmss(ms) {
+    var t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+    return h ? h + ":" + pad(m) + ":" + pad(s) : m + ":" + pad(s);
+  }
+  function dur(min) {
+    if (min < 1) return Math.round(min * 60) + " s";
+    var h = Math.floor(min / 60), m = Math.round(min % 60);
+    if (!h) return m + " min";
+    return m ? h + " h " + m + " min" : h + " h";
+  }
+  function relative(ms) { var min = Math.ceil(ms / 60000); return min < 60 ? min + " min" : dur(min); }
+
+  /* ---------------------------------------------------------- sizing (instead of CSS min()/container queries) */
+  var unit = 7;
+  function layout() {
+    var w = window.innerWidth || document.documentElement.clientWidth;
+    var h = window.innerHeight || document.documentElement.clientHeight;
+    // Leave out what a notch or rounded corners cover.
+    var sf = $("safe");
+    if (sf && window.getComputedStyle) {
+      var cs = window.getComputedStyle(sf);
+      w -= (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      h -= (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    }
+    // In the part views the content fills the window, so sizes follow its height more closely.
+    var hDiv = VIEW === "timeline" ? 36 : VIEW === "now" ? 55 : 100;
+    unit = Math.max(2, Math.min(h / hDiv, w * (VIEW === "full" ? 0.006 : 0.01)));
+    document.documentElement.style.fontSize = unit + "px";
+    // A phone in landscape is at most ~430 px high; anything larger counts as a big screen.
+    setClass(document.body, "large", Math.min(w, h) >= 500);
+    if (big.el) {
+      var bw = VIEW === "now" ? w - 4 * unit : Math.min(w * 0.7, unit * 90);
+      big.el.style.width = bw + "px";
+      big.el.style.marginLeft = (-bw / 2) + "px";
+    }
+    fitCols();
+    fitHeight();
+    paintGlass();
+    fitBoard();
+  }
+
+  /** The big picture is at most 16:10. If that leaves room over (e.g. a screen standing on its
+      side), everything is centred vertically instead of the picture growing tall. */
+  function fitHeight() {
+    var app = $("app"), now = $("now");
+    now.style.height = "";
+    setFlex(now, "1 1 0px");
+    setPack(app, "");
+    if (!big.el) return;
+    var box = byClass(big.el, "box");
+    if (!box) return;
+    var extra = big.el.offsetHeight - box.offsetHeight;
+    var want = big.el.offsetWidth / 1.6 + extra;
+    if (want < now.offsetHeight - 2) {
+      setFlex(now, "0 0 auto");
+      now.style.height = want + "px";
+      setPack(app, "center");
+    }
+  }
+  function setFlex(el, v) { el.style.webkitFlex = v; el.style.msFlex = v; el.style.flex = v; }
+  function setPack(el, v) {
+    el.style.webkitJustifyContent = v; el.style.justifyContent = v;
+    el.style.webkitBoxPack = v === "center" ? "center" : "";
+  }
+  /** One text size for the whole row (the size the narrowest column allows), also used for
+      the title and time at the bottom, so every heading has the same size all the time. */
+  var textUnit = 7;
+  function fitCols() {
+    var f = unit;
+    for (var i = 0; i < cols.length; i++) if (cols[i].el.offsetWidth) f = Math.min(f, cols[i].el.offsetWidth * 0.055);
+    f = Math.max(f, unit * 0.45);
+    if (VIEW === "now") f = unit;  // no row shown: the big box's title follows the window
+    textUnit = f;
+    for (var j = 0; j < cols.length; j++) cols[j].el.style.fontSize = f + "px";
+    if (big.el) {
+      var head = byClass(big.el, "head");
+      if (head) head.style.fontSize = f + "px";
+    }
+  }
+
+  /* ---------------------------------------------------------- building */
+  /** How a picture sits in its box: whole picture or filling the box, focus point and zoom. */
+  function viewStyle(v) {
+    v = v || {};
+    var x = v.x == null ? 50 : v.x, y = v.y == null ? 50 : v.y, z = v.zoom || 1, pos = x + "% " + y + "%";
+    var st = "background-size:" + (v.fit === "cover" ? "cover" : "contain") + ";-webkit-background-size:" + (v.fit === "cover" ? "cover" : "contain") +
+      ";background-position:" + pos + ";";
+    if (z > 1) {
+      st += "-webkit-transform:scale(" + z + ");transform:scale(" + z + ");-webkit-transform-origin:" + pos + ";transform-origin:" + pos + ";";
+    }
+    return st;
+  }
+
+  function boxHtml(step, where, moving) {
+    var v = (step.view && step.view[where]) || null;
+    // A moving picture only moves while its step is active; otherwise its still frame is shown.
+    var url = moving || !step.still ? step.image : step.still;
+    // "Glass": the picture's own edges drawn out to the edges of the box and softened, so the
+    // background meets the picture without a visible border (drawn by paintGlass below; from the still).
+    var glass = step.image && !step.transparent && state && state.blur_bg && !(v && v.fit === "cover")
+      ? '<canvas class="glass" data-src="' + esc(step.still || step.image) + '" data-v="' + esc(JSON.stringify(v || {})) + '"></canvas>' : "";
+    var img = step.image
+      ? glass + '<div class="img' + (v && v.fit === "cover" ? " fill" : "") + '" style="background-image:url(\'' + esc(url) + '\');' + viewStyle(v) + '"></div>'
+      : '<div class="noimg flex">' + esc(step.title) + "</div>";
+    return '<div class="box">' + img + '<div class="dur">' + esc(dur(step.minutes)) + "</div></div>";
+  }
+
+  function byClass(root, cls) {
+    var all = root.getElementsByTagName("*");
+    for (var i = 0; i < all.length; i++) if (hasClass(all[i], cls)) return all[i];
+    return null;
+  }
+
+  function build(r) {
+    var html = "", n = r.steps.length;
+    for (var i = 0; i < n; i++) {
+      var s = r.steps[i], g = s.minutes;
+      // An agenda: every step as wide as with all of them shown; ticked-off ones are left out and the rest centred.
+      var size = r.agenda ? "-webkit-box-flex:0;-webkit-flex:0 0 auto;-ms-flex:0 0 auto;flex:0 0 auto;width:" + (100 / n).toFixed(4) + "%"
+        : "-webkit-box-flex:" + g + ";-webkit-flex:" + g + " 1 0px;-ms-flex:" + g + " 1 0px;flex:" + g + " 1 0px";
+      html += '<div class="col flex' + (i === 0 ? " first" : "") + (i === n - 1 ? " last" : "") + (r.agenda && s.done ? " gone" : "") +
+        '" style="' + size + '">' +
+        boxHtml(s, "row", false) +
+        '<div class="timer"><div class="name">' + esc(s.title) + '</div><div class="bar"><i></i></div><div class="elapsed"></div></div></div>';
+    }
+    var row = $("row");
+    row.innerHTML = html;
+    cols = [];
+    for (var k = 0; k < row.childNodes.length; k++) {
+      var el = row.childNodes[k];
+      if (el.nodeType !== 1) continue;
+      cols.push({ el: el, bar: el.getElementsByTagName("i")[0], elapsed: byClass(el, "elapsed"), img: byClass(el, "img"), step: r.steps[cols.length], moving: false });
+    }
+    big = { key: null };
+  }
+
+  function buildBig(mode, step) {
+    var content = mode === "finished" ? '<div class="box"><div class="noimg flex">&#10003;</div></div>' : boxHtml(step, "big", mode === "running");
+    var now = $("now");
+    now.innerHTML = '<div class="big flex ' + mode + '">' + content +
+      '<div class="head flex"><div class="name">' + esc(mode === "finished" ? L.done : step.title) + '</div><div class="left"></div></div>' +
+      '<div class="bar"><i></i></div></div>';
+    big.el = byClass(now, "big");
+    big.left = byClass(now, "left");
+    big.bar = big.el.getElementsByTagName("i")[0];
+    layout();
+  }
+
+  /* ---------------------------------------------------------- glass background */
+  var glassImgs = {};
+  /** Draw every glass canvas: the picture where it is shown, with its outermost edge pixels
+      stretched out to the box's edges. Drawn small and scaled up, which softens it by itself. */
+  function paintGlass() {
+    var all = document.getElementsByTagName("canvas");
+    for (var i = 0; i < all.length; i++) {
+      (function (c) {
+        var src = c.getAttribute("data-src");
+        if (!src) return;
+        var img = glassImgs[src];
+        if (!img) {
+          img = glassImgs[src] = new Image();
+          img.onload = function () { paintGlass(); };
+          img.src = src;
+        }
+        if (img.complete && img.naturalWidth) drawGlass(c, img);
+      })(all[i]);
+    }
+  }
+
+  function drawGlass(c, img) {
+    var box = c.parentNode, fg = byClass(box, "img");
+    var bw = box.clientWidth, bh = box.clientHeight;
+    if (!fg || !bw || !bh || !c.getContext) return;
+    var v = {};
+    try { v = JSON.parse(c.getAttribute("data-v") || "{}") || {}; } catch (e) { v = {}; }
+    var S = 0.1;                                       // canvas is 1/10 of the box: cheap, and soft when scaled up
+    var cw = Math.max(8, Math.round(bw * S)), ch = Math.max(8, Math.round(bh * S));
+    if (c.width !== cw) c.width = cw;
+    if (c.height !== ch) c.height = ch;
+    // Where the picture is drawn in the box (same maths as the CSS: contain, focus point, zoom).
+    var ex = fg.offsetLeft, ey = fg.offsetTop, ew = fg.offsetWidth, eh = fg.offsetHeight;
+    var iw = img.naturalWidth, ih = img.naturalHeight;
+    var k = Math.min(ew / iw, eh / ih), w = iw * k, h = ih * k;
+    var fx = (v.x == null ? 50 : v.x) / 100, fy = (v.y == null ? 50 : v.y) / 100, z = v.zoom || 1;
+    var left = ex + (ew - w) * fx, top = ey + (eh - h) * fy, ox = ex + ew * fx, oy = ey + eh * fy;
+    left = ox + (left - ox) * z; top = oy + (top - oy) * z; w *= z; h *= z;
+    // The canvas covers 106 % of the box (see CSS), shifted by 3 %.
+    var sc = cw / (bw * 1.06), offX = bw * 0.03, offY = bh * 0.03;
+    var L = (left + offX) * sc, T = (top + offY) * (ch / (bh * 1.06)), W = w * sc, H = h * (ch / (bh * 1.06));
+    var R = L + W, B = T + H;
+    var g = c.getContext("2d");
+    g.clearRect(0, 0, cw, ch);
+    var e = Math.max(1, Math.round(Math.min(iw, ih) * 0.015));  // edge strip of the picture, in its own pixels
+    try {
+      // Underneath, faintly: the picture filling the box. Only shows where the picture is
+      // transparent (e.g. an emoji or a cut-out), so those get a soft glow of their colours.
+      var cov = Math.max(cw / iw, ch / ih);
+      g.globalAlpha = 0.5;
+      g.drawImage(img, (cw - iw * cov) / 2, (ch - ih * cov) / 2, iw * cov, ih * cov);
+      g.globalAlpha = 1;
+      g.drawImage(img, 0, 0, iw, ih, L, T, W, H);
+      if (L > 0) g.drawImage(img, 0, 0, e, ih, 0, T, L + 1, H);
+      if (R < cw) g.drawImage(img, iw - e, 0, e, ih, R - 1, T, cw - R + 1, H);
+      if (T > 0) g.drawImage(img, 0, 0, iw, e, L, 0, W, T + 1);
+      if (B < ch) g.drawImage(img, 0, ih - e, iw, e, L, B - 1, W, ch - B + 1);
+      if (L > 0 && T > 0) g.drawImage(img, 0, 0, e, e, 0, 0, L + 1, T + 1);
+      if (R < cw && T > 0) g.drawImage(img, iw - e, 0, e, e, R - 1, 0, cw - R + 1, T + 1);
+      if (L > 0 && B < ch) g.drawImage(img, 0, ih - e, e, e, 0, B - 1, L + 1, ch - B + 1);
+      if (R < cw && B < ch) g.drawImage(img, iw - e, ih - e, e, e, R - 1, B - 1, cw - R + 1, ch - B + 1);
+    } catch (err) { /* picture not ready */ }
+  }
+
+  /* ---------------------------------------------------------- rendering */
+  function setText(el, text) { if (el && el._t !== text) { el._t = text; el.innerHTML = esc(text); } }
+
+  function render() {
+    var now = Date.now() + offset;
+    var c = clock(now), clockEl = $("clock");
+    if (clockEl._c !== c) { clockEl._c = c; clockEl.innerHTML = c; }
+    var r = state && state.routine;
+    setClass(document.body, "agenda", !!(r && r.agenda));
+    var bs = state && !r && state.board && state.board.list && state.board.list.length ? state.board : null;
+    setClass(document.body, "boarding", !!bs);
+    if (bs) {
+      setClass(document.body, "idle", false);
+      setClass(document.body, "black", false);
+      if (sig !== null) { sig = null; cols = []; big = { key: null }; $("row").innerHTML = ""; $("now").innerHTML = ""; }
+      setText($("title"), "");
+      try { renderBoard(bs, now); } catch (e) { jsErrors++; }
+      return;
+    }
+    if (boardKey) { boardKey = null; $("board").innerHTML = ""; setClass(document.body, "photos", false); setClass(document.body, "webfull", false); clearInterval(webTimer); stopScroll(); }
+    if (!r || !r.steps || !r.steps.length) {
+      setClass(document.body, "idle", true);
+      setClass(document.body, "black", !!(state && (state.idle_black || state.night)));
+      sig = null; cols = []; big = { key: null };
+      var t = L.nothing, n = state && state.next;
+      if (n) {
+        var day = "", dn = dayNo(n.start) - dayNo(now);
+        if (dn === 1) day = L.tomorrow + " ";
+        else if (dn > 1) day = L.days[local(n.start).getUTCDay()] + " ";
+        t = L.next + ": " + n.name + " · " + day + hhmm(n.start);
+      }
+      setText($("title"), t);
+      return;
+    }
+    setClass(document.body, "idle", false);
+    setClass(document.body, "black", false);
+    var key = JSON.stringify([r.id, r.start, r.steps, !!state.blur_bg]);
+    if (key !== sig) { sig = key; build(r); layout(); }
+    setText($("title"), r.name + (r.manual ? " · " + L.manual : ""));
+    if (r.agenda) { renderAgenda(r, now); return; }
+
+    var t0 = r.start, current = -1, total = 0, i;
+    for (i = 0; i < r.steps.length; i++) total += r.steps[i].minutes * 60000;
+    for (i = 0; i < r.steps.length; i++) {
+      var len = r.steps[i].minutes * 60000, el = now - t0, frac = Math.min(1, Math.max(0, el / len));
+      var col = cols[i];
+      col.bar.style.width = (frac * 100).toFixed(2) + "%";
+      var isCur = el >= 0 && el < len;
+      if (isCur) current = i;
+      setClass(col.el, "current", isCur);
+      var move = isCur && state.animate_row !== false;
+      if (col.img && col.step.still && col.moving !== move) {
+        col.moving = move;
+        col.img.style.backgroundImage = "url('" + (move ? col.step.image : col.step.still) + "')";
+      }
+      setClass(col.el, "done", el >= len);
+      setText(col.elapsed, el <= 0 ? "0:00" : (el >= len ? mmss(len) : mmss(el)));
+      t0 += len;
+    }
+
+    try { sounds(r, now); } catch (e) { jsErrors++; }
+    var mode = now < r.start ? "pending" : (now >= r.start + total ? "finished" : "running");
+    var bigKey = mode + ":" + current + ":" + !!state.blur_bg;
+    if (big.key !== bigKey) {
+      big.key = bigKey;
+      buildBig(mode, mode === "pending" ? r.steps[0] : r.steps[current]);
+    }
+    if (mode === "running") {
+      var s = r.steps[current], start = r.start;
+      for (i = 0; i < current; i++) start += r.steps[i].minutes * 60000;
+      var slen = s.minutes * 60000, sel = now - start;
+      big.bar.style.width = (Math.min(1, sel / slen) * 100).toFixed(2) + "%";
+      var shown = state.show_total ? mmss(sel) + " / " + mmss(slen) : mmss(sel);
+      setText(big.left, shown + " · " + f(L.left, mmss(slen - sel)));
+    } else if (mode === "pending") {
+      big.bar.style.width = "0%";
+      var txt = f(L.starts, hhmm(r.start)) + " · " + f(L.inn, relative(r.start - now));
+      if (big.left._t !== txt) { big.left._t = txt; big.left.innerHTML = '<span class="badge">' + esc(txt) + "</span>"; }
+    } else {
+      big.bar.style.width = "100%";
+      setText(big.left, mmss(total));
+    }
+  }
+
+  /** An agenda: no times. The big box shows the first step not ticked off; ✓ when all are. */
+  function renderAgenda(r, now) {
+    var current = -1, i;
+    for (i = 0; i < r.steps.length; i++) if (!r.steps[i].done) { current = i; break; }
+    for (i = 0; i < cols.length; i++) {
+      var col = cols[i], isCur = i === current && now >= r.start;
+      setClass(col.el, "current", isCur);
+      var move = isCur && state.animate_row !== false;
+      if (col.img && col.step.still && col.moving !== move) {
+        col.moving = move;
+        col.img.style.backgroundImage = "url('" + (move ? col.step.image : col.step.still) + "')";
+      }
+    }
+    var mode = now < r.start ? "pending" : (current < 0 || now >= r.end ? "finished" : "running");
+    var bigKey = mode + ":" + current + ":" + !!state.blur_bg;
+    if (big.key !== bigKey) {
+      big.key = bigKey;
+      buildBig(mode, mode === "pending" ? r.steps[current < 0 ? 0 : current] : r.steps[current]);
+    }
+    if (mode === "pending") {
+      var txt = f(L.starts, hhmm(r.start)) + " · " + f(L.inn, relative(r.start - now));
+      if (big.left._t !== txt) { big.left._t = txt; big.left.innerHTML = '<span class="badge">' + esc(txt) + "</span>"; }
+    } else setText(big.left, "");
+  }
+
+  /* ---------------------------------------------------------- boards */
+  var boardKey = null, board = null, slide = { idx: -1, layer: 0 }, photoCache = {}, webTimer = null;
+
+  function renderBoard(bs, now) {
+    var n = bs.list.length, rot = Math.max(5, bs.rotate || 30) * 1000;
+    var b = bs.list[n > 1 ? Math.floor(now / rot) % n : 0];
+    var key = JSON.stringify(b);
+    setClass(document.body, "photos", b.type === "photos" || (b.type === "web" && b.clock));
+    setClass(document.body, "webfull", b.type === "web" && !b.clock);
+    if (key !== boardKey) {
+      boardKey = key; board = b;
+      buildBoard(b);
+    }
+    if (b.type === "photos") stepPhotos(b, now);
+  }
+
+  function buildBoard(b) {
+    var el = $("board"), html = "";
+    if (b.type === "highscore" || b.type === "checklist") {
+      // The rows are laid out (one or two columns, maybe scrolling) by fitBoard.
+      boardRows = [];
+      if (b.type === "highscore") {
+        html = '<div class="bd hs">' + (b.title ? "<h1>" + esc(b.title) + "</h1>" : "");
+        for (var i = 0; i < b.rows.length; i++) {
+          var row = b.rows[i];
+          boardRows.push('<div class="r flex p' + (i + 1) + '"><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(row.name) +
+            '</span><span class="sc">' + esc(fmtScore(row.score, b.sep)) + (b.unit ? " " + esc(b.unit) : "") + "</span></div>");
+        }
+      } else {
+        var done = 0;
+        for (var j = 0; j < b.items.length; j++) if (b.items[j].done) done++;
+        html = '<div class="bd cl"><h1>' + esc(b.title) + '<span class="cnt">' + done + "/" + b.items.length + "</span></h1>";
+        for (var k = 0; k < b.items.length; k++) {
+          var it = b.items[k];
+          boardRows.push('<div class="it flex' + (it.done ? " done" : "") + '" data-b="' + esc(b.id) + '" data-i="' + esc(it.id) + '"><span class="cb">&#10003;</span>' +
+            (it.image ? '<span class="pic" style="background-image:url(\'' + esc(it.image) + '\')"></span>' : "") + '<span class="tx">' + esc(it.text) + "</span></div>");
+        }
+        if (b.items.length && done === b.items.length) boardRows.push('<div class="all">' + esc(L.allDone) + "</div>");
+      }
+      html += '<div class="vp"><div class="rows"></div></div></div>';
+    } else if (b.type === "web") {
+      // Any web page, full screen. (Some sites don't allow being shown inside another page.)
+      var z = Math.max(25, Math.min(400, b.zoom || 100)) / 100, size = (100 / z).toFixed(3) + "%";
+      html = '<div class="bd web"><iframe src="' + esc(b.url || "about:blank") + '" style="width:' + size + ";height:" + size +
+        ";-webkit-transform:scale(" + z + ");transform:scale(" + z + ')" allow="autoplay; fullscreen" referrerpolicy="no-referrer"></iframe></div>';
+      clearInterval(webTimer);
+      if (b.reload > 0) webTimer = setInterval(function () { var f = $("board").getElementsByTagName("iframe")[0]; if (f) f.src = b.url; }, b.reload * 60000);
+    } else {
+      html = '<div class="bd ph"><div class="pl"><div class="bg"></div><div class="fg"></div></div><div class="pl"><div class="bg"></div><div class="fg"></div></div>' +
+        (b.title ? '<div class="cap">' + esc(b.title) + "</div>" : "") + "</div>";
+      slide = { idx: -1, layer: 0 };
+    }
+    el.innerHTML = html;
+    fitBoard();
+  }
+
+  /** 307182880 -> "307.182.880" (separator chosen per board; decimals after a comma, or a dot with ","). */
+  function fmtScore(v, sep) {
+    sep = sep == null ? "." : sep;
+    var neg = v < 0, x = Math.round(Math.abs(v) * 100) / 100, parts = String(x).split(".");
+    var whole = parts[0], out = "";
+    while (whole.length > 3) { out = sep + whole.slice(-3) + out; whole = whole.slice(0, -3); }
+    out = whole + out;
+    if (parts[1]) out += (sep === "," ? "." : ",") + parts[1];
+    return (neg ? "\u2212" : "") + out;
+  }
+
+  /** Rows in one column, or two side by side when that gives bigger text (up to 2 x 20 rows fit).
+      If even that would be too small to read, the text keeps a readable size and the list scrolls slowly. */
+  var boardRows = [], boardCols = 0, scroller = { timer: null, key: null };
+
+  function layRows(cols) {
+    var vp = byClass($("board"), "vp"), box = vp && vp.firstChild;
+    if (!box) return;
+    if (cols === boardCols && box.childNodes.length) return;
+    boardCols = cols;
+    if (cols === 1) { box.className = "rows"; box.innerHTML = boardRows.join(""); return; }
+    var per = Math.ceil(boardRows.length / 2);
+    box.className = "rows two flex";
+    box.innerHTML = '<div class="col">' + boardRows.slice(0, per).join("") + '</div><div class="col">' + boardRows.slice(per).join("") + "</div>";
+  }
+
+  function fitWith(cols, h, w) {
+    var el = $("board"), bd = el.firstChild, vp = byClass(bd, "vp"), box = vp.firstChild, h1 = bd.getElementsByTagName("h1")[0];
+    layRows(cols);
+    var n = Math.ceil(boardRows.length / cols);
+    var size = Math.min(h / (Math.max(n, 3) * 2 + (h1 ? 2.7 : 0)), w / cols / 16, unit * 8);
+    function avail() { return h - (h1 ? h1.offsetHeight + size * 0.4 * 1.6 : 0); }
+    bd.style.fontSize = Math.max(8, size) + "px";
+    // Then shrink until everything fits (the estimate above can't know the fonts).
+    for (var i = 0; i < 6 && box.offsetHeight > avail() + 1 && size > 8; i++) {
+      size = Math.max(8, size * avail() / box.offsetHeight * 0.98);
+      bd.style.fontSize = size + "px";
+    }
+    return size;
+  }
+
+  function fitBoard() {
+    var el = $("board"), bd = el.firstChild;
+    stopScroll();
+    if (!bd || !board || board.type === "photos" || !byClass(bd, "vp")) return;
+    var h = el.offsetHeight, w = el.offsetWidth;
+    if (!h || !w) return;
+    var good = h / 26.7;                       // the size that 12 rows and a title get
+    var least = Math.max(12, h / 45);         // smaller than this is hard to read across a room
+    var size = fitWith(1, h, w), cols = 1;
+    if (size < good && boardRows.length > 6 && w > h * 1.1) {
+      var two = fitWith(2, h, w);
+      if (two > size * 1.05) { size = two; cols = 2; } else fitWith(1, h, w);
+    }
+    if (size < least) {
+      bd.style.fontSize = least + "px";
+      startScroll();
+    }
+    var vp = byClass(bd, "vp"), h1 = bd.getElementsByTagName("h1")[0];
+    vp.style.top = (h1 ? h1.offsetTop + h1.offsetHeight + parseFloat(bd.style.fontSize) * 0.4 * 1.6 : 0) + "px";
+  }
+
+  function stopScroll() {
+    clearTimeout(scroller.timer); scroller.timer = null;
+    var box = $("board").firstChild && byClass($("board").firstChild, "rows");
+    if (box) { box.style.webkitTransition = box.style.transition = "none"; box.style.webkitTransform = box.style.transform = "none"; }
+  }
+
+  /** Slowly down to the end, wait, back to the top, wait, and again. */
+  function startScroll() {
+    var bd = $("board").firstChild, vp = byClass(bd, "vp"), box = vp && vp.firstChild;
+    if (!box) return;
+    var down = true;
+    function go() {
+      var dist = Math.max(0, box.offsetHeight - vp.offsetHeight);
+      if (dist < 2) return;
+      var secs = Math.max(4, dist / (unit * 4));
+      var tr = "transform " + secs + "s ease-in-out";
+      box.style.webkitTransition = "-webkit-" + tr; box.style.transition = tr;
+      var t = down ? "translateY(-" + dist + "px)" : "translateY(0)";
+      box.style.webkitTransform = t; box.style.transform = t;
+      down = !down;
+      scroller.timer = setTimeout(go, (secs + 5) * 1000);
+    }
+    scroller.timer = setTimeout(go, 5000);
+  }
+
+  function stepPhotos(b, now) {
+    if (!b.photos || !b.photos.length) return;
+    var ms = Math.max(4, b.seconds || 12) * 1000;
+    var idx = Math.floor(now / ms) % b.photos.length;
+    if (idx === slide.idx) return;
+    var first = slide.idx < 0;
+    slide.idx = idx;
+    var layers = byClassAll($("board"), "pl");
+    if (layers.length < 2) return;
+    slide.layer = first ? 0 : 1 - slide.layer;
+    var on = layers[slide.layer], off = layers[1 - slide.layer];
+    var url = b.photos[idx];
+    var fg = byClass(on, "fg"), bg = byClass(on, "bg");
+    // Start where the slow pan/zoom ("Ken Burns") begins, then move to its end over the photo's time.
+    var a = kb(idx), z = kb(idx + 7);
+    setTransform(fg, "none", a);
+    bg.style.backgroundImage = fg.style.backgroundImage = "url('" + url + "')";
+    // Fetch the next photo in time.
+    var next = b.photos[(idx + 1) % b.photos.length];
+    if (!photoCache[next]) { photoCache[next] = new Image(); photoCache[next].src = next; }
+    setTimeout(function () {
+      setClass(on, "on", true);
+      setClass(off, "on", false);
+      if (b.kenburns) setTransform(fg, "transform " + (ms + 1500) / 1000 + "s linear", z);
+    }, 60);
+  }
+
+  /** A start or end point for the pan/zoom: slightly zoomed in, moved a little from the middle. */
+  function kb(seed) {
+    var r1 = ((seed * 9301 + 49297) % 233280) / 233280, r2 = ((seed * 4096 + 150889) % 714025) / 714025;
+    return { s: 1.04 + 0.08 * r1, x: (r1 - 0.5) * 4, y: (r2 - 0.5) * 3 };
+  }
+  function setTransform(el, transition, p) {
+    var t = "scale(" + p.s.toFixed(3) + ") translate(" + p.x.toFixed(2) + "%," + p.y.toFixed(2) + "%)";
+    el.style.webkitTransition = transition === "none" ? "none" : "-webkit-" + transition;
+    el.style.transition = transition;
+    el.style.webkitTransform = t; el.style.transform = t;
+  }
+  function byClassAll(root, cls) {
+    var out = [], all = root.getElementsByTagName("*");
+    for (var i = 0; i < all.length; i++) if (hasClass(all[i], cls)) out.push(all[i]);
+    return out;
+  }
+
+  /** A tap on a checklist item: shown at once, then sent to Home Assistant. */
+  function tapItem(el) {
+    var b = el.getAttribute("data-b"), id = el.getAttribute("data-i");
+    var done = !hasClass(el, "done");
+    setClass(el, "done", done);
+    if (PREVIEW) return;
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", "check" + (BOOT.key ? "?k=" + encodeURIComponent(BOOT.key) : ""), true);
+    xhr.setRequestHeader("Content-Type", "application/json");
+    try { xhr.send(JSON.stringify({ board: b, item: id, done: done })); } catch (e) { /* the next poll shows the real state */ }
+  }
+
+  /* ---------------------------------------------------------- sound in the browser */
+  var audioCache = {}, firedCues = {}, soundSig = null, needUnlock = false;
+
+  function playCue(cue) {
+    if (PREVIEW) return;
+    try {
+      if (cue.mode === "tts") {
+        if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+        var u = new SpeechSynthesisUtterance(cue.text);
+        u.lang = L.speech;
+        window.speechSynthesis.speak(u);
+        return;
+      }
+      var a = audioCache[cue.url];
+      if (!a) { a = new Audio(cue.url); a.preload = "auto"; audioCache[cue.url] = a; }
+      try { a.currentTime = 0; } catch (e) { /* not loaded yet */ }
+      var p = a.play();
+      if (p && p["catch"]) p["catch"](function () { needUnlock = true; hint(L.unlock, true); });
+    } catch (e) { /* no audio support */ }
+  }
+
+  /** The server sends each cue as an offset from the routine's start (same cues as on the HA speakers). */
+  function sounds(r, now) {
+    var list = r.cues;
+    if (!list || !list.length) return;
+    var key0 = r.id + "|" + r.start + "|", i;
+    if (soundSig !== key0) {
+      // A new run (or the page just loaded): cues already passed stay silent.
+      soundSig = key0;
+      for (i = 0; i < list.length; i++) {
+        if (r.start + list[i].at <= now - 3000) firedCues[key0 + list[i].key] = 1;
+        if (list[i].url && !audioCache[list[i].url]) { audioCache[list[i].url] = new Audio(list[i].url); audioCache[list[i].url].preload = "auto"; }
+      }
+    }
+    for (i = 0; i < list.length; i++) {
+      var k = key0 + list[i].key, at = r.start + list[i].at;
+      if (firedCues[k] || now < at) continue;
+      firedCues[k] = 1;
+      if (now - at < 5000) playCue(list[i]);
+    }
+  }
+
+  /** Browsers only allow sound after a tap; a tap also "unlocks" speech and the cached sounds. */
+  function unlockAudio() {
+    if (!needUnlock && unlocked) return;
+    unlocked = true; needUnlock = false;
+    try {
+      for (var u in audioCache) {
+        var a = audioCache[u], vol = a.volume;
+        a.volume = 0;
+        var p = a.play();
+        (function (a, vol) {
+          var reset = function () { try { a.pause(); a.currentTime = 0; } catch (e) {} a.volume = vol; };
+          if (p && p.then) p.then(reset, reset); else reset();
+        })(a, vol);
+      }
+      if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+        var s = new SpeechSynthesisUtterance(" "); s.volume = 0; window.speechSynthesis.speak(s);
+      }
+    } catch (e) { /* ignore */ }
+    setClass($("hint"), "show", false);
+  }
+  var unlocked = false;
+
+  /* ---------------------------------------------------------- full screen, wake lock, cursor */
+  var root = document.documentElement;
+  // (Older TV browsers, e.g. on LG webOS, only have the old spelling webkitRequestFullScreen.)
+  var fsReq = root.requestFullscreen || root.webkitRequestFullscreen || root.webkitRequestFullScreen || root.mozRequestFullScreen || root.msRequestFullscreen;
+  var hintTimer;
+  function hint(text, stay) {
+    var h = $("hint");
+    h.innerHTML = esc(text);
+    setClass(h, "show", true);
+    clearTimeout(hintTimer);
+    if (!stay) hintTimer = setTimeout(function () { setClass(h, "show", false); }, 4000);
+  }
+  function onClick(e) {
+    var t = e && (e.target || e.srcElement);
+    while (t && t !== document.body) {
+      if (t.getAttribute && t.getAttribute("data-i") && hasClass(t, "it")) { tapItem(t); unlockAudio(); return; }
+      t = t.parentNode;
+    }
+    if (PREVIEW) return;
+    unlockAudio();
+    var inFs = document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement || document.webkitIsFullScreen || document.mozFullScreenElement || document.msFullscreenElement;
+    try {
+      if (inFs) (document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen).call(document);
+      else if (fsReq) { fsTried = 1; var p = fsReq.call(root); if (p && p["catch"]) p["catch"](function () { fsTried = 2; }); }
+      else fsTried = 3;
+    } catch (e) { /* not allowed here */ }
+    wake();
+  }
+
+  var lock = null;
+  function wake() {
+    try {
+      if (navigator.wakeLock && !lock) {
+        navigator.wakeLock.request("screen").then(function (l) {
+          lock = l;
+          l.addEventListener("release", function () { lock = null; });
+        }, function () {});
+      }
+    } catch (e) { /* not supported */ }
+  }
+  if (document.addEventListener) {
+    document.addEventListener("click", onClick, false);
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") { wake(); poll(); }
+    }, false);
+    var cursorTimer;
+    document.addEventListener("mousemove", function () {
+      setClass(document.body, "hide-cursor", false);
+      clearTimeout(cursorTimer);
+      cursorTimer = setTimeout(function () { setClass(document.body, "hide-cursor", true); }, 3000);
+    }, false);
+  }
+  window.onresize = layout;
+  window.onerror = function () { jsErrors++; };  // the next successful poll reloads the page
+
+  /* ---------------------------------------------------------- timers (with a watchdog for sleeping devices) */
+  var lastTick = Date.now(), lastPoll = 0;
+  /* ---------------------------------------------------------------- anti burn-in
+     Every 40 minutes the window is covered by pixels at random places that flash red, green, blue and
+     black and then show the page again – every pixel once, in about two minutes whatever the resolution.
+     Not on the https (DAKboard) addresses, and not while a routine is running (then it waits until after). */
+  var BURN_EVERY = 40 * 60000, BURN_TIME = 120000, BURN_PHASE = 90;
+  var burnAt = Date.now() + BURN_EVERY, burn = null;
+  var BURN_COLORS = ["#f00", "#0f0", "#00f", "#000"];
+
+  function burnCheck() {
+    if (PREVIEW || location.protocol === "https:") return;
+    var busy = !!(state && state.routine);
+    if (burn && busy) { burnStop(); burnAt = Date.now(); return; }   // a routine started: again after it
+    if (!burn && !busy && Date.now() >= burnAt) burnStart();
+  }
+
+  /** Pixel number i → a pixel somewhere else, each pixel exactly once, in an order that looks random
+      (a small Feistel shuffle with random keys; numbers outside the window are shuffled again). */
+  function burnPixel(i) {
+    var b = burn, x = i;
+    do {
+      var l = x >>> b.half, rr = x & b.mask;
+      for (var k = 0; k < 4; k++) {
+        var f = Math.imul(rr ^ b.keys[k], 0x9E3779B1);
+        f = (f ^ (f >>> 15)) & b.mask;
+        var t = l ^ f; l = rr; rr = t;
+      }
+      x = (l << b.half) | rr;
+    } while (x >= b.n);
+    return x;
+  }
+
+  function burnStart() {
+    var dpr = window.devicePixelRatio || 1;
+    var w = Math.max(1, Math.round(window.innerWidth * dpr)), h = Math.max(1, Math.round(window.innerHeight * dpr));
+    var c = document.createElement("canvas");
+    c.id = "burn"; c.width = w; c.height = h;
+    c.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;z-index:2147483647;pointer-events:none";
+    document.body.appendChild(c);
+    var n = w * h, bits = 2;
+    while ((1 << bits) < n) bits++;
+    if (bits % 2) bits++;
+    var keys = [];
+    for (var r = 0; r < 4; r++) keys.push((Math.random() * 4294967296) | 0);
+    burn = { c: c, g: c.getContext("2d"), w: w, n: n, half: bits / 2, mask: (1 << (bits / 2)) - 1, keys: keys, t0: Date.now(), done: 0, batches: [] };
+    burnFrame();
+  }
+
+  function burnStop() {
+    if (!burn) return;
+    if (burn.c.parentNode) burn.c.parentNode.removeChild(burn.c);
+    burn = null;
+  }
+
+  function burnPaint(b, phase) {
+    var g = burn.g, i, k;
+    if (phase < 4) g.fillStyle = BURN_COLORS[phase];
+    for (i = b.i; i < b.i + b.k; i++) {
+      k = burnPixel(i);
+      if (phase < 4) g.fillRect(k % burn.w, (k / burn.w) | 0, 1, 1);
+      else g.clearRect(k % burn.w, (k / burn.w) | 0, 1, 1);
+    }
+  }
+
+  function burnFrame() {
+    if (!burn) return;
+    var now = Date.now(), el = now - burn.t0;
+    var want = Math.min(burn.n, Math.floor(burn.n * el / BURN_TIME));
+    if (want > burn.done) {
+      var b = { i: burn.done, k: want - burn.done, t: now, phase: 0 };
+      burn.done = want;
+      burnPaint(b, 0);
+      burn.batches.push(b);
+    }
+    var keep = [];
+    for (var j = 0; j < burn.batches.length; j++) {
+      var bt = burn.batches[j], ph = Math.min(4, Math.floor((now - bt.t) / BURN_PHASE));
+      if (ph !== bt.phase) { bt.phase = ph; burnPaint(bt, ph); }
+      if (ph < 4) keep.push(bt);
+    }
+    burn.batches = keep;
+    if (burn.done >= burn.n && !keep.length) { burnStop(); burnAt = Date.now() + BURN_EVERY; return; }
+    (window.requestAnimationFrame || function (f) { setTimeout(f, 33); })(burnFrame);
+  }
+
+  function tick() {
+    burnCheck();
+    var now = Date.now();
+    // Timers stop while a TV or phone sleeps; catch up at once when they run again.
+    if (now - lastPoll >= POLL_MS || now - lastTick > 5000) { lastPoll = now; poll(); }
+    lastTick = now;
+    try { render(); } catch (e) { jsErrors++; }
+  }
+
+  if (VIEW !== "full") setClass(document.body, "v-" + VIEW, true);
+  if (CLEAR) setClass(document.body, "clear", true);
+  if (PREVIEW) {
+    window.addEventListener("message", function (ev) {
+      var d = ev.data;
+      if (!d || d.type !== "bildschema-state" || !d.state) return;
+      offset = d.state.now - Date.now();
+      state = d.state;
+      setClass(document.body, "light", state.theme === "light");
+      setClass(document.body, "nodim", state.dim_done === false);
+      render();
+    }, false);
+    if (window.parent && window.parent !== window) window.parent.postMessage({ type: "bildschema-ready" }, "*");
+  } else {
+    var embedded = false;
+    try { embedded = window.top !== window.self; } catch (e) { embedded = true; }
+    // iPhones (Safari, and Firefox/Chrome there, which use Safari's engine) have no full screen for
+    // web pages; added to the home screen the page opens as an app without the browser's bars.
+    var IOS = /iP(hone|od|ad)/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
+    var standalone = navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches);
+    if (IOS && !standalone && !embedded) { hint(L.ios, true); setTimeout(function () { setClass($("hint"), "show", false); }, 10000); }
+    else if (fsReq && !TV && !embedded && !standalone) hint(L.fs);
+    // OK on a TV remote (or Enter on a keyboard) also turns full screen on: browsers only allow
+    // full screen after a button press.
+    // Keys are listened for on the window, early (capture), so a TV browser that sends them
+    // elsewhere still reaches us; the page also takes the focus. The last key is reported (diag).
+    if (window.addEventListener) {
+      var onKey = function (e) {
+        var k = e.keyCode || e.which;
+        lastKey = e.type.charAt(3) + k;
+        var inFs = document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement || document.webkitIsFullScreen || document.mozFullScreenElement || document.msFullscreenElement;
+        if ((k === 13 || k === 32) && !inFs && e.type !== "keyup") onClick();  // OK only turns full screen on, never off
+      };
+      window.addEventListener("keydown", onKey, true);
+      window.addEventListener("keyup", onKey, true);
+    }
+    try { document.body.setAttribute("tabindex", "-1"); window.focus(); document.body.focus(); } catch (e) { /* fine */ }
+    wake();
+  }
+  layout();
+  tick();
+  setInterval(tick, 500);
+})();
+</script>
+</body>
+</html>

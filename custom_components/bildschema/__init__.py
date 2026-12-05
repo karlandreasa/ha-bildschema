@@ -137,7 +137,7 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
     static_key = f"{DOMAIN}_static_registered"
     if not hass.data.get(static_key):
         await hass.http.async_register_static_paths(
-            [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "frontend"), False)]
+            [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "core" / "web"), False)]
         )
         hass.data[static_key] = True
         # The card for ticking off agendas, on every dashboard.

@@ -39,7 +39,7 @@ from .const import (
     STORAGE_VERSION,
 )
 from .i18n import tr
-from .sound_cues import cue_times, fill
+from .core.sound_cues import cue_times, fill
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -219,7 +219,7 @@ class BildschemaManager:
         self.image_dir = Path(hass.config.path(IMAGE_DIR))
         self.sounds: list[dict[str, Any]] = []
         self.sound_dir = Path(hass.config.path(SOUND_DIR))
-        self.builtin_dir = Path(__file__).parent / "sounds"
+        self.builtin_dir = Path(__file__).parent / "core" / "sounds"
         self._calendar_failing_since: float | None = None
         self._events: list[dict[str, Any]] = []
         self._events_at = 0.0

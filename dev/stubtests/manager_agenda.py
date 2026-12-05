@@ -3,8 +3,9 @@ import pathlib as _pl, shutil as _sh, tempfile as _tf
 # Copies the integration's modules into a temporary package "bs" (Home Assistant itself is stubbed below).
 _SRC = _pl.Path(__file__).resolve().parents[2] / "custom_components/bildschema"
 _TMP = _pl.Path(_tf.mkdtemp()); (_TMP / "bs").mkdir(); (_TMP / "bs/__init__.py").write_text("")
-for _f in ['manager.py', 'const.py', 'i18n.py', 'sound_cues.py']:
+for _f in ['manager.py', 'const.py', 'i18n.py']:
     _sh.copy(_SRC / _f, _TMP / "bs" / _f)
+_sh.copytree(_SRC / "core", _TMP / "bs" / "core", ignore=_sh.ignore_patterns("__pycache__", "web", "sounds"))
 sys.path.insert(0, str(_TMP))
 def mod(name, **kw):
     m=types.ModuleType(name); m.__dict__.update(kw); sys.modules[name]=m; return m

@@ -1,0 +1,3702 @@
+/* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
+
+const VERSION = "0.0.65";
+
+/* ---------------------------------------------------------------- i18n
+ * Swedish is the source language. T(swedishText, ...args) returns English
+ * unless Home Assistant's language is Swedish. {0}, {1} … are filled from args. */
+let LANG = "en";
+const EN = {
+  "Bildschema": "Visual schedule",
+  "Rutiner": "Routines",
+  "Kalender": "Calendar",
+  "Visning": "Display",
+  "Ny rutin": "New routine",
+  "Inga rutiner ännu.": "No routines yet.",
+  "Namn": "Name",
+  "Moment": "Steps",
+  "Rubrik": "Title",
+  "Minuter": "Minutes",
+  "+ Lägg till moment": "+ Add step",
+  "Totalt {0}": "Total {0}",
+  "Spara": "Save",
+  "Ångra ändringar": "Undo changes",
+  "Visa på skärmen nu": "Show on the display now",
+  "Ta bort rutin": "Delete routine",
+  "Ta bort rutinen \"{0}\"?": "Delete the routine \"{0}\"?",
+  "Sparat.": "Saved.",
+  "Osparade ändringar": "Unsaved changes",
+  "Flytta upp": "Move up",
+  "Flytta ner": "Move down",
+  "Ta bort": "Remove",
+  "Välj bild": "Choose picture",
+  "Ingen bild": "No picture",
+  "Ladda upp bilder": "Upload pictures",
+  "Laddar upp …": "Uploading …",
+  "Ta bort bilden från biblioteket? Den tas också bort från alla moment.": "Delete the picture from the library? It is also removed from every step.",
+  "Inga bilder ännu – ladda upp några.": "No pictures yet – upload some.",
+  "Stäng": "Close",
+  "Förhandsvisning": "Preview",
+  "Rutinen startar när en händelse i kalendern som heter <b>{0}</b> börjar.": "The routine starts when an event in the calendar called <b>{0}</b> begins.",
+  "Rutinen måste ha ett namn.": "The routine needs a name.",
+  "– ingen –": "– none –",
+  "Inga kalendrar hittades. Lägg till t.ex. Google Kalender under Inställningar → Enheter och tjänster.": "No calendars found. Add e.g. Google Calendar under Settings → Devices & services.",
+  "Händelser med samma namn som en rutin visar den rutinen. Rutinen startar när händelsen börjar och momentens längd bestämmer när den slutar. Heldagshändelser används inte.": "Events with the same name as a routine show that routine. The routine starts when the event begins and the steps' lengths decide when it ends. All-day events are not used.",
+  "heldag – används inte": "all day – not used",
+  "ingen rutin heter så": "no routine has this name",
+  "Lägg in i kalendern": "Add to the calendar",
+  "Rutin": "Routine",
+  "Starttid": "Start time",
+  "Händelsen är inlagd.": "The event has been added.",
+  "Helskärmssidan": "The full-screen page",
+  "Sidan har en egen webbserver och kräver ingen inloggning i Home Assistant. Öppna adressen i webbläsaren på surfplattan, mobilen eller tv:n och tryck en gång för helskärm.": "The page has its own web server and needs no Home Assistant login. Open the address in the browser on the tablet, phone or TV and tap once for full screen.",
+  "Webbservern är igång.": "The web server is running.",
+  "Webbservern är inte igång.": "The web server is not running.",
+  "Öppna": "Open",
+  "Kopiera adress": "Copy address",
+  "Kopierat.": "Copied.",
+  "Använd Home Assistant-datorns adress i ditt lokala nätverk (inte Nabu Casa-adressen).": "Use the Home Assistant computer's address on your local network (not the Nabu Casa address).",
+  "Webbserver": "Web server",
+  "Port": "Port",
+  "Använd HTTPS": "Use HTTPS",
+  "Certifikatfil": "Certificate file",
+  "Nyckelfil": "Key file",
+  "Kräv åtkomstnyckel i adressen": "Require an access key in the address",
+  "Utan nyckel kan alla i nätverket som når porten se sidan.": "Without a key, anyone on the network who can reach the port can see the page.",
+  "Ny nyckel": "New key",
+  "Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera.": "Make a new key? Displays with the old address stop working.",
+  "Utseende": "Appearance",
+  "Tema": "Theme",
+  "Mörkt": "Dark",
+  "Ljust": "Light",
+  "Visa sekunder på klockan": "Show seconds on the clock",
+  "Tona ner avklarade moment": "Dim finished steps",
+  "Suddig bakgrund av bilden runt bilderna (\"glas\")": "Blurred background of the picture around the pictures (\"glass\")",
+  "Rörliga bilder rör sig även i raden (annars bara i den stora rutan)": "Moving pictures also move in the row (otherwise only in the big box)",
+  "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")": "Show the step's total time at the bottom (e.g. \"/ 20:00\")",
+  "Visa rutinen så här många minuter före start": "Show the routine this many minutes before it starts",
+  "Visa rutinen så här många minuter efter att den är klar": "Show the routine this many minutes after it is done",
+  "Spara inställningar": "Save settings",
+  "Osparade ändringar": "Unsaved changes",
+  "Allt är sparat": "Everything is saved",
+  "Just nu": "Right now",
+  "Startad för hand: <b>{0}</b>": "Started by hand: <b>{0}</b>",
+  "Stoppa": "Stop",
+  "Ingen rutin är startad för hand. Kalendern styr.": "No routine is started by hand. The calendar is in control.",
+  "Bilden kunde inte läsas.": "The picture could not be read.",
+  "Förra veckan": "Previous week",
+  "Nästa vecka": "Next week",
+  "Idag": "Today",
+  "v.": "wk",
+  "Klicka i kalendern för att lägga in vald rutin – du ser direkt när den slutar.": "Click in the calendar to add the chosen routine – you see right away when it ends.",
+  "Skapa en rutin med moment först.": "Make a routine with steps first.",
+  "Kalendern går inte att lägga in händelser i från Home Assistant. För Google Kalender: ge integrationen läs- och skrivbehörighet.": "Events can't be added to this calendar from Home Assistant. For Google Calendar: give the integration read and write access.",
+  "Slutar": "Ends",
+  "Upprepa": "Repeat",
+  "Upprepas inte": "Does not repeat",
+  "Varje dag": "Every day",
+  "Lägg in": "Add",
+  "Avbryt": "Cancel",
+  "I kalendern slutar händelsen {0}, men skärmen följer rutinens längd.": "In the calendar the event ends at {0}, but the display follows the routine's length.",
+  "Ta bort denna": "Delete this one",
+  "Ta bort denna och kommande": "Delete this and following",
+  "Borttagen.": "Deleted.",
+  "Varje vardag (mån–fre)": "Every weekday (Mon–Fri)",
+  "Varje vecka på {0}": "Every week on {0}",
+  "Varannan vecka på {0}": "Every other week on {0}",
+  "Varje månad den {0}": "Every month on the {0}",
+  "Anpassad …": "Custom …",
+  "Var": "Every",
+  "dag": "day",
+  "dag ": "day(s)",
+  "vecka ": "week(s)",
+  "månad ": "month(s)",
+  "vecka": "week",
+  "månad": "month",
+  "år": "year",
+  "aldrig": "never",
+  "ett visst datum": "on a date",
+  "efter antal gånger": "after a number of times",
+  "varje {0}": "every {0}",
+  "varannan {0}": "every other {0}",
+  "var {0}:e {1}": "every {0} {1}s",
+  "på {0}": "on {0}",
+  "den {0}": "on the {0}",
+  "{0} gånger": "{0} times",
+  "till {0}": "until {0}",
+  "Ljud": "Sound",
+  "Av": "Off",
+  "Uppläsning": "Read aloud",
+  "När ett moment börjar": "When a step starts",
+  "Innan ett moment slutar": "Before a step ends",
+  "När ett moment slutar": "When a step ends",
+  "När rutinen är klar": "When the routine is done",
+  "sek före": "s before",
+  "Lyssna här": "Listen here",
+  "Provspela på högtalarna": "Test on the speakers",
+  "Skickat till högtalarna.": "Sent to the speakers.",
+  "Spela upp på": "Play on",
+  "Helskärmssidan (webbläsaren)": "The full-screen page (browser)",
+  "Inga högtalare hittades i Home Assistant.": "No speakers found in Home Assistant.",
+  "utrop": "announce",
+  "Musik som spelas pausas och fortsätter efter ljudet.": "Music that is playing pauses and resumes after the sound.",
+  "Volym för utrop (0–100, tomt = oförändrad)": "Announcement volume (0–100, empty = unchanged)",
+  "Volymen gäller högtalare med utrop, t.ex. Sonos och Music Assistant.": "The volume applies to speakers with announce, e.g. Sonos and Music Assistant.",
+  "I uppläsningar kan du använda <code>{moment}</code>, <code>{nasta}</code>, <code>{sekunder}</code> och <code>{rutin}</code>.": "In read-aloud texts you can use <code>{step}</code>, <code>{next}</code>, <code>{seconds}</code> and <code>{routine}</code>.",
+  "Välj en uppläsningstjänst under Inställningar (⚙) → Ljud för uppläsning på högtalare.": "Choose a text-to-speech engine under Display → Sound to read aloud on speakers.",
+  "Uppläsningstjänst (TTS) för högtalare": "Text-to-speech engine for speakers",
+  "På helskärmssidan läser webbläsaren själv upp texten. Webbläsare spelar bara ljud efter att någon tryckt på skärmen en gång. I kioskläge (t.ex. Chromium på Raspberry Pi) kan du starta med --autoplay-policy=no-user-gesture-required.": "On the full-screen page the browser reads the text aloud itself. Browsers only play sound after someone has tapped the screen once. In kiosk mode (e.g. Chromium on a Raspberry Pi) you can start with --autoplay-policy=no-user-gesture-required.",
+  "Ljudfiler": "Sound files",
+  "inbyggt": "built in",
+  "AirPlay 2: använd Music Assistant (öppen källkod) eller Apple TV-integrationen för HomePod. Sonos fungerar direkt. Music Assistant hanterar även Chromecast, Snapcast och Squeezebox.": "AirPlay 2: use Music Assistant (open source) or the Apple TV integration for HomePod. Sonos works directly. Music Assistant also handles Chromecast, Snapcast and Squeezebox.",
+  "Ta bort ljudet? Rutiner som använder det får \"Pling\" i stället.": "Delete the sound? Routines using it get \"Ding\" instead.",
+  "Filen kunde inte läsas.": "The file could not be read.",
+  "Nu är det dags för {moment}": "Time for {step}",
+  "{sekunder} sekunder kvar av {moment}": "{seconds} seconds left of {step}",
+  "{moment} är klart": "{step} is done",
+  "Bra jobbat! {rutin} är klar.": "Well done! {routine} is finished.",
+  "Svart skärm när ingen rutin visas": "Black screen when no routine is shown",
+  "Skärmar som startas automatiskt": "Screens that start automatically",
+  "Slår på skärmen och öppnar helskärmssidan när en rutin snart börjar. Glöm inte att spara inställningarna.": "Turns the screen on and opens the full-screen page when a routine is about to start. Don't forget to save the settings.",
+  "LG-tv (webOS)": "LG TV (webOS)",
+  "Raspberry Pi (SSH)": "Raspberry Pi (SSH)",
+  "Tv (LG webOS-integrationen)": "TV (LG webOS integration)",
+  "– välj –": "– choose –",
+  "MAC-adress för Wake-on-LAN (valfritt)": "MAC address for Wake-on-LAN (optional)",
+  "Slå på \"Quick Start+\" och \"Slå på via Wi-Fi\" (eller \"Mobil-tv på\") i tv:ns inställningar så att den kan väckas.": "Turn on \"Quick Start+\" and \"Turn on via Wi-Fi\" (or \"Mobile TV On\") in the TV's settings so it can be woken.",
+  "Adress (t.ex. 192.168.1.50)": "Address (e.g. 192.168.1.50)",
+  "Användarnamn": "User name",
+  "SSH-port": "SSH port",
+  "Inloggning": "Sign-in",
+  "SSH-nyckel (rekommenderas)": "SSH key (recommended)",
+  "Lösenord": "Password",
+  "Kör det här en gång på Raspberry Pi:n (som samma användare) så att Home Assistant får logga in:": "Run this once on the Raspberry Pi (as the same user) so Home Assistant may sign in:",
+  "Kopiera": "Copy",
+  "Väck skärmen (och släck den vid avstängning)": "Wake the screen (and blank it when turning off)",
+  "Slå på/stäng av tv:n via HDMI-CEC": "Turn the TV on/off with HDMI-CEC",
+  "Raspberry Pi OS med skrivbord och Chromium. För HDMI-CEC behövs paketet cec-utils.": "Raspberry Pi OS with desktop and Chromium. HDMI-CEC needs the cec-utils package.",
+  "Aktiv": "Active",
+  "Starta": "Start",
+  "minuter före rutinen": "minutes before the routine",
+  "Stäng av när rutinen är klar (efter visningstiden)": "Turn off when the routine is done (after the display time)",
+  "Testa anslutning": "Test connection",
+  "Slå på och visa sidan": "Turn on and show the page",
+  "Stäng av": "Turn off",
+  "Senast automatiskt": "Last automatic run",
+  "Tv i köket": "Kitchen TV",
+  "Ta bort skärmen?": "Remove the screen?",
+  "Klart.": "Done.",
+  "Från Home Assistant": "From Home Assistant",
+  "Inställningar": "Settings",
+  "Hela sidan": "The whole page",
+  "Bara tidslinjen (utan klocka och stor ruta)": "Only the timeline (no clock or big box)",
+  "Bara aktuellt moment (stora rutan med info)": "Only the current step (the big box with info)",
+  "Genomskinlig bakgrund på delsidorna (för inbäddning, t.ex. i DAKboard)": "Transparent background on the part pages (for embedding, e.g. in DAKboard)",
+  "DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https (Webbserver → Använd HTTPS, med ett certifikat som skärmen litar på).": "DAKboard and other pages using https can only embed the page if it uses https too (Web server → Use HTTPS, with a certificate the screen trusts).",
+  "Skärmar": "Screens",
+  "Förval för rutiner": "Default for routines",
+  "Skärmarna som startas för en rutin om inget annat är valt under rutinen (Rutiner → Skärmar).": "The screens started for a routine unless something else is chosen under the routine (Routines → Screens).",
+  "inga skärmar inställda": "no screens set up",
+  "som förvalet": "as the default",
+  "inga": "none",
+  "Inga skärmar är inställda. Lägg till en LG-tv eller Raspberry Pi under Inställningar (⚙).": "No screens are set up. Add an LG TV or Raspberry Pi under Settings (⚙).",
+  "Skärmarna som slås på och visar sidan när rutinen snart börjar.": "The screens that are turned on and show the page when the routine is about to start.",
+  "Som förvalet i inställningarna": "As the default in the settings",
+  "Visa": "Show",
+  "Skärm": "Screen",
+  "Som skärmarna visar just nu": "What the screens show right now",
+  "Öppna helskärmssidan": "Open the full-screen page",
+  "Visar det skärmarna visar just nu. Välj en rutin för att spela upp den här utan att skärmarna påverkas.": "Shows what the screens show right now. Choose a routine to play it here without affecting the screens.",
+  "Tv 16:9 (1080p)": "TV 16:9 (1080p)",
+  "Tv 16:9 (720p)": "TV 16:9 (720p)",
+  "Skärm 16:10": "Screen 16:10",
+  "Mobil liggande": "Phone, landscape",
+  "Stående surfplatta": "Tablet, portrait",
+  "helskärmssidan": "full-screen page",
+  "{0} högtalare": "{0} speakers",
+  "av": "off",
+  "Visa alla mediaspelare (även tv, telefoner, Jellyfin …)": "Show all media players (also TVs, phones, Jellyfin …)",
+  "Tryck OK på tv:n när sidan har öppnats (ger helskärm utan webbläsarens list)": "Press OK on the TV once the page has opened (full screen without the browser's bar)",
+  "Välj en uppläsningstjänst under Inställningar (⚙) → Ljud för uppläsning på högtalare.": "Choose a text-to-speech engine under Settings (⚙) → Sound to read aloud on speakers.",
+  "Ansluter till Home Assistant igen …": "Reconnecting to Home Assistant …",
+  "Försök nu": "Try now",
+  "Anslutningen till Home Assistant bröts": "The connection to Home Assistant was lost",
+  "Bildutsnitt": "Picture framing",
+  "Centrerad i sidled (dra bara upp och ner)": "Centred sideways (drag only up and down)",
+  "Starta om Home Assistant för att slutföra uppdateringen.": "Restart Home Assistant to finish the update.",
+  "Bildschema {0} är installerat.": "Bildschema {0} is installed.",
+  "Spara dina ändringar och ladda om sidan för att få den nya versionen.": "Save your changes and reload the page to get the new version.",
+  "Ladda om nu": "Reload now",
+  "Panelen är version {0} men Home Assistant kör fortfarande {1}. Det går inte att spara säkert förrän efter omstarten.": "The panel is version {0} but Home Assistant still runs {1}. Saving is not safe until after the restart.",
+  "Rörlig bild: den rör sig bara när momentet är aktivt. Övrig tid visas den här bildrutan:": "Moving picture: it only moves while the step is active. The rest of the time this frame is shown:",
+  "Bildruta {0} av {1}": "Frame {0} of {1}",
+  "Bildutsnitt för \"{0}\"": "Picture framing for \"{0}\"",
+  "Klicka eller dra i bilden för att välja vilken del som ska synas. Proportionerna gäller en liggande 1080p-skärm.": "Click or drag in the picture to choose which part shows. The proportions are those of a landscape 1080p screen.",
+  "I raden": "In the row",
+  "Stora bilden längst ner": "The big picture at the bottom",
+  "Hela bilden": "Whole picture",
+  "Fyll rutan": "Fill the box",
+  "Zoom": "Zoom",
+  "Återställ": "Reset",
+  "Tillbaka": "Back",
+  "Media": "Media",
+  "Hämtar bilden …": "Fetching the picture …",
+  "Inga bilder här.": "No pictures here.",
+  "Bilden kopieras in i Bildschema (förminskad), så att helskärmssidan kan visa den utan inloggning.": "The picture is copied into Bildschema (shrunk), so the full-screen page can show it without a login.",
+  "Byt till ingång innan tv:n stängs av": "Switch to this input before the TV turns off",
+  "– byt inte –": "– don't switch –",
+  "Vänta lite – förra åtgärden pågår fortfarande.": "Wait a moment – the previous action is still running.",
+  "Sparar …": "Saving …",
+  "Sparat {0}": "Saved {0}",
+  "Inställningarna är sparade.": "The settings are saved.",
+  "Arbetar … det kan ta upp till en minut.": "Working … this can take up to a minute.",
+  "Som rutinen": "As the routine",
+  "Ladda upp ett eget ljudklipp": "Upload your own sound clip",
+  "Gäller alla moment. Tryck på högtalaren vid ett moment för att välja annat för just det momentet.": "Applies to all steps. Tap the speaker next to a step to choose something else for just that step.",
+  "Ljud för \"{0}\"": "Sound for \"{0}\"",
+  "moment {0}": "step {0}",
+  "Egna högtalare för det här momentet": "Own speakers for this step",
+  "Klar": "Done",
+  "Allt som rutinen": "All as the routine",
+  "Ljud för det här momentet": "Sound for this step",
+  "Uppladdat: {0}": "Uploaded: {0}",
+  "Ladda upp ljudklipp": "Upload sound clips",
+  "Även på natten": "At night too",
+  "Slå på skärmen": "Turn the screen on",
+  "Byt var": "Change every",
+  "Skärmen blir svart (eller genomskinlig i DAKboard). Rutiner visas ändå, och en adress kan undantas med \"Även på natten\".": "The screen goes black (or transparent in DAKboard). Routines are still shown, and an address can be exempted with \"At night too\".",
+  "Tv:n går tillbaka till appen den visade efteråt. En tv som redan var på lämnas på.": "Afterwards the TV goes back to the app it showed. A TV that was already on is left on.",
+  "Volymen noteras innan och ställs tillbaka efteråt, och tv:n går tillbaka till appen den visade. En tv som redan var på lämnas på.": "The volume is noted before and put back afterwards, and the TV goes back to the app it showed. A TV that was already on is left on.",
+  "Ingången noteras innan tv:n byter och ställs tillbaka efteråt. En tv som redan var på lämnas på.": "The input is noted before the TV switches and put back afterwards. A TV that was already on is left on.",
+  "Volymen kan inte ställas in exakt med den här integrationen{0}.": "The volume cannot be set exactly with this integration{0}.",
+  "inaktiv": "inactive",
+  "Fäll ihop": "Fold",
+  "Lägg till skärm …": "Add screen …",
+  "Tv-apparater i Home Assistant": "TVs in Home Assistant",
+  "Annat": "Other",
+  "Inga fler tv-apparater hittades. Lägg till tv:n i Home Assistant först (LG webOS TV, Android TV Remote/Android Debug Bridge eller Samsung Smart TV).": "No more TVs found. Add the TV to Home Assistant first (LG webOS TV, Android TV Remote/Android Debug Bridge or Samsung Smart TV).",
+  "Tv": "TV",
+  "Förhandsvisa": "Preview",
+  "Som det ser ut just nu": "As it looks right now",
+  "på": "on",
+  "Visar tavlan här utan att skärmarna påverkas.": "Shows the board here without affecting the screens.",
+  "Visar det som syns just nu på vald adress eller skärm – rutin, tavla eller svart. Välj en rutin eller tavla för att visa den här utan att skärmarna påverkas.": "Shows what is shown right now on the chosen address or screen – routine, board or black. Choose a routine or board to show it here without affecting the screens.",
+  "Starta om på skärmen": "Restart on the screen",
+  "senaste knapp: {0}": "last key: {0}",
+  "Sidan på skärmen hördes senast av för {0} min sedan.": "The page on the screen was last heard from {0} min ago.",
+  "helskärm ✓": "full screen ✓",
+  "inte helskärm – webbläsarens list tar ca {0} px": "not full screen – the browser's bar takes about {0} px",
+  "fyller skärmen": "fills the screen",
+  "OK har inte tagits emot av sidan": "the page has not received OK",
+  "helskärm begärd": "full screen asked for",
+  "webbläsaren nekade helskärm": "the browser refused full screen",
+  "webbläsaren saknar helskärm": "the browser has no full screen",
+  "ljud på": "sound on",
+  "ljud blockerat tills OK/tryck": "sound blocked until OK/tap",
+  "ljud: inget spelat än": "sound: nothing played yet",
+  "Sidan på skärmen just nu": "The page on the screen now",
+  "Visa nu på": "Show now on",
+  "Visa nu": "Show now",
+  "visar {0}": "showing {0}",
+  "Visas nu på {0}": "Showing now on {0}",
+  "Sluta visa": "Stop showing",
+  "Visas tills du slutar visa den, skärmen stängs av eller en rutin börjar där. En skärm som är avstängd slås på.": "Shown until you stop it, the screen is turned off or a routine starts there. A screen that is off is turned on.",
+  "Visas nu.": "Showing now.",
+  "Visas inte längre.": "No longer shown.",
+  "Klicka i kalendern för att lägga in {0} och välj hur länge den ska visas.": "Click in the calendar to add {0} and choose how long it is shown.",
+  "Ny tavla: {0}": "New board: {0}",
+  "Skapa en tavla till vänster.": "Create a board on the left.",
+  "Så visas tavlan": "How the board is shown",
+  "<b>Från resten av Home Assistant</b>: varje adress och skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu, och varje skärm en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.": "<b>From the rest of Home Assistant</b>: each address and screen has a select (<i>select.bildschema_…</i>) for which board is shown now, and each screen a switch (<i>switch.bildschema_…</i>). The services <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> and <i>screen_off</i> work in automations.",
+  "<b>Var</b> den visas väljer du under ⚙ Inställningar → <i>Tavlor – var de visas</i>, för varje adress och skärm.": "<b>Where</b> it is shown you choose under ⚙ Settings → <i>Boards – where they are shown</i>, for each address and screen.",
+  "<b>När ingen rutin pågår</b>: tavlan syns så fort ingen rutin pågår. En skärm (tv/Pi) slås på och hålls på – på natten släcks den, om inte \"Även på natten\" är ikryssat.": "<b>When no routine is running</b>: the board shows whenever no routine is running. A screen (TV/Pi) is turned on and kept on – at night it is turned off, unless \"At night too\" is ticked.",
+  "<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, precis som en rutin. Skärmen kan slås på för den.": "<b>By the calendar</b>: the board shows while an event called <b>{0}</b> is on, just like a routine. The screen can be turned on for it.",
+  "Rutiner går alltid före. En minut efter att en rutin är klar tar tavlorna över.": "Routines always come first. A minute after a routine is done, the boards take over.",
+  "Visas just nu på: {0}": "Chosen for: {0}",
+  "Den här tavlan är inte vald någonstans ännu.": "This board is not chosen anywhere yet.",
+  "Välj var den visas": "Choose where it is shown",
+  "Namnet används också i kalendern: en händelse som heter likadant visar tavlan.": "The name is used in the calendar too: an event with the same name shows the board.",
+  "Ta bort tavla": "Delete board",
+  "Enligt kalendern": "By the calendar",
+  "Skapa en tavla först (Rutiner → Tavlor).": "Create a board first (Routines → Boards).",
+  "Om flera står i kalendern samtidigt: byt var": "If several are in the calendar at once: change every",
+  "Slå på skärmen när tavlan står i kalendern": "Turn the screen on when the board is in the calendar",
+  "Tavlor – var de visas": "Boards – where they are shown",
+  "Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem så fort ingen rutin pågår och håller en skärm på (släckt på natten). \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans.": "Choose which boards each address and screen shows. \"When no routine is running\" shows them whenever no routine is running and keeps a screen on (off at night). \"By the calendar\" shows a board while an event with the board's name is on, and can turn the screen on. Routines always come first. A screen with boards of its own uses those instead of the full-screen page's.",
+  "Ge tavlan ett namn först.": "Give the board a name first.",
+  "visar en tavla": "shows a board",
+  "Sluttid": "End time",
+  "Visar tavlan {0}": "Shows the board {0}",
+  "Töm fältet": "Clear the field",
+  "Tusentalsavgränsare": "Thousands separator",
+  "Tavlor": "Boards",
+  "Bara tidslinjen": "Timeline only",
+  "Bara aktuellt moment": "Current step only",
+  "skärm": "screen",
+  "Inga tavlor ännu.": "No boards yet.",
+  "Highscore": "High score",
+  "Checklista": "Checklist",
+  "Fotovisare": "Photo frame",
+  "Säkerhetskopia": "Backup",
+  "Allt i Bildschema i en zip-fil: rutiner, dagordningar, tavlor (med poäng och avbockningar), alla inställningar, uppladdade bilder och ljudklipp. Filen innehåller också nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi – förvara den säkert.": "Everything in Bildschema in one zip file: routines, agendas, boards (with scores and ticks), all settings, uploaded pictures and sound clips. The file also holds the key in the display addresses and the SSH key for Raspberry Pi – keep it safe.",
+  "Ladda ner säkerhetskopia": "Download backup",
+  "Återställ från fil …": "Restore from file …",
+  "Ångra senaste återställning": "Undo the last restore",
+  "Innan en återställning sparas en kopia av hur allt såg ut. Den senaste är från {0}.": "Before a restore, a copy of how everything was is saved. The latest is from {0}.",
+  "Gör säkerhetskopia …": "Making the backup …",
+  "Säkerhetskopian är nedladdad ({0} MB).": "The backup is downloaded ({0} MB).",
+  "Säkerhetskopian misslyckades: {0}": "The backup failed: {0}",
+  "Ångra den senaste återställningen? Allt i Bildschema går tillbaka till hur det var innan den.": "Undo the last restore? Everything in Bildschema goes back to how it was before it.",
+  "Ersätta ALLT i Bildschema med innehållet i \"{0}\"? Det som finns nu sparas först, så att du kan ångra.": "Replace EVERYTHING in Bildschema with the contents of \"{0}\"? What is here now is saved first, so you can undo.",
+  "Återställer … Bildschema startar om, det tar en stund.": "Restoring … Bildschema restarts, this takes a moment.",
+  "Återställt. Sidan laddas om …": "Restored. Reloading the page …",
+  "Återställningen misslyckades: {0}": "The restore failed: {0}",
+  "Dagordningar": "Agendas",
+  "Ta bort dagordningen \"{0}\"?": "Delete the agenda \"{0}\"?",
+  "Ny dagordning": "New agenda",
+  "Ta bort dagordning": "Delete agenda",
+  "Avbockning": "Ticking off",
+  "{0} moment": "{0} steps",
+  "Dagordningen visas när en händelse i kalendern som heter <b>{0}</b> börjar, och ligger kvar tills händelsen slutar.": "The agenda is shown when an event in the calendar called <b>{0}</b> begins, and stays until the event ends.",
+  "Sök lampa …": "Search lamp …",
+  "Så här ser soluppgången ut": "What the sunrise looks like",
+  "Ljusstyrka i början": "Brightness at the start",
+  "Ljusstyrka till slut": "Brightness at the end",
+  "Vitt i början": "White at the start",
+  "Vitt till slut": "White at the end",
+  "Väckningsljus: lamporna tänds långsamt så att de lyser fullt när momentet börjar": "Wake-up light: the lamps brighten slowly so they are fully lit when the step begins",
+  "Väckningsljus": "Wake-up light",
+  "Välj minst en lampa.": "Choose at least one lamp.",
+  "Soluppgång på 30 sekunder, sedan återställs lamporna.": "A 30-second sunrise, then the lamps go back as they were.",
+  "Behåll morgonljuset tänt efter att rutinen är klar": "Keep the morning light on after the routine is done",
+  "Väckningsljus för \"{0}\"": "Wake-up light for \"{0}\"",
+  "Väckningsljus på det här momentet": "Wake-up light on this step",
+  "Momentet före har också väckningsljus: lampan lyser vidare, inställningarna nedan gäller bara när ett väckningsljus börjar här.": "The step before has a wake-up light too: the lamp stays on; the settings below only apply when a wake-up light starts here.",
+  "Lampor": "Lamps",
+  "Inga lampor hittades i Home Assistant.": "No lamps were found in Home Assistant.",
+  "Tänds": "Starts",
+  "minuter innan det är fullt ljus": "minutes before full light",
+  "Fullt ljus": "Full light",
+  "minuter före momentets start (minus = efter)": "minutes before the step starts (minus = after)",
+  "Ljusstyrka från": "Brightness from",
+  "till": "to",
+  "Vitt från": "White from",
+  "varmast": "warmest",
+  "Färglampor börjar i rött och går via orange till samma vita ljus": "Colour lamps start red and go via orange to the same white light",
+  "Efteråt släcks lamporna under": "Afterwards the lamps fade out over",
+  "minuter": "minutes",
+  "Lampor med bara vitt går från varmaste vitt; lampor utan färg ändrar bara ljusstyrkan. Flera moment i rad med väckningsljus: ljuset lyser vidare. Det släcks när ett moment utan väckningsljus börjar, eller när rutinen slutar eller stoppas – om inte \"Behåll morgonljuset tänt\" är ikryssat under rutinen. Släcker någon lampan under tiden får den vara släckt.": "White-only lamps go from their warmest white; lamps without colour only change brightness. Several steps in a row with wake-up light: the light stays on. It fades out when a step without wake-up light begins, or when the routine ends or is stopped – unless \"Keep the morning light on\" is ticked under the routine. If someone turns a lamp off meanwhile, it stays off.",
+  "Prova (30 s)": "Try it (30 s)",
+  "Webbsida": "Web page",
+  "Webbadress": "Web address",
+  "Förstoring (%)": "Zoom (%)",
+  "Ladda om var … minut (0 = aldrig)": "Reload every … minutes (0 = never)",
+  "Visa klockan i hörnet": "Show the clock in the corner",
+  "Sidan fyller hela skärmen. Vissa webbplatser (t.ex. Google och YouTube:s vanliga sidor) tillåter inte att de visas inuti en annan sida och blir då tomma – använd i så fall en inbäddningsadress om webbplatsen har en. Sidor i Home Assistant kräver inloggning och fungerar sällan.": "The page fills the whole screen. Some websites (e.g. Google's and YouTube's normal pages) don't allow being shown inside another page and stay empty – use an embed address if the site has one. Pages in Home Assistant need a sign-in and rarely work.",
+  "I DAKboard (https) visas bara sidor som börjar med https://.": "In DAKboard (https) only pages starting with https:// are shown.",
+  "Skapa en tavla till vänster. Under \"Var och när\" väljer du sedan på vilka skärmar och adresser den visas – när ingen rutin pågår eller enligt ett schema.": "Create a board on the left. Under \"Where and when\" you then choose which screens and addresses show it – when no routine is running, or on a schedule.",
+  "Enhet (t.ex. p, min, böcker)": "Unit (e.g. pts, min, books)",
+  "Ordning": "Order",
+  "Högst poäng först": "Highest first",
+  "Lägst först (t.ex. tider)": "Lowest first (e.g. times)",
+  "Visa antal": "Show how many",
+  "Poäng": "Scores",
+  "Person": "Person",
+  "Poäng kan också ges från automationer: tjänsten bildschema.add_points med tavlans namn, namnet och antal poäng.": "Points can also be given from automations: the bildschema.add_points service with the board's name, the name and the points.",
+  "T.ex. Häng av jackan": "E.g. Hang up your coat",
+  "Punkt": "Item",
+  "Bocka ur alla nu": "Untick all now",
+  "Nollställs": "Resets",
+  "varje dag kl": "every day at",
+  "bara för hand": "only by hand",
+  "Bocka av genom att trycka på skärmen (pekskärmar), här, eller från automationer med tjänsten bildschema.check_item.": "Tick off by tapping the screen (touch screens), here, or from automations with the bildschema.check_item service.",
+  "– ingen mapp –": "– no folder –",
+  "Bilder från en mapp i Media": "Pictures from a folder in Media",
+  "Sekunder per bild": "Seconds per picture",
+  "Även undermappar": "Subfolders too",
+  "Långsam zoom och panorering (Ken Burns)": "Slow zoom and pan (Ken Burns)",
+  "Blanda ordningen": "Shuffle",
+  "Uppladdade bilder": "Uploaded pictures",
+  "Bilderna i mappen förminskas automatiskt för skärmen. Nya bilder i mappen kommer med inom några minuter.": "Pictures in the folder are shrunk for the screen automatically. New pictures in the folder are included within a few minutes.",
+  "Ta bort tavlan": "Delete the board",
+  "Ta bort tavlan?": "Delete the board?",
+  "M,T,O,T,F,L,S": "M,T,W,T,F,S,S",
+  "Inga tavlor": "No boards",
+  "När ingen rutin pågår": "When no routine is running",
+  "Enligt schema": "On a schedule",
+  "Skapa en tavla först.": "Create a board first.",
+  "Byt tavla var": "Change board every",
+  "sekund": "seconds",
+  "Tid": "Time",
+  "Visa även på natten": "Show at night too",
+  "Slå på skärmen under schemat": "Turn the screen on during the schedule",
+  "Var och när": "Where and when",
+  "Välj vilka tavlor varje adress och skärm visar. Rutiner går alltid före, och en skärm som har sina egna tavlor använder dem i stället för helskärmssidans.": "Choose which boards each address and screen shows. Routines always come first, and a screen with boards of its own uses those instead of the full-screen page's.",
+  "Släck tavlorna på natten": "Turn the boards off at night",
+  "Skärmen blir svart (eller genomskinlig i DAKboard). Rutiner visas ändå, och en adress kan undantas med \"Visa även på natten\".": "The screen goes black (or transparent in DAKboard). Routines are still shown, and an address can be exempted with \"Show at night too\".",
+  "Laddar upp {0} av {1} …": "Uploading {0} of {1} …",
+  "Samma som innan rutinen": "Same as before the routine",
+  "Ingång efter rutinen": "Input after the routine",
+  "Tv (integrationen LG webOS TV)": "TV (LG webOS TV integration)",
+  "Tv (Android Debug Bridge eller Android TV Remote)": "TV (Android Debug Bridge or Android TV Remote)",
+  "Tv (integrationen Samsung Smart TV)": "TV (Samsung Smart TV integration)",
+  "Fungerar med Android TV, Google TV och Fire TV (även Sony, Philips, TCL m.fl.). Tv:n behöver en webbläsare som öppnar webblänkar, t.ex. TV Bro eller Chrome (Fire TV har Silk). Integrationen Android Debug Bridge rekommenderas: med den kan volymen ställas in och webbläsaren stängas. Android TV Remote kan inte ställa en exakt volym.": "Works with Android TV, Google TV and Fire TV (also Sony, Philips, TCL etc.). The TV needs a web browser that opens web links, e.g. TV Bro or Chrome (Fire TV has Silk). The Android Debug Bridge integration is recommended: with it the volume can be set and the browser closed. Android TV Remote cannot set an exact volume.",
+  "Home Assistant kan starta tv:ns webbläsare men inte ge den en adress. Ställ därför in webbläsarens startsida på tv:n en gång (Internet → Inställningar → Startsida → Annan) till adressen nedan.": "Home Assistant can start the TV's web browser but cannot give it an address. So set the browser's start page on the TV once (Internet → Settings → Homepage → Other) to the address below.",
+  "Tryck OK på tv:n när sidan har öppnats (ger helskärm utan webbläsarens list och slår på ljudet i webbläsaren)": "Press OK on the TV once the page has opened (full screen without the browser's bar, and turns on sound in the browser)",
+  "Ställ in volymen under rutinen": "Set the volume during the routine",
+  "Ingång och volym noteras innan tv:n byter och ställs tillbaka efteråt, och webbläsaren stängs. En tv som redan var på lämnas på.": "Input and volume are noted before the TV switches and put back afterwards, and the browser is closed. A TV that was already on is left on.",
+  "Den här tv:n kan inte få en exakt volym från Home Assistant{0}.": "This TV cannot be given an exact volume from Home Assistant{0}.",
+  " (använd Android Debug Bridge i stället)": " (use Android Debug Bridge instead)",
+  "Stäng av när rutinen är klar (om tv:n var avstängd innan)": "Turn off when the routine is over (if the TV was off before)",
+  "Android TV / Google TV / Fire TV": "Android TV / Google TV / Fire TV",
+  "Samsung-tv": "Samsung TV",
+  "startar en rutin": "starts a routine",
+  "övriga händelser": "other events",
+  "Visa vecka {0}": "Show week {0}",
+  "Från {0} – visas bara, styr inte skärmarna": "From {0} \u2013 only shown, does not drive the screens",
+  "Styr skärmarna": "Drives the screens",
+  "Visa även": "Also show",
+  "Förra månaden": "Previous month",
+  "Nästa månad": "Next month",
+  "Vecka": "Week",
+  "Månad": "Month",
+  "Klicka på en dag för att lägga in {0}.": "Click a day to add {0}.",
+  "Klicka i kalendern för att lägga in {0} – du ser direkt när den slutar.": "Click in the calendar to add {0} – you see right away when it ends.",
+  "+{0} till": "+{0} more",
+  "Kunde inte läsa: {0}": "Could not read: {0}",
+  "DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https – se HTTPS för DAKboard nedan.": "DAKboard and other pages using https can only embed the page if it uses https too – see HTTPS for DAKboard below.",
+  "HTTP (för tv, Raspberry Pi, surfplattor m.m.)": "HTTP (for TV, Raspberry Pi, tablets etc.)",
+  "HTTPS (på en egen port, för inbäddning i t.ex. DAKboard)": "HTTPS (on a port of its own, for embedding in e.g. DAKboard)",
+  "HTTPS-port": "HTTPS port",
+  "HTTPS för DAKboard": "HTTPS for DAKboard",
+  "Läser in …": "Loading …",
+  "DAKboard visar bara sidor med https. Här ordnar Bildschema det åt dig med ett gratis namn från DuckDNS som pekar på Home Assistant i ditt hemnät. Inga portar öppnas och ingenting går att nå från internet. Tv:n, Raspberry Pi:n och allt annat fortsätter använda vanlig http som förut – bara det du klistrar in en https-adress i berörs.": "DAKboard only shows pages with https. Bildschema sets that up for you with a free name from DuckDNS that points at Home Assistant on your home network. No ports are opened and nothing can be reached from the internet. The TV, the Raspberry Pi and everything else keep using plain http as before – only what you paste an https address into is affected.",
+  "Adresser att klistra in i DAKboard": "Addresses to paste into DAKboard",
+  "I DAKboard: redigera skärmen, lägg till ett block av typen \"Website\" (webbsida) och klistra in en av adresserna.": "In DAKboard: edit the screen, add a block of the type \"Website\" and paste one of the addresses.",
+  "Genomskinlig bakgrund i DAKboard (DAKboards bakgrund syns igenom)": "Transparent background in DAKboard (DAKboard's background shows through)",
+  "Sidan laddar om sig själv vid behov – ingen uppdateringsinställning behövs i DAKboard.": "The page reloads itself when needed – no refresh setting is needed in DAKboard.",
+  "Kontroll": "Check",
+  "DuckDNS-appen är igång": "The DuckDNS app is running",
+  "Status: {0}": "Status: {0}",
+  "Öppna appen": "Open the app",
+  "{0} pekar på Home Assistant ({1})": "{0} points at Home Assistant ({1})",
+  "Pekar just nu på {0}. Ändringar hos DuckDNS kan ta några minuter.": "Points at {0} right now. Changes at DuckDNS can take a few minutes.",
+  "Namnet går inte att slå upp just nu (DuckDNS nere, eller nyss skapat).": "The name cannot be looked up right now (DuckDNS down, or just created).",
+  "Certifikat från Let's Encrypt": "Certificate from Let's Encrypt",
+  "Gäller till {0}. Förnyas automatiskt av DuckDNS-appen, och Bildschema läser in det nya själv.": "Valid until {0}. Renewed automatically by the DuckDNS app, and Bildschema loads the new one by itself.",
+  "Finns inte ännu.": "Not there yet.",
+  "HTTPS är igång på port {0}": "HTTPS is running on port {0}",
+  "Den här webbläsaren når https-adressen": "This browser reaches the https address",
+  "Testa igen": "Test again",
+  "Fungerar bara när du är hemma. Är allt annat grönt spärrar routern troligen namn som pekar på lokala adresser (\"DNS rebind-skydd\"): lägg till {0} som undantag i routern, eller lägg in en lokal DNS-post {0} → {1}.": "Only works when you are at home. If everything else is green, the router probably blocks names that point at local addresses (\"DNS rebind protection\"): add {0} as an exception in the router, or add a local DNS entry {0} → {1}.",
+  "Om DuckDNS ligger nere": "If DuckDNS is down",
+  "Då kan bara DAKboard-rutan påverkas. Gardera dig genom att lägga in en lokal DNS-post i routern: {0} → {1}. Ge också Home Assistant en fast adress i routern (DHCP-reservation). Ändras adressen ändå uppdaterar Bildschema DuckDNS själv.": "Then only the DAKboard block can be affected. Guard against it by adding a local DNS entry in the router: {0} → {1}. Also give Home Assistant a fixed address in the router (DHCP reservation). If the address changes anyway, Bildschema updates DuckDNS by itself.",
+  "Vad syns utåt? Bara att namnet finns och att det pekar på en lokal adress ({0}) som ingen utanför ditt nät kan nå.": "What is visible from outside? Only that the name exists and that it points at a local address ({0}) that nobody outside your network can reach.",
+  "Kontrollerar namn och token hos DuckDNS": "Checking the name and token with DuckDNS",
+  "Pekar namnet på Home Assistants lokala adress ({0})": "Pointing the name at Home Assistant's local address ({0})",
+  "Installerar DuckDNS-appen": "Installing the DuckDNS app",
+  "Ställer in DuckDNS-appen": "Configuring the DuckDNS app",
+  "Startar DuckDNS-appen": "Starting the DuckDNS app",
+  "Hämtar certifikat från Let's Encrypt (tar oftast 1–3 minuter)": "Fetching a certificate from Let's Encrypt (usually takes 1–3 minutes)",
+  "Startar HTTPS på port {0}": "Starting HTTPS on port {0}",
+  "Ställer in …": "Setting up …",
+  "Inställningen stoppade": "The setup stopped",
+  "Öppna DuckDNS-appens logg": "Open the DuckDNS app's log",
+  "Den automatiska inställningen kräver Home Assistant OS (eller Supervised), där appar finns. Har du en annan installation: skaffa ett certifikat för ett namn som pekar på HA:s lokala adress, lägg filerna där HA når dem och fyll i sökvägarna under Webbserver → HTTPS.": "The automatic setup needs Home Assistant OS (or Supervised), where apps are available. With another installation: get a certificate for a name that points at HA's local address, put the files where HA can read them and fill in the paths under Web server → HTTPS.",
+  "Ställ in på nytt": "Set up again",
+  "Så här gör du (tar ett par minuter)": "How to do it (takes a couple of minutes)",
+  "Öppna DuckDNS och logga in, t.ex. med ditt Google- eller GitHub-konto.": "Open DuckDNS and sign in, e.g. with your Google or GitHub account.",
+  "Hitta på ett namn, skriv det i rutan under \"domains\" och tryck \"add domain\". Bry dig inte om adressen som står där – Bildschema ändrar den.": "Make up a name, type it in the box under \"domains\" and press \"add domain\". Never mind the address shown there – Bildschema changes it.",
+  "Namnet": "The name",
+  "t.ex. familjen-andersson": "e.g. the-smiths-home",
+  "Kopiera din token – den långa raden vid \"token\" överst på sidan – och klistra in här.": "Copy your token – the long line at \"token\" at the top of the page – and paste it here.",
+  "Jag godkänner Let's Encrypts <a href=\"https://letsencrypt.org/repository/\" target=\"_blank\" rel=\"noreferrer\">villkor</a> (gratis certifikat).": "I accept Let's Encrypt's <a href=\"https://letsencrypt.org/repository/\" target=\"_blank\" rel=\"noreferrer\">terms</a> (free certificates).",
+  "Ersätt nuvarande inställningar i DuckDNS-appen ({0}). Det som använder dem i dag slutar fungera.": "Replace the current settings in the DuckDNS app ({0}). Whatever uses them today stops working.",
+  "Tryck på knappen. Bildschema installerar och ställer in DuckDNS-appen, hämtar certifikatet och startar HTTPS.": "Press the button. Bildschema installs and configures the DuckDNS app, fetches the certificate and starts HTTPS.",
+  "Ställ in allt automatiskt": "Set it all up automatically",
+  "Byt namn eller ställ in på nytt": "Change the name or set up again",
+};
+function T(sv, ...args) {
+  const s = LANG === "sv" ? sv : (EN[sv] ?? sv);
+  return s.replace(/\{(\d)\}/g, (_, i) => args[i]);
+}
+const CUE_KINDS = ["start", "warn", "stop", "done"];
+const STEP_KINDS = ["start", "warn", "stop"];
+const CUE_LABEL = { start: "När ett moment börjar", warn: "Innan ett moment slutar", stop: "När ett moment slutar", done: "När rutinen är klar" };
+const DEFAULT_SOUND = { start: "builtin:pling", warn: "builtin:dubbelpling", stop: "builtin:tick", done: "builtin:klart" };
+const DEFAULT_TEXT = { start: "Nu är det dags för {moment}", warn: "{sekunder} sekunder kvar av {moment}", stop: "{moment} är klart", done: "Bra jobbat! {rutin} är klar." };
+/** Where the picture sits inside its box on the display page (1080p): "whole picture" leaves
+    a margin, and in the big box also room for the time at the bottom; "fill" uses the whole box. */
+function previewInset(where, v) {
+  if ((v || {}).fit === "cover") return "top:0;left:0;right:0;bottom:0;";
+  return where === "big" ? "top:5%;left:5%;right:5%;bottom:15%;" : "top:6%;left:6%;right:6%;bottom:6%;";
+}
+
+/** Glass background: the picture where it is shown, its outermost pixels stretched out to the
+    edges of the box, drawn small (soft when scaled up). Same maths as on the display page. */
+function drawGlass(c, box, fg, img, v) {
+  const bw = box.clientWidth, bh = box.clientHeight, iw = img.naturalWidth, ih = img.naturalHeight;
+  if (!fg || !bw || !bh || !iw || !ih) return;
+  const S = 0.1, cw = Math.max(8, Math.round(bw * S)), ch = Math.max(8, Math.round(bh * S));
+  c.width = cw; c.height = ch;
+  const ex = fg.offsetLeft, ey = fg.offsetTop, ew = fg.offsetWidth, eh = fg.offsetHeight;
+  const k = Math.min(ew / iw, eh / ih);
+  let w = iw * k, h = ih * k;
+  const fx = (v.x ?? 50) / 100, fy = (v.y ?? 50) / 100, z = v.zoom || 1;
+  let left = ex + (ew - w) * fx, top = ey + (eh - h) * fy;
+  const ox = ex + ew * fx, oy = ey + eh * fy;
+  left = ox + (left - ox) * z; top = oy + (top - oy) * z; w *= z; h *= z;
+  const sx = cw / (bw * 1.06), sy = ch / (bh * 1.06);
+  const L = (left + bw * 0.03) * sx, T = (top + bh * 0.03) * sy, W = w * sx, H = h * sy, R = L + W, B = T + H;
+  const g = c.getContext("2d"), e = Math.max(1, Math.round(Math.min(iw, ih) * 0.015));
+  g.clearRect(0, 0, cw, ch);
+  const cov = Math.max(cw / iw, ch / ih);
+  g.globalAlpha = 0.5; g.drawImage(img, (cw - iw * cov) / 2, (ch - ih * cov) / 2, iw * cov, ih * cov); g.globalAlpha = 1;
+  g.drawImage(img, 0, 0, iw, ih, L, T, W, H);
+  if (L > 0) g.drawImage(img, 0, 0, e, ih, 0, T, L + 1, H);
+  if (R < cw) g.drawImage(img, iw - e, 0, e, ih, R - 1, T, cw - R + 1, H);
+  if (T > 0) g.drawImage(img, 0, 0, iw, e, L, 0, W, T + 1);
+  if (B < ch) g.drawImage(img, 0, ih - e, iw, e, L, B - 1, W, ch - B + 1);
+  if (L > 0 && T > 0) g.drawImage(img, 0, 0, e, e, 0, 0, L + 1, T + 1);
+  if (R < cw && T > 0) g.drawImage(img, iw - e, 0, e, e, R - 1, 0, cw - R + 1, T + 1);
+  if (L > 0 && B < ch) g.drawImage(img, 0, ih - e, e, e, 0, B - 1, L + 1, ch - B + 1);
+  if (R < cw && B < ch) g.drawImage(img, iw - e, ih - e, e, e, R - 1, B - 1, cw - R + 1, ch - B + 1);
+}
+
+/** New pictures start centred and filling the box (cropped, proportions kept). */
+const DEFAULT_VIEW = { fit: "cover", x: 50, y: 50, zoom: 1, lock_x: true };
+function setStepImage(step, id) {
+  if (step.image !== id && id) {
+    step.view = { row: { ...DEFAULT_VIEW }, big: { ...DEFAULT_VIEW } };
+    step.still = 0;
+  }
+  step.image = id;
+}
+/** The framing differs from the default (shown by a blue ⛶). */
+function ownView(step) {
+  const diff = (v) => v && (v.fit !== DEFAULT_VIEW.fit || v.x !== 50 || v.y !== 50 || Number(v.zoom) !== 1 || !v.lock_x);
+  return !!(step.still || diff(step.view?.row) || diff(step.view?.big));
+}
+
+/** Picture as a background. Moving pictures show their still frame and move only while the
+    pointer is over them (the CSS swaps --still for --anim on hover). */
+function bgCss(img) {
+  if (!img) return "";
+  if (img.still_url) return `--still:url('${esc(img.still_url)}');--anim:url('${esc(img.url)}');`;
+  return `background-image:url('${esc(img.url)}');`;
+}
+const animCls = (img) => (img?.still_url ? "anim" : "");
+
+/** Same picture framing as on the display page. */
+function viewCss(v) {
+  v = v || {};
+  const x = v.x ?? 50, y = v.y ?? 50, z = v.zoom || 1, fit = v.fit === "cover" ? "cover" : "contain";
+  return `background-size:${fit};background-position:${x}% ${y}%;background-repeat:no-repeat;` +
+    (z > 1 ? `transform:scale(${z});transform-origin:${x}% ${y}%;` : "");
+}
+/** Compare versions like 0.0.25: >0 if a is newer than b. */
+function newer(a, b) {
+  const pa = String(a).split(".").map(Number), pb = String(b).split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+/** A readable text for any error (HA's websocket errors are objects, not text). */
+function errText(err) {
+  if (!err) return "";
+  if (typeof err === "string") return err;
+  if (err.code === 3 || err === 3) return T("Anslutningen till Home Assistant bröts");
+  const msg = err.message || err.body?.message || err.error?.message || err.error;
+  if (typeof msg === "string" && msg) return msg;
+  if (err.code) return String(err.code);
+  try { return JSON.stringify(err); } catch (_e) { return String(err); }
+}
+/** Screen formats for the preview: key, label, size in CSS pixels. */
+const PREVIEW_SIZES = [["tv", "Tv 16:9 (1080p)", [1920, 1080]], ["tv720", "Tv 16:9 (720p)", [1280, 720]], ["wide", "Skärm 16:10", [1920, 1200]],
+  ["phone", "Mobil liggande", [844, 390]], ["portrait", "Stående surfplatta", [800, 1280]]];
+
+/** Media players that are speakers (or browsers) – everything else is hidden from the speaker lists. */
+const SPEAKER_PLATFORMS = ["sonos", "music_assistant", "mass", "cast", "apple_tv", "squeezebox", "snapcast", "dlna_dmr", "linkplay",
+  "bluesound", "heos", "yamaha_musiccast", "bose", "soundtouch", "openhome", "volumio", "mpd", "forked_daapd", "owntone", "frontier_silicon",
+  "russound_rio", "russound_rnet", "nad", "monoprice", "blackbird", "denonavr", "onkyo", "anthemav", "arcam_fmj", "songpal", "browser_mod",
+  "esphome", "slimproto", "sendspin", "airplay", "wiim", "harman_kardon_avr", "marantz", "pioneer", "yamaha", "lyngdorf"];
+const NOT_SPEAKERS = ["mobile_app", "jellyfin", "plex", "emby", "kodi", "spotify", "androidtv", "androidtv_remote", "webostv", "samsungtv",
+  "roku", "braviatv", "philips_js", "vizio", "panasonic_viera", "tautulli", "steam_online", "xbox", "playstation", "ps4", "universal",
+  "template", "media_extractor", "fully_kiosk", "lg_thinq", "directv", "dish", "tivo", "ytube_music_player"];
+const isImage = (c) => c.media_class === "image" || String(c.media_content_type || "").startsWith("image/");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => Math.random().toString(16).slice(2, 14);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+function dur(min) {
+  min = Number(min) || 0;
+  if (min < 1) return `${Math.round(min * 60)} s`;
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  if (!h) return `${m} min`;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+/** Shrinks a picture so it fits in maxSide pixels and returns a data URL. */
+async function shrink(file, maxSide = 1024) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * scale)), h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    c.getContext("2d").drawImage(img, 0, 0, w, h);
+    let data = c.toDataURL("image/webp", 0.85);
+    if (!data.startsWith("data:image/webp")) data = c.toDataURL("image/png");
+    return data;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+const CSS = `
+:host { display: block; height: 100%; background: var(--primary-background-color); color: var(--primary-text-color);
+  font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif); }
+* { box-sizing: border-box; }
+.top { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 12px; background: var(--app-header-background-color, var(--primary-color));
+  color: var(--app-header-text-color, #fff); }
+.tabs { display: flex; gap: 2px; overflow-x: auto; }
+.tabs button { background: none; border: 0; color: inherit; opacity: .75; font: inherit; font-size: 15px; padding: 16px 14px; cursor: pointer;
+  border-bottom: 3px solid transparent; white-space: nowrap; }
+.tabs button.on { opacity: 1; border-bottom-color: currentColor; }
+.collapse { display: flex; align-items: baseline; gap: 8px; width: 100%; margin-top: 20px; padding: 10px 4px; background: none; border: 0;
+  border-top: 1px solid var(--divider-color); color: inherit; font: inherit; font-size: 16px; cursor: pointer; text-align: left; }
+.collapse .muted { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.chev { display: inline-block; width: 1em; }
+.pvwrap { position: relative; margin-top: 14px; overflow: hidden; border-radius: 10px; background: #000; }
+.pvwrap iframe { position: absolute; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+.cog { background: none; border: 0; color: inherit; font-size: 24px; cursor: pointer; padding: 6px 10px; border-radius: 50%; opacity: .85; }
+.cog.on, .cog:hover { opacity: 1; background: rgba(255,255,255,.15); }
+.sethead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.sethead h2 { margin: 0; font-weight: 500; }
+main { padding: 16px; max-width: 1200px; margin: 0 auto; }
+.card { background: var(--card-background-color, #fff); border-radius: var(--ha-card-border-radius, 12px);
+  box-shadow: var(--ha-card-box-shadow, 0 1px 3px rgba(0,0,0,.15)); border: 1px solid var(--divider-color, transparent); padding: 16px; margin-bottom: 16px; }
+.card h2 { font-size: 18px; font-weight: 500; margin: 0 0 12px; }
+.muted { color: var(--secondary-text-color); font-size: 14px; }
+.cols { display: grid; grid-template-columns: 240px 1fr; gap: 16px; align-items: start; }
+:host([narrow]) .cols { grid-template-columns: 1fr; }
+.list button.item { display: block; width: 100%; text-align: left; padding: 10px 12px; border: 0; background: none; color: inherit;
+  font: inherit; border-radius: 8px; cursor: pointer; }
+.list button.item.on { background: color-mix(in srgb, var(--primary-color) 16%, transparent); font-weight: 600; }
+.list button.item small { display: block; color: var(--secondary-text-color); font-weight: 400; }
+.list .sublabel.lh { text-transform: uppercase; letter-spacing: .04em; font-size: 12px; margin: 0 0 4px 4px; }
+.shownow .showing { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--success-color, #2e7d32) 12%, transparent); }
+.shownow .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success-color, #2e7d32); display: inline-block; }
+.help { margin: 0 0 10px; padding-left: 1.2em; } .help li { margin: 6px 0; }
+.newboard { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.newboard .btn { justify-content: flex-start; }
+.btn { display: inline-block; text-decoration: none; line-height: 1.3; user-select: none; font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--divider-color); cursor: pointer;
+  background: var(--card-background-color); color: var(--primary-text-color); }
+.btn.primary { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: var(--primary-color); }
+.btn.danger { color: var(--error-color, #c62828); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn:hover:not(:disabled) { filter: brightness(0.96); }
+button.icon { border: 0; background: none; color: inherit; cursor: pointer; padding: 6px; border-radius: 6px; font-size: 16px; line-height: 1; }
+button.icon:hover { background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); }
+button.icon:disabled { opacity: .25; cursor: default; }
+input, select { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--divider-color);
+  background: var(--card-background-color); color: var(--primary-text-color); min-width: 0; }
+label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--secondary-text-color); margin-bottom: 12px; }
+label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
+.steps { display: flex; flex-direction: column; gap: 6px; }
+.step { display: grid; grid-template-columns: 56px 1fr 90px 132px auto; gap: 8px; align-items: center; }
+.sun { display: inline-flex; align-items: center; opacity: .5; } .sun.on { opacity: 1; } .sun input { margin: 0 0 0 4px; }
+.sun .icon { font-size: 18px; padding: 6px 4px; }
+.ltlist { max-height: 220px; overflow: auto; border: 1px solid var(--divider-color); border-radius: 8px; padding: 4px 10px; margin: 4px 0 12px; }
+.ltrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.ltrow input[type=number] { width: 80px; }
+.ltpick { display: block; margin: 4px 0 14px; }
+.ltfilter { width: 100%; box-sizing: border-box; margin-top: 4px; }
+.agcard { display: block; margin: 0 0 12px; }
+.sunbar { height: 22px; border-radius: 11px; border: 1px solid var(--divider-color); margin: 4px 0 14px; }
+.lgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; margin-bottom: 10px; }
+:host([mobile]) .lgrid { grid-template-columns: 1fr; }
+.lshead { display: flex; justify-content: space-between; font-size: 13px; color: var(--secondary-text-color); margin-bottom: 4px; }
+.lshead b { color: var(--primary-text-color); font-weight: 600; }
+.lrange { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; border-radius: 14px; margin: 0; padding: 0; outline: none;
+  border: 1px solid var(--divider-color); background: var(--secondary-background-color, #e0e0e0); cursor: pointer; }
+.lrange.bri { background: linear-gradient(90deg, #2b2b2b, #fff3d6); }
+.lrange::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 34px; border-radius: 6px; background: #fff; border: 2px solid var(--primary-color);
+  box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.lrange::-moz-range-thumb { width: 10px; height: 32px; border-radius: 6px; background: #fff; border: 2px solid var(--primary-color); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.lrange::-moz-range-track { background: transparent; }
+.lrange:focus-visible { box-shadow: 0 0 0 2px var(--primary-color); }
+.thumb { width: 56px; height: 56px; border-radius: 8px; border: 1px dashed var(--divider-color); background: center / contain no-repeat;
+  cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--secondary-text-color); font-size: 22px; }
+.thumb.has { border-style: solid; }
+.thumb { position: relative; overflow: hidden; }
+.thumb .vimg { position: absolute; inset: 3px; background-position: center; background-size: contain; background-repeat: no-repeat; }
+.thumb .vglass { filter: blur(2px) saturate(1.1); }
+.thumb:hover .vimg.anim { background-image: var(--anim); }
+.pbox .vglass { filter: blur(3px) saturate(1.1); }
+.pbox span { z-index: 1; }
+/* Same proportions as the row on a 16:9 1080p screen: boxes 28 units high, 1.2 units apart, in 1877 units of width. */
+.preview { display: flex; gap: 4px; gap: 0.69cqw; margin-top: 8px; }
+.pwrap { container-type: inline-size; }
+.preview > div { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.preview .pbox { height: 64px; height: 16.1cqw; border-radius: 6px; border: 1px solid var(--divider-color); background: center / contain no-repeat; position: relative; }
+.preview .pbox span { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 700; }
+.preview .ptitle { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preview .pbar { height: 6px; background: var(--divider-color); }
+.dirty { color: var(--warning-color, #f57c00); font-size: 14px; }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+.modal .card { width: min(760px, 100%); max-height: 90vh; overflow: auto; margin: 0; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin: 12px 0; }
+.tile { position: relative; border: 2px solid var(--divider-color); border-radius: 10px; height: 110px; background: center / contain no-repeat;
+  background-origin: content-box; padding: 6px; cursor: pointer; }
+.tile.on { border-color: var(--primary-color); }
+.warnbox { border-left: 4px solid var(--warning-color, #f57c00); }
+.stillbox { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
+.vblocks { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; justify-content: center; }
+.vblock { display: flex; flex-direction: column; align-items: center; }
+.vprev { position: relative; overflow: hidden; border-radius: 10px; border: 2px solid var(--divider-color); background: #1c232b; cursor: crosshair; touch-action: none; max-width: 100%; }
+.vimg { position: absolute; pointer-events: none; }
+.vglass { position: absolute; left: -3%; top: -3%; width: 106%; height: 106%; filter: blur(5px) saturate(1.1); pointer-events: none; }
+.vdur { position: absolute; left: 0; right: 0; bottom: 0; height: 9%; min-height: 14px; display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 12px; color: #f3f5f7; background: rgba(28, 35, 43, 0.75); pointer-events: none; }
+.vdot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #fff; background: var(--primary-color); box-shadow: 0 0 0 1px #000; pointer-events: none; }
+.pbox { overflow: hidden; }
+.pbox .vimg { position: absolute; inset: 2px; }
+.crop.on { color: var(--primary-color); }
+.anim { background-image: var(--still); }
+.thumb.anim:hover, .tile.anim:hover, .pbox:hover .vimg.anim, .vprev:hover .vimg.anim { background-image: var(--anim); }
+.tile.folder { display: flex; align-items: center; justify-content: center; font-size: 40px; }
+.tile .del { position: absolute; top: 2px; right: 2px; background: var(--card-background-color); border-radius: 50%; }
+.tile .name { position: absolute; left: 4px; right: 4px; bottom: 2px; font-size: 11px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--card-background-color) 80%, transparent); }
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+.badge.ok { background: color-mix(in srgb, var(--success-color, #43a047) 20%, transparent); }
+.badge.no { background: color-mix(in srgb, var(--secondary-text-color) 15%, transparent); color: var(--secondary-text-color); }
+.url { font-family: monospace; font-size: 15px; padding: 10px; border-radius: 8px; background: color-mix(in srgb, var(--primary-text-color) 6%, transparent);
+  word-break: break-all; }
+.err { color: var(--error-color, #c62828); }
+.checklist { list-style: none; padding: 0; margin: 8px 0; }
+.bdrow { margin: 4px 0; flex-wrap: nowrap; gap: 6px; }
+/* High score row: name | −1 | score (wide, with an "empty" button) | +1 | ✕; on a phone the name gets its own line. */
+.hsrow { display: grid; grid-template-columns: minmax(120px, 1fr) auto minmax(190px, 230px) auto auto; gap: 6px; align-items: center; margin: 6px 0; }
+.hsscore { position: relative; display: flex; }
+.hsscore input { width: 100%; min-width: 0; padding-right: 36px; font-variant-numeric: tabular-nums; font-size: 16px; }
+.hsscore input { -moz-appearance: textfield; appearance: textfield; }
+.hsscore input::-webkit-outer-spin-button, .hsscore input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.hsscore .icon { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); }
+:host([mobile]) .hsrow { grid-template-columns: auto 1fr auto auto; padding-bottom: 6px; border-bottom: 1px solid var(--divider-color); }
+:host([mobile]) .hsrow .hsname { grid-column: 1 / -1; }
+.bdpics { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bdpic { position: relative; width: 96px; height: 64px; border-radius: 6px; background: #000 center / cover no-repeat; }
+.bdpic .icon { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,.55); color: #fff; }
+.bdup { height: 64px; display: inline-flex; align-items: center; }
+.dbtn { border: 1px solid var(--divider-color); background: none; color: var(--secondary-text-color); font: inherit; font-size: 13px; width: 28px; height: 28px;
+  border-radius: 50%; padding: 0; margin-right: 2px; cursor: pointer; }
+.dbtn.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
+.pllist { border: 1px solid var(--divider-color); border-radius: 10px; }
+.plrow { padding: 6px 10px; border-top: 1px solid var(--divider-color); }
+.plrow:first-child { border-top: 0; }
+.plhead { display: flex; align-items: center; gap: 10px; }
+.pllabel { flex: 1; font-weight: 600; font-size: 14px; }
+.plhead select { font-size: 14px; padding: 4px 6px; }
+.plbody { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: 2px 0 2px; font-size: 14px; }
+.plbody .check { margin: 0; }
+.plsep { width: 1px; height: 16px; background: var(--divider-color); }
+.scr.folded { padding: 0; }
+.scrhead { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.scrhead .chev { color: var(--secondary-text-color); }
+.addscr { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: inherit; }
+.volrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.volrow input[type=range] { flex: 1; min-width: 160px; max-width: 320px; }
+.volrow output { min-width: 2.5em; font-variant-numeric: tabular-nums; }
+.checklist li { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+.checklist li:last-child { border-bottom: 0; }
+.checklist .ic { width: 1.4em; flex: none; text-align: center; font-weight: 700; }
+.checklist .ic.ok { color: var(--success-color, #2e7d32); } .checklist .ic.err { color: var(--error-color, #c62828); } .checklist .ic.run { color: var(--primary-color); } .checklist .ic.pending { color: var(--secondary-text-color); }
+.checklist .sub { font-size: 13px; color: var(--secondary-text-color); }
+.guide { margin: 6px 0 0 0; padding-left: 1.3em; } .guide li { margin: 6px 0; }
+.hint { padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--primary-color) 9%, transparent); font-size: 14px; margin-top: 10px; }
+.ok { color: var(--success-color, #2e7d32); }
+#toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.toast { background: #323232; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.3); max-width: 90vw; }
+.toast.bad { background: #b71c1c; }
+.saved { color: var(--success-color, #2e7d32); font-size: 14px; }
+.unsaved { color: var(--warning-color, #e65100); font-size: 14px; font-weight: 600; }
+.savebar { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 16px -16px 0; padding: 10px 16px;
+  background: var(--primary-background-color); border-top: 1px solid var(--divider-color); }
+:host([mobile]) .savebar { bottom: calc(56px + env(safe-area-inset-bottom)); margin: 12px -10px 0; padding: 10px; }
+.calbar { margin-bottom: 4px; }
+.wkname { font-weight: 500; }
+label.inl { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.wk { margin-top: 12px; overflow: auto; max-height: 68vh; position: relative; }
+.dhrow, .adrow, .wkbody { display: grid; grid-template-columns: 48px repeat(7, minmax(84px, 1fr)); min-width: 640px; }
+.dhrow, .adrow { background: var(--card-background-color); }
+.wkhead { position: sticky; top: 0; z-index: 4; background: var(--card-background-color); min-width: 640px; }
+/* the hour column stays put when a narrow screen scrolls sideways */
+.dhrow .hl, .adrow .hl, .wkbody .hl { position: sticky; left: 0; z-index: 3; background: var(--card-background-color); }
+.dh { text-align: center; padding: 6px 2px; font-size: 13px; border-bottom: 1px solid var(--divider-color); }
+.dh.today { color: var(--primary-color); }
+.dh b { font-size: 16px; }
+.adrow .ad { border-left: 1px solid var(--divider-color); padding: 2px; min-height: 24px; border-bottom: 1px solid var(--divider-color); }
+.adrow .cev { position: static; margin-bottom: 2px; }
+.wkbody { position: relative; padding-top: 8px; }
+.hr:first-child { transform: none; }
+.hr { position: absolute; right: 6px; font-size: 11px; color: var(--secondary-text-color); transform: translateY(-6px); }
+.day { position: relative; border-left: 1px solid var(--divider-color); cursor: copy;
+  background-image: repeating-linear-gradient(to bottom, var(--divider-color) 0 1px, transparent 1px var(--hour)); }
+.cev { position: absolute; border-radius: 6px; padding: 2px 5px; font-size: 12px; line-height: 1.3; z-index: 1; overflow: hidden; cursor: pointer;
+  background: color-mix(in srgb, var(--primary-color) 22%, var(--card-background-color)); border-left: 3px solid var(--primary-color); }
+.cev.no { background: color-mix(in srgb, var(--secondary-text-color) 14%, var(--card-background-color)); border-left-color: var(--secondary-text-color);
+  color: var(--secondary-text-color); }
+.ghost { display: none; position: absolute; left: 2px; right: 2px; border-radius: 6px; border: 2px dashed var(--primary-color); pointer-events: none;
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent); font-size: 12px; font-weight: 600; padding: 2px 4px; overflow: hidden; }
+.ghost.on { display: block; }
+.nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--error-color, #e53935); pointer-events: none; }
+.daypick { margin: -2px 0 12px; gap: 4px 10px; } .daypick label { display: flex; align-items: center; gap: 3px; font-size: 14px; }
+.endbox { padding: 4px 8px 12px; } #dend { font-size: 20px; font-weight: 600; }
+.scr { border: 1px solid var(--divider-color); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-top: 10px; }
+:host([narrow]) .grid2 { grid-template-columns: 1fr; }
+.url.small { font-size: 12px; }
+label.check.inl2 { margin: 0 12px 6px 0; }
+.spk { font-size: 20px; opacity: .55; } .spk.on { opacity: 1; }
+.cues { display: flex; flex-direction: column; gap: 10px; }
+.cue { padding: 8px 10px; border: 1px solid var(--divider-color); border-radius: 10px; }
+.cuelabel { font-size: 14px; font-weight: 500; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sndgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+:host([narrow]) .sndgrid { grid-template-columns: 1fr; }
+.sublabel { font-size: 13px; color: var(--secondary-text-color); margin: 4px 0 6px; }
+.players { max-height: 200px; overflow: auto; border: 1px solid var(--divider-color); border-radius: 8px; padding: 6px 10px; }
+.players label.check { margin-bottom: 6px; }
+.btn.small { padding: 5px 10px; font-size: 13px; }
+.soundlist .snd { border-bottom: 1px solid var(--divider-color); padding: 2px 0; flex-wrap: nowrap; }
+code { font-size: 13px; padding: 1px 4px; border-radius: 4px; background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); }
+footer { text-align: center; padding: 8px 0 24px; }
+/* calendar beside the editor on very wide screens */
+main.wide { max-width: none; }
+.merged { display: grid; grid-template-columns: minmax(720px, 1fr) minmax(600px, 1.1fr); gap: 16px; align-items: start; }
+.merged .calcard { position: sticky; top: 8px; }
+.merged .wk { max-height: calc(100vh - 260px); }
+.cev.x { background: color-mix(in srgb, var(--c) 20%, var(--card-background-color)); border-left-color: var(--c); }
+.cev.sel { box-shadow: 0 0 0 2px var(--primary-color); z-index: 2; }
+.day.today { background-color: color-mix(in srgb, var(--primary-color) 5%, transparent); }
+.seg { display: inline-flex; border: 1px solid var(--divider-color); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: none; color: inherit; font: inherit; font-size: 14px; padding: 6px 12px; cursor: pointer; }
+.seg button.on { background: color-mix(in srgb, var(--primary-color) 18%, transparent); color: var(--primary-color); font-weight: 600; }
+.calhead { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: flex-start; margin-bottom: 10px; }
+.xcals { display: flex; flex-direction: column; gap: 2px; font-size: 14px; min-width: 180px; }
+.xcal { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--secondary-text-color); padding: 2px 0; }
+.xcal.on { color: var(--primary-text-color); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; font-size: 13px; color: var(--secondary-text-color); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lg { width: 22px; height: 6px; border-radius: 3px; display: inline-block; }
+.lg.yes { background: var(--primary-color); } .lg.bd { background: #00897b; }
+.cev.bd, .mcev.bd { background: color-mix(in srgb, #00897b 22%, var(--card-background-color)); border-left-color: #00897b; } .lg.no { background: var(--secondary-text-color); opacity: .6; }
+.xcal i { width: 22px; height: 6px; border-radius: 3px; flex: none; margin-left: auto; }
+/* month view */
+.mon { margin-top: 12px; overflow: auto; }
+.mgrid { display: grid; grid-template-columns: 30px repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--divider-color); border-left: 1px solid var(--divider-color); }
+.mh { text-align: center; font-size: 13px; padding: 6px 2px; color: var(--secondary-text-color); border-right: 1px solid var(--divider-color); border-bottom: 1px solid var(--divider-color); }
+.mday { min-height: 104px; padding: 3px; border-right: 1px solid var(--divider-color); border-bottom: 1px solid var(--divider-color); cursor: copy; min-width: 0; }
+.mday.out { background: color-mix(in srgb, var(--primary-text-color) 3%, transparent); }
+.mday.out .mnum { opacity: .45; }
+.mnum { font-size: 13px; padding: 1px 4px; display: inline-block; border-radius: 10px; margin-bottom: 2px; }
+.mday.today .mnum { background: var(--primary-color); color: var(--text-primary-color, #fff); font-weight: 600; }
+.mcev { position: static; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; padding: 1px 4px; border-radius: 4px; font-size: 12px; cursor: pointer;
+  background: color-mix(in srgb, var(--primary-color) 22%, var(--card-background-color)); border-left: 3px solid var(--primary-color); }
+.mcev.no { background: color-mix(in srgb, var(--secondary-text-color) 14%, var(--card-background-color)); border-left-color: var(--secondary-text-color); color: var(--secondary-text-color); }
+.mcev.x { background: color-mix(in srgb, var(--c) 20%, var(--card-background-color)); border-left-color: var(--c); }
+.mcev.sel { box-shadow: inset 0 0 0 1px var(--primary-color); }
+.mwn { border: 0; border-right: 1px solid var(--divider-color); border-bottom: 1px solid var(--divider-color); background: color-mix(in srgb, var(--primary-text-color) 3%, transparent);
+  color: var(--secondary-text-color); font: inherit; font-size: 12px; padding: 4px 0 0; cursor: pointer; align-self: stretch; }
+button.mwn { display: flex; justify-content: center; align-items: flex-start; }
+button.mwn:hover { color: var(--primary-color); }
+:host([mobile]) .mgrid { grid-template-columns: 22px repeat(7, minmax(0, 1fr)); }
+:host([mobile]) .mwn { font-size: 10px; }
+.mmore { border: 0; background: none; color: var(--primary-color); font: inherit; font-size: 12px; padding: 0 4px; cursor: pointer; }
+/* tabs: icons only at the bottom on phones */
+.tabs ha-icon { display: none; }
+:host([mobile]) .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; justify-content: space-around; gap: 0; padding: 0 0 env(safe-area-inset-bottom);
+  background: var(--card-background-color, #fff); border-top: 1px solid var(--divider-color); overflow: hidden; }
+:host([mobile]) .tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px 6px; font-size: 11px;
+  color: var(--secondary-text-color); opacity: 1; border-bottom: none; border-top: 3px solid transparent; min-width: 0; }
+:host([mobile]) .tabs ha-icon { display: block; --mdc-icon-size: 22px; }
+:host([mobile]) .tabs button.on { color: var(--primary-color); border-top-color: var(--primary-color); }
+:host([mobile]) main { padding: 12px 10px 90px; }
+:host([mobile]) #toasts { bottom: 84px; }
+:host([mobile]) .mday { min-height: 70px; padding: 2px; }
+:host([mobile]) .mcev { font-size: 10px; padding: 0 2px; border-left-width: 2px; }
+:host([mobile]) .mcev b { display: none; }
+:host([mobile]) .step { grid-template-columns: 56px auto 1fr 64px; gap: 4px 8px; padding-bottom: 6px; border-bottom: 1px solid var(--divider-color); }
+:host([mobile]) .step > :nth-child(1) { grid-row: 1 / span 2; }
+:host([mobile]) .step > :nth-child(2) { grid-column: 2 / span 3; }
+:host([mobile]) .step > :nth-child(3) { grid-column: 4; grid-row: 2; }
+:host([mobile]) .step > :nth-child(4) { grid-column: 2; grid-row: 2; }
+:host([mobile]) .step > :nth-child(5) { grid-column: 3; grid-row: 2; justify-self: end; }
+:host([mobile]) .step.muted { display: none; }
+:host([mobile]) .cols { grid-template-columns: minmax(0, 1fr); }
+:host([mobile]) .card { padding: 12px; }
+footer a { color: inherit; }
+`;
+
+class BildschemaPanel extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._tab = "routines";
+    this._data = null;
+    this._routines = [];
+    this._dirty = false;
+    this._sel = null;
+    this._picker = null; // { step: index }
+    this._cal = null;
+    this._calErr = null;
+    // The calendar always opens on today; the kind of view and the extra calendars are remembered.
+    this._prefs = loadPrefs();
+    this._week = mondayOf(new Date());
+    this._month = monthOf(new Date());
+    this._scrollToday = true;
+    this._calRoutine = null;
+    this._rep = { mode: "none", interval: 2, freq: "WEEKLY", days: [], end: "never", until: "", count: 10 };
+    this._draft = null;
+    this._openEv = null;
+    this._pv = { routine: "", position: 0, playing: false, size: "tv" };
+    this._settings = null;
+    this._busy = false;
+    this.shadowRoot.addEventListener("click", (e) => this._click(e));
+    this.shadowRoot.addEventListener("input", (e) => { this._input(e); this._setStatusLater(); });
+    this.shadowRoot.addEventListener("change", (e) => { this._change(e); this._setStatusLater(); });
+    this.shadowRoot.addEventListener("pointermove", (e) => { if (this._drag) { this._viewPointer(e); return; } if (e.pointerType === "mouse") this._hover(e); });
+    for (const ev of ["pointerdown", "pointerup", "pointercancel"]) this.shadowRoot.addEventListener(ev, (e) => { if (this._viewModal != null) this._viewPointer(e); });
+    this.shadowRoot.addEventListener("pointerleave", () => this._hover({ target: null }), true);
+  }
+
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    const lang = (hass.language || hass.locale?.language || "en").toLowerCase().startsWith("sv") ? "sv" : "en";
+    if (lang !== LANG) { LANG = lang; if (!first) this._render(); }
+    const menu = this.shadowRoot.querySelector("ha-menu-button");
+    if (menu) menu.hass = hass;
+    if (this._ltPicker) this._ltPicker.hass = hass;
+    if (this._agCard) this._agCard.hass = hass;
+    // Fetch again when HA's connection is back (e.g. after the tab was in the background).
+    if (hass.connection && hass.connection !== this._conn) {
+      this._conn = hass.connection;
+      hass.connection.addEventListener?.("ready", () => this._load());
+    }
+    if (first) this._load();
+  }
+  set narrow(v) { this._narrow = v; this.toggleAttribute("narrow", !!v); const m = this.shadowRoot.querySelector("ha-menu-button"); if (m) m.narrow = v; }
+  set panel(_v) {}
+
+  async _ws(type, extra = {}) { return this._hass.callWS({ type: `bildschema/${type}`, ...extra }); }
+
+  async _load() {
+    if (this._loading || !this._hass) return;
+    this._loading = true;
+    clearTimeout(this._retryTimer);
+    try {
+      const data = await this._ws("get");
+      // Unsaved edits are kept when data is fetched again after a reconnect.
+      this._apply(data, !this._data || !this._dirty);
+      this._loadError = null; this._retries = 0;
+      if (this._autoReload()) return;
+    } catch (err) {
+      // Usually HA paused the connection while the browser tab was in the background and is
+      // reconnecting: try again quietly (1, 2, 4 … s, at most every 30 s) instead of giving up.
+      this._loadError = errText(err);
+      this._retries = (this._retries || 0) + 1;
+      this._retryTimer = setTimeout(() => this._load(), Math.min(30000, 1000 * 2 ** (this._retries - 1)));
+    } finally {
+      this._loading = false;
+    }
+    this._render();
+  }
+
+  /** After an update and restart, HA runs a newer version than this (old) panel: reload the page
+      by itself, unless there are unsaved changes. Never more than once per version (no loops). */
+  _autoReload() {
+    const server = this._data?.version;
+    if (!server || newer(server, VERSION) <= 0) return false;
+    let done = "";
+    try { done = sessionStorage.getItem("bildschema_reloaded") || ""; } catch (_e) { /* private mode */ }
+    if (this._dirty || done === server) return false;
+    // Not while you are on another page in HA: wait until the panel is opened again.
+    if (!this.isConnected || document.visibilityState === "hidden") { this._reloadPending = true; return false; }
+    try { sessionStorage.setItem("bildschema_reloaded", server); } catch (_e) { /* ignore */ }
+    location.reload();
+    return true;
+  }
+
+  /** Phone: tabs at the bottom. Very wide screen: the calendar sits beside the routine editor. */
+  _sizeCheck() {
+    const w = this.clientWidth || window.innerWidth;
+    const mobile = w < 700, wide = w >= WIDE_PX;
+    if (mobile === this._mobile && wide === this._wide) return;
+    const wasWide = this._wide;
+    this._mobile = mobile; this._wide = wide;
+    this.toggleAttribute("mobile", mobile);
+    if (wide && this._tab === "calendar") this._tab = "routines";
+    if (wide !== wasWide) this._scrollToday = true;
+    if (this._data) this._render();
+  }
+
+  connectedCallback() {
+    if (!this._ro && typeof ResizeObserver !== "undefined") { this._ro = new ResizeObserver(() => this._sizeCheck()); }
+    this._ro?.observe(this);
+    this._sizeCheck();
+    if (!this._onMsg) {
+      this._onMsg = (ev) => { if (ev.data?.type === "bildschema-ready") this._pvSend(); };
+      this._onResize = () => this._pvLayout();
+    }
+    if (this._reloadPending && this._autoReload()) return;
+    window.addEventListener("message", this._onMsg);
+    window.addEventListener("resize", this._onResize);
+    if (this._tab === "preview" && !this._settingsOpen && this._data) this._startPreview();
+    if (!this._onVisible) {
+      this._onVisible = () => {
+        if (document.visibilityState !== "visible") return;
+        if (this._reloadPending && this._autoReload()) return;
+        if (this._loadError || !this._data) this._load();
+      };
+    }
+    document.addEventListener("visibilitychange", this._onVisible);
+    if (this._hass && (this._loadError || !this._data)) this._load();
+  }
+
+  disconnectedCallback() {
+    window.removeEventListener("message", this._onMsg);
+    window.removeEventListener("resize", this._onResize);
+    this._ro?.disconnect();
+    this._stopPreview();
+    clearTimeout(this._tlsTimer);
+    clearInterval(this._bdPoll);
+    document.removeEventListener("visibilitychange", this._onVisible);
+  }
+
+  _apply(data, routinesToo) {
+    this._data = data;
+    if (routinesToo) {
+      this._routines = clone(data.routines);
+      this._dirty = false;
+      if (!this._routines.find((r) => r.id === this._sel)) this._sel = this._routines[0]?.id ?? null;
+    }
+    // Fields you have changed but not saved yet stay as you left them (other fields follow the server).
+    const mine = this._settings, before = this._prevSettings;
+    this._settings = clone(data.settings);
+    if (mine && before && !this._screensSaved) {
+      for (const k of Object.keys(mine)) if (JSON.stringify(mine[k]) !== JSON.stringify(before[k])) this._settings[k] = mine[k];
+    }
+    this._prevSettings = clone(data.settings);
+    this._screensSaved = false;
+  }
+
+  /** The page is redrawn often; toasts live in their own layer so a redraw doesn't remove them. */
+  _layers() {
+    if (!this._appEl) {
+      this.shadowRoot.innerHTML = `<style>${CSS}</style><div id="app"></div><div id="toasts"></div>`;
+      this._appEl = this.shadowRoot.getElementById("app");
+      this._toastEl = this.shadowRoot.getElementById("toasts");
+    }
+  }
+
+  _toast(text, err = false) {
+    this._layers();
+    const t = document.createElement("div");
+    t.className = "toast" + (err ? " bad" : "");
+    t.textContent = text;
+    this._toastEl.appendChild(t);
+    setTimeout(() => t.remove(), err ? 7000 : 3000);
+  }
+
+  async _do(fn) {
+    if (this._busy) { this._toast(T("Vänta lite – förra åtgärden pågår fortfarande.")); return; }
+    this._busy = true;
+    try { return await fn(); } catch (err) { this._toast(errText(err), true); } finally { this._busy = false; }
+  }
+
+  _img(id) { return this._data?.images.find((i) => i.id === id); }
+  get _routine() { return this._routines.find((r) => r.id === this._sel); }
+
+  // ------------------------------------------------------------ render
+  _render() {
+    if (!this._hass) return;
+    this._layers();
+    const root = this._appEl;
+    const wkScroll = this._wkScroll();
+    const tabs = [["routines", T("Rutiner"), T("Rutiner"), "mdi:format-list-checks"], ["calendar", T("Kalender"), T("Kalender"), "mdi:calendar-month"],
+      ["preview", T("Förhandsvisning"), T("Visning"), "mdi:monitor"]].filter(([k]) => !(k === "calendar" && this._wide));
+    let body = "";
+    if (!this._data && this._loadError) {
+      body = `<div class="card"><h2>${esc(T("Ansluter till Home Assistant igen …"))}</h2>
+        <p class="muted">${esc(this._loadError)}</p>
+        <div class="actions"><button class="btn primary" data-act="retryload">${esc(T("Försök nu"))}</button></div></div>`;
+    } else if (!this._data) body = `<div class="card muted">…</div>`;
+    else if (this._settingsOpen) body = this._renderSettings();
+    else body = this._tab === "routines" ? (this._wide ? `<div class="merged"><div>${this._renderRoutines()}</div><div>${this._renderCalendar()}</div></div>` : this._renderRoutines())
+      : this._tab === "calendar" ? this._renderCalendar() : this._renderPreview();
+    // After an update the panel file is new at once, but HA runs the old code until it is restarted.
+    if (this._data && this._data.version && this._data.version !== VERSION) {
+      body = (newer(this._data.version, VERSION) > 0
+        ? `<div class="card warnbox"><b>${esc(T("Bildschema {0} är installerat.", this._data.version))}</b>
+            <div class="row" style="margin-top:6px"><span class="muted" style="flex:1">${esc(T("Spara dina ändringar och ladda om sidan för att få den nya versionen."))}</span>
+            <button class="btn primary" data-act="reloadpage">${esc(T("Ladda om nu"))}</button></div></div>`
+        : `<div class="card warnbox"><b>${esc(T("Starta om Home Assistant för att slutföra uppdateringen."))}</b>
+            <div class="muted">${esc(T("Panelen är version {0} men Home Assistant kör fortfarande {1}. Det går inte att spara säkert förrän efter omstarten.", VERSION, this._data.version))}</div></div>`) + body;
+    }
+    const keep = this._focusKey();
+    root.innerHTML = `<div class="top"><ha-menu-button></ha-menu-button>
+        <nav class="tabs">${tabs.map(([k, l, short, icon]) => `<button data-act="tab" data-tab="${k}" class="${this._tab === k && !this._settingsOpen ? "on" : ""}"><ha-icon icon="${icon}"></ha-icon><span>${esc(this._mobile ? short : l)}</span></button>`).join("")}</nav>
+        <span style="flex:1"></span>
+        <button class="cog ${this._settingsOpen ? "on" : ""}" data-act="settings" title="${esc(T("Inställningar"))}">⚙</button></div>
+      <main class="${this._wide && this._tab === "routines" && !this._settingsOpen ? "wide" : ""}">${body}
+        <footer class="muted">Bildschema ${VERSION} · <a href="https://servand.se" target="_blank" rel="noreferrer">SERVAND.se</a></footer>
+      </main>
+      ${this._picker ? this._renderPicker() : ""}${this._stepModal != null && this._tab === "routines" ? this._renderStepSound() : ""}${this._lightModal != null && this._tab === "routines" ? this._renderLight() : ""}${this._viewModal != null && this._tab === "routines" ? this._renderView() : ""}${this._calVisible() ? this._renderCalModal() : ""}`;
+    const menu = root.querySelector("ha-menu-button");
+    if (menu) { menu.hass = this._hass; menu.narrow = this._narrow; }
+    if ((this._tab === "preview" || this._boardOpen()) && !this._settingsOpen) requestAnimationFrame(() => this._pvLayout());
+    if (this._tab === "routines" && !this._settingsOpen) requestAnimationFrame(() => this._paintGlass());
+    this._afterCal(wkScroll);
+    this._refocus(keep);
+    if (this._lightModal != null) this._mountLightPicker();
+    this._mountAgendaCard();
+  }
+
+  /** A field you are typing in keeps focus (and the phone keyboard stays up) if the page is redrawn. */
+  _focusKey() {
+    const a = this.shadowRoot.activeElement;
+    if (!a || !/^(INPUT|TEXTAREA)$/.test(a.tagName) || ["checkbox", "radio", "file", "range", "button"].includes(a.type)) return null;
+    const attrs = [...a.attributes].filter((x) => x.name === "id" || x.name.startsWith("data-")).map((x) => `[${x.name}="${x.value.replace(/["\\]/g, "\\$&")}"]`).join("");
+    if (!attrs) return null;
+    let sel = null;
+    try { sel = [a.selectionStart, a.selectionEnd]; } catch (_e) { /* number fields */ }
+    return { q: `${a.tagName.toLowerCase()}${attrs}`, sel };
+  }
+
+  _refocus(keep) {
+    if (!keep) return;
+    const el = this.shadowRoot.querySelector(keep.q);
+    if (!el || el === this.shadowRoot.activeElement) return;
+    el.focus({ preventScroll: true });
+    try { if (keep.sel && keep.sel[0] != null) el.setSelectionRange(keep.sel[0], keep.sel[1]); } catch (_e) { /* number fields */ }
+  }
+
+  _renderRoutines() {
+    const item = (r) => {
+      const total = r.steps.reduce((a, s) => a + (Number(s.minutes) || 0), 0);
+      return `<button class="item ${r.id === this._sel && this._kind !== "board" ? "on" : ""}" data-act="select" data-id="${r.id}">${esc(r.name || "…")}<small>${r.agenda ? esc(T("{0} moment", r.steps.length)) : `${r.steps.length} · ${esc(dur(total))}`}</small></button>`;
+    };
+    const list = this._routines.filter((r) => !r.agenda).map(item).join("");
+    const agendas = this._routines.filter((r) => r.agenda).map(item).join("");
+    const r = this._kind === "board" ? null : this._routine;
+    const ag = !!r?.agenda;
+    let editor = `<div class="card muted">${esc(T("Inga rutiner ännu."))}</div>`;
+    if (r) {
+      const steps = r.steps.map((s, i) => {
+        const img = this._img(s.image);
+        return `<div class="step" data-i="${i}">
+          <div class="thumb ${img ? "has" : ""}" data-act="pick" data-i="${i}" title="${esc(T("Välj bild"))}">${img
+            ? `${this._glassFor(img, null)}<div class="vimg ${animCls(img)}" style="${bgCss(img)}"></div>` : "🖼"}</div>
+          <input data-f="title" data-i="${i}" value="${esc(s.title)}" placeholder="${esc(T("Rubrik"))}">
+          ${ag ? "<span></span>" : `<input data-f="minutes" data-i="${i}" type="number" min="0.5" step="0.5" value="${esc(s.minutes)}" title="${esc(T("Minuter"))}">`}
+          <div class="row" style="flex-wrap:nowrap;gap:2px">
+            <button class="icon crop ${ownView(s) ? "on" : ""}" data-act="stepview" data-i="${i}" title="${esc(T("Bildutsnitt"))}" ${img ? "" : "disabled"}>⛶</button>
+            ${ag ? "" : `<button class="icon spk ${this._hasOwnSound(s) ? "on" : ""}" data-act="stepsound" data-i="${i}" title="${esc(T("Ljud för det här momentet"))}">${this._hasOwnSound(s) ? "🔊" : "🔈"}</button>
+            <span class="sun ${s.light?.on ? "on" : ""}"><input type="checkbox" data-lton="${i}" ${s.light?.on ? "checked" : ""} title="${esc(T("Väckningsljus: lamporna tänds långsamt så att de lyser fullt när momentet börjar"))}"><button class="icon" data-act="steplight" data-i="${i}" title="${esc(T("Väckningsljus"))}">🌅</button></span>`}</div>
+          <div class="row" style="flex-wrap:nowrap">
+            <button class="icon" data-act="up" data-i="${i}" title="${esc(T("Flytta upp"))}" ${i === 0 ? "disabled" : ""}>▲</button>
+            <button class="icon" data-act="down" data-i="${i}" title="${esc(T("Flytta ner"))}" ${i === r.steps.length - 1 ? "disabled" : ""}>▼</button>
+            <button class="icon" data-act="remove" data-i="${i}" title="${esc(T("Ta bort"))}">✕</button>
+          </div></div>`;
+      }).join("");
+      const running = this._data.override?.routine === r.id;
+      editor = `<div class="card">
+        <label class="field">${esc(T("Namn"))}<input data-f="name" value="${esc(r.name)}"></label>
+        <div class="muted" id="hintname" style="margin:-4px 0 14px">${ag
+          ? T("Dagordningen visas när en händelse i kalendern som heter <b>{0}</b> börjar, och ligger kvar tills händelsen slutar.", esc(r.name))
+          : T("Rutinen startar när en händelse i kalendern som heter <b>{0}</b> börjar.", esc(r.name))}</div>
+        ${ag ? `<h2>${esc(T("Avbockning"))}</h2><div id="agcard" class="agcard"></div>` : ""}
+        <h2>${esc(T("Moment"))}</h2>
+        <div class="step muted" style="font-size:12px"><span></span><span>${esc(T("Rubrik"))}</span><span>${ag ? "" : esc(T("Minuter"))}</span><span></span><span></span></div>
+        <div class="steps">${steps}</div>
+        <div class="actions" style="margin-top:8px"><button class="btn" data-act="addstep">${esc(T("+ Lägg till moment"))}</button>
+          ${ag ? "" : `<span class="muted" id="total">${esc(T("Totalt {0}", dur(this._total(r))))}</span>`}</div>
+        <h2 style="margin-top:20px">${esc(T("Förhandsvisning"))}</h2>
+        <div class="pwrap"><div class="preview" id="preview">${this._previewHtml(r)}</div></div>
+        ${ag ? "" : this._soundHtml(r)}
+        ${this._routineScreensHtml(r)}
+        ${!ag && r.steps.some((x) => x.light?.on) ? `<label class="check" style="margin-top:10px"><input type="checkbox" data-kl="1" ${r.keep_light ? "checked" : ""}>🌅 ${esc(T("Behåll morgonljuset tänt efter att rutinen är klar"))}</label>` : ""}
+        <div class="actions">
+          <button class="btn primary" data-act="save" ${this._dirty ? "" : "disabled"}>${esc(T("Spara"))}</button>
+          <button class="btn" data-act="revert" ${this._dirty ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
+          <button class="btn" data-act="startnow">${esc(running ? "▶ " : "")}${esc(T(running ? "Starta om på skärmen" : "Visa på skärmen nu"))}</button>
+          ${running ? `<button class="btn" data-act="stopnow">■ ${esc(T("Sluta visa"))}</button>` : ""}
+          <span style="flex:1"></span>
+          <button class="btn danger" data-act="delroutine">${esc(T(ag ? "Ta bort dagordning" : "Ta bort rutin"))}</button>
+        </div>
+        ${this._dirty ? `<div class="dirty" style="margin-top:8px">● ${esc(T("Osparade ändringar"))}</div>` : ""}
+      </div>`;
+    }
+    if (this._kind === "board") editor = this._boardPane();
+    const icon = BOARD_ICONS;
+    const boards = this._bdData().boards.map((b) => `<button class="item ${this._kind === "board" && b.id === this._bdSel ? "on" : ""}" data-act="bdsel" data-id="${b.id}">${icon[b.type]} ${esc(b.title || T(BOARD_NAMES[b.type]))}<small>${esc(T(BOARD_NAMES[b.type]))}</small></button>`).join("");
+    return `<div class="cols">
+      <div class="card list"><div class="sublabel lh">${esc(T("Rutiner"))}</div>${list}<div class="actions"><button class="btn" data-act="newroutine">+ ${esc(T("Ny rutin"))}</button></div>
+        <div class="sublabel lh" style="margin-top:18px">${esc(T("Dagordningar"))}</div>${agendas}<div class="actions"><button class="btn" data-act="newagenda">+ ${esc(T("Ny dagordning"))}</button></div>
+        <div class="sublabel lh" style="margin-top:18px">${esc(T("Tavlor"))}</div>${boards}
+        <div class="newboard">${["highscore", "checklist", "photos", "web"].map((t) => `<button class="btn small" data-act="bdnew" data-type="${t}" title="${esc(T("Ny tavla: {0}", T(BOARD_NAMES[t])))}">+ ${icon[t]} ${esc(T(BOARD_NAMES[t]))}</button>`).join("")}</div></div>
+      <div>${editor}</div></div>`;
+  }
+
+  _total(r) { return r.steps.reduce((a, s) => a + (Number(s.minutes) || 0), 0); }
+
+  _previewHtml(r) {
+    return r.steps.filter((s) => r.agenda || Number(s.minutes) > 0).map((s) => {
+      const img = this._img(s.image);
+      return `<div style="flex:${r.agenda ? 1 : Number(s.minutes)} 1 0"><div class="pbox">${img ? `${this._glassFor(img, s.view?.row)}<div class="vimg ${animCls(img)}" style="${bgCss(img)}${viewCss(s.view?.row)}"></div>` : ""}${r.agenda ? "" : `<span>${esc(dur(s.minutes))}</span>`}</div>
+        <div class="ptitle">${esc(s.title)}</div>${r.agenda ? "" : `<div class="pbar"></div>`}</div>`;
+    }).join("");
+  }
+
+  // ------------------------------------------------------------ picture framing per step
+  /** Width/height of a step's box in the row and of the big box, on a 1080p TV. */
+  _ratios(r, i) {
+    const steps = r.steps.filter((s) => Number(s.minutes) > 0);
+    const total = steps.reduce((a, s) => a + Number(s.minutes), 0) || 1;
+    const u = 10.8, avail = 1920 - 4 * u - 1.2 * u * Math.max(0, steps.length - 1);
+    const w = Math.max(8, (Number(r.steps[i].minutes) || 0) / total * avail);
+    return { row: w / (28 * u), big: 2.47 };
+  }
+
+  _renderView() {
+    const r = this._routine, i = this._viewModal, step = r?.steps[i];
+    const img = step && this._img(step.image);
+    if (!img) return "";
+    const ratios = this._ratios(r, i);
+    // A moving picture: the row shows the chosen still frame (as on the display when the step is not
+    // active), the big box always moves (as when the step is active).
+    const moving = (img.frames || 1) > 1;
+    const frameUrl = moving ? (this._frameUrls?.[`${img.id}:${Math.min(step.still || 0, img.frames - 1)}`] || img.still_url || img.url) : img.url;
+    const srcFor = (where) => (where === "row" ? frameUrl : img.url);
+    const block = (where, label) => {
+      const v = { fit: "contain", x: 50, y: 50, zoom: 1, ...(step.view?.[where] || {}) };
+      const h = 220, w = Math.round(Math.min(560, h * ratios[where]));
+      return `<div class="vblock"><div class="sublabel">${esc(T(label))}</div>
+        <div class="vprev" data-vt="${where}" style="width:${w}px;height:${Math.round(w / ratios[where])}px">
+          ${this._data.settings.blur_bg !== false && v.fit !== "cover" && !img.transparent ? `<canvas class="vglass" data-src="${esc(srcFor(where))}"></canvas>` : ""}
+          <div class="vimg" style="background-image:url('${esc(srcFor(where))}');${previewInset(where, v)}${viewCss(v)}"></div>
+          <div class="vdur">${esc(dur(step.minutes))}</div>
+          <div class="vdot" style="left:${v.x}%;top:${v.y}%"></div></div>
+        <div class="row" style="margin-top:8px">
+          <select data-view="${where}" data-k="fit"><option value="contain" ${v.fit !== "cover" ? "selected" : ""}>${esc(T("Hela bilden"))}</option>
+            <option value="cover" ${v.fit === "cover" ? "selected" : ""}>${esc(T("Fyll rutan"))}</option></select>
+          <label class="inl">${esc(T("Zoom"))} <input type="range" min="1" max="4" step="0.05" data-view="${where}" data-k="zoom" value="${v.zoom}"></label>
+          <button class="btn small" data-act="viewreset" data-vt="${where}">${esc(T("Återställ"))}</button></div>
+        <label class="check" style="margin:8px 0 0"><input type="checkbox" data-view="${where}" data-k="lock_x" ${v.lock_x ? "checked" : ""}>${esc(T("Centrerad i sidled (dra bara upp och ner)"))}</label></div>`;
+    };
+    return `<div class="modal" data-act="closeview"><div class="card" data-stop="1" style="width:min(820px,100%)">
+      <h2>⛶ ${esc(T("Bildutsnitt för \"{0}\"", step.title || T("moment {0}", i + 1)))}</h2>
+      <p class="muted" style="margin-top:0">${esc(T("Klicka eller dra i bilden för att välja vilken del som ska synas. Proportionerna gäller en liggande 1080p-skärm."))}</p>
+      <div class="vblocks">${block("row", "I raden")}${block("big", "Stora bilden längst ner")}</div>
+      ${(img.frames || 1) > 1 ? `<div class="stillbox">
+        <div class="sublabel">${esc(T("Rörlig bild: den rör sig bara när momentet är aktivt. Övrig tid visas den här bildrutan:"))}</div>
+        <div class="row" style="align-items:center;gap:14px">
+          <img id="stillprev" alt="" style="height:120px;max-width:240px;object-fit:contain;border-radius:8px;border:1px solid var(--divider-color);background:#1c232b">
+          <div style="flex:1;min-width:200px">
+            <input type="range" min="0" max="${img.frames - 1}" step="1" data-still="1" value="${Math.min(step.still || 0, img.frames - 1)}" style="width:100%">
+            <div class="muted" id="stilllabel">${esc(T("Bildruta {0} av {1}", (Math.min(step.still || 0, img.frames - 1)) + 1, img.frames))}</div>
+          </div></div></div>` : ""}
+      <div class="actions"><button class="btn primary" data-act="closeview">${esc(T("Klar"))}</button></div>
+    </div></div>`;
+  }
+
+  /** Show the chosen still frame (fetched from HA, small) – debounced while dragging the slider. */
+  _stillPreview() {
+    const r = this._routine, step = r?.steps[this._viewModal];
+    const img = step && this._img(step.image);
+    if (!img || (img.frames || 1) < 2) return;
+    clearTimeout(this._stillTimer);
+    const frame = Math.min(step.still || 0, img.frames - 1);
+    this._stillTimer = setTimeout(async () => {
+      try {
+        const res = await this._ws("frame", { image_id: img.id, frame });
+        (this._frameUrls ||= {})[`${img.id}:${frame}`] = res.url;
+        if ((this._routine?.steps[this._viewModal]?.still || 0) !== frame) return;
+        const el = this.shadowRoot.getElementById("stillprev");
+        if (el) el.src = res.url;
+        // The row preview follows the chosen frame.
+        const box = this.shadowRoot.querySelector('.vprev[data-vt="row"]');
+        if (box) {
+          const fg = box.querySelector(".vimg");
+          if (fg) fg.style.backgroundImage = `url('${res.url}')`;
+          const c = box.querySelector("canvas.vglass");
+          if (c && c.dataset.src !== res.url) { c.dataset.src = res.url; this._paintGlass(); }
+        }
+      } catch (_e) { /* no preview */ }
+    }, 120);
+  }
+
+  /** Same glass background as the display page (picture edges drawn out to the box). */
+  _paintGlass() {
+    const step = this._routine?.steps[this._viewModal];
+    this._glassImgs ||= {};
+    for (const c of this.shadowRoot.querySelectorAll("canvas.vglass")) {
+      const where = c.parentElement.dataset.vt;
+      let v = {};
+      if (where && step) v = step.view?.[where] || {};
+      else try { v = JSON.parse(c.dataset.v || "{}"); } catch (_e) { v = {}; }
+      const fg = c.parentElement.querySelector(".vimg");
+      const src = c.dataset.src;
+      let img = this._glassImgs[src];
+      const draw = () => drawGlass(c, c.parentElement, fg, img, v);
+      if (img?.complete && img.naturalWidth) { draw(); continue; }
+      if (!img) { img = this._glassImgs[src] = new Image(); img.src = src; }
+      img.addEventListener("load", draw, { once: true });
+    }
+  }
+
+  /** Glass behind a picture on the routines page (thumbnails and the routine preview). */
+  _glassFor(img, view) {
+    if (!img || this._data.settings.blur_bg === false || img.transparent || view?.fit === "cover") return "";
+    return `<canvas class="vglass" data-src="${esc(img.still_url || img.url)}" data-v="${esc(JSON.stringify(view || {}))}"></canvas>`;
+  }
+
+  _viewObj(where) {
+    const step = this._routine.steps[this._viewModal];
+    if (!step.view) step.view = {};
+    if (!step.view[where]) step.view[where] = { fit: "contain", x: 50, y: 50, zoom: 1 };
+    return step.view[where];
+  }
+
+  /** Update one preview without redrawing (so dragging stays smooth). */
+  _viewPaint(where) {
+    const prev = this.shadowRoot.querySelector(`.vprev[data-vt="${where}"]`);
+    if (!prev) return;
+    const v = this._viewObj(where);
+    const im = prev.querySelector(".vimg");
+    const pic = this._img(this._routine.steps[this._viewModal].image);
+    // Keep the picture already shown (the chosen still frame in the row, the moving picture in the big box).
+    const bg = im.style.backgroundImage || `url('${pic.url}')`;
+    im.setAttribute("style", `${previewInset(where, v)}${viewCss(v)}`);
+    im.style.backgroundImage = bg;
+    this._paintGlass();
+    const dot = prev.querySelector(".vdot");
+    dot.style.left = `${v.x}%`; dot.style.top = `${v.y}%`;
+    this._dirty = true;
+    for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
+  }
+
+  _viewPointer(e) {
+    const prev = e.target.closest?.(".vprev");
+    if (e.type === "pointerdown" && prev) { this._drag = prev.dataset.vt; prev.setPointerCapture?.(e.pointerId); }
+    if (e.type === "pointerup" || e.type === "pointercancel") { if (this._drag) { this._drag = null; this._render(); this._stillPreview(); this._paintGlass(); } return; }
+    if (!this._drag) return;
+    const box = this.shadowRoot.querySelector(`.vprev[data-vt="${this._drag}"]`).getBoundingClientRect();
+    const v = this._viewObj(this._drag);
+    v.x = v.lock_x ? 50 : Math.round(Math.max(0, Math.min(100, (e.clientX - box.left) / box.width * 100)));
+    v.y = Math.round(Math.max(0, Math.min(100, (e.clientY - box.top) / box.height * 100)));
+    this._viewPaint(this._drag);
+  }
+
+  _renderPicker() {
+    const r = this._routine;
+    const cur = r?.steps[this._picker.step]?.image;
+    const tiles = this._data.images.filter((img) => !img.photo).map((img) => `
+      <div class="tile ${img.id === cur ? "on" : ""} ${animCls(img)}" data-act="choose" data-id="${img.id}" style="${bgCss(img)}">
+        <button class="icon del" data-act="delimg" data-id="${img.id}" title="${esc(T("Ta bort"))}">✕</button>
+        ${img.name ? `<div class="name">${esc(img.name)}</div>` : ""}</div>`).join("");
+    return `<div class="modal" data-act="closepicker"><div class="card" data-stop="1">
+      <h2>${esc(T("Välj bild"))}</h2>
+      <div class="row">
+        <label class="btn primary">⤒ ${esc(this._uploading ? T("Laddar upp …") : T("Ladda upp bilder"))}
+          <input type="file" accept="image/*" multiple data-f="upload" style="display:none"></label>
+        <button class="btn ${this._picker.media ? "primary" : ""}" data-act="mediabrowse">${esc(T("Från Home Assistant"))}</button>
+        <button class="btn" data-act="choose" data-id="">${esc(T("Ingen bild"))}</button>
+        <span style="flex:1"></span><button class="btn" data-act="closepicker">${esc(T("Stäng"))}</button>
+      </div>
+      ${this._picker.media ? this._renderMedia()
+        : tiles ? `<div class="gallery">${tiles}</div>` : `<p class="muted">${esc(T("Inga bilder ännu – ladda upp några."))}</p>`}
+    </div></div>`;
+  }
+
+  // ------------------------------------------------------------ Home Assistant's media library
+  _renderMedia() {
+    const m = this._picker.media;
+    if (m.error) return `<p class="err">${esc(m.error)}</p>`;
+    if (!m.node) return `<p class="muted">…</p>`;
+    const kids = (m.node.children || []).filter((c) => c.can_expand || isImage(c));
+    const tiles = kids.map((c, i) => c.can_expand
+      ? `<div class="tile folder" data-act="mediaopen" data-n="${i}"><span>📁</span><div class="name">${esc(c.title)}</div></div>`
+      : `<div class="tile mimg" data-act="mediapick" data-n="${i}" data-mid="${esc(c.media_content_id)}" ${c.thumbnail ? `style="background-image:url('${esc(c.thumbnail)}')"` : ""}>
+          <div class="name">${esc(c.title)}</div></div>`).join("");
+    return `<div class="row" style="margin-top:12px">
+        ${m.stack.length ? `<button class="btn small" data-act="mediaback">◀ ${esc(T("Tillbaka"))}</button>` : ""}
+        <b>${esc(m.node.title || T("Media"))}</b>${m.importing ? `<span class="muted">${esc(T("Hämtar bilden …"))}</span>` : ""}</div>
+      ${tiles ? `<div class="gallery">${tiles}</div>` : `<p class="muted">${esc(T("Inga bilder här."))}</p>`}
+      <p class="muted">${esc(T("Bilden kopieras in i Bildschema (förminskad), så att helskärmssidan kan visa den utan inloggning."))}</p>`;
+  }
+
+  async _mediaOpen(id) {
+    const m = this._picker.media;
+    try {
+      m.node = await this._hass.callWS(id ? { type: "media_source/browse_media", media_content_id: id } : { type: "media_source/browse_media" });
+      m.error = null;
+    } catch (err) {
+      m.error = errText(err);
+    }
+    this._render();
+    this._mediaThumbs();
+  }
+
+  /** Local pictures have no thumbnail; ask HA for a signed address for each one shown. */
+  async _mediaThumbs() {
+    const tiles = [...this.shadowRoot.querySelectorAll(".tile.mimg")].filter((t) => !t.style.backgroundImage).slice(0, 80);
+    await Promise.all(tiles.map(async (t) => {
+      try {
+        const res = await this._hass.callWS({ type: "media_source/resolve_media", media_content_id: t.dataset.mid });
+        t.style.backgroundImage = `url('${res.url}')`;
+      } catch (_e) { /* no preview */ }
+    }));
+  }
+
+  async _mediaPick(child) {
+    const m = this._picker.media, step = this._picker.step;
+    m.importing = true; this._render();
+    try {
+      const res = await this._ws("import_media", { media_content_id: child.media_content_id, name: (child.title || "").replace(/\.[^.]+$/, "") });
+      this._apply(res, false);
+      const r = this._routine;
+      if (r?.steps[step]) { setStepImage(r.steps[step], res.image.id); this._dirty = true; }
+      this._picker = null;
+    } catch (err) {
+      m.importing = false;
+      this._toast(errText(err), true);
+    }
+    this._render();
+  }
+
+  /** Address of the display page; view = "timeline" or "now" for the part pages, clear = no background. */
+  _displayUrl(view = "", clear = false) {
+    const s = this._data.settings;
+    if (s.http === false && s.https) return this._httpsUrl(view, clear);
+    const host = location.hostname;
+    const q = [];
+    if (s.require_key) q.push(`k=${encodeURIComponent(s.key)}`);
+    if (view) q.push(`view=${view}`);
+    if (clear) q.push("bg=transparent");
+    return `http://${host.includes(":") ? `[${host}]` : host}:${s.port}/${q.length ? "?" + q.join("&") : ""}`;
+  }
+
+  /** HTTPS address (for DAKboard): the DuckDNS name when there is one. */
+  _httpsUrl(view = "", clear = false) {
+    const s = this._data.settings;
+    const host = s.tls_domain || location.hostname;
+    const q = [];
+    if (s.require_key) q.push(`k=${encodeURIComponent(s.key)}`);
+    if (view) q.push(`view=${view}`);
+    if (clear) q.push("bg=transparent");
+    return `https://${host}:${s.https_port || 8125}/${q.length ? "?" + q.join("&") : ""}`;
+  }
+
+  // ------------------------------------------------------------ preview of the display page
+  // ------------------------------------------------------------ boards (high score, checklist, photos)
+  _bdData() {
+    if (!this._bd) this._bd = clone(this._data.boards || { boards: [], places: {}, night: { enabled: false, from: "22:00", to: "06:00" } });
+    if (!this._bd.places) this._bd.places = {};
+    if (!this._bd.night) this._bd.night = { enabled: false, from: "22:00", to: "06:00" };
+    return this._bd;
+  }
+
+  /** The places boards can be shown: the display page's addresses and every screen. */
+  _bdTargets() {
+    const s = this._data.settings, out = [];
+    const views = [["full", T("Hela sidan")], ["timeline", T("Bara tidslinjen")], ["now", T("Bara aktuellt moment")]];
+    for (const [v, l] of views) out.push([`http:${v}`, `${T("Helskärmssidan")} · ${l}`, "http"]);
+    if (s.https) for (const [v, l] of views) out.push([`https:${v}`, `DAKboard (https) · ${l}`, "https"]);
+    for (const sc of s.screens || []) out.push([`screen:${sc.id}`, `${sc.name || sc.type} (${T("skärm")})`, "screen", sc]);
+    return out;
+  }
+
+  _boardOpen() { return !this._settingsOpen && this._tab === "routines" && this._kind === "board"; }
+  _bdCur() { return this._bdData().boards.find((x) => x.id === this._bdSel) || null; }
+
+  _boardPane() {
+    const b = this._bdCur();
+    if (!b) return `<div class="card muted">${esc(T("Skapa en tavla till vänster."))}</div>`;
+    const status = this._bdSaving ? T("Sparar …") : this._bdSavedAt ? `✓ ${T("Sparat")}` : "";
+    const where = this._bdWhere(b);
+    return `${this._showNowHtml(b)}${this._boardEditor(b, status)}
+      <div class="card"><h2>${esc(T("Så visas tavlan"))}</h2>
+        <ul class="help">
+          <li>${T("<b>Var</b> den visas väljer du under ⚙ Inställningar → <i>Tavlor – var de visas</i>, för varje adress och skärm.")}</li>
+          <li>${T("<b>När ingen rutin pågår</b>: tavlan syns så fort ingen rutin pågår. En skärm (tv/Pi) slås på och hålls på – på natten släcks den, om inte \"Även på natten\" är ikryssat.")}</li>
+          <li>${T("<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, precis som en rutin. Skärmen kan slås på för den.", esc(b.title || "…"))}</li>
+          <li>${T("Rutiner går alltid före. En minut efter att en rutin är klar tar tavlorna över.")}</li>
+          <li>${T("<b>Från resten av Home Assistant</b>: varje adress och skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu, och varje skärm en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.")}</li>
+        </ul>
+        <p class="muted" style="margin-bottom:0">${where.length ? esc(T("Visas just nu på: {0}", where.join(", "))) : esc(T("Den här tavlan är inte vald någonstans ännu."))}</p>
+        <div class="actions"><button class="btn" data-act="settings" data-scroll="places">⚙ ${esc(T("Välj var den visas"))}</button></div></div>`;
+  }
+
+  /** "Show now" on one address or screen at a time; each place has its own, independent of the others. */
+  _showNowHtml(b) {
+    const ov = this._data.boards?.overrides || {};
+    const targets = this._bdTargets();
+    if (!targets.find(([k]) => k === this._showTarget)) this._showTarget = (targets.find(([, , kind]) => kind === "screen") || targets[0])?.[0];
+    const names = Object.fromEntries(this._bdData().boards.map((x) => [x.id, x.title || T(BOARD_NAMES[x.type])]));
+    const opts = targets.map(([k, label]) => `<option value="${esc(k)}" ${k === this._showTarget ? "selected" : ""}>${esc(label)}${ov[k] ? ` · ${esc(T("visar {0}", names[ov[k]] || "?"))}` : ""}</option>`).join("");
+    const mine = targets.filter(([k]) => ov[k] === b.id);
+    return `<div class="card shownow">
+      <div class="row"><b>${esc(T("Visa nu på"))}</b>
+        <select data-shownow="1" style="flex:1;min-width:180px">${opts}</select>
+        <button class="btn primary" data-act="bdshow" data-id="${b.id}">▶ ${esc(T("Visa nu"))}</button></div>
+      ${mine.map(([k, label]) => `<div class="row showing"><span class="dot"></span><span style="flex:1">${esc(T("Visas nu på {0}", label))}</span>
+        <button class="btn" data-act="bdstop" data-place="${esc(k)}">■ ${esc(T("Sluta visa"))}</button></div>`).join("")}
+      <p class="muted" style="margin:6px 0 0">${esc(T("Visas tills du slutar visa den, skärmen stängs av eller en rutin börjar där. En skärm som är avstängd slås på."))}</p>
+    </div>`;
+  }
+
+  /** Where a board is chosen (names of the addresses/screens). */
+  _bdWhere(b) {
+    const bd = this._bdData();
+    return this._bdTargets().filter(([key]) => { const p = bd.places[key]; return p && p.mode && p.mode !== "off" && (p.boards || []).includes(b.id); }).map(([, label]) => label);
+  }
+
+  _boardEditor(b, status = "") {
+    const i = this._bd.boards.indexOf(b);
+    const fld = (k, label, extra = "", val = b[k]) => `<label class="field">${esc(T(label))}<input data-bd="${k}" data-b="${i}" value="${esc(val ?? "")}" ${extra}></label>`;
+    let body = "";
+    if (b.type === "highscore") {
+      const rows = (b.rows ||= []);
+      body = `<div class="grid2">${fld("unit", "Enhet (t.ex. p, min, böcker)")}
+          <label class="field">${esc(T("Ordning"))}<select data-bd="order" data-b="${i}">
+            <option value="desc" ${b.order !== "asc" ? "selected" : ""}>${esc(T("Högst poäng först"))}</option>
+            <option value="asc" ${b.order === "asc" ? "selected" : ""}>${esc(T("Lägst först (t.ex. tider)"))}</option></select></label>
+          ${fld("top", "Visa antal", 'type="number" min="1" max="50"', b.top ?? 10)}
+          <label class="field">${esc(T("Tusentalsavgränsare"))}<select data-bd="sep" data-b="${i}">
+            ${[[".", "307.182.880"], ["\u202f", "307 182 880"], [",", "307,182,880"], ["", "307182880"]]
+              .map(([v, l]) => `<option value="${esc(v)}" ${(b.sep ?? ".") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div>
+        <div class="sublabel" style="margin-top:10px">${esc(T("Poäng"))}</div>
+        ${rows.map((r, k) => `<div class="hsrow"><input class="hsname" data-bd="rname" data-b="${i}" data-r="${k}" value="${esc(r.name)}" placeholder="${esc(T("Namn"))}">
+            <button class="btn small" data-act="bdpts" data-b="${i}" data-r="${k}" data-d="-1">−1</button>
+            <span class="hsscore"><input type="number" step="any" inputmode="decimal" data-bd="rscore" data-b="${i}" data-r="${k}" value="${esc(r.score ?? 0)}">
+              <button class="icon" data-act="bdclear" data-b="${i}" data-r="${k}" title="${esc(T("Töm fältet"))}">⌫</button></span>
+            <button class="btn small" data-act="bdpts" data-b="${i}" data-r="${k}" data-d="1">+1</button>
+            <button class="icon" data-act="bddelrow" data-b="${i}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>`).join("")}
+        <div class="actions"><button class="btn" data-act="bdaddrow" data-b="${i}">+ ${esc(T("Person"))}</button></div>
+        <p class="muted">${esc(T("Poäng kan också ges från automationer: tjänsten bildschema.add_points med tavlans namn, namnet och antal poäng."))}</p>`;
+    } else if (b.type === "checklist") {
+      const items = (b.items ||= []);
+      body = `${items.map((it, k) => `<div class="row bdrow"><label class="check" style="margin:0" title="${esc(T("Klar"))}"><input type="checkbox" data-bd="idone" data-b="${i}" data-r="${k}" ${it.done ? "checked" : ""}></label>
+            <input data-bd="itext" data-b="${i}" data-r="${k}" value="${esc(it.text)}" placeholder="${esc(T("T.ex. Häng av jackan"))}" style="flex:1">
+            <button class="icon" data-act="bdmove" data-b="${i}" data-r="${k}" data-d="-1" ${k === 0 ? "disabled" : ""}>↑</button>
+            <button class="icon" data-act="bdmove" data-b="${i}" data-r="${k}" data-d="1" ${k === items.length - 1 ? "disabled" : ""}>↓</button>
+            <button class="icon" data-act="bddelrow" data-b="${i}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>`).join("")}
+        <div class="actions"><button class="btn" data-act="bdaddrow" data-b="${i}">+ ${esc(T("Punkt"))}</button>
+          <button class="btn" data-act="bdreset" data-b="${i}">${esc(T("Bocka ur alla nu"))}</button></div>
+        <div class="row" style="margin-top:10px">
+          <label class="inl">${esc(T("Nollställs"))} <select data-bd="reset" data-b="${i}">
+            <option value="daily" ${b.reset !== "manual" ? "selected" : ""}>${esc(T("varje dag kl"))}</option>
+            <option value="manual" ${b.reset === "manual" ? "selected" : ""}>${esc(T("bara för hand"))}</option></select></label>
+          ${b.reset !== "manual" ? `<input type="time" data-bd="reset_time" data-b="${i}" value="${esc(b.reset_time || "03:00")}">` : ""}</div>
+        <p class="muted">${esc(T("Bocka av genom att trycka på skärmen (pekskärmar), här, eller från automationer med tjänsten bildschema.check_item."))}</p>`;
+    } else if (b.type === "web") {
+      const mixed = /^http:/i.test(b.url || "") && this._data.settings.https;
+      body = `${fld("url", "Webbadress", 'type="url" inputmode="url" placeholder="https://…" autocapitalize="off" spellcheck="false"')}
+        <div class="grid2">${fld("zoom", "Förstoring (%)", 'type="number" min="25" max="400" step="5"', b.zoom ?? 100)}
+          ${fld("reload", "Ladda om var … minut (0 = aldrig)", 'type="number" min="0" max="1440"', b.reload ?? 0)}</div>
+        <label class="check"><input type="checkbox" data-bd="clock" data-b="${i}" ${b.clock ? "checked" : ""}>${esc(T("Visa klockan i hörnet"))}</label>
+        <p class="muted">${esc(T("Sidan fyller hela skärmen. Vissa webbplatser (t.ex. Google och YouTube:s vanliga sidor) tillåter inte att de visas inuti en annan sida och blir då tomma – använd i så fall en inbäddningsadress om webbplatsen har en. Sidor i Home Assistant kräver inloggning och fungerar sällan."))}</p>
+        ${mixed ? `<p class="muted" style="color:var(--warning-color,#e65100)">${esc(T("I DAKboard (https) visas bara sidor som börjar med https://."))}</p>` : ""}`;
+    } else {
+      const imgs = (b.images ||= []);
+      const pics = imgs.map((id, k) => {
+        const im = this._data.images.find((x) => x.id === id);
+        return im ? `<div class="bdpic" style="background-image:url('${esc(im.url)}')"><button class="icon" data-act="bddelpic" data-b="${i}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>` : "";
+      }).join("");
+      const folders = this._mediaFolders;
+      if (!folders && !this._mfLoading) this._loadFolders();
+      const fopts = [`<option value="">${esc(T("– ingen mapp –"))}</option>`].concat((folders || []).concat(b.folder && !(folders || []).includes(b.folder) ? [b.folder] : [])
+        .map((f) => `<option value="${esc(f)}" ${f === b.folder ? "selected" : ""}>${esc(f.replace(/^local\//, "Media/").replace(/\/$/, ""))}</option>`)).join("");
+      body = `<div class="grid2">
+          <label class="field">${esc(T("Bilder från en mapp i Media"))}<select data-bd="folder" data-b="${i}">${fopts}</select></label>
+          ${fld("seconds", "Sekunder per bild", 'type="number" min="4" max="3600"', b.seconds ?? 12)}</div>
+        <div class="row">
+          <label class="check"><input type="checkbox" data-bd="subfolders" data-b="${i}" ${b.subfolders !== false ? "checked" : ""}>${esc(T("Även undermappar"))}</label>
+          <label class="check"><input type="checkbox" data-bd="kenburns" data-b="${i}" ${b.kenburns !== false ? "checked" : ""}>${esc(T("Långsam zoom och panorering (Ken Burns)"))}</label>
+          <label class="check"><input type="checkbox" data-bd="shuffle" data-b="${i}" ${b.shuffle ? "checked" : ""}>${esc(T("Blanda ordningen"))}</label></div>
+        <div class="sublabel" style="margin-top:10px">${esc(T("Uppladdade bilder"))}</div>
+        <div class="bdpics">${pics}<label class="btn bdup">+ ${esc(T("Ladda upp bilder"))}<input type="file" accept="image/*" multiple data-bdup="${i}" hidden></label></div>
+        <p class="muted">${esc(T("Bilderna i mappen förminskas automatiskt för skärmen. Nya bilder i mappen kommer med inom några minuter."))}</p>`;
+    }
+    return `<div class="card">
+      <label class="field">${esc(T("Namn"))}<input data-bd="title" data-b="${i}" value="${esc(b.title || "")}" placeholder="${esc(T(BOARD_NAMES[b.type]))}"></label>
+      <div class="muted" style="margin:-4px 0 14px">${esc(T("Namnet används också i kalendern: en händelse som heter likadant visar tavlan."))}</div>
+      ${body}
+      <div class="actions" style="margin-top:14px"><button class="btn" data-act="bdpreview" data-id="${b.id}">${esc(T("Förhandsvisa"))} →</button>
+        <span class="muted" id="bdstatus">${esc(status)}</span><span style="flex:1"></span>
+        <button class="btn danger" data-act="bddel" data-b="${i}">${esc(T("Ta bort tavla"))}</button></div></div>`;
+  }
+
+  _placesHtml() {
+    const bd = this._bdData();
+    const rows = this._bdTargets().map(([key, label, kind]) => {
+      const p = bd.places[key] || { mode: "off", boards: [], rotate: 30 };
+      const mode = p.mode === "schedule" ? "calendar" : (p.mode || "off");
+      const on = mode !== "off";
+      const chips = bd.boards.map((b) => `<label class="check inl2"><input type="checkbox" data-pl="${esc(key)}" data-k="board" value="${b.id}" ${(p.boards || []).includes(b.id) ? "checked" : ""}>${esc(b.title || T(BOARD_NAMES[b.type]))}</label>`).join("");
+      return `<div class="plrow ${on ? "on" : ""}">
+        <div class="plhead"><span class="pllabel">${esc(label)}</span>
+          <select data-pl="${esc(key)}" data-k="mode">
+            <option value="off" ${!on ? "selected" : ""}>${esc(T("Inga tavlor"))}</option>
+            <option value="idle" ${mode === "idle" ? "selected" : ""}>${esc(T("När ingen rutin pågår"))}</option>
+            <option value="calendar" ${mode === "calendar" ? "selected" : ""}>${esc(T("Enligt kalendern"))}</option></select></div>
+        ${on ? `<div class="plbody">${chips || `<span class="muted">${esc(T("Skapa en tavla först (Rutiner → Tavlor)."))}</span>`}
+          <span class="plsep"></span>
+          <label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="night" ${p.night ? "checked" : ""}>${esc(T("Även på natten"))}</label>
+          ${kind === "screen" && mode === "calendar" ? `<label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="turn_on" ${p.turn_on ? "checked" : ""}>${esc(T("Slå på skärmen"))}</label>` : ""}
+          ${(p.boards || []).length > 1 ? `<span class="inl">${esc(T("Byt var"))} <input type="number" min="5" max="3600" data-pl="${esc(key)}" data-k="rotate" value="${esc(p.rotate || 30)}" style="width:64px"> s</span>` : ""}
+        </div>` : ""}
+      </div>`;
+    }).join("");
+    const n = bd.night;
+    return `<div class="card" id="places"><h2>${esc(T("Tavlor – var de visas"))}</h2>
+      <p class="muted">${esc(T("Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem så fort ingen rutin pågår och håller en skärm på (släckt på natten). \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans."))}</p>
+      <div class="pllist">${rows}</div>
+      <div class="row" style="margin-top:12px">
+        <label class="check" style="margin:0"><input type="checkbox" data-nt="enabled" ${n.enabled ? "checked" : ""}>${esc(T("Släck tavlorna på natten"))}</label>
+        ${n.enabled ? `<input type="time" data-nt="from" value="${esc(n.from)}"> – <input type="time" data-nt="to" value="${esc(n.to)}">` : ""}</div>
+        <p class="muted" style="margin:4px 0 0">${esc(T("Skärmen blir svart (eller genomskinlig i DAKboard). Rutiner visas ändå, och en adress kan undantas med \"Även på natten\"."))}</p>
+    </div>`;
+  }
+
+  async _loadFolders() {
+    this._mfLoading = true;
+    try { this._mediaFolders = (await this._ws("media_folders")).folders; } catch (_e) { this._mediaFolders = []; }
+    if (this._boardOpen()) this._render();
+  }
+
+  /** Changes are saved by themselves a moment after you stop typing, and the displays follow at once. */
+  _bdChanged(rerender) {
+    clearTimeout(this._bdTimer);
+    this._bdDirty = true;
+    this._bdTimer = setTimeout(() => this._bdSave(), 600);
+    if (rerender) this._render();
+  }
+
+  async _bdSave() {
+    const bd = this._bdData();
+    this._bdSaving = true; this._bdSetStatus();
+    try {
+      const res = await this._ws("save_boards", { boards: bd.boards.map(cleanBoard), places: bd.places, night: bd.night });
+      this._bdDirty = false;
+      this._data.boards = res;
+      this._bdMergeTicks(res);
+      this._bdSavedAt = Date.now();
+    } catch (err) { this._toast(errText(err), true); }
+    this._bdSaving = false; this._bdSetStatus();
+    this._pvSend();
+  }
+
+  /** Ticks and scores also change on the displays and from automations: take those from the server. */
+  _bdMergeTicks(res) {
+    const bd = this._bdData();
+    let changed = false;
+    for (const b of bd.boards) {
+      const sb = res.boards.find((x) => x.id === b.id);
+      if (!sb) continue;
+      if (b.type === "checklist") for (const it of b.items || []) {
+        const si = (sb.items || []).find((x) => x.id === it.id);
+        if (si && !!si.done !== !!it.done) { it.done = !!si.done; changed = true; }
+      }
+      if (b.type === "highscore") for (const r of sb.rows || []) {
+        const mine = (b.rows || []).find((x) => x.id === r.id);
+        if (!mine) { (b.rows ||= []).push(clone(r)); changed = true; }
+        else if (Number(mine.score) !== Number(r.score) && !this._bdDirty) { mine.score = r.score; changed = true; }
+      }
+    }
+    return changed;
+  }
+
+  _bdSetStatus() {
+    const el = this.shadowRoot.getElementById("bdstatus");
+    if (el) el.textContent = this._bdSaving ? T("Sparar …") : this._bdSavedAt ? `✓ ${T("Sparat")}` : "";
+  }
+
+  _bdStart() {
+    clearInterval(this._bdPoll);
+    this._bdPoll = setInterval(async () => {
+      if (!this._boardOpen() || this._bdDirty) return;
+      try {
+        const res = await this._ws("boards");
+        this._data.boards = res;
+        const focus = this.shadowRoot.activeElement;
+        const ovChanged = JSON.stringify(res.overrides || {}) !== JSON.stringify(this._ovSeen || {});
+        this._ovSeen = res.overrides;
+        if ((this._bdMergeTicks(res) || ovChanged) && !(focus && /INPUT|SELECT/.test(focus.tagName))) { this._render(); this._pvSend(); }
+      } catch (_e) { /* next time */ }
+    }, 5000);
+    requestAnimationFrame(() => this._pvLayout());
+  }
+
+  _bdInput(t, commit) {
+    const bd = this._bdData();
+    if (t.dataset.nt) {
+      bd.night[t.dataset.nt] = t.type === "checkbox" ? t.checked : t.value;
+      this._bdChanged(t.type === "checkbox");
+      return;
+    }
+    if (t.dataset.pl) {
+      const key = t.dataset.pl, k = t.dataset.k;
+      const p = (bd.places[key] ||= { mode: "off", boards: [], schedule: [], rotate: 30 });
+      if (k === "board") {
+        const set = new Set(p.boards || []);
+        t.checked ? set.add(t.value) : set.delete(t.value);
+        p.boards = bd.boards.map((b) => b.id).filter((id) => set.has(id));
+      } else if (k === "mode") {
+        p.mode = t.value;
+        if (p.mode !== "off" && !(p.boards || []).length && bd.boards.length) p.boards = [this._bdSel || bd.boards[0].id];
+      } else if (k === "from" || k === "to") p.schedule[Number(t.dataset.r)][k] = t.value;
+      else if (k === "rotate") p.rotate = Number(t.value) || 30;
+      else p[k] = t.checked;
+      this._bdChanged(k === "mode" || k === "board" || (t.type === "checkbox" && k !== "board"));
+      return;
+    }
+    const b = bd.boards[Number(t.dataset.b)], k = t.dataset.bd, r = Number(t.dataset.r);
+    if (!b) return;
+    if (k === "rname") b.rows[r].name = t.value;
+    else if (k === "rscore") { if (t.value === "" || Number.isNaN(Number(t.value))) return; b.rows[r].score = Number(t.value); }
+    else if (k === "itext") b.items[r].text = t.value;
+    else if (k === "idone") {
+      b.items[r].done = t.checked;
+      this._ws("board_check", { board: b.id, item: b.items[r].id, done: t.checked }).then(() => this._pvSend(), (err) => this._toast(errText(err), true));
+      return;
+    } else if (["subfolders", "kenburns", "shuffle", "clock"].includes(k)) b[k] = t.checked;
+    else if (k === "top" || k === "seconds" || k === "zoom") b[k] = Number(t.value) || undefined;
+    else if (k === "reload") b[k] = Math.max(0, Number(t.value) || 0);
+    else b[k] = t.value;
+    if (k === "title") { const it = this.shadowRoot.querySelector(`.item[data-id="${b.id}"]`); if (it?.firstChild) it.firstChild.textContent = `${BOARD_ICONS[b.type]} ${t.value || T(BOARD_NAMES[b.type])}`; this._refreshCal(); }
+    this._bdChanged(commit && (t.tagName === "SELECT" || t.type === "checkbox"));
+  }
+
+  _bdAction(act, el) {
+    const bd = this._bdData();
+    const b = bd.boards[Number(el.dataset.b)], r = Number(el.dataset.r);
+    switch (act) {
+      case "bdpreview":
+        this._pv.routine = `b:${el.dataset.id}`; this._pv.playing = false; this._tab = "preview"; clearInterval(this._bdPoll);
+        this._render(); this._startPreview(); return;
+      case "bdshow": case "bdstop": {
+        const msg = act === "bdshow" ? { type: "board_show", board: el.dataset.id, place: this._showTarget } : { type: "board_stop", place: el.dataset.place };
+        const { type, ...data } = msg;
+        if (act === "bdshow" && this._bdDirty) { clearTimeout(this._bdTimer); this._bdSave(); }
+        this._ws(type, data).then((res) => { this._data.boards = res; this._render(); this._toast(act === "bdshow" ? T("Visas nu.") : T("Visas inte längre.")); },
+          (err) => this._toast(errText(err), true));
+        return;
+      }
+      case "bdsel": this._bdSel = el.dataset.id; this._kind = "board"; this._render(); this._bdStart(); this._pvSend(); this._refreshCal(); return;
+      case "bdnew": {
+        const type = el.dataset.type;
+        const nb = { id: uid(), type, title: "" };
+        if (type === "highscore") Object.assign(nb, { unit: "p", order: "desc", top: 10, rows: [{ id: uid(), name: "", score: 0 }] });
+        if (type === "checklist") Object.assign(nb, { items: [{ id: uid(), text: "", done: false }], reset: "daily", reset_time: "03:00" });
+        if (type === "photos") Object.assign(nb, { images: [], folder: null, seconds: 12, kenburns: true, shuffle: false, subfolders: true });
+        if (type === "web") Object.assign(nb, { url: "", zoom: 100, reload: 0, clock: false });
+        bd.boards.push(nb); this._bdSel = nb.id; this._kind = "board";
+        this._bdChanged(true); this._bdStart();
+        requestAnimationFrame(() => this.shadowRoot.querySelector('[data-bd="title"]')?.focus());
+        return;
+      }
+      case "bddel":
+        if (!confirm(T("Ta bort tavlan?"))) return;
+        bd.boards.splice(bd.boards.indexOf(b), 1);
+        for (const p of Object.values(bd.places)) p.boards = (p.boards || []).filter((id) => id !== b.id);
+        this._bdChanged(true); return;
+      case "bdaddrow":
+        if (b.type === "highscore") b.rows.push({ id: uid(), name: "", score: 0 });
+        else b.items.push({ id: uid(), text: "", done: false });
+        this._bdChanged(true);
+        requestAnimationFrame(() => { const all = this.shadowRoot.querySelectorAll(`[data-bd="${b.type === "highscore" ? "rname" : "itext"}"]`); all[all.length - 1]?.focus(); });
+        return;
+      case "bddelrow": (b.type === "highscore" ? b.rows : b.items).splice(r, 1); this._bdChanged(true); return;
+      case "bdmove": { const d = Number(el.dataset.d), a = b.items; [a[r], a[r + d]] = [a[r + d], a[r]]; this._bdChanged(true); return; }
+      case "bdclear": {
+        const inp = el.parentNode.querySelector("input");
+        if (inp) { inp.value = ""; inp.focus(); }
+        return;
+      }
+      case "bdpts": b.rows[r].score = Math.round((Number(b.rows[r].score) || 0) + Number(el.dataset.d)); this._bdChanged(true); return;
+      case "bdreset":
+        this._ws("board_reset", { board: b.id }).then((res) => { for (const it of b.items) it.done = false; this._data.boards = res; this._render(); this._pvSend(); }, (err) => this._toast(errText(err), true));
+        return;
+      case "bddelpic": {
+        const id = b.images[r];
+        b.images.splice(r, 1);
+        this._bdChanged(true);
+        // Photos uploaded for the photo frame live only there.
+        const im = this._data.images.find((x) => x.id === id);
+        if (im?.photo) this._ws("delete_image", { image_id: id }).then((d) => this._apply(d, false), () => {});
+        return;
+      }
+      case "pladdw": { const p = bd.places[el.dataset.pl]; (p.schedule ||= []).push({ days: [0, 1, 2, 3, 4, 5, 6], from: "15:00", to: "18:00" }); this._bdChanged(true); return; }
+      case "pldelw": bd.places[el.dataset.pl].schedule.splice(r, 1); this._bdChanged(true); return;
+      case "pldays": {
+        const w = bd.places[el.dataset.pl].schedule[r], d = Number(el.dataset.d);
+        w.days = (w.days || []).includes(d) ? w.days.filter((x) => x !== d) : [...(w.days || []), d].sort();
+        this._bdChanged(true); return;
+      }
+    }
+  }
+
+  async _bdUpload(t) {
+    const b = this._bdData().boards[Number(t.dataset.bdup)];
+    const files = [...(t.files || [])];
+    t.value = "";
+    if (!b || !files.length) return;
+    let n = 0;
+    for (const file of files) {
+      this._toast(T("Laddar upp {0} av {1} …", ++n, files.length));
+      const fd = new FormData();
+      fd.append("file", file, file.name);
+      try {
+        const res = await this._hass.fetchWithAuth("/api/bildschema/upload_image?photo=1", { method: "POST", body: fd });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.message || res.statusText);
+        (b.images ||= []).push(body.image.id);
+      } catch (err) { this._toast(`${file.name}: ${errText(err)}`, true); }
+    }
+    this._apply(await this._ws("get"), false);
+    this._bdChanged(true);
+  }
+
+  _renderPreview() {
+    const pvBoard = String(this._pv.routine || "").startsWith("b:") ? this._bdData().boards.find((x) => `b:${x.id}` === this._pv.routine) : null;
+    const targets = this._bdTargets();
+    if (!targets.find(([k]) => k === this._pv.place)) this._pv.place = "http:full";
+    const placeView = this._pv.routine ? "" : (this._pv.place.match(/^https?:(timeline|now)$/) || [])[1] || "";
+    const r = this._data.routines.find((x) => x.id === this._pv.routine);
+    const total = r ? Math.round(this._total(r) * 60) : 0;
+    const pos = Math.min(this._pv.position, total);
+    const sizes = PREVIEW_SIZES.map(([k, label]) => `<option value="${k}" ${this._pv.size === k ? "selected" : ""}>${esc(T(label))}</option>`).join("");
+    const opts = [`<option value="">${esc(T("Som det ser ut just nu"))}</option>`,
+      `<optgroup label="${esc(T("Rutiner"))}">`, ...this._data.routines.filter((x) => this._total(x) > 0).map((x) => `<option value="${x.id}" ${x.id === this._pv.routine ? "selected" : ""}>${esc(x.name)}</option>`), "</optgroup>",
+      ...(this._bdData().boards.length ? [`<optgroup label="${esc(T("Tavlor"))}">`, ...this._bdData().boards.map((b) => `<option value="b:${b.id}" ${`b:${b.id}` === this._pv.routine ? "selected" : ""}>${esc(b.title || T(BOARD_NAMES[b.type]))}</option>`), "</optgroup>"] : [])].join("");
+    const places = targets.map(([k, label]) => `<option value="${esc(k)}" ${k === this._pv.place ? "selected" : ""}>${esc(label)}</option>`).join("");
+    const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+    return `<div class="card">
+      <div class="row">
+        <label class="inl">${esc(T("Visa"))} <select data-pv="routine">${opts}</select></label>
+        ${this._pv.routine ? "" : `<label class="inl">${esc(T("på"))} <select data-pv="place">${places}</select></label>`}
+        <label class="inl">${esc(T("Skärm"))} <select data-pv="size">${sizes}</select></label>
+        <span style="flex:1"></span>
+        <a class="btn" href="${esc(this._displayUrl())}" target="_blank" rel="noreferrer">${esc(T("Öppna helskärmssidan"))} ↗</a>
+      </div>
+      ${r ? `<div class="row" style="margin-top:12px">
+        <button class="btn small" data-act="pvplay">${this._pv.playing ? "⏸" : "▶"}</button>
+        <input type="range" min="0" max="${total}" step="1" value="${pos}" data-pv="position" style="flex:1;min-width:180px">
+        <span class="muted" id="pvtime" style="font-variant-numeric:tabular-nums">${mmss(pos)} / ${mmss(total)}</span>
+      </div>` : pvBoard ? `<p class="muted" style="margin-bottom:0">${esc(T("Visar tavlan här utan att skärmarna påverkas."))}</p>`
+        : `<p class="muted" style="margin-bottom:0">${esc(T("Visar det som syns just nu på vald adress eller skärm – rutin, tavla eller svart. Välj en rutin eller tavla för att visa den här utan att skärmarna påverkas."))}</p>`}
+      <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}${placeView ? `&view=${placeView}` : ""}" scrolling="no"></iframe></div>
+    </div>`;
+  }
+
+  _pvLayout() {
+    const wrap = this.shadowRoot.getElementById("pvwrap"), fr = this.shadowRoot.getElementById("pvframe");
+    if (!wrap || !fr) return;
+    const [w, h] = (PREVIEW_SIZES.find(([k]) => k === this._pv.size) || PREVIEW_SIZES[0])[2];
+    const avail = wrap.clientWidth, maxH = Math.max(240, window.innerHeight * 0.62);
+    const k = Math.min(avail / w, maxH / h);
+    fr.style.width = `${w}px`; fr.style.height = `${h}px`; fr.style.transform = `scale(${k})`;
+    wrap.style.height = `${h * k}px`;
+    fr.style.left = `${(avail - w * k) / 2}px`;
+  }
+
+  async _pvSend() {
+    const fr = this.shadowRoot.getElementById("pvframe");
+    if (!fr?.contentWindow) return;
+    try {
+      const pvb = this._tab === "preview" && String(this._pv.routine || "").startsWith("b:") ? this._pv.routine.slice(2) : null;
+      const state = this._boardOpen() || pvb
+        ? await this._ws("preview_board", { boards: pvb ? [pvb] : this._bdSel ? [this._bdSel] : [] })
+        : await this._ws("preview_state", this._pv.routine ? { routine: this._pv.routine, position: this._pv.position } : { place: this._pv.place || "http:full" });
+      fr.contentWindow.postMessage({ type: "bildschema-state", state }, location.origin);
+    } catch (_e) { /* next tick tries again */ }
+  }
+
+  _startPreview() {
+    this._stopPreview();
+    requestAnimationFrame(() => this._pvLayout());
+    this._pvSend();
+    this._pvTimer = setInterval(() => {
+      if (this._tab !== "preview" || this._settingsOpen) return;
+      const r = this._data.routines.find((x) => x.id === this._pv.routine);
+      if (r && this._pv.playing) {
+        const total = Math.round(this._total(r) * 60);
+        this._pv.position = Math.min(total + 30, this._pv.position + 1);
+        const sl = this.shadowRoot.querySelector('[data-pv="position"]'), tl = this.shadowRoot.getElementById("pvtime");
+        if (sl) sl.value = Math.min(this._pv.position, total);
+        if (tl) tl.textContent = `${Math.floor(Math.min(this._pv.position, total) / 60)}:${String(Math.min(this._pv.position, total) % 60).padStart(2, "0")} / ${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+      }
+      this._pvSend();
+    }, 1000);
+  }
+
+  _stopPreview() { clearInterval(this._pvTimer); this._pvTimer = null; }
+
+  // ------------------------------------------------------------ HTTPS for DAKboard (DuckDNS, nothing reachable from outside)
+  async _tlsPoll() {
+    clearTimeout(this._tlsTimer);
+    if (!this._settingsOpen || !this._hass) return;
+    const wasRunning = this._tls?.job?.running;
+    try {
+      const st = await this._ws("tls_status");
+      const changed = JSON.stringify(st) !== JSON.stringify(this._tls);
+      this._tls = st; this._tlsErr = null;
+      if (wasRunning && !st.job?.running) {
+        // The setup changed the settings on the server (HTTPS on, certificate files, the name).
+        this._apply(await this._ws("get"), false);
+        this._tlsProbe(false);
+      } else if (changed && st.https?.running && st.domain && !this._probe) this._tlsProbe(false);
+      if (changed || wasRunning) this._render();
+    } catch (err) { this._tlsErr = errText(err); }
+    this._tlsTimer = setTimeout(() => this._tlsPoll(), this._tls?.job?.running ? 2000 : 15000);
+  }
+
+  _tlsReady() {
+    const f = this._tlsForm || {}, a = this._tls?.addon || {};
+    const other = (a.domains || []).length && !(a.domains || []).includes(this._tlsName(f.name));
+    return !!((f.name || "").trim() && (f.token || "").trim() && f.terms && (!other || f.replace) && !this._tls?.job?.running);
+  }
+
+  _tlsName(n) { n = (n || "").trim().toLowerCase().replace(/^[a-z]+:\/\//, "").split("/")[0].split(":")[0].replace(/\.duckdns\.org$/, ""); return n ? `${n}.duckdns.org` : ""; }
+
+  async _tlsSetup() {
+    const f = this._tlsForm || {};
+    try {
+      this._tls = await this._ws("tls_setup", { name: f.name, token: f.token, replace: !!f.replace });
+      this._tlsRedo = false; this._probe = null;
+      this._render();
+      this._tlsPoll();
+    } catch (err) { this._toast(errText(err), true); }
+  }
+
+  /** Can this browser reach the HTTPS address? (The answer for a DAKboard screen on the same network is the same.) */
+  async _tlsProbe(rerender) {
+    const st = this._tls;
+    if (!st?.domain) return;
+    this._probe = { state: "run" };
+    if (rerender) this._render();
+    const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = setTimeout(() => ctl?.abort(), 8000);
+    try {
+      const res = await fetch(`https://${st.domain}:${st.https_port}/ping`, { cache: "no-store", signal: ctl?.signal });
+      this._probe = { state: res.ok ? "ok" : "err" };
+    } catch (_e) { this._probe = { state: "err" }; }
+    clearTimeout(timer);
+    this._render();
+  }
+
+  // ------------------------------------------------------------ backup to / from a file
+  _backupHtml() {
+    const undo = this._bkUndo;
+    const when = (iso) => { try { return new Date(iso).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }); } catch (_e) { return iso; } };
+    return `<div class="card" id="backup"><h2>💾 ${esc(T("Säkerhetskopia"))}</h2>
+      <p class="muted">${esc(T("Allt i Bildschema i en zip-fil: rutiner, dagordningar, tavlor (med poäng och avbockningar), alla inställningar, uppladdade bilder och ljudklipp. Filen innehåller också nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi – förvara den säkert."))}</p>
+      <div class="row">
+        <button class="btn" data-act="backupdl" ${this._bkBusy ? "disabled" : ""}>⬇ ${esc(T("Ladda ner säkerhetskopia"))}</button>
+        <label class="btn ${this._bkBusy ? "disabled" : ""}">⬆ ${esc(T("Återställ från fil …"))}<input type="file" accept=".zip,application/zip" data-f="restorefile" hidden ${this._bkBusy ? "disabled" : ""}></label>
+        ${undo ? `<button class="btn" data-act="backupundo" ${this._bkBusy ? "disabled" : ""}>↶ ${esc(T("Ångra senaste återställning"))}</button>` : ""}
+      </div>
+      ${this._bkBusy ? `<p class="muted">⏳ ${esc(this._bkBusy)}</p>` : ""}
+      ${undo ? `<p class="muted">${esc(T("Innan en återställning sparas en kopia av hur allt såg ut. Den senaste är från {0}.", when(undo.created)))}</p>` : ""}
+    </div>`;
+  }
+
+  async _backupInfo() {
+    try { this._bkUndo = (await this._ws("backup_info")).undo; } catch (_e) { this._bkUndo = null; }
+    if (this._settingsOpen) this._render();
+  }
+
+  async _backupDownload() {
+    this._bkBusy = T("Gör säkerhetskopia …"); this._render();
+    try {
+      const res = await this._hass.fetchWithAuth("/api/bildschema/backup");
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || res.statusText);
+      const blob = await res.blob();
+      const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || "bildschema.zip";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      this._toast(T("Säkerhetskopian är nedladdad ({0} MB).", (blob.size / 1048576).toFixed(1)));
+    } catch (err) { this._toast(T("Säkerhetskopian misslyckades: {0}", err.message || err), true); }
+    this._bkBusy = null; this._render();
+  }
+
+  async _backupRestore(file, undo) {
+    if (!undo && !file) return;
+    const q = undo ? T("Ångra den senaste återställningen? Allt i Bildschema går tillbaka till hur det var innan den.")
+      : T("Ersätta ALLT i Bildschema med innehållet i \"{0}\"? Det som finns nu sparas först, så att du kan ångra.", file.name);
+    if (!confirm(q)) { this._render(); return; }
+    this._bkBusy = T("Återställer … Bildschema startar om, det tar en stund."); this._render();
+    try {
+      if (undo) await this._ws("backup_undo");
+      else {
+        const res = await this._hass.fetchWithAuth("/api/bildschema/restore", { method: "POST", body: file, headers: { "Content-Type": "application/zip" } });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || res.statusText);
+      }
+      this._toast(T("Återställt. Sidan laddas om …"));
+      setTimeout(() => location.reload(), 4000);
+    } catch (err) {
+      this._toast(T("Återställningen misslyckades: {0}", err.message || err), true);
+      this._bkBusy = null; this._render();
+    }
+  }
+
+  _tlsHtml() {
+    const st = this._tls, s = this._data.settings;
+    const head = `<h2>${esc(T("HTTPS för DAKboard"))}</h2>`;
+    if (!st) return `<div class="card" id="tlscard">${head}<p class="muted">${esc(this._tlsErr || T("Läser in …"))}</p></div>`;
+    const icon = { ok: "✓", err: "✗", run: "⏳", pending: "○" };
+    const item = (state, title, sub = "") => `<li><span class="ic ${state}">${icon[state]}</span><div>${title}${sub ? `<div class="sub">${sub}</div>` : ""}</div></li>`;
+    const ip = st.local_ip || "?", dom = st.domain;
+    const job = st.job;
+    const ready = dom && st.https?.running;
+    let html = `<div class="card" id="tlscard">${head}
+      <p class="muted">${esc(T("DAKboard visar bara sidor med https. Här ordnar Bildschema det åt dig med ett gratis namn från DuckDNS som pekar på Home Assistant i ditt hemnät. Inga portar öppnas och ingenting går att nå från internet. Tv:n, Raspberry Pi:n och allt annat fortsätter använda vanlig http som förut – bara det du klistrar in en https-adress i berörs."))}</p>`;
+
+    if (ready) {
+      html += `<div class="sublabel" style="margin-top:12px">${esc(T("Adresser att klistra in i DAKboard"))}</div>`
+        + [["", "Hela sidan"], ["timeline", "Bara tidslinjen (utan klocka och stor ruta)"], ["now", "Bara aktuellt moment (stora rutan med info)"]].map(([view, label]) => {
+          const u = this._httpsUrl(view, this._prefs.clearBg);
+          return `<div class="sublabel" style="margin-top:8px">${esc(T(label))}</div>
+            <div class="row" style="flex-wrap:nowrap"><div class="url" style="flex:1">${esc(u)}</div>
+              <a class="btn" href="${esc(u)}" target="_blank" rel="noreferrer" title="${esc(T("Öppna"))}">↗</a>
+              <button class="btn" data-act="copyhttps" data-page="${view}" title="${esc(T("Kopiera adress"))}">⧉</button></div>`;
+        }).join("")
+        + `<label class="check" style="margin-top:10px"><input type="checkbox" data-act="clearbg" ${this._prefs.clearBg ? "checked" : ""}>${esc(T("Genomskinlig bakgrund i DAKboard (DAKboards bakgrund syns igenom)"))}</label>
+        <ol class="guide">
+          <li>${esc(T("I DAKboard: redigera skärmen, lägg till ett block av typen \"Website\" (webbsida) och klistra in en av adresserna."))}</li>
+          <li>${esc(T("Sidan laddar om sig själv vid behov – ingen uppdateringsinställning behövs i DAKboard."))}</li></ol>`;
+    }
+
+    // Checklist
+    if (dom && !job?.running) {
+      const a = st.addon || {};
+      const res = st.resolves_to || [];
+      const certOk = st.cert && !st.cert.missing && !st.cert.error && (st.cert.names || []).includes(dom);
+      const until = certOk ? new Date(st.cert.not_after).toLocaleDateString(LANG === "sv" ? "sv-SE" : undefined) : "";
+      const pr = this._probe?.state || "pending";
+      html += `<div class="sublabel" style="margin-top:14px">${esc(T("Kontroll"))}</div><ul class="checklist">`
+        + (st.supervisor ? item(a.state === "running" ? "ok" : "err", esc(T("DuckDNS-appen är igång")),
+            a.state === "running" ? "" : `${esc(T("Status: {0}", a.state || "?"))} · <a href="/hassio/addon/${"core_duckdns"}/info" target="_top">${esc(T("Öppna appen"))}</a>`) : "")
+        + (dom ? item(res.includes(ip) ? "ok" : "err", esc(T("{0} pekar på Home Assistant ({1})", dom, ip)),
+            res.includes(ip) ? "" : esc(res.length ? T("Pekar just nu på {0}. Ändringar hos DuckDNS kan ta några minuter.", res.join(", ")) : T("Namnet går inte att slå upp just nu (DuckDNS nere, eller nyss skapat)."))) : "")
+        + item(certOk ? "ok" : (job?.running ? "run" : "err"), esc(T("Certifikat från Let's Encrypt")),
+            certOk ? esc(T("Gäller till {0}. Förnyas automatiskt av DuckDNS-appen, och Bildschema läser in det nya själv.", until)) : esc(st.cert?.error || T("Finns inte ännu.")))
+        + item(st.https?.running ? "ok" : (job?.running ? "run" : "err"), esc(T("HTTPS är igång på port {0}", st.https_port)), st.https?.running ? "" : esc(st.https?.error || ""))
+        + (dom ? item(pr, `${esc(T("Den här webbläsaren når https-adressen"))} <button class="btn small" data-act="tlsprobe">${esc(T("Testa igen"))}</button>`,
+            pr === "err" ? esc(T("Fungerar bara när du är hemma. Är allt annat grönt spärrar routern troligen namn som pekar på lokala adresser (\"DNS rebind-skydd\"): lägg till {0} som undantag i routern, eller lägg in en lokal DNS-post {0} → {1}.", dom, ip)) : "") : "")
+        + `</ul>`;
+      if (ready) html += `<div class="hint"><b>${esc(T("Om DuckDNS ligger nere"))}</b><br>${esc(T("Då kan bara DAKboard-rutan påverkas. Gardera dig genom att lägga in en lokal DNS-post i routern: {0} → {1}. Ge också Home Assistant en fast adress i routern (DHCP-reservation). Ändras adressen ändå uppdaterar Bildschema DuckDNS själv.", dom, ip))}</div>
+        <p class="muted" style="margin-bottom:0">${esc(T("Vad syns utåt? Bara att namnet finns och att det pekar på en lokal adress ({0}) som ingen utanför ditt nät kan nå.", ip))}</p>`;
+    }
+
+    // Progress of a running/finished setup
+    if (job) {
+      const labels = { check: T("Kontrollerar namn och token hos DuckDNS"), point: T("Pekar namnet på Home Assistants lokala adress ({0})", ip), install: T("Installerar DuckDNS-appen"),
+        configure: T("Ställer in DuckDNS-appen"), start: T("Startar DuckDNS-appen"), cert: T("Hämtar certifikat från Let's Encrypt (tar oftast 1–3 minuter)"), https: T("Startar HTTPS på port {0}", st.https_port) };
+      if (job.running || (job.error && !ready)) {
+        html += `<div class="sublabel" style="margin-top:14px">${esc(job.running ? T("Ställer in …") : T("Inställningen stoppade"))}</div><ul class="checklist">`
+          + Object.keys(labels).map((k) => item(job.steps[k], esc(labels[k]), esc(job.detail?.[k] || ""))).join("") + `</ul>`;
+        if (job.error && job.steps.cert === "err") html += `<p><a href="/hassio/addon/core_duckdns/logs" target="_top">${esc(T("Öppna DuckDNS-appens logg"))} ↗</a></p>`;
+      }
+    }
+
+    // The setup form
+    if (!st.supervisor) {
+      html += `<div class="hint">${esc(T("Den automatiska inställningen kräver Home Assistant OS (eller Supervised), där appar finns. Har du en annan installation: skaffa ett certifikat för ett namn som pekar på HA:s lokala adress, lägg filerna där HA når dem och fyll i sökvägarna under Webbserver → HTTPS."))}</div>`;
+    } else if (!job?.running && (!dom || this._tlsRedo || (job?.error && !ready))) {
+      const f = (this._tlsForm ||= { name: dom ? dom.replace(/\.duckdns\.org$/, "") : "" });
+      const a = st.addon || {};
+      const other = (a.domains || []).filter((d) => d !== this._tlsName(f.name));
+      html += `<div class="sublabel" style="margin-top:14px">${esc(dom ? T("Ställ in på nytt") : T("Så här gör du (tar ett par minuter)"))}</div>
+        <ol class="guide">
+          <li>${esc(T("Öppna DuckDNS och logga in, t.ex. med ditt Google- eller GitHub-konto."))} <a class="btn small" href="https://www.duckdns.org" target="_blank" rel="noreferrer">duckdns.org ↗</a></li>
+          <li>${esc(T("Hitta på ett namn, skriv det i rutan under \"domains\" och tryck \"add domain\". Bry dig inte om adressen som står där – Bildschema ändrar den."))}
+            <label class="field">${esc(T("Namnet"))}<span class="row" style="flex-wrap:nowrap;gap:6px"><input data-tls="name" value="${esc(f.name || "")}" placeholder="${esc(T("t.ex. familjen-andersson"))}" autocomplete="off" style="flex:1"><span class="muted">.duckdns.org</span></span></label></li>
+          <li>${esc(T("Kopiera din token – den långa raden vid \"token\" överst på sidan – och klistra in här."))}
+            <label class="field">Token<input data-tls="token" type="password" value="${esc(f.token || "")}" autocomplete="off" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></label></li>
+          <li><label class="check"><input type="checkbox" data-tls="terms" ${f.terms ? "checked" : ""}>${T("Jag godkänner Let's Encrypts <a href=\"https://letsencrypt.org/repository/\" target=\"_blank\" rel=\"noreferrer\">villkor</a> (gratis certifikat).")}</label>
+            ${other.length ? `<label class="check"><input type="checkbox" data-tls="replace" ${f.replace ? "checked" : ""}>${esc(T("Ersätt nuvarande inställningar i DuckDNS-appen ({0}). Det som använder dem i dag slutar fungera.", other.join(", ")))}</label>` : ""}</li>
+          <li>${esc(T("Tryck på knappen. Bildschema installerar och ställer in DuckDNS-appen, hämtar certifikatet och startar HTTPS."))}</li>
+        </ol>
+        <div class="actions"><button class="btn primary" data-act="tlssetup" ${this._tlsReady() ? "" : "disabled"}>${esc(T("Ställ in allt automatiskt"))}</button></div>`;
+    } else if (dom && !job?.running) {
+      html += `<div class="actions"><button class="btn" data-act="tlsredo">${esc(T("Byt namn eller ställ in på nytt"))}</button></div>`;
+    }
+    return html + `</div>`;
+  }
+
+  /** Settings open "on top" of the page you were on; the cog or ✕ takes you back there. */
+  _renderSettings() {
+    return `<div class="sethead"><h2>⚙ ${esc(T("Inställningar"))}</h2><button class="btn" data-act="settings">✕ ${esc(T("Stäng"))}</button></div>` + this._renderSettingsBody();
+  }
+
+  _renderSettingsBody() {
+    const s = this._settings, srv = this._data.server || {};
+    const url = this._displayUrl();
+    const ov = this._data.override;
+    const ovName = ov ? this._data.routines.find((r) => r.id === ov.routine)?.name : null;
+    const chk = (f, label) => `<label class="check"><input type="checkbox" data-s="${f}" ${s[f] ? "checked" : ""}>${esc(T(label))}</label>`;
+    return `
+      <div class="card"><h2>${esc(T("Helskärmssidan"))}</h2>
+        <p class="muted">${esc(T("Sidan har en egen webbserver och kräver ingen inloggning i Home Assistant. Öppna adressen i webbläsaren på surfplattan, mobilen eller tv:n och tryck en gång för helskärm."))}</p>
+        <p class="${srv.running ? "ok" : "err"}">${esc(srv.running ? T("Webbservern är igång.") : T("Webbservern är inte igång."))} ${srv.error ? esc(srv.error) : ""}</p>
+        ${[["", "Hela sidan"], ["timeline", "Bara tidslinjen (utan klocka och stor ruta)"], ["now", "Bara aktuellt moment (stora rutan med info)"]].map(([view, label]) => {
+          const u = this._displayUrl(view);
+          return `<div class="sublabel" style="margin-top:12px">${esc(T(label))}</div>
+            <div class="row" style="flex-wrap:nowrap"><div class="url" style="flex:1">${esc(u)}</div>
+              <a class="btn" href="${esc(u)}" target="_blank" rel="noreferrer" title="${esc(T("Öppna"))}">↗</a>
+              <button class="btn" data-act="copy" data-page="${view}" title="${esc(T("Kopiera adress"))}">⧉</button></div>`;
+        }).join("")}
+        <p class="muted">${esc(T("Använd Home Assistant-datorns adress i ditt lokala nätverk (inte Nabu Casa-adressen)."))}
+          ${esc(T("DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https – se HTTPS för DAKboard nedan."))}</p>
+      </div>
+      <div class="card"><h2>${esc(T("Just nu"))}</h2>
+        ${ov ? `<div class="row"><span>${T("Startad för hand: <b>{0}</b>", esc(ovName || "?"))}</span><button class="btn" data-act="stopnow">${esc(T("Stoppa"))}</button></div>`
+             : `<p class="muted" style="margin:0">${esc(T("Ingen rutin är startad för hand. Kalendern styr."))}</p>`}
+      </div>
+      <div class="card"><h2>${esc(T("Ljud"))}</h2>
+        <label class="field">${esc(T("Uppläsningstjänst (TTS) för högtalare"))}<select data-s="tts_engine">
+          <option value="">${esc(T("– ingen –"))}</option>
+          ${Object.values(this._hass.states).filter((x) => x.entity_id.startsWith("tts.")).map((x) => `<option value="${esc(x.entity_id)}" ${x.entity_id === s.tts_engine ? "selected" : ""}>${esc(x.attributes.friendly_name || x.entity_id)}</option>`).join("")}
+        </select></label>
+        <p class="muted">${esc(T("På helskärmssidan läser webbläsaren själv upp texten. Webbläsare spelar bara ljud efter att någon tryckt på skärmen en gång. I kioskläge (t.ex. Chromium på Raspberry Pi) kan du starta med --autoplay-policy=no-user-gesture-required."))}</p>
+        <div class="sublabel">${esc(T("Ljudfiler"))}</div>
+        <div class="soundlist">${this._data.sounds.map((x) => `<div class="row snd"><button class="icon" data-act="playsound" data-id="${esc(x.id)}">▶</button><span style="flex:1">${esc(x.name)}</span>
+          ${x.builtin ? `<span class="muted">${esc(T("inbyggt"))}</span>` : `<button class="icon" data-act="delsound" data-id="${esc(x.id)}" title="${esc(T("Ta bort"))}">✕</button>`}</div>`).join("")}</div>
+        <div class="actions"><label class="btn">⤒ ${esc(this._uploading === "lib" ? T("Laddar upp …") : T("Ladda upp ljudklipp"))}<input type="file" accept="audio/*,video/*" multiple data-f="uploadsound" style="display:none"></label></div>
+        <p class="muted">${esc(T("AirPlay 2: använd Music Assistant (öppen källkod) eller Apple TV-integrationen för HomePod. Sonos fungerar direkt. Music Assistant hanterar även Chromecast, Snapcast och Squeezebox."))}</p>
+      </div>
+      <div class="card"><h2>${esc(T("Utseende"))}</h2>
+        <label class="field">${esc(T("Tema"))}<select data-s="theme"><option value="dark" ${s.theme === "dark" ? "selected" : ""}>${esc(T("Mörkt"))}</option><option value="light" ${s.theme === "light" ? "selected" : ""}>${esc(T("Ljust"))}</option></select></label>
+        ${chk("idle_black", "Svart skärm när ingen rutin visas")}
+        ${chk("show_seconds", "Visa sekunder på klockan")}
+        ${chk("dim_done", "Tona ner avklarade moment")}
+        ${chk("blur_bg", "Suddig bakgrund av bilden runt bilderna (\"glas\")")}
+        ${chk("animate_row", "Rörliga bilder rör sig även i raden (annars bara i den stora rutan)")}
+        ${chk("show_total", "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")")}
+        <label class="field">${esc(T("Visa rutinen så här många minuter före start"))}<input type="number" min="0" data-s="lead_minutes" value="${esc(s.lead_minutes)}"></label>
+        <label class="field">${esc(T("Visa rutinen så här många minuter efter att den är klar"))}<input type="number" min="0" data-s="linger_minutes" value="${esc(s.linger_minutes)}"></label>
+      </div>
+      ${this._screensHtml()}
+      ${this._placesHtml()}
+      <div class="card"><h2>${esc(T("Webbserver"))}</h2>
+        ${chk("http", "HTTP (för tv, Raspberry Pi, surfplattor m.m.)")}
+        ${s.http !== false ? `<label class="field">${esc(T("Port"))}<input type="number" min="1024" max="65535" data-s="port" value="${esc(s.port)}"></label>` : ""}
+        ${chk("https", "HTTPS (på en egen port, för inbäddning i t.ex. DAKboard)")}
+        ${s.https ? `<label class="field">${esc(T("HTTPS-port"))}<input type="number" min="1024" max="65535" data-s="https_port" value="${esc(s.https_port || 8125)}"></label>
+          <label class="field">${esc(T("Certifikatfil"))}<input data-s="cert_file" value="${esc(s.cert_file)}"></label>
+          <label class="field">${esc(T("Nyckelfil"))}<input data-s="key_file" value="${esc(s.key_file)}"></label>` : ""}
+        ${chk("require_key", "Kräv åtkomstnyckel i adressen")}
+        ${s.require_key ? `<div class="row"><button class="btn" data-act="newkey">${esc(T("Ny nyckel"))}</button></div>` : `<p class="muted">${esc(T("Utan nyckel kan alla i nätverket som når porten se sidan."))}</p>`}
+      </div>
+      ${this._tlsHtml()}
+      ${this._backupHtml()}
+      <div class="savebar"><button class="btn primary" data-act="savesettings" ${this._savingSettings ? "disabled" : ""}>${esc(this._savingSettings ? T("Sparar …") : T("Spara inställningar"))}</button>
+        <span id="setstatus">${this._setStatusHtml()}</span></div>`;
+  }
+
+  // ------------------------------------------------------------ events
+  _click(e) {
+    const el = e.target.closest("[data-act]");
+    if (!el) {
+      // A click on an empty spot in the week view places the chosen routine there.
+      const mday = e.target.closest(".mday");
+      if (mday && this._canWrite() && this._calRoutineObj()) {
+        const d = new Date(this._monthDays()[Number(mday.dataset.i)]);
+        const [h, m] = (this._lastTime || "07:00").split(":").map(Number); d.setHours(h, m, 0, 0);
+        this._draft = { start: d }; this._rep.days = [DAYS[(d.getDay() + 6) % 7]]; this._render(); return;
+      }
+      const day = e.target.closest(".day");
+      if (day && this._canWrite() && this._calRoutineObj()) { this._draft = { start: this._slot(day, e.clientY).start }; this._rep.days = [DAYS[(this._draft.start.getDay() + 6) % 7]]; this._render(); }
+      return;
+    }
+    if (["closepicker", "closecal", "closestep", "closeview", "closelight"].includes(el.dataset.act) && e.target.closest("[data-stop]") && !el.matches("button")) return;
+    const act = el.dataset.act, i = Number(el.dataset.i);
+    const r = this._routine;
+    const changed = () => { this._dirty = true; this._render(); };
+    if (/^(bd|pl)/.test(act)) { this._bdAction(act, el); return; }
+    switch (act) {
+      case "retryload": this._retries = 0; this._load(); break;
+      case "pvplay": this._pv.playing = !this._pv.playing; this._render(); this._startPreview(); break;
+      case "allplayers": this._allPlayers = !this._allPlayers; this._render(); break;
+      case "togglesound": this._soundOpen = !this._soundOpen; this._render(); break;
+      case "backupdl": this._backupDownload(); break;
+      case "backupundo": this._backupRestore(null, true); break;
+      case "togglescreens": this._screensOpen = !this._screensOpen; this._render(); break;
+      case "reloadpage": location.reload(); break;
+      case "settings":
+        this._settingsOpen = !this._settingsOpen;
+        if (!this._settingsOpen) this._stopPreview?.();
+        if (this._settingsOpen) this._tlsPoll(); else clearTimeout(this._tlsTimer);
+        if (this._settingsOpen) this._backupInfo();
+        if (this._settingsOpen) clearInterval(this._bdPoll); else if (this._boardOpen()) this._bdStart();
+        this._render(); if (!this._settingsOpen && this._tab === "preview") this._startPreview();
+        if (this._settingsOpen && el.dataset.scroll) requestAnimationFrame(() => this.shadowRoot.getElementById(el.dataset.scroll)?.scrollIntoView({ block: "start", behavior: "smooth" }));
+        break;
+      case "tab":
+        this._settingsOpen = false;
+        this._stopPreview();
+        this._tab = el.dataset.tab;
+        if (this._tab === "calendar") this._scrollToday = true;
+        if (this._boardOpen()) this._bdStart(); else clearInterval(this._bdPoll);
+        this._render();
+        if (this._tab === "preview") this._startPreview();
+        break;
+      case "select": this._sel = el.dataset.id; this._kind = this._routine?.agenda ? "agenda" : "routine"; clearInterval(this._bdPoll); this._render(); this._refreshCal(); break;
+      case "newagenda": {
+        this._kind = "agenda";
+        const na = { id: uid(), name: T("Ny dagordning"), agenda: true, steps: [{ id: uid(), title: "", minutes: 0, image: null }] };
+        this._routines.push(na); this._sel = na.id; changed(); break;
+      }
+      case "newroutine": {
+        this._kind = "routine";
+        const nr = { id: uid(), name: T("Ny rutin"), steps: [{ id: uid(), title: "", minutes: 5, image: null }] };
+        this._routines.push(nr); this._sel = nr.id; changed(); break;
+      }
+      case "addstep": r.steps.push({ id: uid(), title: "", minutes: r.agenda ? 0 : 5, image: null }); changed(); break;
+      case "remove": r.steps.splice(i, 1); changed(); break;
+      case "up": [r.steps[i - 1], r.steps[i]] = [r.steps[i], r.steps[i - 1]]; changed(); break;
+      case "down": [r.steps[i + 1], r.steps[i]] = [r.steps[i], r.steps[i + 1]]; changed(); break;
+      case "delroutine":
+        if (!confirm(T(r.agenda ? "Ta bort dagordningen \"{0}\"?" : "Ta bort rutinen \"{0}\"?", r.name))) return;
+        this._routines = this._routines.filter((x) => x !== r); this._sel = this._routines[0]?.id ?? null; changed(); break;
+      case "revert": this._routines = clone(this._data.routines); this._dirty = false;
+        if (!this._routine) this._sel = this._routines[0]?.id ?? null; this._render(); break;
+      case "save": this._saveRoutines(); break;
+      case "startnow": this._startNow(); break;
+      case "stopnow": this._do(async () => { this._apply(await this._ws("stop_now"), false); this._render(); }); break;
+      case "pick": this._picker = { step: i }; this._render(); break;
+      case "mediabrowse":
+        if (this._picker.media) { this._picker.media = null; this._render(); break; }
+        this._picker.media = { stack: [], node: null };
+        this._render(); this._mediaOpen(null); break;
+      case "mediaopen": {
+        const m = this._picker.media, c = m.node.children.filter((x) => x.can_expand || isImage(x))[Number(el.dataset.n)];
+        m.stack.push(m.node.media_content_id); m.node = null; this._render(); this._mediaOpen(c.media_content_id); break;
+      }
+      case "mediaback": { const m = this._picker.media; const prev = m.stack.pop(); m.node = null; this._render(); this._mediaOpen(prev || null); break; }
+      case "mediapick": {
+        const m = this._picker.media; if (m.importing) break;
+        this._mediaPick(m.node.children.filter((x) => x.can_expand || isImage(x))[Number(el.dataset.n)]); break;
+      }
+      case "closepicker": this._picker = null; this._render(); break;
+      case "choose": {
+        e.stopPropagation();
+        if (e.target.closest(".del")) return;
+        setStepImage(r.steps[this._picker.step], el.dataset.id || null);
+        this._picker = null; changed(); break;
+      }
+      case "delimg":
+        e.stopPropagation();
+        if (!confirm(T("Ta bort bilden från biblioteket? Den tas också bort från alla moment."))) return;
+        this._do(async () => {
+          const id = el.dataset.id;
+          this._apply(await this._ws("delete_image", { image_id: id }), false);
+          for (const rt of this._routines) for (const s of rt.steps) if (s.image === id) s.image = null;
+          this._render();
+        });
+        break;
+      case "wkprev": case "wknext": case "wktoday": {
+        const month = this._prefs.calView === "month";
+        if (act === "wktoday") { this._week = mondayOf(new Date()); this._month = monthOf(new Date()); this._scrollToday = true; }
+        else if (month) this._month = new Date(this._month.getFullYear(), this._month.getMonth() + (act === "wkprev" ? -1 : 1), 1);
+        else this._week = addDays(this._week, act === "wkprev" ? -7 : 7);
+        this._cal = null; this._refreshCal(); break;
+      }
+      case "calview": {
+        const v = el.dataset.v;
+        if (v === this._prefs.calView) break;
+        // Keep looking at the same period: today if it is in view, else the start of what was shown.
+        const now = new Date();
+        if (v === "month") this._month = monthOf(this._week <= now && now < addDays(this._week, 7) ? now : addDays(this._week, 3));
+        else this._week = mondayOf(sameMonth(this._month, now) ? now : this._month);
+        this._prefs.calView = v; savePrefs(this._prefs);
+        this._scrollToday = true; this._cal = null; this._refreshCal(); break;
+      }
+      case "mweek": this._week = mondayOf(this._monthDays()[Number(el.dataset.i)]); this._prefs.calView = "week"; savePrefs(this._prefs); this._cal = null; this._scrollToday = true; this._refreshCal(); break;
+      case "openev": this._openEv = this._events()[Number(el.dataset.ev)]; this._render(); break;
+      case "closecal": this._draft = null; this._openEv = null; this._render(); break;
+      case "createev": this._createEvent(); break;
+      case "delev": this._deleteEvent(el.dataset.range); break;
+      case "copy":
+        navigator.clipboard?.writeText(this._displayUrl(el.dataset.page || "")).then(() => this._toast(T("Kopierat.")), () => {});
+        break;
+      case "copyhttps":
+        navigator.clipboard?.writeText(this._httpsUrl(el.dataset.page || "", this._prefs.clearBg)).then(() => this._toast(T("Kopierat.")), () => {});
+        break;
+      case "tlssetup": this._tlsSetup(); break;
+      case "tlsprobe": this._tlsProbe(true); break;
+      case "tlsredo": this._tlsRedo = !this._tlsRedo; this._render(); break;
+      case "clearbg": this._prefs.clearBg = !this._prefs.clearBg; savePrefs(this._prefs); this._render(); break;
+      case "newkey":
+        if (!confirm(T("Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera."))) return;
+        this._do(async () => { this._apply(await this._ws("new_key"), false); this._render(); });
+        break;
+      case "savesettings": this._saveSettings(); break;
+      case "preview": this._previewSound(el.dataset.scope, el.dataset.cue); break;
+      case "stepsound": this._stepModal = i; this._render(); break;
+      case "stepview": this._viewModal = i; this._render(); this._stillPreview(); this._paintGlass(); break;
+      case "closeview": this._viewModal = null; this._render(); break;
+      case "viewreset": { const st = r.steps[this._viewModal]; st.view = { ...(st.view || {}), [el.dataset.vt]: { ...DEFAULT_VIEW } }; this._dirty = true; this._render(); this._stillPreview(); this._paintGlass(); break; }
+      case "closestep": this._stepModal = null; this._render(); break;
+      case "steplight": this._lightModal = i; this._stepLight(r.steps[i]); this._loadPicker(); this._render(); break;
+      case "closelight": this._lightModal = null; this._render(); break;
+      case "lighttest": {
+        const st = r.steps[this._lightModal];
+        if (!st?.light?.lights?.length) { this._toast(T("Välj minst en lampa."), true); break; }
+        this._ws("light_test", { light: cleanLight(st.light) }).then(() => this._toast(T("Soluppgång på 30 sekunder, sedan återställs lamporna.")), (err) => this._toast(errText(err), true));
+        break;
+      }
+      case "resetstep": { const st = r.steps[this._stepModal]; if (st) { st.sound = null; this._dirty = true; } this._render(); break; }
+      case "playsound": { const x = this._data.sounds.find((y) => y.id === el.dataset.id); if (x) try { new Audio(x.url).play(); } catch (_e) {} break; }
+      case "testcue": this._testCue(el.dataset.scope, el.dataset.cue); break;
+      case "addscreen": {
+        const type = el.dataset.type;
+        (this._settings.screens ||= []).push(type === "pi"
+          ? { id: uid(), type, name: "Raspberry Pi", enabled: true, routines: [], minutes_before: 2, turn_off: true, host: "", port: 22, username: "pi", auth: "key", password: "", cec: true, screen_power: true }
+          : { id: uid(), type, name: T("Tv i köket"), enabled: true, routines: [], minutes_before: 2, turn_off: true, entity: "", mac: "", press_ok: true, volume: null });
+        this._render(); break;
+      }
+      case "scrtoggle": { const set = (this._scrOpen ||= new Set()); set.has(el.dataset.id) ? set.delete(el.dataset.id) : set.add(el.dataset.id); this._render(); break; }
+      case "delscreen": if (confirm(T("Ta bort skärmen?"))) { this._settings.screens.splice(i, 1); this._render(); } break;
+      case "scr": this._screenAction(i, el.dataset.a); break;
+      case "copykey": navigator.clipboard?.writeText(`mkdir -p ~/.ssh && echo '${this._data.ssh_public_key}' >> ~/.ssh/authorized_keys`).then(() => this._toast(T("Kopierat.")), () => {}); break;
+      case "delsound":
+        if (!confirm(T("Ta bort ljudet? Rutiner som använder det får \"Pling\" i stället."))) return;
+        this._do(async () => {
+          const id = el.dataset.id;
+          this._apply(await this._ws("delete_sound", { sound_id: id }), false);
+          for (const rt of this._routines) for (const c of Object.values(rt.sound?.cues || {})) if (c.sound === id) c.sound = "builtin:pling";
+          this._render();
+        });
+        break;
+    }
+  }
+
+  _input(e) {
+    const t = e.target, f = t.dataset.f;
+    if (t.dataset.s && t.type !== "checkbox" && t.tagName !== "SELECT") { this._settings[t.dataset.s] = t.type === "number" ? Number(t.value) : t.value; return; }
+    if ((t.dataset.bd || t.dataset.pl || t.dataset.nt) && t.type !== "checkbox" && t.tagName !== "SELECT") { this._bdInput(t, false); return; }
+    if (t.dataset.pv === "position") {
+      this._pv.position = Number(t.value); this._pv.playing = false;
+      const b = this.shadowRoot.querySelector('[data-act="pvplay"]'); if (b) b.textContent = "▶";
+      this._pvSend(); return;
+    }
+    if (t.dataset.view && t.dataset.k === "lock_x") return;  // handled on change
+    if (t.dataset.view) { const v = this._viewObj(t.dataset.view); v[t.dataset.k] = t.dataset.k === "zoom" ? Number(t.value) : t.value; this._viewPaint(t.dataset.view); return; }
+    if (t.dataset.still) {
+      const step = this._routine.steps[this._viewModal], img = this._img(step.image);
+      step.still = Number(t.value);
+      const lbl = this.shadowRoot.getElementById("stilllabel");
+      if (lbl) lbl.textContent = T("Bildruta {0} av {1}", step.still + 1, img.frames);
+      this._dirty = true;
+      for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
+      this._stillPreview();
+      return;
+    }
+    if (t.dataset.scr !== undefined && t.type !== "checkbox" && t.tagName !== "SELECT") { this._screenChange(t, false); return; }
+    if (t.dataset.lt && t.type !== "checkbox" && t.tagName !== "SELECT") { this._lightChange(t, false); return; }
+    if (t.dataset.ltfilter) { this._ltFilter = t.value; this._render(); return; }
+    const r = this._routine;
+    if (t.dataset.scope && ((t.dataset.cue && ["text", "seconds"].includes(t.dataset.k)) || t.dataset.snd === "volume")) { this._soundChange(t, false); return; }
+    if (!f || !r || f === "upload" || f === "calendar") return;
+    if (f === "name") {
+      r.name = t.value;
+      const h = this.shadowRoot.getElementById("hintname");
+      if (h) h.innerHTML = T("Rutinen startar när en händelse i kalendern som heter <b>{0}</b> börjar.", esc(r.name));
+      const item = this.shadowRoot.querySelector(`.item[data-id="${r.id}"]`);
+      if (item?.firstChild) item.firstChild.textContent = r.name || "…";
+    } else if (f === "title") r.steps[Number(t.dataset.i)].title = t.value;
+    else if (f === "minutes") r.steps[Number(t.dataset.i)].minutes = t.value === "" ? 0 : Number(t.value);
+    if (!this._dirty) {
+      this._dirty = true;
+      // Enable the buttons without re-rendering (keeps focus in the field).
+      for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
+    }
+    const total = this.shadowRoot.getElementById("total");
+    if (total) total.textContent = T("Totalt {0}", dur(this._total(r)));
+    const prev = this.shadowRoot.getElementById("preview");
+    if (prev) { prev.innerHTML = this._previewHtml(r); requestAnimationFrame(() => this._paintGlass()); }
+    if (f === "minutes" || f === "name") this._refreshCal();
+  }
+
+  _change(e) {
+    const t = e.target;
+    if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
+    if (t.dataset.f === "restorefile") { const f = t.files[0]; t.value = ""; this._backupRestore(f, false); return; }
+    if (t.dataset.bdup !== undefined) { this._bdUpload(t); return; }
+    if (t.dataset.addscreen) { if (t.value) this._addScreen(t.value); return; }
+    if (t.dataset.shownow) { this._showTarget = t.value; return; }
+    if (t.dataset.bd || t.dataset.pl || t.dataset.nt) { if (t.type === "checkbox" || t.tagName === "SELECT") this._bdInput(t, true); return; }
+    if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
+    if (t.dataset.ds !== undefined) {
+      const all = (this._settings.screens || []).map((x) => x.id);
+      const set = new Set(this._settings.default_screens ?? all);
+      t.checked ? set.add(t.dataset.ds) : set.delete(t.dataset.ds);
+      this._settings.default_screens = all.every((id) => set.has(id)) ? null : all.filter((id) => set.has(id));
+      return;
+    }
+    if (t.dataset.rs !== undefined) { this._routineScreens(t); return; }
+    if (t.dataset.lton !== undefined) {
+      const st = this._routine.steps[Number(t.dataset.lton)], l = this._stepLight(st);
+      l.on = t.checked; this._dirty = true;
+      // First time: choose the lamps and the rest in the window.
+      if (t.checked && !l.lights.length) { this._lightModal = Number(t.dataset.lton); this._loadPicker(); }
+      this._render(); return;
+    }
+    if (t.dataset.kl !== undefined) { this._routine.keep_light = t.checked; this._dirty = true; this._render(); return; }
+    if (t.dataset.lt) { this._lightChange(t, t.type === "checkbox"); return; }
+    if (t.dataset.view && t.dataset.k === "lock_x") {
+      const v = this._viewObj(t.dataset.view);
+      v.lock_x = t.checked;
+      if (t.checked) v.x = 50;
+      this._dirty = true;
+      this._render(); this._stillPreview(); this._paintGlass(); return;
+    }
+    if (t.dataset.view) { this._render(); this._stillPreview(); this._paintGlass(); return; }
+    if (t.dataset.pv === "routine") { this._pv.routine = t.value; this._pv.position = 0; this._pv.playing = !!t.value && !t.value.startsWith("b:"); this._render(); this._startPreview(); return; }
+    if (t.dataset.pv === "place") { this._pv.place = t.value; this._render(); this._startPreview(); return; }
+    if (t.dataset.pv === "size") { this._pv.size = t.value; this._render(); this._startPreview(); return; }
+    if (t.dataset.f === "uploadsound") { this._uploadSounds([...t.files]); t.value = ""; return; }
+    if (t.dataset.k === "upload" && t.dataset.scope) { this._uploadSounds([...t.files], t.dataset.scope, t.dataset.cue); t.value = ""; return; }
+    if (t.dataset.scope && (t.dataset.snd === "player" || t.dataset.snd === "browser" || t.dataset.snd === "own_targets" || t.dataset.k === "mode" || t.dataset.k === "sound")) { this._soundChange(t, true); return; }
+    if (t.dataset.f === "calendar") {
+      this._do(async () => {
+        this._apply(await this._ws("save_settings", { settings: { calendar: t.value || null } }), false);
+        this._cal = null; this._render();
+      });
+      return;
+    }
+    if (t.dataset.xcal) {
+      const set = new Set(this._prefs.calExtra);
+      t.checked ? set.add(t.dataset.xcal) : set.delete(t.dataset.xcal);
+      // Keep the order they were chosen in, so each calendar keeps its colour.
+      this._prefs.calExtra = [...this._prefs.calExtra.filter((x) => set.has(x)), ...[...set].filter((x) => !this._prefs.calExtra.includes(x))];
+      savePrefs(this._prefs); this._cal = null; this._refreshCal(); return;
+    }
+    if (t.dataset.c === "routine") { this._calRoutine = t.value; return; }
+    if (t.dataset.r) {
+      const k = t.dataset.r, rep = this._rep;
+      if (k === "day") { const set = new Set(rep.days); t.checked ? set.add(t.value) : set.delete(t.value); rep.days = DAYS.filter((d) => set.has(d)); }
+      else rep[k] = t.type === "number" ? Math.max(1, Number(t.value) || 1) : t.value;
+      if (k === "mode" || k === "freq" || k === "end") this._render();
+      return;
+    }
+    if (t.dataset.c === "dstart" && this._draft && t.value) {
+      const [h, m] = t.value.split(":").map(Number);
+      const s = new Date(this._draft.start); s.setHours(h, m, 0, 0); this._draft.start = s; this._lastTime = t.value;
+      const r = this._calRoutineObj(), out = this.shadowRoot.getElementById("dend");
+      if (r && out) out.textContent = hm(new Date(s.getTime() + this._itemMinutes(r) * 60000));
+      const ein = this.shadowRoot.querySelector('[data-c="dendin"]');
+      if ((r?.board || r?.agenda) && ein) ein.value = hm(new Date(s.getTime() + this._itemMinutes(r) * 60000));
+      return;
+    }
+    if (t.dataset.c === "dendin" && this._draft && t.value) {
+      // A board: the end time decides how long (past midnight if it is earlier than the start).
+      const [h, m] = t.value.split(":").map(Number);
+      const s = this._draft.start, e = new Date(s); e.setHours(h, m, 0, 0);
+      if (e <= s) e.setDate(e.getDate() + 1);
+      this._draft.minutes = Math.round((e - s) / 60000);
+      const d = this.shadowRoot.getElementById("ddur"); if (d) d.textContent = `(${dur(this._draft.minutes)})`;
+      return;
+    }
+    if (t.dataset.tls) {
+      const f = (this._tlsForm ||= {});
+      f[t.dataset.tls] = t.type === "checkbox" ? t.checked : t.value;
+      const btn = this.shadowRoot.querySelector('[data-act="tlssetup"]');
+      if (btn) btn.disabled = !this._tlsReady();
+      return;
+    }
+    if (t.dataset.s) {
+      const k = t.dataset.s;
+      this._settings[k] = t.type === "checkbox" ? t.checked : t.type === "number" ? Number(t.value) : t.value;
+      if (k === "https" || k === "http" || k === "require_key") this._render();
+    }
+  }
+
+  // ------------------------------------------------------------ sound
+  _sound(r) {
+    if (!r.sound) r.sound = { players: [], browser: false, volume: null, cues: {} };
+    for (const k of CUE_KINDS) {
+      if (!r.sound.cues[k]) r.sound.cues[k] = { mode: "off", sound: DEFAULT_SOUND[k], text: T(DEFAULT_TEXT[k]), seconds: 10 };
+    }
+    return r.sound;
+  }
+
+  _stepSound(step) {
+    if (!step.sound) step.sound = { own_targets: false, players: [], browser: false, volume: null, cues: {} };
+    for (const k of STEP_KINDS) {
+      if (!step.sound.cues[k]) step.sound.cues[k] = { mode: "inherit", sound: DEFAULT_SOUND[k], text: T(DEFAULT_TEXT[k]), seconds: 10 };
+    }
+    return step.sound;
+  }
+
+  /** The sound settings object a panel control belongs to: "r" = the routine, "s3" = step 3. */
+  _scopeObj(scope) {
+    const r = this._routine;
+    if (!r) return null;
+    return scope === "r" ? this._sound(r) : this._stepSound(r.steps[Number(scope.slice(1))]);
+  }
+
+  _hasOwnSound(step) {
+    const snd = step.sound;
+    return !!(snd && (snd.own_targets || Object.values(snd.cues || {}).some((c) => c.mode && c.mode !== "inherit")));
+  }
+
+  _cueRow(scope, k, c, inherit, targets) {
+    const a = `data-scope="${scope}" data-cue="${k}"`;
+    const soundOpts = this._data.sounds.map((x) => `<option value="${esc(x.id)}" ${x.id === c.sound ? "selected" : ""}>${esc(x.name)}</option>`).join("");
+    const label = k === "warn"
+      ? `${esc(T("Innan ett moment slutar"))}${c.mode !== "inherit" ? `: <input type="number" min="1" max="3600" ${a} data-k="seconds" value="${esc(c.seconds)}" style="width:72px"> ${esc(T("sek före"))}` : ""}`
+      : esc(T(CUE_LABEL[k]));
+    let detail = "";
+    if (c.mode === "sound") {
+      detail = `<select ${a} data-k="sound">${soundOpts}</select>
+        <button class="icon" data-act="preview" ${a} title="${esc(T("Lyssna här"))}">▶</button>
+        <label class="icon" title="${esc(T("Ladda upp ett eget ljudklipp"))}" style="cursor:pointer">⤒<input type="file" accept="audio/*,video/*" ${a} data-k="upload" style="display:none"></label>`;
+    }
+    if (c.mode === "tts") detail = `<input ${a} data-k="text" value="${esc(c.text)}" style="flex:1;min-width:200px">`;
+    const modes = (inherit ? [["inherit", "Som rutinen"]] : []).concat([["off", "Av"], ["sound", "Ljud"], ["tts", "Uppläsning"]]);
+    const canTest = c.mode === "sound" || c.mode === "tts";
+    return `<div class="cue"><div class="cuelabel">${label}</div>
+      <div class="row"><select ${a} data-k="mode">${modes.map(([v, l]) => `<option value="${v}" ${c.mode === v ? "selected" : ""}>${esc(T(l))}</option>`).join("")}</select>${detail}
+      ${canTest && targets.players?.length ? `<button class="btn small" data-act="testcue" ${a}>${esc(T("Provspela på högtalarna"))}</button>` : ""}
+      ${this._uploading === `${scope}:${k}` ? `<span class="muted">${esc(T("Laddar upp …"))}</span>` : ""}</div></div>`;
+  }
+
+  /** Speakers (and browsers) only, unless "show all" is ticked; chosen ones always stay visible. */
+  _isSpeaker(st) {
+    const ent = this._hass.entities?.[st.entity_id] || {};
+    const platform = ent.platform || "";
+    const dc = st.attributes.device_class;
+    if (SPEAKER_PLATFORMS.includes(platform)) return true;
+    if (NOT_SPEAKERS.includes(platform)) return false;
+    if (dc === "speaker" || dc === "receiver") return true;
+    if (dc === "tv") return false;
+    return false;
+  }
+
+  _targetsHtml(scope, cfg) {
+    const chosen = new Set(cfg.players || []);
+    const players = Object.values(this._hass.states).filter((st) => st.entity_id.startsWith("media_player."))
+      .filter((st) => this._allPlayers || chosen.has(st.entity_id) || this._isSpeaker(st))
+      .sort((a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id));
+    const plist = players.length ? players.map((st) => {
+      const announce = (st.attributes.supported_features || 0) & 1048576;
+      return `<label class="check pl"><input type="checkbox" data-scope="${scope}" data-snd="player" value="${esc(st.entity_id)}" ${(cfg.players || []).includes(st.entity_id) ? "checked" : ""}>
+        ${esc(st.attributes.friendly_name || st.entity_id)}${announce ? ` <span class="badge ok" title="${esc(T("Musik som spelas pausas och fortsätter efter ljudet."))}">${esc(T("utrop"))}</span>` : ""}</label>`;
+    }).join("") : `<p class="muted">${esc(T("Inga högtalare hittades i Home Assistant."))}</p>`;
+    return `<div class="sndgrid">
+        <div><div class="sublabel">${esc(T("Spela upp på"))}</div>
+          <label class="check"><input type="checkbox" data-scope="${scope}" data-snd="browser" ${cfg.browser ? "checked" : ""}>${esc(T("Helskärmssidan (webbläsaren)"))}</label>
+          <div class="players">${plist}</div>
+          <label class="check small"><input type="checkbox" data-act="allplayers" ${this._allPlayers ? "checked" : ""}>${esc(T("Visa alla mediaspelare (även tv, telefoner, Jellyfin …)"))}</label></div>
+        <div><label class="field">${esc(T("Volym för utrop (0–100, tomt = oförändrad)"))}<input type="number" min="0" max="100" data-scope="${scope}" data-snd="volume" value="${cfg.volume ?? ""}" style="width:110px"></label>
+          <p class="muted" style="margin-top:0">${esc(T("Volymen gäller högtalare med utrop, t.ex. Sonos och Music Assistant."))}</p></div>
+      </div>`;
+  }
+
+  _soundHtml(r) {
+    const snd = this._sound(r);
+    const rows = CUE_KINDS.map((k) => this._cueRow("r", k, snd.cues[k], false, snd)).join("");
+    const anyTts = CUE_KINDS.some((k) => snd.cues[k].mode === "tts") || r.steps.some((st) => Object.values(st.sound?.cues || {}).some((c) => c.mode === "tts"));
+    const on = CUE_KINDS.filter((k) => ["sound", "tts"].includes(snd.cues[k].mode)).map((k) => T(CUE_LABEL[k]).toLowerCase());
+    const where = [...(snd.browser ? [T("helskärmssidan")] : []), ...(snd.players.length ? [T("{0} högtalare", snd.players.length)] : [])];
+    const summary = on.length ? `${on.join(", ")}${where.length ? " · " + where.join(", ") : ""}` : T("av");
+    if (!this._soundOpen) {
+      return `<button class="collapse" data-act="togglesound"><span class="chev">▸</span> <b>${esc(T("Ljud"))}</b> <span class="muted">${esc(summary)}</span></button>`;
+    }
+    return `<button class="collapse" data-act="togglesound"><span class="chev">▾</span> <b>${esc(T("Ljud"))}</b> <span class="muted">${esc(summary)}</span></button>
+      <p class="muted" style="margin-top:4px">${esc(T("Gäller alla moment. Tryck på högtalaren vid ett moment för att välja annat för just det momentet."))}</p>
+      <div class="cues">${rows}</div>
+      ${anyTts ? `<p class="muted">${T("I uppläsningar kan du använda <code>{moment}</code>, <code>{nasta}</code>, <code>{sekunder}</code> och <code>{rutin}</code>.")}</p>` : ""}
+      ${anyTts && !this._data.settings.tts_engine ? `<p class="muted">${esc(T("Välj en uppläsningstjänst under Inställningar (⚙) → Ljud för uppläsning på högtalare."))}</p>` : ""}
+      ${this._targetsHtml("r", snd)}`;
+  }
+
+  /** Which screens a routine wakes: the default from the settings, or its own choice. */
+  _routineScreensHtml(r) {
+    const screens = this._data.settings.screens || [];
+    const def = this._data.settings.default_screens;
+    const defIds = def == null ? screens.map((x) => x.id) : def;
+    const own = Array.isArray(r.screens);
+    const ids = own ? r.screens : defIds;
+    const names = screens.filter((x) => ids.includes(x.id)).map((x) => x.name || x.type);
+    const summary = !screens.length ? T("inga skärmar inställda") : (own ? "" : T("som förvalet") + ": ") + (names.join(", ") || T("inga"));
+    const head = `<button class="collapse" data-act="togglescreens"><span class="chev">${this._screensOpen ? "▾" : "▸"}</span> <b>${esc(T("Skärmar"))}</b> <span class="muted">${esc(summary)}</span></button>`;
+    if (!this._screensOpen) return head;
+    if (!screens.length) return head + `<p class="muted">${esc(T("Inga skärmar är inställda. Lägg till en LG-tv eller Raspberry Pi under Inställningar (⚙)."))}</p>`;
+    return head + `<p class="muted" style="margin-top:4px">${esc(T("Skärmarna som slås på och visar sidan när rutinen snart börjar."))}</p>
+      <label class="check"><input type="checkbox" data-rs="default" ${own ? "" : "checked"}>${esc(T("Som förvalet i inställningarna"))}</label>
+      <div class="row" style="margin-left:26px">${screens.map((x) => `<label class="check inl2" style="${own ? "" : "opacity:.55"}"><input type="checkbox" data-rs="${esc(x.id)}" ${ids.includes(x.id) ? "checked" : ""} ${own ? "" : "disabled"}>${esc(x.name || x.type)}</label>`).join("")}</div>`;
+  }
+
+  _routineScreens(t) {
+    const r = this._routine;
+    if (!r) return;
+    const screens = this._data.settings.screens || [];
+    const def = this._data.settings.default_screens;
+    if (t.dataset.rs === "default") {
+      r.screens = t.checked ? null : [...(def == null ? screens.map((x) => x.id) : def)];
+    } else {
+      const set = new Set(r.screens || []);
+      t.checked ? set.add(t.dataset.rs) : set.delete(t.dataset.rs);
+      r.screens = screens.map((x) => x.id).filter((id) => set.has(id));
+    }
+    this._dirty = true;
+    this._render();
+  }
+
+  /** A step's wake-up light; new ones copy the lamps and settings of another step in the routine. */
+  _stepLight(step) {
+    if (!step.light) {
+      const other = this._routine.steps.find((x) => x !== step && x.light?.lights?.length);
+      step.light = other ? { ...clone(other.light), on: false } : { on: false, lights: [], duration: 30, offset: 0, bri_from: 0, bri_to: 100, k_from: null, k_to: 3000, color: true, fade: 2 };
+    }
+    return step.light;
+  }
+
+  _renderLight() {
+    const r = this._routine, i = this._lightModal, step = r?.steps[i];
+    if (!step) return "";
+    const l = this._stepLight(step);
+    const lights = Object.values(this._hass.states).filter((x) => x.entity_id.startsWith("light."))
+      .map((x) => [x.entity_id, x.attributes.friendly_name || x.entity_id]).sort((a, b) => a[1].localeCompare(b[1]));
+    const prev = r.steps[i - 1]?.light?.on;
+    const num = (k, min, max, step = 1) => `<input type="number" data-lt="${k}" min="${min}" max="${max}" step="${step}" value="${esc(l[k] ?? "")}">`;
+    const kGrad = `linear-gradient(90deg, ${[2000, 2700, 3500, 4500, 5500, 6500].map((k) => kelvinCss(k)).join(", ")})`;
+    const slider = (k, label, min, max, stp, cls, style = "") => `<div class="lslider">
+        <div class="lshead"><span>${esc(T(label))}</span><b id="ltv-${k}">${esc(lightLabel(k, l[k]))}</b></div>
+        <input type="range" class="lrange ${cls}" data-lt="${k}" min="${min}" max="${max}" step="${stp}" value="${esc(k === "k_from" ? (l.k_from ?? min) : (l[k] ?? 0))}" style="${style}"></div>`;
+    return `<div class="modal" data-act="closelight"><div class="card" data-stop="1" style="width:min(620px,100%)">
+      <h2>🌅 ${esc(T("Väckningsljus för \"{0}\"", step.title || T("moment {0}", i + 1)))}</h2>
+      <label class="check"><input type="checkbox" data-lt="on" ${l.on ? "checked" : ""}>${esc(T("Väckningsljus på det här momentet"))}</label>
+      ${prev ? `<p class="muted">${esc(T("Momentet före har också väckningsljus: lampan lyser vidare, inställningarna nedan gäller bara när ett väckningsljus börjar här."))}</p>` : ""}
+      <div class="sublabel">${esc(T("Lampor"))}</div>
+      ${this._pickerOk ? `<div id="ltpick" class="ltpick"></div>` : `<input class="ltfilter" data-ltfilter="1" placeholder="${esc(T("Sök lampa …"))}" value="${esc(this._ltFilter || "")}">
+      <div class="ltlist">${lights.length ? lights.filter(([id, name]) => l.lights.includes(id) || !this._ltFilter || `${id} ${name}`.toLowerCase().includes(this._ltFilter.toLowerCase())).map(([id, name]) => `<label class="check" style="margin:4px 0"><input type="checkbox" data-lt="light" value="${esc(id)}" ${l.lights.includes(id) ? "checked" : ""}>${esc(name)}</label>`).join("") : `<p class="muted">${esc(T("Inga lampor hittades i Home Assistant."))}</p>`}</div>`}
+      <div class="sublabel">${esc(T("Så här ser soluppgången ut"))}</div>
+      <div class="sunbar" id="sunbar" style="${sunbarCss(l)}"></div>
+      <div class="lgrid">
+        ${slider("bri_from", "Ljusstyrka i början", 0, 100, 1, "bri")}
+        ${slider("bri_to", "Ljusstyrka till slut", 1, 100, 1, "bri")}
+        ${slider("k_from", "Vitt i början", 2000, 6500, 100, "kel", `background:${kGrad}`)}
+        ${slider("k_to", "Vitt till slut", 2000, 6500, 100, "kel", `background:${kGrad}`)}
+      </div>
+      <label class="check"><input type="checkbox" data-lt="color" ${l.color !== false ? "checked" : ""}>${esc(T("Färglampor börjar i rött och går via orange till samma vita ljus"))}</label>
+      <div class="ltrow">${esc(T("Tänds"))} ${num("duration", 0, 180)} ${esc(T("minuter innan det är fullt ljus"))}</div>
+      <div class="ltrow">${esc(T("Fullt ljus"))} ${num("offset", -120, 120)} ${esc(T("minuter före momentets start (minus = efter)"))}</div>
+      <div class="ltrow">${esc(T("Efteråt släcks lamporna under"))} ${num("fade", 0, 60, 0.5)} ${esc(T("minuter"))}</div>
+      <p class="muted">${esc(T("Lampor med bara vitt går från varmaste vitt; lampor utan färg ändrar bara ljusstyrkan. Flera moment i rad med väckningsljus: ljuset lyser vidare. Det släcks när ett moment utan väckningsljus börjar, eller när rutinen slutar eller stoppas – om inte \"Behåll morgonljuset tänt\" är ikryssat under rutinen. Släcker någon lampan under tiden får den vara släckt."))}</p>
+      <div class="actions"><button class="btn primary" data-act="closelight">${esc(T("Klar"))}</button>
+        <button class="btn" data-act="lighttest">▶ ${esc(T("Prova (30 s)"))}</button></div>
+    </div></div>`;
+  }
+
+  /** The same card as on dashboards, for ticking off the agenda being edited (moved into each redraw). */
+  _mountAgendaCard() {
+    const box = this.shadowRoot.getElementById("agcard"), r = this._routine;
+    if (!box || !r?.agenda) return;
+    if (!customElements.get("bildschema-agenda-card")) {
+      if (!this._agLoading) {
+        this._agLoading = import(`/bildschema_static/bildschema-agenda-card.js?v=${VERSION}`).then(() => this._render(), () => {});
+      }
+      return;
+    }
+    let card = this._agCard;
+    if (!card) card = this._agCard = document.createElement("bildschema-agenda-card");
+    if (card._for !== r.id) { card._for = r.id; card.setConfig({ agenda: r.id, embedded: true }); }
+    card.hass = this._hass;
+    box.appendChild(card);
+  }
+
+  /** Home Assistant's own entity picker (search, areas, icons), limited to lamps. It is only loaded by
+      HA when some page needs it, so it is loaded here; if that fails the plain list with a search box is used. */
+  async _loadPicker() {
+    if (this._pickerOk || this._pickerTried) return;
+    this._pickerTried = true;
+    try {
+      if (!customElements.get("ha-selector") && window.loadCardHelpers) {
+        const helpers = await window.loadCardHelpers();
+        const card = await helpers.createCardElement({ type: "entities", entities: [] });
+        await card?.constructor?.getConfigElement?.();
+      }
+      await Promise.race([customElements.whenDefined("ha-selector"), new Promise((_r, no) => setTimeout(no, 4000))]);
+      this._pickerOk = true;
+      if (this._lightModal != null) this._render();
+    } catch (_e) { /* the plain list is used */ }
+  }
+
+  _mountLightPicker() {
+    const box = this.shadowRoot.getElementById("ltpick");
+    const step = this._routine?.steps[this._lightModal];
+    if (!box || !step) return;
+    let el = this._ltPicker;
+    if (!el) {
+      el = this._ltPicker = document.createElement("ha-selector");
+      el.selector = { entity: { multiple: true, filter: { domain: "light" } } };
+      el.addEventListener("value-changed", (ev) => {
+        const st = this._routine?.steps[this._lightModal];
+        if (!st) return;
+        this._stepLight(st).lights = (ev.detail?.value || []).filter((x) => typeof x === "string" && x.startsWith("light."));
+        el.value = this._stepLight(st).lights;
+        this._dirty = true;
+        for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
+      });
+    }
+    el.hass = this._hass;
+    el.value = [...this._stepLight(step).lights];
+    box.appendChild(el);  // the same element is moved into each redraw, so an open list stays open
+  }
+
+  _lightChange(t, rerender) {
+    const step = this._routine?.steps[this._lightModal];
+    if (!step) return;
+    const l = this._stepLight(step), k = t.dataset.lt;
+    if (k === "light") {
+      const set = new Set(l.lights);
+      t.checked ? set.add(t.value) : set.delete(t.value);
+      l.lights = [...set];
+    } else if (k === "on" || k === "color") l[k] = t.checked;
+    else if (k === "k_from") l.k_from = Number(t.value) <= 2000 ? null : Number(t.value);  // far left = the lamp's warmest
+    else if (t.value !== "") l[k] = Number(t.value);
+    // The sliders show their value and the sunrise strip follows, without redrawing the window.
+    const lbl = this.shadowRoot.getElementById(`ltv-${k}`);
+    if (lbl) lbl.textContent = lightLabel(k, l[k]);
+    const bar = this.shadowRoot.getElementById("sunbar");
+    if (bar) bar.setAttribute("style", sunbarCss(l));
+    this._dirty = true;
+    if (rerender) this._render();
+    else for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
+  }
+
+  _renderStepSound() {
+    const r = this._routine;
+    const i = this._stepModal;
+    const step = r?.steps[i];
+    if (!step) return "";
+    const snd = this._stepSound(step);
+    const routineSnd = this._sound(r);
+    const targets = snd.own_targets ? snd : routineSnd;
+    return `<div class="modal" data-act="closestep"><div class="card" data-stop="1" style="width:min(720px,100%)">
+      <h2>🔊 ${esc(T("Ljud för \"{0}\"", step.title || T("moment {0}", i + 1)))}</h2>
+      <div class="cues">${STEP_KINDS.map((k) => this._cueRow(`s${i}`, k, snd.cues[k], true, targets)).join("")}</div>
+      <label class="check" style="margin-top:14px"><input type="checkbox" data-scope="s${i}" data-snd="own_targets" ${snd.own_targets ? "checked" : ""}>${esc(T("Egna högtalare för det här momentet"))}</label>
+      ${snd.own_targets ? this._targetsHtml(`s${i}`, snd) : ""}
+      <div class="actions"><button class="btn primary" data-act="closestep">${esc(T("Klar"))}</button>
+        <button class="btn" data-act="resetstep">${esc(T("Allt som rutinen"))}</button></div>
+    </div></div>`;
+  }
+
+  _soundChange(t, rerender) {
+    const scope = t.dataset.scope;
+    const snd = scope && this._scopeObj(scope);
+    if (!snd) return false;
+    if (t.dataset.snd === "player") {
+      const set = new Set(snd.players || []);
+      t.checked ? set.add(t.value) : set.delete(t.value);
+      snd.players = [...set];
+    } else if (t.dataset.snd === "browser") snd.browser = t.checked;
+    else if (t.dataset.snd === "own_targets") snd.own_targets = t.checked;
+    else if (t.dataset.snd === "volume") snd.volume = t.value === "" ? null : Math.max(0, Math.min(100, Number(t.value)));
+    else if (t.dataset.cue) {
+      const c = snd.cues[t.dataset.cue], k = t.dataset.k;
+      c[k] = k === "seconds" ? Math.max(1, Number(t.value) || 1) : t.value;
+    } else return false;
+    this._dirty = true;
+    if (rerender) this._render();
+    else for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
+    return true;
+  }
+
+  /** The cue that actually plays for a control (a step's "as the routine" uses the routine's). */
+  _effectiveCue(scope, kind) {
+    const own = this._scopeObj(scope)?.cues?.[kind];
+    if (scope !== "r" && (!own || own.mode === "inherit")) return this._sound(this._routine).cues[kind];
+    return own;
+  }
+
+  _previewSound(scope, kind) {
+    const c = this._effectiveCue(scope, kind);
+    const x = c && this._data.sounds.find((y) => y.id === c.sound);
+    if (x) try { new Audio(x.url).play(); } catch (_e) { /* ignore */ }
+  }
+
+  _testCue(scope, kind) {
+    const r = this._routine;
+    const c = this._effectiveCue(scope, kind);
+    const own = scope === "r" ? this._sound(r) : this._stepSound(r.steps[Number(scope.slice(1))]);
+    const targets = scope !== "r" && own.own_targets ? own : this._sound(r);
+    this._do(async () => {
+      await this._ws("test_sound", { players: targets.players, cue: { mode: c.mode, sound: c.sound, text: c.text, seconds: Number(c.seconds) || 10 }, volume: targets.volume ?? null, routine: r.name });
+      this._toast(T("Skickat till högtalarna."));
+    });
+  }
+
+  /** Uploads go over HTTP (large files, converted to mp3 by ffmpeg in Home Assistant). */
+  async _uploadSoundFile(file) {
+    const body = new FormData();
+    body.append("file", file, file.name);
+    const res = await this._hass.fetchWithAuth("/api/bildschema/upload_sound", { method: "POST", body });
+    let json = {};
+    try { json = await res.json(); } catch (_e) { /* not json */ }
+    if (!res.ok) throw new Error(json.message || `HTTP ${res.status}`);
+    return json.sound;
+  }
+
+  async _uploadSounds(files, scope, kind) {
+    this._uploading = scope ? `${scope}:${kind}` : "lib";
+    this._render();
+    let last = null;
+    for (const file of files) {
+      try { last = await this._uploadSoundFile(file); }
+      catch (err) { this._toast(`${file.name}: ${errText(err) || T("Filen kunde inte läsas.")}`, true); }
+    }
+    try { this._apply(await this._ws("get"), false); } catch (_e) { /* keep going */ }
+    this._uploading = null;
+    if (last && scope) {
+      const c = this._scopeObj(scope).cues[kind];
+      c.sound = last.id; c.mode = "sound"; this._dirty = true;
+    }
+    if (last) this._toast(T("Uppladdat: {0}", last.name));
+    this._render();
+  }
+
+  // ------------------------------------------------------------ screens (LG webOS / Raspberry Pi)
+  _screensHtml() {
+    const list = this._settings.screens || (this._settings.screens = []);
+    const status = this._data.screen_status || {};
+    const players = Object.values(this._hass.states).filter((x) => x.entity_id.startsWith("media_player."));
+    const items = list.map((sc, i) => {
+      const f = (k, label, extra = "") => `<label class="field">${esc(T(label))}<input data-scr="${i}" data-k="${k}" value="${esc(sc[k] ?? "")}" ${extra}></label>`;
+      const c = (k, label) => `<label class="check"><input type="checkbox" data-scr="${i}" data-k="${k}" ${sc[k] ? "checked" : ""}>${esc(T(label))}</label>`;
+      let specific = "";
+      if (sc.type !== "pi") {
+        const PLATFORMS = { webos: ["webostv"], android: ["androidtv", "androidtv_remote"], samsung: ["samsungtv"] }[sc.type] || [];
+        const known = !!this._hass.entities;
+        const tvs = players.filter((x) => !known || PLATFORMS.includes(this._hass.entities[x.entity_id]?.platform) || x.entity_id === sc.entity);
+        const tv = this._hass.states[sc.entity];
+        const platform = this._hass.entities?.[sc.entity]?.platform;
+        const canVol = !tv || (Number(tv.attributes.supported_features || 0) & 4);
+        const sources = tv?.attributes.source_list || [];
+        const label = { webos: "Tv (integrationen LG webOS TV)", android: "Tv (Android Debug Bridge eller Android TV Remote)", samsung: "Tv (integrationen Samsung Smart TV)" }[sc.type];
+        // What this TV's integration can do (settings it can't use are left out).
+        const ent = this._hass.entities?.[sc.entity];
+        const hasRemote = !!(ent?.device_id && Object.entries(this._hass.entities || {}).some(([id, e]) => e.device_id === ent.device_id && id.startsWith("remote.")));
+        const canOk = !tv || sc.type === "webos" || platform === "androidtv" || hasRemote;
+        const inputSel = sc.type === "android" || !sources.length ? "" : `<label class="field">${esc(T("Ingång efter rutinen"))}<select data-scr="${i}" data-k="off_source">
+            ${[["__auto", T("Samma som innan rutinen")], ["", T("– byt inte –")], ...(sc.off_source && !sources.includes(sc.off_source) ? [sc.off_source] : []).concat(sources.filter((x) => !/browser|webbläsare|internet/i.test(x))).map((x) => [x, x])]
+              .map(([v, l]) => `<option value="${esc(v)}" ${(sc.off_source == null ? "__auto" : sc.off_source) === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+        const notes = {
+          webos: T("Slå på \"Quick Start+\" och \"Slå på via Wi-Fi\" (eller \"Mobil-tv på\") i tv:ns inställningar så att den kan väckas."),
+          android: T("Fungerar med Android TV, Google TV och Fire TV (även Sony, Philips, TCL m.fl.). Tv:n behöver en webbläsare som öppnar webblänkar, t.ex. TV Bro eller Chrome (Fire TV har Silk). Integrationen Android Debug Bridge rekommenderas: med den kan volymen ställas in och webbläsaren stängas. Android TV Remote kan inte ställa en exakt volym."),
+          samsung: T("Home Assistant kan starta tv:ns webbläsare men inte ge den en adress. Ställ därför in webbläsarens startsida på tv:n en gång (Internet → Inställningar → Startsida → Annan) till adressen nedan."),
+        }[sc.type];
+        let home = "";
+        if (sc.type === "samsung") {
+          let u = this._displayUrl(); u += (u.includes("?") ? "&" : "?") + `screen=${encodeURIComponent(sc.id)}`;
+          home = `<div class="url small">${esc(u)}</div>`;
+        }
+        specific = `<div class="grid2">
+          <label class="field">${esc(T(label))}<select data-scr="${i}" data-k="entity"><option value="">${esc(T("– välj –"))}</option>
+            ${tvs.map((x) => `<option value="${esc(x.entity_id)}" ${x.entity_id === sc.entity ? "selected" : ""}>${esc(x.attributes.friendly_name || x.entity_id)}</option>`).join("")}</select></label>
+          ${f("mac", "MAC-adress för Wake-on-LAN (valfritt)", 'placeholder="AA:BB:CC:DD:EE:FF"')}
+          ${canOk ? `<label class="check" style="grid-column:1/-1"><input type="checkbox" data-scr="${i}" data-k="press_ok" ${sc.press_ok !== false ? "checked" : ""}>${esc(T("Tryck OK på tv:n när sidan har öppnats (ger helskärm utan webbläsarens list och slår på ljudet i webbläsaren)"))}</label>` : ""}
+          ${inputSel}</div>
+          ${canVol ? `<div class="volrow">
+            <label class="check" style="margin:0"><input type="checkbox" data-scr="${i}" data-k="volume_on" ${sc.volume != null ? "checked" : ""}>${esc(T("Ställ in volymen under rutinen"))}</label>
+            ${sc.volume != null ? `<input type="range" min="0" max="100" step="1" data-scr="${i}" data-k="volume" value="${esc(sc.volume)}"><output>${esc(sc.volume)}</output>` : ""}
+          </div>` : ""}
+          <p class="muted" style="margin-top:4px">${esc(sc.type === "android" ? (canVol ? T("Volymen noteras innan och ställs tillbaka efteråt, och tv:n går tillbaka till appen den visade. En tv som redan var på lämnas på.") : T("Tv:n går tillbaka till appen den visade efteråt. En tv som redan var på lämnas på."))
+            : canVol ? T("Ingång och volym noteras innan tv:n byter och ställs tillbaka efteråt, och webbläsaren stängs. En tv som redan var på lämnas på.")
+            : T("Ingången noteras innan tv:n byter och ställs tillbaka efteråt. En tv som redan var på lämnas på."))}
+            ${!canVol && tv ? esc(T("Volymen kan inte ställas in exakt med den här integrationen{0}.", platform === "androidtv_remote" ? T(" (använd Android Debug Bridge i stället)") : "")) : ""}</p>
+          <p class="muted">${esc(notes)}</p>${home}`;
+      } else {
+        const key = this._data.ssh_public_key;
+        if (sc.auth !== "password" && !key && !this._keyLoading) this._loadKey();
+        specific = `<div class="grid2">${f("host", "Adress (t.ex. 192.168.1.50)")}${f("username", "Användarnamn", 'placeholder="pi"')}
+          ${f("port", "SSH-port", 'type="number" min="1" max="65535"')}
+          <label class="field">${esc(T("Inloggning"))}<select data-scr="${i}" data-k="auth">
+            <option value="key" ${sc.auth !== "password" ? "selected" : ""}>${esc(T("SSH-nyckel (rekommenderas)"))}</option>
+            <option value="password" ${sc.auth === "password" ? "selected" : ""}>${esc(T("Lösenord"))}</option></select></label></div>
+          ${sc.auth === "password" ? f("password", "Lösenord", 'type="password" autocomplete="new-password"')
+            : `<div class="sublabel">${esc(T("Kör det här en gång på Raspberry Pi:n (som samma användare) så att Home Assistant får logga in:"))}</div>
+               <div class="url small">${key ? esc(`mkdir -p ~/.ssh && echo '${key}' >> ~/.ssh/authorized_keys`) : "…"}</div>
+               ${key ? `<div class="actions" style="margin-top:6px"><button class="btn small" data-act="copykey">${esc(T("Kopiera"))}</button></div>` : ""}`}
+          ${c("screen_power", "Väck skärmen (och släck den vid avstängning)")}
+          ${c("cec", "Slå på/stäng av tv:n via HDMI-CEC")}
+          <p class="muted">${esc(T("Raspberry Pi OS med skrivbord och Chromium. För HDMI-CEC behövs paketet cec-utils."))}</p>`;
+      }
+      const st = status[sc.id];
+      const open = this._scrOpen?.has(sc.id);
+      const badge = { webos: "LG webOS", android: "Android TV", samsung: "Samsung", pi: "Raspberry Pi" }[sc.type] || sc.type;
+      if (!open) {
+        return `<div class="scr folded">
+          <button class="scrhead" data-act="scrtoggle" data-id="${esc(sc.id)}"><span class="chev">▸</span><b>${esc(sc.name || badge)}</b>
+            <span class="badge no">${esc(badge)}</span>${sc.enabled === false ? `<span class="muted">${esc(T("inaktiv"))}</span>` : ""}
+            ${st ? `<span class="${st.ok ? "ok" : "err"}" style="font-size:13px;margin-left:auto">${esc(st.ok ? "✓" : "✗")} ${esc(new Date(st.at).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }))}</span>` : ""}</button>
+        </div>`;
+      }
+      return `<div class="scr">
+        <div class="row"><button class="icon" data-act="scrtoggle" data-id="${esc(sc.id)}" title="${esc(T("Fäll ihop"))}">▾</button>
+          <input data-scr="${i}" data-k="name" value="${esc(sc.name)}" placeholder="${esc(T("Namn"))}" style="flex:1;font-weight:600">
+          <span class="badge no">${esc(badge)}</span>
+          <label class="check" style="margin:0"><input type="checkbox" data-scr="${i}" data-k="enabled" ${sc.enabled !== false ? "checked" : ""}>${esc(T("Aktiv"))}</label>
+          <button class="icon" data-act="delscreen" data-i="${i}" title="${esc(T("Ta bort"))}">✕</button></div>
+        ${specific}
+        <div class="row" style="margin:6px 0 10px">${esc(T("Starta"))} <input type="number" min="0" max="120" step="0.5" data-scr="${i}" data-k="minutes_before" value="${esc(sc.minutes_before ?? 2)}" style="width:80px"> ${esc(T("minuter före rutinen"))}</div>
+        ${c("turn_off", sc.type === "pi" ? "Stäng av när rutinen är klar (efter visningstiden)" : "Stäng av när rutinen är klar (om tv:n var avstängd innan)")}
+        <div class="actions">
+          ${sc.type === "pi" ? `<button class="btn" data-act="scr" data-a="test" data-i="${i}">${esc(T("Testa anslutning"))}</button>` : ""}
+          <button class="btn" data-act="scr" data-a="on" data-i="${i}">${esc(T("Slå på och visa sidan"))}</button>
+          <button class="btn" data-act="scr" data-a="off" data-i="${i}">${esc(T("Stäng av"))}</button>
+        </div>
+        ${this._seenHtml(sc)}
+        ${st ? `<p class="${st.ok ? "ok" : "err"}" style="margin-bottom:0">${esc(T("Senast automatiskt"))} ${esc(new Date(st.at).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }))}: ${esc(st.text)}</p>` : ""}
+      </div>`;
+    }).join("");
+    return `<div class="card"><h2>${esc(T("Skärmar som startas automatiskt"))}</h2>
+      <p class="muted">${esc(T("Slår på skärmen och öppnar helskärmssidan när en rutin snart börjar. Glöm inte att spara inställningarna."))}</p>
+      ${items}
+      <div class="actions">${this._addScreenHtml(list)}</div>
+      ${list.length ? `<div class="scr" style="margin-top:14px"><b>${esc(T("Förval för rutiner"))}</b>
+        <p class="muted" style="margin:4px 0 8px">${esc(T("Skärmarna som startas för en rutin om inget annat är valt under rutinen (Rutiner → Skärmar)."))}</p>
+        <div class="row">${list.map((sc) => `<label class="check inl2"><input type="checkbox" data-ds="${esc(sc.id)}" ${this._settings.default_screens == null || this._settings.default_screens.includes(sc.id) ? "checked" : ""}>${esc(sc.name || sc.type)}</label>`).join("")}</div></div>` : ""}
+    </div>`;
+  }
+
+  /** One "add screen" list: every TV Home Assistant knows (integration chosen from it), and Raspberry Pi. */
+  _addScreenHtml(list) {
+    const TYPES = { webostv: ["webos", "LG webOS"], androidtv: ["android", "Android Debug Bridge"], androidtv_remote: ["android", "Android TV Remote"], samsungtv: ["samsung", "Samsung Smart TV"] };
+    const used = new Set(list.map((x) => x.entity));
+    const tvs = Object.values(this._hass.states).filter((x) => x.entity_id.startsWith("media_player.") && TYPES[this._hass.entities?.[x.entity_id]?.platform] && !used.has(x.entity_id))
+      .map((x) => ({ id: x.entity_id, name: x.attributes.friendly_name || x.entity_id, platform: this._hass.entities[x.entity_id].platform,
+        device: this._hass.entities[x.entity_id].device_id || x.entity_id }));
+    // A TV that has more than one integration is listed once per integration, with its name after.
+    const count = {};
+    for (const t of tvs) { count[t.device] = (count[t.device] || 0) + 1; count[`n:${t.name}`] = (count[`n:${t.name}`] || 0) + 1; }
+    const opts = tvs.sort((a, b) => a.name.localeCompare(b.name)).map((t) => {
+      const twice = count[t.device] > 1 || count[`n:${t.name}`] > 1;
+      return `<option value="tv:${esc(t.id)}">${esc(t.name)}${twice ? ` (${esc(TYPES[t.platform][1])})` : ""}</option>`;
+    }).join("");
+    return `<select data-addscreen="1" class="addscr">
+      <option value="">+ ${esc(T("Lägg till skärm …"))}</option>
+      ${opts ? `<optgroup label="${esc(T("Tv-apparater i Home Assistant"))}">${opts}</optgroup>` : ""}
+      <optgroup label="${esc(T("Annat"))}"><option value="pi">Raspberry Pi (SSH)</option></optgroup>
+    </select>
+    ${opts ? "" : `<span class="muted">${esc(T("Inga fler tv-apparater hittades. Lägg till tv:n i Home Assistant först (LG webOS TV, Android TV Remote/Android Debug Bridge eller Samsung Smart TV)."))}</span>`}`;
+  }
+
+  _addScreen(value) {
+    const TYPES = { webostv: "webos", androidtv: "android", androidtv_remote: "android", samsungtv: "samsung" };
+    let sc;
+    if (value === "pi") sc = { id: uid(), type: "pi", name: "Raspberry Pi", enabled: true, routines: [], minutes_before: 2, turn_off: true, host: "", port: 22, username: "pi", auth: "key", password: "", cec: true, screen_power: true };
+    else {
+      const entity = value.slice(3), st = this._hass.states[entity];
+      sc = { id: uid(), type: TYPES[this._hass.entities?.[entity]?.platform] || "webos", name: st?.attributes.friendly_name || T("Tv"), enabled: true, routines: [],
+        minutes_before: 2, turn_off: true, entity, mac: "", press_ok: true, volume: null };
+    }
+    (this._settings.screens ||= []).push(sc);
+    (this._scrOpen ||= new Set()).add(sc.id);
+    this._render();
+  }
+
+  /** What the page on the screen reported last: shown full screen or with the browser's bar, sound on. */
+  _seenHtml(sc) {
+    const d = this._data.screen_seen?.[sc.id];
+    if (!d) return "";
+    const age = Date.now() / 1000 - d.at;
+    if (age > 600) return `<p class="muted" style="margin-bottom:0">${esc(T("Sidan på skärmen hördes senast av för {0} min sedan.", Math.round(age / 60)))}</p>`;
+    const [ww, wh] = (d.window || "0x0").split("x").map(Number), [sw, sh] = (d.screen || "0x0").split("x").map(Number);
+    const bar = sh && wh && sh - wh > 4 && !d.fullscreen ? sh - wh : 0;
+    const fsText = d.fullscreen ? T("helskärm ✓") : bar ? T("inte helskärm – webbläsarens list tar ca {0} px", bar) : T("fyller skärmen");
+    const tried = { "0": T("OK har inte tagits emot av sidan"), "1": T("helskärm begärd"), "2": T("webbläsaren nekade helskärm"), "3": T("webbläsaren saknar helskärm") }[d.fs_tried] || "";
+    const sound = d.sound ? T("ljud på") : d.sound_blocked ? T("ljud blockerat tills OK/tryck") : T("ljud: inget spelat än");
+    return `<p class="muted" style="margin-bottom:0">${esc(T("Sidan på skärmen just nu"))}: ${esc(`${ww}×${wh} ${T("av")} ${sw}×${sh}`)} · ${esc(fsText)}${tried && !d.fullscreen ? ` (${esc(tried)})` : ""} · ${esc(sound)}${d.key ? ` · ${esc(T("senaste knapp: {0}", d.key))}` : ""}</p>`;
+  }
+
+  async _loadKey() {
+    this._keyLoading = true;
+    try { const res = await this._ws("ssh_key"); this._data.ssh_public_key = res.key; }
+    catch (err) { this._toast(errText(err), true); }
+    if (this._settingsOpen) this._render();
+  }
+
+  _screenChange(t, rerender) {
+    const sc = this._settings.screens[Number(t.dataset.scr)], k = t.dataset.k;
+    if (!sc) return;
+    if (k === "routine") {
+      const set = new Set(sc.routines || []);
+      t.checked ? set.add(t.value) : set.delete(t.value);
+      sc.routines = [...set];
+    } else if (k === "volume_on") sc.volume = t.checked ? Math.round((this._hass.states[sc.entity]?.attributes.volume_level ?? 0.2) * 100) : null;
+    else if (k === "volume") {
+      sc.volume = Number(t.value);
+      t.closest(".volrow")?.querySelector("output")?.replaceChildren(String(sc.volume));
+      return;
+    } else if (k === "off_source") sc.off_source = t.value === "__auto" ? null : t.value;
+    else if (t.type === "checkbox") sc[k] = t.checked;
+    else sc[k] = t.value;
+    if (rerender) this._render();
+  }
+
+  _screenAction(i, action) {
+    const sc = this._settings.screens[i];
+    if (!sc) return;
+    const send = { ...sc, minutes_before: Number(sc.minutes_before) || 0, port: Number(sc.port) || 22 };
+    this._toast(T("Arbetar … det kan ta upp till en minut."));
+    this._ws("test_screen", { screen: send, action })
+      .then((res) => this._toast(res.text || T("Klart.")))
+      .catch((err) => this._toast(errText(err), true));
+  }
+
+  // ------------------------------------------------------------ actions
+  _clean() {
+    return this._routines.map((r) => ({
+      id: r.id, name: (r.name || "").trim(), agenda: !!r.agenda,
+      steps: r.steps.map((s) => ({
+        id: s.id, title: s.title || "", minutes: Number(s.minutes) || 0, image: s.image || null,
+        view: s.view && Object.keys(s.view).length ? s.view : null,
+        ...(Number(s.still) > 0 ? { still: Number(s.still) } : {}),
+        sound: this._hasOwnSound(s) ? {
+          own_targets: !!s.sound.own_targets, players: s.sound.players || [], browser: !!s.sound.browser, volume: s.sound.volume ?? null,
+          cues: Object.fromEntries(STEP_KINDS.map((k) => {
+            const c = s.sound.cues?.[k] || { mode: "inherit" };
+            return [k, { mode: c.mode || "inherit", sound: c.sound || null, text: c.text || "", seconds: Number(c.seconds) || 10 }];
+          })),
+        } : null,
+        light: s.light && (s.light.on || s.light.lights?.length) ? cleanLight(s.light) : null,
+      })),
+      screens: Array.isArray(r.screens) ? r.screens : null,
+      keep_light: !!r.keep_light,
+      sound: r.sound ? {
+        players: r.sound.players || [], browser: !!r.sound.browser, volume: r.sound.volume ?? null,
+        cues: Object.fromEntries(CUE_KINDS.map((k) => {
+          const c = r.sound.cues?.[k] || { mode: "off" };
+          return [k, { mode: c.mode || "off", sound: c.sound || null, text: c.text || "", seconds: Number(c.seconds) || 10 }];
+        })),
+      } : null,
+    }));
+  }
+
+  async _saveRoutines() {
+    if (this._routines.some((r) => !(r.name || "").trim())) { this._toast(T("Rutinen måste ha ett namn."), true); return false; }
+    return this._do(async () => {
+      this._apply(await this._ws("save_routines", { routines: this._clean() }), true);
+      this._toast(T("Sparat.")); this._render();
+      return true;
+    });
+  }
+
+  async _startNow() {
+    if (this._dirty && !(await this._saveRoutines())) return;
+    const id = this._sel;
+    this._do(async () => { this._apply(await this._ws("start_now", { routine_id: id }), false); this._toast(T("Sparat.")); this._render(); });
+  }
+
+  /** Unsaved, saved (when) – shown beside the button that stays at the bottom of the window. */
+  _setStatusHtml() {
+    if (this._savingSettings) return "";
+    if (this._settingsDirty()) return `<span class="unsaved">● ${esc(T("Osparade ändringar"))}</span>`;
+    return this._savedAt ? `<span class="saved">✓ ${esc(T("Sparat {0}", this._savedAt))}</span>` : `<span class="muted">${esc(T("Allt är sparat"))}</span>`;
+  }
+
+  _settingsDirty() {
+    if (!this._settings || !this._data?.settings) return false;
+    try { return JSON.stringify(this._settingsPayload(this._settings)) !== JSON.stringify(this._settingsPayload(this._data.settings)); } catch (_e) { return false; }
+  }
+
+  _setStatusLater() {
+    if (!this._settingsOpen) return;
+    requestAnimationFrame(() => { const el = this.shadowRoot.getElementById("setstatus"); if (el) el.innerHTML = this._setStatusHtml(); });
+  }
+
+  async _saveSettings() {
+    const send = this._settingsPayload(this._settings);
+    this._savingSettings = true; this._render();
+    await this._do(async () => {
+      this._screensSaved = true;
+      this._apply(await this._ws("save_settings", { settings: send }), false);
+      this._savedAt = new Date().toLocaleTimeString(LANG === "sv" ? "sv-SE" : undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      this._toast(T("Inställningarna är sparade."));
+    });
+    this._savingSettings = false; this._render();
+  }
+
+  _settingsPayload(s) {
+    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
+      port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
+  }
+
+  async _upload(files) {
+    if (!files.length) return;
+    this._uploading = true; this._render();
+    let last = null;
+    for (const file of files) {
+      try {
+        if (/^image\/(gif|webp|apng)$/i.test(file.type) || /\.(gif|webp|apng)$/i.test(file.name)) {
+          // Possibly moving: a canvas would keep only the first frame, so the file goes as it is
+          // and Home Assistant keeps the animation (shrinking it only if it is very big).
+          const body = new FormData();
+          body.append("file", file, file.name);
+          const r = await this._hass.fetchWithAuth("/api/bildschema/upload_image", { method: "POST", body });
+          let json = {};
+          try { json = await r.json(); } catch (_e) { /* not json */ }
+          if (!r.ok) throw new Error(json.message || `HTTP ${r.status}`);
+          this._apply(await this._ws("get"), false);
+          last = json.image.id;
+        } else {
+          const data = await shrink(file);
+          const res = await this._ws("upload_image", { name: file.name.replace(/\.[^.]+$/, ""), data });
+          this._apply(res, false);
+          last = res.image.id;
+        }
+      } catch (err) {
+        this._toast(`${file.name}: ${errText(err) || T("Bilden kunde inte läsas.")}`, true);
+      }
+    }
+    this._uploading = false;
+    // A single upload goes straight onto the step.
+    if (files.length === 1 && last && this._picker && this._routine) {
+      setStepImage(this._routine.steps[this._picker.step], last);
+      this._picker = null; this._dirty = true;
+    }
+    this._render();
+  }
+
+  // ------------------------------------------------------------ calendar (week view of the synced calendar)
+  _calEntity() { return this._settings?.calendar || ""; }
+  _canWrite() { return ((this._hass.states[this._calEntity()]?.attributes.supported_features) || 0) & 1; }
+  _canDelete() { return ((this._hass.states[this._calEntity()]?.attributes.supported_features) || 0) & 2; }
+
+  /** What a click in the calendar puts in: a routine, or a board ({board} with its title as name). */
+  _calRoutineObj() {
+    const asItem = (b) => (b && (b.title || "").trim() ? { id: `b:${b.id}`, name: b.title.trim(), board: b } : null);
+    // Beside the editor, the routine or board being edited is the one to put in the calendar.
+    if (this._wide && this._tab === "routines") {
+      if (this._kind === "board") return asItem(this._bdCur());
+      if (this._routine && this._calOk(this._routine)) return this._routine;
+    }
+    const list = this._routines.filter((r) => this._calOk(r)).concat(this._bdData().boards.map(asItem).filter(Boolean));
+    return list.find((r) => r.id === this._calRoutine) || list[0] || null;
+  }
+
+  /** Minutes an item lasts in the calendar: a routine its steps, a board what you choose (1 h). */
+  _itemMinutes(x) { return x?.board || x?.agenda ? (this._draft?.minutes || 60) : this._total(x); }
+
+  /** Can be put in the calendar: a routine with time, or an agenda with steps. */
+  _calOk(r) { return r.agenda ? r.steps.length > 0 : this._total(r) > 0; }
+
+  _bdMatch(summary) {
+    const norm = (t) => String(t || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+    const t = norm(summary);
+    if (!t) return null;
+    const named = this._bdData().boards.filter((b) => norm(b.title));
+    return named.find((b) => norm(b.title) === t) || named.filter((b) => t.includes(norm(b.title))).sort((a, c) => c.title.length - a.title.length)[0] || null;
+  }
+
+  /** Same rule as the display: same name, or the longest routine name found in the title.
+      Uses the routines as edited (not yet saved), so the end times follow while you edit. */
+  _match(summary) {
+    const norm = (s) => String(s || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+    const t = norm(summary);
+    if (!t) return null;
+    const rs = this._routines.filter((r) => this._total(r) > 0);
+    return rs.find((r) => norm(r.name) === t)
+      || rs.filter((r) => norm(r.name) && t.includes(norm(r.name))).sort((a, b) => b.name.length - a.name.length)[0] || null;
+  }
+
+  _calEvent(e, cal) {
+    const allDay = !e.start?.dateTime;
+    const s = allDay ? dateOnly(e.start.date) : new Date(e.start.dateTime);
+    const calEnd = allDay ? dateOnly(e.end?.date || e.start.date) : new Date(e.end?.dateTime || e.start.dateTime);
+    const main = cal === this._calEntity();
+    // Only the calendar Bildschema listens to starts routines; the others are just shown.
+    const routine = allDay || !main ? null : this._match(e.summary);
+    const board = allDay || !main || routine ? null : this._bdMatch(e.summary);
+    const end = routine ? new Date(s.getTime() + this._total(routine) * 60000) : calEnd;
+    return { raw: e, cal, main, color: main ? null : this._calColor(cal), summary: e.summary || "", s, end, calEnd, allDay, routine, board, recurring: !!(e.rrule || e.recurrence_id) };
+  }
+
+  /** The events of the loaded period, worked out again on every draw (routine lengths may have changed). */
+  _events() { return (this._cal || []).map((x) => this._calEvent(x.raw, x.cal)); }
+
+  _calVisible() { return !this._settingsOpen && (this._tab === "calendar" || (this._wide && this._tab === "routines")); }
+  /** Every calendar keeps its own colour, whether it is shown or not (remembered in the browser). */
+  _calColor(cal) {
+    const map = this._prefs.calColors;
+    if (map[cal] === undefined) {
+      const used = new Set(Object.values(map));
+      let i = 0; while (used.has(i) && i < XCOLORS.length) i++;
+      map[cal] = i < XCOLORS.length ? i : Object.keys(map).length % XCOLORS.length;
+      savePrefs(this._prefs);
+    }
+    return XCOLORS[map[cal] % XCOLORS.length];
+  }
+
+  _extraCals() { const main = this._calEntity(); return this._prefs.calExtra.filter((c) => c !== main && this._hass.states[c]); }
+  _monthDays() { const first = mondayOf(this._month); return [...Array(42)].map((_, i) => addDays(first, i)); }
+  _calRange() {
+    if (this._prefs.calView === "month") { const d = this._monthDays(); return [d[0], addDays(d[41], 1)]; }
+    return [this._week, addDays(this._week, 7)];
+  }
+  _calKey() { const [a, b] = this._calRange(); return [this._calEntity(), ...this._extraCals(), a.getTime(), b.getTime()].join("|"); }
+
+  /** Redraw only the calendar when it is beside the editor (keeps the cursor in the field you type in). */
+  _refreshCal() {
+    const wrap = this.shadowRoot.getElementById("calwrap");
+    // Not on screen (e.g. the routines tab on a phone): it is drawn fresh when it is shown.
+    if (!wrap) { if (this._draft || this._openEv) this._render(); return; }
+    if (this._draft || this._openEv) { this._render(); return; }
+    const sc = this._wkScroll();
+    wrap.innerHTML = this._calInner();
+    this._afterCal(sc);
+  }
+
+  _wkScroll() { const wk = this.shadowRoot?.querySelector(".wk"); return wk ? [wk.scrollLeft, wk.scrollTop] : null; }
+
+  _afterCal(sc) {
+    if (!this._calVisible() || !this._calEntity()) return;
+    if (this._calLoaded !== this._calKey() && !this._calLoading) this._loadEvents();
+    const wk = this.shadowRoot.querySelector(".wk");
+    if (!wk) return;
+    if (this._scrollToday && this._cal) {
+      // After a reload or "Today": make sure today (and the morning) is in view, also on a narrow phone.
+      this._scrollToday = false;
+      const td = wk.querySelector(".dh.today");
+      if (td) wk.scrollLeft = Math.max(0, td.offsetLeft - 48 - (wk.clientWidth - 48 - td.offsetWidth) / 2);
+      const first = this._events().filter((e) => !e.allDay && dayKey(e.s) === dayKey(new Date())).sort((a, b) => a.s - b.s)[0];
+      const h = first ? first.s.getHours() : Math.max(this._h0, new Date().getHours() - 1);
+      wk.scrollTop = Math.max(0, (h - this._h0) * HOUR - 10);
+    } else if (sc) { wk.scrollLeft = sc[0]; wk.scrollTop = sc[1]; }
+  }
+
+  _renderCalendar() { return `<div class="card calcard" id="calwrap">${this._calInner()}</div>`; }
+
+  _calInner() {
+    const cals = Object.values(this._hass.states).filter((s) => s.entity_id.startsWith("calendar."));
+    const cur = this._calEntity();
+    const name = (c) => this._hass.states[c]?.attributes.friendly_name || c;
+    const opts = [`<option value="">${esc(T("– ingen –"))}</option>`]
+      .concat(cals.map((c) => `<option value="${esc(c.entity_id)}" ${c.entity_id === cur ? "selected" : ""}>${esc(name(c.entity_id))}</option>`)).join("");
+    const others = cur ? cals.filter((c) => c.entity_id !== cur) : [];
+    const extras = others.length ? `<div class="xcals"><div class="sublabel" style="margin:0 0 2px">${esc(T("Visa även"))}</div>${others.map((c) => {
+        const on = this._prefs.calExtra.includes(c.entity_id);
+        return `<label class="xcal ${on ? "on" : ""}"><input type="checkbox" data-xcal="${esc(c.entity_id)}" ${on ? "checked" : ""}>${esc(name(c.entity_id))}<i style="background:${this._calColor(c.entity_id)}"></i></label>`;
+      }).join("")}</div>` : "";
+    const head = `<div class="calhead"><div><h2 style="margin:0 0 8px">${esc(T("Kalender"))}</h2>
+        ${cals.length ? `<label class="field" style="margin:0">${esc(T("Styr skärmarna"))}<select data-f="calendar">${opts}</select></label>` : ""}
+        ${cur ? `<div class="legend"><span><i class="lg yes"></i>${esc(T("startar en rutin"))}</span><span><i class="lg bd"></i>${esc(T("visar en tavla"))}</span><span><i class="lg no"></i>${esc(T("övriga händelser"))}</span></div>` : ""}</div>
+        ${extras}</div>
+        ${cals.length ? "" : `<p class="muted">${esc(T("Inga kalendrar hittades. Lägg till t.ex. Google Kalender under Inställningar → Enheter och tjänster."))}</p>`}`;
+    const about = `<p class="muted" style="margin:6px 0 0">${esc(T("Händelser med samma namn som en rutin visar den rutinen. Rutinen startar när händelsen börjar och momentens längd bestämmer när den slutar. Heldagshändelser används inte."))}</p>`;
+    if (!cur) return head + about;
+
+    const loc = LANG === "sv" ? "sv-SE" : "en-GB";
+    const month = this._prefs.calView === "month";
+    const rsel = this._calRoutineObj();
+    const bItems = this._bdData().boards.filter((b) => (b.title || "").trim());
+    const routineOpts = this._wide && this._tab === "routines" ? "" : `<optgroup label="${esc(T("Rutiner"))}">${this._routines.filter((r) => !r.agenda && this._total(r) > 0)
+      .map((r) => `<option value="${r.id}" ${rsel?.id === r.id ? "selected" : ""}>${esc(r.name)} (${esc(dur(this._total(r)))})</option>`).join("")}</optgroup>`
+      + (this._routines.some((r) => r.agenda && r.steps.length) ? `<optgroup label="${esc(T("Dagordningar"))}">${this._routines.filter((r) => r.agenda && r.steps.length)
+      .map((r) => `<option value="${r.id}" ${rsel?.id === r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</optgroup>` : "")
+      + (bItems.length ? `<optgroup label="${esc(T("Tavlor"))}">${bItems.map((b) => `<option value="b:${b.id}" ${rsel?.id === `b:${b.id}` ? "selected" : ""}>${esc(b.title)}</option>`).join("")}</optgroup>` : "");
+    let range;
+    if (month) range = this._month.toLocaleDateString(loc, { month: "long", year: "numeric" });
+    else {
+      const d6 = addDays(this._week, 6);
+      range = `${this._week.toLocaleDateString(loc, { day: "numeric", month: "short" })} – ${d6.toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" })} · ${T("v.")} ${isoWeek(this._week)}`;
+    }
+    const status = this._calErr ? `<p class="err">${esc(this._calErr)}</p>` : this._calXErr ? `<p class="err" style="font-size:13px">${esc(this._calXErr)}</p>` : "";
+    const writeHint = !this._canWrite()
+      ? `<p class="err">${esc(T("Kalendern går inte att lägga in händelser i från Home Assistant. För Google Kalender: ge integrationen läs- och skrivbehörighet."))}</p>`
+      : rsel ? `<p class="muted" style="margin:6px 0 0">${esc(month ? T("Klicka på en dag för att lägga in {0}.", rsel.name) : rsel.board || rsel.agenda ? T("Klicka i kalendern för att lägga in {0} och välj hur länge den ska visas.", rsel.name) : T("Klicka i kalendern för att lägga in {0} – du ser direkt när den slutar.", rsel.name))}</p>`
+      : `<p class="muted" style="margin:6px 0 0">${esc(this._kind === "board" ? T("Ge tavlan ett namn först.") : T("Skapa en rutin med moment först."))}</p>`;
+    return `${head}
+        <div class="row calbar">
+          <button class="btn" data-act="wkprev" title="${esc(month ? T("Förra månaden") : T("Förra veckan"))}">◀</button>
+          <button class="btn" data-act="wktoday">${esc(T("Idag"))}</button>
+          <button class="btn" data-act="wknext" title="${esc(month ? T("Nästa månad") : T("Nästa vecka"))}">▶</button>
+          <span class="wkname">${esc(range)}</span>
+          <span style="flex:1"></span>
+          <span class="seg"><button class="${month ? "" : "on"}" data-act="calview" data-v="week">${esc(T("Vecka"))}</button><button class="${month ? "on" : ""}" data-act="calview" data-v="month">${esc(T("Månad"))}</button></span>
+          ${routineOpts ? `<label class="inl">${esc(T("Lägg in"))} <select data-c="routine">${routineOpts}</select></label>` : ""}
+        </div>
+        ${writeHint}${status}
+        ${!this._cal ? `<p class="muted">…</p>` : month ? this._monthHtml(loc) : this._weekHtml(loc)}
+        ${this._wide && this._tab === "routines" ? "" : about}`;
+  }
+
+  _evCls(e) {
+    const sel = this._wide && this._tab === "routines" && (this._kind === "board" ? e.board && e.board.id === this._bdSel : e.routine && e.routine.id === this._sel);
+    return `cev ${e.main ? (e.routine ? "yes" : e.board ? "bd" : "no") : "x"}${sel ? " sel" : ""}`;
+  }
+  _evStyle(e) { return e.color ? `--c:${e.color};` : ""; }
+
+  _weekHtml(loc) {
+    const days = [...Array(7)].map((_, i) => addDays(this._week, i));
+    const evs = this._events();
+    const timed = evs.filter((e) => !e.allDay);
+    let h0 = 6, h1 = 22;
+    for (const e of timed) { h0 = Math.min(h0, e.s.getHours()); h1 = Math.max(h1, Math.min(24, e.end.getHours() + (e.end.getMinutes() ? 1 : 0) + (dayKey(e.end) !== dayKey(e.s) ? 24 : 0))); }
+    h1 = Math.min(24, h1);
+    this._h0 = h0; this._h1 = h1;
+    const today = dayKey(new Date());
+    const hdr = days.map((d) => `<div class="dh ${dayKey(d) === today ? "today" : ""}">${esc(d.toLocaleDateString(loc, { weekday: "short" }))} <b>${d.getDate()}</b></div>`).join("");
+    const allDayRow = evs.some((e) => e.allDay) ? `<div class="adrow"><div class="hl"></div>${days.map((d) => `<div class="ad">${
+      evs.filter((e) => e.allDay && e.s <= d && e.calEnd > d).map((e) => `<div class="${e.main ? "cev no" : "cev x"}" style="${this._evStyle(e)}" data-act="openev" data-ev="${evs.indexOf(e)}">${esc(e.summary)}</div>`).join("")}</div>`).join("")}</div>` : "";
+    const hours = [...Array(h1 - h0)].map((_, i) => `<div class="hr" style="top:${i * HOUR}px">${String(h0 + i).padStart(2, "0")}:00</div>`).join("");
+    const cols = days.map((d, di) => {
+      const mine = timed.filter((e) => dayKey(e.s) === dayKey(d)).sort((a, b) => a.s - b.s);
+      layoutLanes(mine);
+      const blocks = mine.map((e) => {
+        const top = ((e.s.getHours() - h0) * 60 + e.s.getMinutes()) / 60 * HOUR;
+        const mins = Math.max(15, (e.end - e.s) / 60000);
+        const h = Math.min(mins / 60 * HOUR, (h1 - h0) * HOUR - top);
+        const w = 100 / e.lanes;
+        return `<div class="${this._evCls(e)}" data-act="openev" data-ev="${evs.indexOf(e)}"
+          style="${this._evStyle(e)}top:${top}px;height:${h - 2}px;left:calc(${e.lane * w}% + 2px);width:calc(${w}% - 4px)">
+          <b>${esc(hm(e.s))}–${esc(hm(e.end))}</b> ${e.recurring ? "↻ " : ""}${esc(e.summary)}</div>`;
+      }).join("");
+      const now = new Date();
+      const nowLine = dayKey(d) === today && now.getHours() >= h0 && now.getHours() < h1
+        ? `<div class="nowline" style="top:${((now.getHours() - h0) * 60 + now.getMinutes()) / 60 * HOUR}px"></div>` : "";
+      return `<div class="day ${dayKey(d) === today ? "today" : ""}" data-day="${di}">${blocks}${nowLine}<div class="ghost"></div></div>`;
+    }).join("");
+    return `<div class="wk" style="--hour:${HOUR}px">
+          <div class="wkhead"><div class="dhrow"><div class="hl"></div>${hdr}</div>
+          ${allDayRow}</div>
+          <div class="wkbody"><div class="hl" style="height:${(h1 - h0) * HOUR}px">${hours}</div>${cols}</div>
+        </div>`;
+  }
+
+  _monthHtml(loc) {
+    const days = this._monthDays(), evs = this._events(), today = dayKey(new Date());
+    const MAX = this._mobile ? 2 : 4;
+    const hdr = `<div class="mh mwn">${esc(T("v."))}</div>` + days.slice(0, 7).map((d) => `<div class="mh">${esc(d.toLocaleDateString(loc, { weekday: this._mobile ? "narrow" : "short" }))}</div>`).join("");
+    const cells = days.map((d, i) => {
+      const mine = evs.filter((e) => (e.allDay ? e.s <= d && e.calEnd > d : dayKey(e.s) === dayKey(d)))
+        .sort((a, b) => (b.allDay - a.allDay) || (a.s - b.s));
+      const shown = mine.slice(0, mine.length > MAX ? MAX - 1 : MAX);
+      const more = mine.length - shown.length;
+      const items = shown.map((e) => `<div class="m${this._evCls(e)}" style="${this._evStyle(e)}" data-act="openev" data-ev="${evs.indexOf(e)}" title="${esc(e.allDay ? e.summary : `${hm(e.s)}–${hm(e.end)} ${e.summary}`)}">${
+          e.allDay ? "" : `<b>${esc(hm(e.s))}${e.routine ? `–${esc(hm(e.end))}` : ""}</b> `}${esc(e.summary)}</div>`).join("");
+      const wn = i % 7 === 0 ? `<button class="mwn" data-act="mweek" data-i="${i}" title="${esc(T("Visa vecka {0}", isoWeek(d)))}">${isoWeek(d)}</button>` : "";
+      return `${wn}<div class="mday ${sameMonth(d, this._month) ? "" : "out"} ${dayKey(d) === today ? "today" : ""}" data-i="${i}">
+        <div class="mnum">${d.getDate() === 1 ? esc(d.toLocaleDateString(loc, { day: "numeric", month: "short" })) : d.getDate()}</div>${items}
+        ${more > 0 ? `<button class="mmore" data-act="mweek" data-i="${i}">${esc(T("+{0} till", more))}</button>` : ""}</div>`;
+    }).join("");
+    return `<div class="mon"><div class="mgrid">${hdr}${cells}</div></div>`;
+  }
+
+  _renderCalModal() {
+    if (this._draft) {
+      const r = this._calRoutineObj();
+      if (!r) return "";
+      const s = this._draft.start, end = new Date(s.getTime() + this._itemMinutes(r) * 60000);
+      const loc = LANG === "sv" ? "sv-SE" : "en-GB";
+      return `<div class="modal" data-act="closecal"><div class="card" data-stop="1" style="width:min(460px,100%)">
+        <h2>${esc(T("Lägg in i kalendern"))}</h2>
+        <p style="font-size:18px;margin:4px 0"><b>${esc(r.name)}</b></p>
+        <p class="muted" style="margin:0 0 12px">${esc(s.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" }))}</p>
+        <div class="row">
+          <label class="field">${esc(T("Starttid"))}<input type="time" data-c="dstart" value="${hm(s)}" step="300"></label>
+          ${r.board || r.agenda ? `<label class="field">${esc(T("Sluttid"))}<input type="time" data-c="dendin" value="${hm(end)}" step="300"></label>`
+            : `<div class="endbox"><div class="muted" style="font-size:13px">${esc(T("Slutar"))}</div><div id="dend">${esc(hm(end))}</div></div>`}
+          <div class="muted" style="padding-top:14px" id="ddur">(${esc(dur(this._itemMinutes(r)))})</div>
+        </div>
+        ${this._repeatHtml(s)}
+        <div class="actions"><button class="btn primary" data-act="createev">${esc(T("Lägg in"))}</button><button class="btn" data-act="closecal">${esc(T("Avbryt"))}</button></div>
+      </div></div>`;
+    }
+    if (this._openEv) {
+      const e = this._openEv;
+      const loc = LANG === "sv" ? "sv-SE" : "en-GB";
+      const canDel = e.main && this._canDelete() && e.raw.uid;
+      const diff = e.routine && Math.abs(e.calEnd - e.end) > 60000
+        ? `<p class="muted">${esc(T("I kalendern slutar händelsen {0}, men skärmen följer rutinens längd.", hm(e.calEnd)))}</p>` : "";
+      return `<div class="modal" data-act="closecal"><div class="card" data-stop="1" style="width:min(460px,100%)">
+        <h2>${e.recurring ? "↻ " : ""}${esc(e.summary)}</h2>
+        <p style="margin:4px 0">${esc(e.s.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" }))}${e.allDay ? "" : ` · <b>${esc(hm(e.s))}–${esc(hm(e.end))}</b>`}</p>
+        <p>${e.board ? `<span class="badge ok" style="border-left:4px solid #00897b">${esc(T("Visar tavlan {0}", e.board.title))}</span>` : !e.main ? `<span class="badge no" style="border-left:4px solid ${e.color}">${esc(T("Från {0} – visas bara, styr inte skärmarna", this._hass.states[e.cal]?.attributes.friendly_name || e.cal))}</span>` : e.allDay ? `<span class="badge no">${esc(T("heldag – används inte"))}</span>` : e.routine
+          ? `<span class="badge ok">✓ ${esc(e.routine.name)} · ${esc(dur(this._total(e.routine)))}</span>` : `<span class="badge no">${esc(T("ingen rutin heter så"))}</span>`}</p>
+        ${e.raw.rrule ? `<p class="muted">↻ ${esc(describeRrule(e.raw.rrule))}</p>` : ""}
+        ${diff}
+        <div class="actions">
+          ${canDel ? (e.recurring
+            ? `<button class="btn danger" data-act="delev" data-range="">${esc(T("Ta bort denna"))}</button><button class="btn danger" data-act="delev" data-range="THISANDFUTURE">${esc(T("Ta bort denna och kommande"))}</button>`
+            : `<button class="btn danger" data-act="delev" data-range="">${esc(T("Ta bort"))}</button>`) : ""}
+          <span style="flex:1"></span><button class="btn" data-act="closecal">${esc(T("Stäng"))}</button></div>
+      </div></div>`;
+    }
+    return "";
+  }
+
+  _repeatHtml(start) {
+    const rep = this._rep;
+    const day = DAYS[(start.getDay() + 6) % 7];
+    const opts = [["none", T("Upprepas inte")], ["daily", T("Varje dag")], ["weekdays", T("Varje vardag (mån–fre)")],
+      ["weekly", T("Varje vecka på {0}", dayName(day))], ["biweekly", T("Varannan vecka på {0}", dayName(day))],
+      ["monthly", T("Varje månad den {0}", start.getDate())], ["custom", T("Anpassad …")]];
+    let html = `<label class="field">${esc(T("Upprepa"))}<select data-r="mode">${opts.map(([v, l]) => `<option value="${v}" ${rep.mode === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+    if (rep.mode === "custom") {
+      html += `<div class="row" style="margin:-4px 0 10px">${esc(T("Var"))}
+        <input type="number" min="1" max="99" data-r="interval" value="${rep.interval}" style="width:70px">${LANG === "sv" ? ":e" : ""}
+        <select data-r="freq">${[["DAILY", T("dag ")], ["WEEKLY", T("vecka ")], ["MONTHLY", T("månad ")]].map(([v, l]) => `<option value="${v}" ${rep.freq === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
+      if (rep.freq === "WEEKLY") {
+        html += `<div class="row daypick">${DAYS.map((d) => `<label><input type="checkbox" data-r="day" value="${d}" ${rep.days.includes(d) ? "checked" : ""}>${esc(dayName(d))}</label>`).join("")}</div>`;
+      }
+    }
+    if (rep.mode !== "none") {
+      html += `<div class="row" style="margin-bottom:10px">${esc(T("Slutar"))}
+        <select data-r="end">${[["never", T("aldrig")], ["until", T("ett visst datum")], ["count", T("efter antal gånger")]].map(([v, l]) => `<option value="${v}" ${rep.end === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+        ${rep.end === "until" ? `<input type="date" data-r="until" value="${esc(rep.until)}">` : ""}
+        ${rep.end === "count" ? `<input type="number" min="1" max="999" data-r="count" value="${rep.count}" style="width:80px">` : ""}</div>`;
+    }
+    return html;
+  }
+
+  /** The RRULE for the chosen repeat (empty = no repeat). */
+  _rrule(start) {
+    const rep = this._rep, day = DAYS[(start.getDay() + 6) % 7];
+    let r = "";
+    switch (rep.mode) {
+      case "none": return "";
+      case "daily": r = "FREQ=DAILY"; break;
+      case "weekdays": r = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"; break;
+      case "weekly": r = `FREQ=WEEKLY;BYDAY=${day}`; break;
+      case "biweekly": r = `FREQ=WEEKLY;INTERVAL=2;BYDAY=${day}`; break;
+      case "monthly": r = `FREQ=MONTHLY;BYMONTHDAY=${start.getDate()}`; break;
+      case "custom":
+        r = `FREQ=${rep.freq}` + (rep.interval > 1 ? `;INTERVAL=${rep.interval}` : "");
+        if (rep.freq === "WEEKLY") r += `;BYDAY=${(rep.days.length ? rep.days : [day]).join(",")}`;
+        if (rep.freq === "MONTHLY") r += `;BYMONTHDAY=${start.getDate()}`;
+        break;
+    }
+    if (rep.end === "until" && rep.until) {
+      const [y, m, d] = rep.until.split("-").map(Number);
+      r += `;UNTIL=${new Date(y, m - 1, d, 23, 59, 59).toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "")}`;
+    } else if (rep.end === "count") r += `;COUNT=${rep.count}`;
+    return r;
+  }
+
+  /** Time under the pointer in a day column, snapped to 15 minutes. */
+  _slot(dayEl, clientY) {
+    const rect = dayEl.getBoundingClientRect();
+    const mins = Math.max(0, Math.min((this._h1 - this._h0) * 60 - 15, Math.floor(((clientY - rect.top) / HOUR) * 60 / 15) * 15));
+    const d = addDays(this._week, Number(dayEl.dataset.day));
+    d.setHours(this._h0, 0, 0, 0);
+    return { start: new Date(d.getTime() + mins * 60000), top: mins / 60 * HOUR };
+  }
+
+  _hover(e) {
+    if (!e.target?.closest) return;  // e.g. the pointer left the window
+    const day = e.target.closest(".day");
+    for (const g of this.shadowRoot.querySelectorAll(".ghost.on")) if (!day || g.parentElement !== day) g.classList.remove("on");
+    if (!day || e.target.closest(".cev") || !this._canWrite()) return;
+    const r = this._calRoutineObj();
+    if (!r) return;
+    const { start, top } = this._slot(day, e.clientY);
+    const end = new Date(start.getTime() + this._itemMinutes(r) * 60000);
+    const g = day.querySelector(".ghost");
+    g.classList.add("on");
+    g.style.top = `${top}px`;
+    g.style.height = `${Math.max(12, this._itemMinutes(r) / 60 * HOUR - 2)}px`;
+    g.textContent = `${hm(start)}–${hm(end)} ${r.name}`;
+  }
+
+  async _loadEvents() {
+    const cal = this._calEntity();
+    if (!cal) return;
+    const key = this._calKey();
+    const [start, end] = this._calRange();
+    const q = `?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`;
+    const list = [cal, ...this._extraCals()];
+    this._calLoading = true;
+    const res = await Promise.allSettled(list.map((c) => this._hass.callApi("GET", `calendars/${c}${q}`)));
+    this._calLoading = false;
+    if (key !== this._calKey()) { if (this._calVisible()) this._afterCal(null); return; } // moved on meanwhile: fetch again
+    const out = [], bad = [];
+    res.forEach((r, i) => {
+      if (r.status === "fulfilled") out.push(...r.value.map((raw) => ({ raw, cal: list[i] })));
+      else if (i === 0) this._calErr = errText(r.reason);
+      else bad.push(this._hass.states[list[i]]?.attributes.friendly_name || list[i]);
+    });
+    if (res[0].status === "fulfilled") this._calErr = null;
+    this._calXErr = bad.length ? T("Kunde inte läsa: {0}", bad.join(", ")) : null;
+    this._cal = out;
+    this._calLoaded = key;
+    if (this._calVisible() && !this._draft && !this._openEv) this._refreshCal();
+  }
+
+  async _createEvent() {
+    const r = this._calRoutineObj();
+    if (!r || !this._draft) return;
+    const s = this._draft.start, end = new Date(s.getTime() + this._itemMinutes(r) * 60000);
+    const event = { summary: r.name, dtstart: isoLocal(s), dtend: isoLocal(end) };
+    const rrule = this._rrule(s);
+    if (rrule) event.rrule = rrule;
+    this._do(async () => {
+      await this._hass.callWS({ type: "calendar/event/create", entity_id: this._calEntity(), event });
+      this._draft = null;
+      this._toast(T("Händelsen är inlagd."));
+      this._cal = null; this._calLoaded = null;
+      this._render();
+    });
+  }
+
+  async _deleteEvent(range) {
+    const e = this._openEv;
+    if (!e?.raw.uid) return;
+    const msg = { type: "calendar/event/delete", entity_id: this._calEntity(), uid: e.raw.uid };
+    if (e.raw.recurrence_id) msg.recurrence_id = e.raw.recurrence_id;
+    if (range) msg.recurrence_range = range;
+    this._do(async () => {
+      await this._hass.callWS(msg);
+      this._openEv = null;
+      this._toast(T("Borttagen."));
+      this._cal = null; this._calLoaded = null;
+      this._render();
+    });
+  }
+}
+
+/* ---------------------------------------------------------------- calendar helpers */
+const DAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+const DAY_SV = { MO: "mån", TU: "tis", WE: "ons", TH: "tors", FR: "fre", SA: "lör", SU: "sön" };
+const DAY_EN = { MO: "Mon", TU: "Tue", WE: "Wed", TH: "Thu", FR: "Fri", SA: "Sat", SU: "Sun" };
+const dayName = (d) => (LANG === "sv" ? DAY_SV : DAY_EN)[d] || d;
+/** A short human text for an RRULE, e.g. "varannan vecka på tis". */
+function describeRrule(rule) {
+  const p = Object.fromEntries(String(rule).replace(/^RRULE:/, "").split(";").map((x) => x.split("=")));
+  const n = Number(p.INTERVAL || 1);
+  const unit = { DAILY: ["dag", "dagar"], WEEKLY: ["vecka", "veckor"], MONTHLY: ["månad", "månader"], YEARLY: ["år", "år"] }[p.FREQ] || [p.FREQ, p.FREQ];
+  let text;
+  if (n === 1) text = T("varje {0}", T(unit[0]));
+  else if (n === 2) text = T("varannan {0}", T(unit[0]));
+  else text = T("var {0}:e {1}", n, T(unit[0]));
+  if (p.BYDAY) text += " " + T("på {0}", p.BYDAY.split(",").map(dayName).join(", "));
+  if (p.BYMONTHDAY) text += " " + T("den {0}", p.BYMONTHDAY);
+  if (p.COUNT) text += ", " + T("{0} gånger", p.COUNT);
+  if (p.UNTIL) {
+    const u = p.UNTIL;
+    text += ", " + T("till {0}", `${u.slice(0, 4)}-${u.slice(4, 6)}-${u.slice(6, 8)}`);
+  }
+  return text;
+}
+const HOUR = 54; // px per hour in the week view
+const pad2 = (n) => String(n).padStart(2, "0");
+const hm = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+const dateOnly = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function monthOf(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
+const sameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+/** Colours of the extra calendars, in the order they were turned on. */
+const XCOLORS = ["#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#d81b60", "#795548", "#039be5", "#7cb342"];
+const WIDE_PX = 1500;
+const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", photos: "Fotovisare", web: "Webbsida" };
+const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", photos: "🖼️", web: "🌐" };
+/** The colour of a white of k kelvin (approximate), as CSS. */
+function kelvinRgb(k) {
+  const t = Math.max(1000, Math.min(40000, k)) / 100;
+  const r = t <= 66 ? 255 : 329.698727446 * (t - 60) ** -0.1332047592;
+  const g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * (t - 60) ** -0.0755148492;
+  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+  return [r, g, b].map((x) => Math.round(Math.max(0, Math.min(255, x))));
+}
+function kelvinCss(k) { return `rgb(${kelvinRgb(k).join(",")})`; }
+function lightLabel(k, v) {
+  if (k === "k_from") return v == null ? T("varmast") : `${v} K`;
+  if (k === "k_to") return `${v} K`;
+  if (k === "bri_from" || k === "bri_to") return `${v} %`;
+  return `${v} min`;
+}
+/** The sunrise from start to end: colour (red or warm white → end white) and brightness. */
+function sunbarCss(l) {
+  const kf = l.k_from ?? 2000, kt = l.k_to ?? 3000, bf = (l.bri_from ?? 0) / 100, bt = (l.bri_to ?? 100) / 100;
+  const end = kelvinRgb(kt), start = l.color !== false ? [255, 0, 0] : kelvinRgb(kf);
+  const stops = [];
+  for (let n = 0; n <= 8; n++) {
+    const p = n / 8, bri = 0.12 + 0.88 * (bf + (bt - bf) * p);
+    const c = l.color !== false ? start.map((a, j) => a + (end[j] - a) * p) : kelvinRgb(kf + (kt - kf) * p);
+    stops.push(`rgb(${c.map((x) => Math.round(x * bri)).join(",")}) ${Math.round(p * 100)}%`);
+  }
+  return `background: linear-gradient(90deg, ${stops.join(", ")})`;
+}
+/** A step's wake-up light as the server takes it. */
+function cleanLight(l) {
+  const n = (v, d, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : d));
+  return { on: !!l.on, lights: (l.lights || []).filter((x) => /^light\.[a-z0-9_]+$/.test(x)), duration: n(l.duration, 30, 0, 180), offset: n(l.offset, 0, -120, 120),
+    bri_from: n(l.bri_from, 0, 0, 100), bri_to: n(l.bri_to, 100, 1, 100), k_from: l.k_from == null || l.k_from === "" ? null : n(l.k_from, 2200, 1000, 10000),
+    k_to: n(l.k_to, 3000, 1000, 10000), color: l.color !== false, fade: n(l.fade, 2, 0, 60) };
+}
+/** What is sent for a board (the panel's own helper fields left out). */
+function cleanBoard(b) {
+  const out = { id: b.id, type: b.type, title: b.title || "" };
+  if (b.type === "highscore") Object.assign(out, { unit: b.unit || "", order: b.order || "desc", top: Number(b.top) || 10, sep: b.sep ?? ".",
+    rows: (b.rows || []).filter((r) => (r.name || "").trim()).map((r) => ({ id: r.id, name: r.name.trim(), score: Number(r.score) || 0 })) });
+  if (b.type === "checklist") Object.assign(out, { reset: b.reset || "daily", reset_time: b.reset_time || "03:00",
+    items: (b.items || []).filter((x) => (x.text || "").trim()).map((x) => ({ id: x.id, text: x.text.trim(), image: x.image || null })) });
+  if (b.type === "photos") Object.assign(out, { images: b.images || [], folder: b.folder || null, subfolders: b.subfolders !== false,
+    seconds: Math.max(4, Number(b.seconds) || 12), kenburns: b.kenburns !== false, shuffle: !!b.shuffle });
+  if (b.type === "web") Object.assign(out, { url: (b.url || "").trim() || null, zoom: Math.min(400, Math.max(25, Number(b.zoom) || 100)),
+    reload: Math.min(1440, Math.max(0, Number(b.reload) || 0)), clock: !!b.clock });
+  return out;
+}
+const PREFS_KEY = "bildschema.ui";
+function loadPrefs() {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") || {}; } catch (_e) { /* private mode etc. */ }
+  const colors = p.calColors && typeof p.calColors === "object" ? p.calColors : {};
+  // Calendars turned on before colours were kept per calendar keep the colour they had.
+  const extra = Array.isArray(p.calExtra) ? p.calExtra.filter((x) => typeof x === "string") : [];
+  extra.forEach((c, i) => { if (colors[c] === undefined) colors[c] = i; });
+  return { calView: p.calView === "month" ? "month" : "week", calExtra: extra, calColors: colors, clearBg: !!p.clearBg };
+}
+function savePrefs(p) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (_e) { /* not kept, fine */ } }
+function mondayOf(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+}
+/** Local time with UTC offset, e.g. 2026-12-08T07:00:00+01:00. */
+function isoLocal(d) {
+  const o = -d.getTimezoneOffset(), a = Math.abs(o);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${hm(d)}:00${o >= 0 ? "+" : "-"}${pad2(Math.floor(a / 60))}:${pad2(a % 60)}`;
+}
+/** Side by side lanes for overlapping events in one day. */
+function layoutLanes(evs) {
+  let group = [], groupEnd = 0;
+  const flush = () => { const n = Math.max(1, ...group.map((e) => e.lane + 1)); for (const e of group) e.lanes = n; group = []; };
+  for (const e of evs) {
+    if (group.length && e.s >= groupEnd) flush();
+    const used = new Set(group.filter((g) => g.end > e.s).map((g) => g.lane));
+    let lane = 0; while (used.has(lane)) lane++;
+    e.lane = lane; group.push(e); groupEnd = Math.max(groupEnd, e.end.getTime());
+  }
+  if (group.length) flush();
+}
+
+customElements.define("bildschema-panel", BildschemaPanel);

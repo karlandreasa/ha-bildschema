@@ -13,8 +13,12 @@ Samsung, Raspberry Pi) slås på/återställs automatiskt, ljud spelas i högtal
 - Inget får exponeras mot internet (inga öppna portar, ingen Funnel). Tailscale används för fjärråtkomst.
 - Kreditera "SERVAND.se" – ingen supportmejl i koden/dokumentationen.
 - Versionsnumret är 0.0.x och höjs vid varje release, på **tre** ställen:
-  `custom_components/bildschema/const.py` (`VERSION`), `manifest.json` (`"version"`),
-  `frontend/bildschema-panel.js` (`const VERSION`). Kontrollera efteråt att alla tre har ändrats (och committa dem!).
+  `core/bildschema_core/const.py` (`VERSION`), `custom_components/bildschema/manifest.json` (`"version"`),
+  `core/bildschema_core/web/bildschema-panel.js` (`const VERSION`). Kontrollera efteråt att alla tre har ändrats
+  (och committa dem!).
+- **Kärnan:** källan är `core/bildschema_core/`. Ändra aldrig kopian i `custom_components/bildschema/core/` –
+  kör `sh dev/sync_core.sh` efter varje ändring i kärnan och `sh dev/check_core.sh` före commit.
+  Kärnan får inte importera `homeassistant`, och använder bara relativa importer.
 - Lagringsformatet (`.storage/bildschema*`, bilder) får inte ändras utan migrering – användarens rutiner och bilder
   ska alltid överleva en uppdatering.
 - Gränssnittstexter skrivs på svenska med engelsk översättning (tabellen överst i `bildschema-panel.js`,
@@ -34,20 +38,26 @@ Samsung, Raspberry Pi) slås på/återställs automatiskt, ljud spelas i högtal
   - Visningssidan: `python3 dev/harness/mock.py <läge> <port>` (lägen: running, idle, board-hs/-cl/-ph, board-nNN,
     board-web, agenda, agenda2, agendaall). Starta servrar i samma kommando som testet (bakgrundsprocesser dör).
 - `dev/stubtests/*.py`: Python-logik med HA bortstubbat (`python3 dev/stubtests/boards.py` osv.).
-- `node --check` på JS och `python3 -m py_compile` på Python före commit.
+- `node --check` på JS, `python3 -m py_compile` på Python och `python3 dev/check_imports.py` (relativa importer
+  pekar på något som finns) före commit.
 
 ## Struktur i dag
+`core/bildschema_core/` (kärnan, utan HA): `const.py`, `i18n.py` (`tr(språk, …)`), `sound_cues.py`,
+`web/` (`bildschema-panel.js` – panelen, `display.html` – visningssidan, `bildschema-agenda-card.js` – kortet, ikoner),
+`sounds/` (inbyggda ljud). I integrationen är `const.py` en genväg till kärnan och `i18n.py` ett omslag (`tr(hass, …)`).
+
 `custom_components/bildschema/`: `manager.py` (lagring, kalender, vad som visas), `boards.py`, `screens.py`
 (tv-styrning), `sound.py`, `wakelight.py`, `server.py` (egen aiohttp-server för visningssidan, http 8124 / https 8125),
 `tls.py` (DuckDNS-certifikat), `backup.py` (säkerhetskopia till/från zip), `websocket.py`, `control.py` + `select.py`/`switch.py`/`entity.py` (entiteter),
-`frontend/` (`bildschema-panel.js` – panelen, `display.html` – visningssidan, `bildschema-agenda-card.js` – kortet).
+`core/` (kopia av kärnan).
 
 ## Beslutad plan: fristående version (pågår)
 Ett repo, gemensam kärna, två tunna skal. Varje gemensam ändring görs i kärnan och ska fungera i båda.
 ```
 core/        Python utan HA: modell, schema/vad som visas, skärmplan, webb (visningssida, panel, inloggning, API),
              kontakter (gränssnitt för kalender, lagring, skärmar, högtalare, lampor)
-ha/          HA-skalet (HA:s kalendrar/tv/högtalare/lampor, entiteter, tjänster, panel, kort)
+custom_components/bildschema/   HA-skalet (HACS kräver den platsen): HA:s kalendrar/tv/högtalare/lampor,
+             entiteter, tjänster, panel, kort
 standalone/  Fristående: egen lagring, Google + CalDAV (iCloud m.fl.), tv/högtalardrivrutiner, enhetssökning,
              Tailscale m.fl., installationsskript, systemd, lokal skärm
 ```
@@ -73,7 +83,12 @@ Beslut för den fristående versionen:
 
 Ordning (HA-versionen ska fungera efter varje steg):
 1. CLAUDE.md, testmiljö i repot ✅
-2. Flytta logiken till `core/` (HA använder kärnan), testa noga
+2. Flytta logiken till `core/` (HA använder kärnan), testa noga – i fyra releaser, användaren provar mellan varje:
+   - 2a ✅ kärnans mappar, kopieringsskript, const/i18n/sound_cues och webbfilerna
+   - 2b plattformsgränssnitt (lagring med SAMMA nycklar/format, klocka/timers, sökvägar, språk, notiser);
+        flytta rutiner/dagordningar/tavlor/visningsserver/säkerhetskopia
+   - 2c skärmar, ljud, väckningsljus: planering i kärnan, drivrutiner i HA (känsligast – styr tv:n)
+   - 2d panelens kommandon till kärnan, HA-websocket som tunna omslag
 3. Användare/behörigheter + den gemensamma sidan med avbockning (i HA först)
 4. Fristående skal: server, lagring, inloggning, visningsskärm, installationsskript
 5. Kalendrar (Google, CalDAV)
