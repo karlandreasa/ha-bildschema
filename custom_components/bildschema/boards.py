@@ -309,10 +309,21 @@ class BoardManager:
     def screen_windows(self, screen_id: str, ahead: timedelta) -> list[tuple[datetime, datetime]]:
         """When a screen should be on for its boards (scheduled places with "turn the screen on")."""
         place = self.places.get(f"screen:{screen_id}")
-        if not place or place.get("mode") not in ("schedule", "calendar") or not place.get("turn_on") or not place.get("boards"):
+        if not place or place.get("mode") not in ("schedule", "calendar", "idle") or not place.get("boards"):
+            return []
+        # "When no routine is running": the screen is kept on (off at night unless "also at night").
+        if place.get("mode") != "idle" and not place.get("turn_on"):
             return []
         now = dt_util.now()
         out = []
+        if place["mode"] == "idle":
+            # All the time – except the night, if the boards are hidden at night. Whole days, so the
+            # windows stay the same from one check to the next.
+            if self.night.get("enabled") and not place.get("night"):
+                return [(dt_util.as_utc(s), dt_util.as_utc(e)) for s, e in
+                        window_times(now, _hm(self.night.get("to"), "06:00"), _hm(self.night.get("from"), "22:00"), None, ahead)]
+            day = datetime.combine(now.date(), dtime(0), now.tzinfo)
+            return [(dt_util.as_utc(day + timedelta(days=n)), dt_util.as_utc(day + timedelta(days=n + 1))) for n in range(-1, ahead.days + 2)]
         if place["mode"] == "calendar":
             spans = [(dt_util.as_local(s), dt_util.as_local(e)) for bid, s, e in self.board_events() if bid in place["boards"]]
         else:

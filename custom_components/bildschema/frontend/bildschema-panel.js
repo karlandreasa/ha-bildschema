@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.58";
+const VERSION = "0.0.61";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -309,7 +309,7 @@ const EN = {
   "Så visas tavlan": "How the board is shown",
   "<b>Från resten av Home Assistant</b>: varje adress och skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu, och varje skärm en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.": "<b>From the rest of Home Assistant</b>: each address and screen has a select (<i>select.bildschema_…</i>) for which board is shown now, and each screen a switch (<i>switch.bildschema_…</i>). The services <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> and <i>screen_off</i> work in automations.",
   "<b>Var</b> den visas väljer du under ⚙ Inställningar → <i>Tavlor – var de visas</i>, för varje adress och skärm.": "<b>Where</b> it is shown you choose under ⚙ Settings → <i>Boards – where they are shown</i>, for each address and screen.",
-  "<b>När ingen rutin pågår</b>: tavlan syns på skärmar som redan är på. Skärmen slås inte på för den.": "<b>When no routine is running</b>: the board shows on screens that are already on. The screen is not turned on for it.",
+  "<b>När ingen rutin pågår</b>: tavlan syns så fort ingen rutin pågår. En skärm (tv/Pi) slås på och hålls på – på natten släcks den, om inte \"Även på natten\" är ikryssat.": "<b>When no routine is running</b>: the board shows whenever no routine is running. A screen (TV/Pi) is turned on and kept on – at night it is turned off, unless \"At night too\" is ticked.",
   "<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, precis som en rutin. Skärmen kan slås på för den.": "<b>By the calendar</b>: the board shows while an event called <b>{0}</b> is on, just like a routine. The screen can be turned on for it.",
   "Rutiner går alltid före. En minut efter att en rutin är klar tar tavlorna över.": "Routines always come first. A minute after a routine is done, the boards take over.",
   "Visas just nu på: {0}": "Chosen for: {0}",
@@ -322,7 +322,7 @@ const EN = {
   "Om flera står i kalendern samtidigt: byt var": "If several are in the calendar at once: change every",
   "Slå på skärmen när tavlan står i kalendern": "Turn the screen on when the board is in the calendar",
   "Tavlor – var de visas": "Boards – where they are shown",
-  "Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem på skärmar som redan är på. \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans.": "Choose which boards each address and screen shows. \"When no routine is running\" shows them on screens that are already on. \"By the calendar\" shows a board while an event with the board's name is on, and can turn the screen on. Routines always come first. A screen with boards of its own uses those instead of the full-screen page's.",
+  "Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem så fort ingen rutin pågår och håller en skärm på (släckt på natten). \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans.": "Choose which boards each address and screen shows. \"When no routine is running\" shows them whenever no routine is running and keeps a screen on (off at night). \"By the calendar\" shows a board while an event with the board's name is on, and can turn the screen on. Routines always come first. A screen with boards of its own uses those instead of the full-screen page's.",
   "Ge tavlan ett namn först.": "Give the board a name first.",
   "visar en tavla": "shows a board",
   "Sluttid": "End time",
@@ -1503,7 +1503,7 @@ class BildschemaPanel extends HTMLElement {
       <div class="card"><h2>${esc(T("Så visas tavlan"))}</h2>
         <ul class="help">
           <li>${T("<b>Var</b> den visas väljer du under ⚙ Inställningar → <i>Tavlor – var de visas</i>, för varje adress och skärm.")}</li>
-          <li>${T("<b>När ingen rutin pågår</b>: tavlan syns på skärmar som redan är på. Skärmen slås inte på för den.")}</li>
+          <li>${T("<b>När ingen rutin pågår</b>: tavlan syns så fort ingen rutin pågår. En skärm (tv/Pi) slås på och hålls på – på natten släcks den, om inte \"Även på natten\" är ikryssat.")}</li>
           <li>${T("<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, precis som en rutin. Skärmen kan slås på för den.", esc(b.title || "…"))}</li>
           <li>${T("Rutiner går alltid före. En minut efter att en rutin är klar tar tavlorna över.")}</li>
           <li>${T("<b>Från resten av Home Assistant</b>: varje adress och skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu, och varje skärm en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.")}</li>
@@ -1635,7 +1635,7 @@ class BildschemaPanel extends HTMLElement {
     }).join("");
     const n = bd.night;
     return `<div class="card" id="places"><h2>${esc(T("Tavlor – var de visas"))}</h2>
-      <p class="muted">${esc(T("Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem på skärmar som redan är på. \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans."))}</p>
+      <p class="muted">${esc(T("Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem så fort ingen rutin pågår och håller en skärm på (släckt på natten). \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans."))}</p>
       <div class="pllist">${rows}</div>
       <div class="row" style="margin-top:12px">
         <label class="check" style="margin:0"><input type="checkbox" data-nt="enabled" ${n.enabled ? "checked" : ""}>${esc(T("Släck tavlorna på natten"))}</label>
