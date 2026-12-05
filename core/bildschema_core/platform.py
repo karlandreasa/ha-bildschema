@@ -55,6 +55,9 @@ class Platform(Protocol):
         """This computer's address in the home network (for links given to TVs and speakers).
         Raises (with a text for the user) if it isn't known."""
 
+    def admin_url(self) -> str | None:
+        """Where administrators manage Bildschema (shown on the remote control page)."""
+
     def notify(self, message: str, title: str, notification_id: str) -> None: ...
 
     def dismiss(self, notification_id: str) -> None: ...

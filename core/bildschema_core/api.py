@@ -233,6 +233,12 @@ def _boards(p: Platform):
     return p.objects["boards"]
 
 
+def validate(msg: dict[str, Any]) -> dict[str, Any]:
+    """Checks a command's fields against its schema (Home Assistant's websocket does this itself)."""
+    cmd = COMMANDS[msg["type"]]
+    return vol.Schema({vol.Required("type"): str, **cmd.schema}, extra=vol.REMOVE_EXTRA)(msg)
+
+
 async def run(p: Platform, caller: Caller, msg: dict[str, Any]) -> Any:
     """Runs a command; returns its result (the panel data when the handler returns None)."""
     cmd = COMMANDS[msg["type"]]
@@ -541,3 +547,58 @@ async def agenda_close(p, caller, msg):
     await _mgr(p).async_agenda_close(msg["key"])
     p.create_task(p.objects["screens"].async_after_stop())
     return {"agendas": await _agenda_list(p, caller)}
+
+
+# ---------------------------------------------------------------- remote control ("Fjärrkontroll", open to every user)
+async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
+    """What can be ticked off right now: the agendas that are on, and the checklists."""
+    checklists = []
+    for b in (p.objects["boards"].boards if p.objects.get("boards") else []):
+        if b.get("type") != "checklist":
+            continue
+        mgr = _mgr(p)
+        items = [{"id": it["id"], "text": it.get("text", ""), "done": bool(it.get("done")),
+                  "image": caller.sign(f"{IMAGE_API}/{it['image']}", timedelta(hours=2)) if it.get("image") and mgr.image_path(it["image"]) else None}
+                 for it in b.get("items", [])]
+        checklists.append({"id": b["id"], "title": b.get("title", ""), "items": items})
+    return {"agendas": await _agenda_list(p, caller), "checklists": checklists}
+
+
+@command("bildschema/remote", admin=False)
+async def remote(p, caller, msg):
+    return await remote_data(p, caller)
+
+
+@command("bildschema/remote_check", {vol.Required("board"): str, vol.Required("item"): str, vol.Required("done"): bool}, admin=False)
+async def remote_check(p, caller, msg):
+    """Tick (or untick) an item of a checklist board."""
+    await _boards(p).async_check(msg["board"], msg["item"], msg["done"])
+    return await remote_data(p, caller)
+
+
+# ---------------------------------------------------------------- users of the remote control web page
+def _users(p: Platform):
+    return p.objects["users"]
+
+
+@command("bildschema/users")
+async def users_list(p, caller, msg):
+    return {"users": _users(p).export()}
+
+
+@command("bildschema/user_save", {
+    vol.Optional("id"): vol.Any(None, str),
+    vol.Optional("name", default=""): vol.All(str, vol.Length(max=60)),
+    vol.Required("username"): vol.All(str, vol.Length(min=1, max=60)),
+    vol.Optional("role", default="user"): vol.In(["admin", "user"]),
+    vol.Optional("password", default=""): vol.All(str, vol.Length(max=200)),
+})
+async def user_save(p, caller, msg):
+    await _users(p).async_save_user(msg)
+    return {"users": _users(p).export()}
+
+
+@command("bildschema/user_delete", {vol.Required("id"): str})
+async def user_delete(p, caller, msg):
+    await _users(p).async_delete_user(msg["id"])
+    return {"users": _users(p).export()}

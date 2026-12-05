@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<title>Fjärrkontroll · Bildschema</title>
+<style>
+  :root { color-scheme: light dark; --primary-color: #03a9f4; --divider-color: #d6dade; --card-background-color: #fff;
+    --secondary-background-color: #eef1f4; --primary-text-color: #1c1c1c; --secondary-text-color: #5f6b76; }
+  @media (prefers-color-scheme: dark) {
+    :root { --divider-color: #2f3a44; --card-background-color: #1c232b; --secondary-background-color: #11161b;
+      --primary-text-color: #eef2f5; --secondary-text-color: #9aa7b2; }
+  }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--secondary-background-color);
+    color: var(--primary-text-color); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--card-background-color); border-bottom: 1px solid var(--divider-color); }
+  header h1 { font-size: 20px; margin: 0; flex: 1; }
+  header .who { color: var(--secondary-text-color); font-size: 14px; }
+  main { max-width: 900px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 14px; padding: 20px; }
+  .login { max-width: 360px; margin: 10vh auto 0; }
+  .login h1 { margin: 0 0 16px; font-size: 22px; }
+  label { display: block; font-size: 14px; color: var(--secondary-text-color); margin: 0 0 12px; }
+  input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 12px; font-size: 17px; border-radius: 10px;
+    border: 1px solid var(--divider-color); background: var(--secondary-background-color); color: var(--primary-text-color); }
+  button.main, button.link { font: inherit; cursor: pointer; border-radius: 10px; }
+  button.main { width: 100%; padding: 12px; border: 0; background: var(--primary-color); color: #fff; font-weight: 600; font-size: 17px; }
+  button.link { border: 1px solid var(--divider-color); background: transparent; color: var(--primary-text-color); padding: 6px 12px; }
+  .err { color: #c62828; min-height: 1.3em; margin: 8px 0 0; }
+  .admin { margin: 0 0 16px; font-size: 14px; color: var(--secondary-text-color); }
+  .admin a { color: var(--primary-color); }
+  footer { text-align: center; color: var(--secondary-text-color); font-size: 12px; padding: 24px; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<footer>Bildschema · <a href="https://servand.se" target="_blank" rel="noreferrer">SERVAND.se</a></footer>
+<script type="module">
+  const BOOT = /*BOOT*/null || { lang: "sv" };
+  const SV = { title: "Fjärrkontroll", user: "Användarnamn", password: "Lösenord", login: "Logga in", logout: "Logga ut",
+    admin: "Resten av Bildschema hanterar du i {0}.", ha: "Home Assistant", failed: "Inloggningen misslyckades." };
+  const EN = { title: "Remote control", user: "User name", password: "Password", login: "Log in", logout: "Log out",
+    admin: "Manage the rest of Bildschema in {0}.", ha: "Home Assistant", failed: "Logging in failed." };
+  const T = BOOT.lang === "sv" ? SV : EN;
+  document.title = `${T.title} · Bildschema`;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const app = document.getElementById("app");
+  await import("/fjarrkontroll/bildschema-remote.js");
+
+  async function post(path, body) {
+    const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(body || {}) });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && path.endsWith("/api")) { showLogin(); throw new Error(T.failed); }
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    return data;
+  }
+
+  function showLogin(message = "") {
+    app.innerHTML = `<main><form class="card login"><h1>${esc(T.title)}</h1>
+      <label>${esc(T.user)}<input name="username" autocomplete="username" autocapitalize="off" required></label>
+      <label>${esc(T.password)}<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="main">${esc(T.login)}</button><p class="err">${esc(message)}</p></form></main>`;
+    const form = app.querySelector("form");
+    form.username.focus();
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await post("/fjarrkontroll/login", { username: form.username.value, password: form.password.value });
+        showRemote(res.user);
+      } catch (err) { form.querySelector(".err").textContent = err.message || T.failed; }
+    });
+  }
+
+  function showRemote(user) {
+    app.innerHTML = `<header><h1>${esc(T.title)}</h1><span class="who">${esc(user.name)}</span><button class="link" id="out">${esc(T.logout)}</button></header>
+      <main>${user.admin_url ? `<p class="admin">${T.admin.replace("{0}", `<a href="${esc(user.admin_url)}">${esc(T.ha)}</a>`)}</p>` : ""}
+      <bildschema-remote></bildschema-remote></main>`;
+    const remote = app.querySelector("bildschema-remote");
+    remote.lang = BOOT.lang;
+    remote.call = (msg) => post("/fjarrkontroll/api", msg);
+    app.querySelector("#out").addEventListener("click", async () => { await post("/fjarrkontroll/logout"); showLogin(); });
+  }
+
+  const me = await fetch("/fjarrkontroll/me", { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({}));
+  if (me.user) showRemote(me.user); else showLogin();
+</script>
+</body>
+</html>

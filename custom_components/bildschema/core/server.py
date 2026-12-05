@@ -17,7 +17,10 @@ from urllib.parse import quote
 
 from aiohttp import web
 
+from . import api
+from .errors import BildschemaError
 from .platform import Platform
+from .users import SESSION_DAYS
 
 from .const import DOMAIN, SOUND_MIME, VERSION
 from .i18n import is_swedish, tr
@@ -30,6 +33,16 @@ LONG_POLL_SECONDS = 20
 DONE_SHOWN_MS = 60000
 
 DISPLAY_HTML = Path(__file__).parent / "web" / "display.html"
+REMOTE_HTML = Path(__file__).parent / "web" / "remote.html"
+REMOTE_COOKIE = "bildschema_session"
+
+
+def _remote_sign(path: str, _ttl) -> str:
+    """The panel's picture addresses, as the remote control page's own (the login cookie is the permission)."""
+    for api_path, own in ((api.IMAGE_API, "image"), (api.STILL_API, "still")):
+        if path.startswith(api_path + "/"):
+            return f"/fjarrkontroll/{own}/" + path[len(api_path) + 1:]
+    return path
 
 
 class DisplayServer:
@@ -64,6 +77,16 @@ class DisplayServer:
             app.router.add_get("/manifest.webmanifest", self._manifest)
             app.router.add_get("/icon-{size:(180|192|512)}.png", self._icon)
             app.router.add_get("/photo/{board_id}/{key}", self._photo)
+            # The remote control page ("Fjärrkontroll"): Bildschema's own accounts.
+            app.router.add_get("/fjarrkontroll", self._remote_page)
+            app.router.add_get("/fjarrkontroll/", self._remote_page)
+            app.router.add_get("/fjarrkontroll/bildschema-remote.js", self._remote_js)
+            app.router.add_get("/fjarrkontroll/me", self._remote_me)
+            app.router.add_post("/fjarrkontroll/login", self._remote_login)
+            app.router.add_post("/fjarrkontroll/logout", self._remote_logout)
+            app.router.add_post("/fjarrkontroll/api", self._remote_api)
+            app.router.add_get("/fjarrkontroll/image/{image_id}", self._remote_image)
+            app.router.add_get("/fjarrkontroll/still/{image_id}/{frame}", self._remote_still)
             try:
                 # Don't hold up a restart of HA waiting for displays' long polls.
                 runner = web.AppRunner(app, access_log=None, shutdown_timeout=2)
@@ -203,6 +226,88 @@ class DisplayServer:
         if keep:
             html = html.replace('href="manifest.webmanifest"', f'href="manifest.webmanifest?{keep}"')
         return web.Response(text=html, content_type="text/html", charset="utf-8", headers={"Cache-Control": "no-store"})
+
+    # ---------------------------------------------------------------- remote control page
+    def _remote_user(self, request: web.Request) -> dict | None:
+        users = self.p.objects.get("users")
+        return users.session(request.cookies.get(REMOTE_COOKIE)) if users else None
+
+    async def _remote_page(self, request: web.Request) -> web.Response:
+        html = await self.p.run(REMOTE_HTML.read_text, "utf-8")
+        lang = "sv" if is_swedish(self.p.language) else "en"
+        html = html.replace("/*BOOT*/null", json.dumps({"lang": lang, "version": VERSION})).replace('lang="sv"', f'lang="{lang}"')
+        return web.Response(text=html, content_type="text/html", charset="utf-8", headers={"Cache-Control": "no-store"})
+
+    async def _remote_js(self, request: web.Request) -> web.StreamResponse:
+        return web.FileResponse(REMOTE_HTML.parent / "bildschema-remote.js", headers={"Cache-Control": "no-cache", "Content-Type": "text/javascript"})
+
+    def _me(self, user: dict) -> dict:
+        return {"name": user.get("name") or user.get("username"), "role": user.get("role"), "admin_url": self.p.admin_url() if user.get("role") == "admin" else None}
+
+    async def _remote_me(self, request: web.Request) -> web.Response:
+        user = self._remote_user(request)
+        return web.json_response({"user": self._me(user) if user else None}, headers={"Cache-Control": "no-store"})
+
+    async def _remote_login(self, request: web.Request) -> web.Response:
+        users = self.p.objects.get("users")
+        try:
+            data = await request.json()
+            token, user = await users.async_login(str(data.get("username", "")), str(data.get("password", "")), request.remote or "?")
+        except BildschemaError as err:
+            return web.json_response({"error": str(err)}, status=401)
+        except Exception:  # noqa: BLE001 – bad request
+            return web.json_response({"error": "bad request"}, status=400)
+        resp = web.json_response({"user": self._me(user)})
+        resp.set_cookie(REMOTE_COOKIE, token, max_age=SESSION_DAYS * 86400, path="/fjarrkontroll", httponly=True,
+                        samesite="Strict", secure=request.secure)
+        return resp
+
+    async def _remote_logout(self, request: web.Request) -> web.Response:
+        users = self.p.objects.get("users")
+        if users:
+            users.logout(request.cookies.get(REMOTE_COOKIE))
+        resp = web.json_response({"ok": True})
+        resp.del_cookie(REMOTE_COOKIE, path="/fjarrkontroll")
+        return resp
+
+    async def _remote_api(self, request: web.Request) -> web.Response:
+        """The panel's commands that every user may use (in this step: the remote control's)."""
+        user = self._remote_user(request)
+        if user is None:
+            return web.json_response({"error": "login"}, status=401)
+        try:
+            msg = await request.json()
+            cmd = api.COMMANDS.get(str(msg.get("type")))
+            if cmd is None or cmd.admin:
+                return web.json_response({"error": "not allowed"}, status=403)
+            msg = api.validate(msg)
+        except Exception:  # noqa: BLE001
+            return web.json_response({"error": "bad request"}, status=400)
+        caller = api.Caller(admin=False, token=request.cookies.get(REMOTE_COOKIE), sign=_remote_sign)
+        try:
+            result = await api.run(self.p, caller, msg)
+        except BildschemaError as err:
+            return web.json_response({"error": str(err)}, status=400)
+        return web.json_response(result, headers={"Cache-Control": "no-store"})
+
+    async def _remote_image(self, request: web.Request) -> web.StreamResponse:
+        if self._remote_user(request) is None:
+            raise web.HTTPUnauthorized()
+        path = self.manager.image_path(request.match_info["image_id"])
+        if path is None or not await self.p.run(path.is_file):
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+
+    async def _remote_still(self, request: web.Request) -> web.StreamResponse:
+        if self._remote_user(request) is None:
+            raise web.HTTPUnauthorized()
+        try:
+            path = await self.manager.async_still_path(request.match_info["image_id"], int(request.match_info["frame"]))
+        except ValueError:
+            path = None
+        if path is None:
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
 
     async def _manifest(self, request: web.Request) -> web.Response:
         """Lets phones add the page to the home screen; it then opens without the browser's bars."""

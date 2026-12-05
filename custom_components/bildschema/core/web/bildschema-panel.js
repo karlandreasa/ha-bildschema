@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.68";
+const VERSION = "0.0.69";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -337,6 +337,20 @@ const EN = {
   "Highscore": "High score",
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
+  "Fjärrkontroll": "Remote control",
+  "Fjärrkontroll – användare": "Remote control – users",
+  "Nytt lösenord (tomt = oförändrat)": "New password (empty = unchanged)",
+  "Behörighet": "Permission",
+  "Användare": "User",
+  "Administratör": "Administrator",
+  "Spara användare": "Save user",
+  "Ny användare": "New user",
+  "Inga användare ännu.": "No users yet.",
+  "Ändra": "Edit",
+  "Användaren är sparad.": "The user is saved.",
+  "Ta bort användaren \"{0}\"?": "Delete the user \"{0}\"?",
+  "Fjärrkontrollen är en webbsida där man bockar av dagordningar och checklistor, på vilken enhet som helst i hemnätverket. Man loggar in med ett av kontona nedan (de är Bildschemas egna, inte Home Assistants). Här i Home Assistant finns samma sak under fliken Fjärrkontroll.": "The remote control is a web page for ticking off agendas and checklists, on any device in the home network. You log in with one of the accounts below (Bildschema's own, not Home Assistant's). Here in Home Assistant the same thing is in the Remote control tab.",
+  "Administratörer ser samma sak som användare på fjärrkontrollen, plus en länk hit. Inloggningen gäller 90 dagar på varje enhet.": "Administrators see the same as users on the remote control, plus a link here. A login lasts 90 days on each device.",
   "Säkerhetskopia": "Backup",
   "Allt i Bildschema i en zip-fil: rutiner, dagordningar, tavlor (med poäng och avbockningar), alla inställningar, uppladdade bilder och ljudklipp. Filen innehåller också nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi – förvara den säkert.": "Everything in Bildschema in one zip file: routines, agendas, boards (with scores and ticks), all settings, uploaded pictures and sound clips. The file also holds the key in the display addresses and the SSH key for Raspberry Pi – keep it safe.",
   "Ladda ner säkerhetskopia": "Download backup",
@@ -995,7 +1009,11 @@ class BildschemaPanel extends HTMLElement {
 
   async _ws(type, extra = {}) { return this._hass.callWS({ type: `bildschema/${type}`, ...extra }); }
 
+  /** HA administrators see everything; other HA users only the remote control. */
+  get _admin() { return !!this._hass?.user?.is_admin; }
+
   async _load() {
+    if (!this._admin) { this._tab = "remote"; this._render(); return; }
     if (this._loading || !this._hass) return;
     this._loading = true;
     clearTimeout(this._retryTimer);
@@ -1129,9 +1147,11 @@ class BildschemaPanel extends HTMLElement {
     const root = this._appEl;
     const wkScroll = this._wkScroll();
     const tabs = [["routines", T("Rutiner"), T("Rutiner"), "mdi:format-list-checks"], ["calendar", T("Kalender"), T("Kalender"), "mdi:calendar-month"],
-      ["preview", T("Förhandsvisning"), T("Visning"), "mdi:monitor"]].filter(([k]) => !(k === "calendar" && this._wide));
+      ["preview", T("Förhandsvisning"), T("Visning"), "mdi:monitor"], ["remote", T("Fjärrkontroll"), T("Fjärrkontroll"), "mdi:remote"]]
+      .filter(([k]) => !(k === "calendar" && this._wide)).filter(([k]) => this._admin || k === "remote");
     let body = "";
-    if (!this._data && this._loadError) {
+    if (this._tab === "remote" && !this._settingsOpen) body = `<div class="card"><div id="remotebox"></div></div>`;
+    else if (!this._data && this._loadError) {
       body = `<div class="card"><h2>${esc(T("Ansluter till Home Assistant igen …"))}</h2>
         <p class="muted">${esc(this._loadError)}</p>
         <div class="actions"><button class="btn primary" data-act="retryload">${esc(T("Försök nu"))}</button></div></div>`;
@@ -1152,7 +1172,7 @@ class BildschemaPanel extends HTMLElement {
     root.innerHTML = `<div class="top"><ha-menu-button></ha-menu-button>
         <nav class="tabs">${tabs.map(([k, l, short, icon]) => `<button data-act="tab" data-tab="${k}" class="${this._tab === k && !this._settingsOpen ? "on" : ""}"><ha-icon icon="${icon}"></ha-icon><span>${esc(this._mobile ? short : l)}</span></button>`).join("")}</nav>
         <span style="flex:1"></span>
-        <button class="cog ${this._settingsOpen ? "on" : ""}" data-act="settings" title="${esc(T("Inställningar"))}">⚙</button></div>
+        ${this._admin ? `<button class="cog ${this._settingsOpen ? "on" : ""}" data-act="settings" title="${esc(T("Inställningar"))}">⚙</button>` : ""}</div>
       <main class="${this._wide && this._tab === "routines" && !this._settingsOpen ? "wide" : ""}">${body}
         <footer class="muted">Bildschema ${VERSION} · <a href="https://servand.se" target="_blank" rel="noreferrer">SERVAND.se</a></footer>
       </main>
@@ -1164,6 +1184,7 @@ class BildschemaPanel extends HTMLElement {
     this._afterCal(wkScroll);
     this._refocus(keep);
     if (this._lightModal != null) this._mountLightPicker();
+    this._mountRemote();
     this._mountAgendaCard();
   }
 
@@ -2002,6 +2023,53 @@ class BildschemaPanel extends HTMLElement {
     this._render();
   }
 
+  // ------------------------------------------------------------ users of the remote control web page
+  _remoteUrls() {
+    const s = this._data.settings, host = location.hostname, h = host.includes(":") ? `[${host}]` : host, out = [];
+    if (s.http !== false) out.push(`http://${h}:${s.port}/fjarrkontroll`);
+    if (s.https) out.push(`https://${s.tls_domain || h}:${s.https_port || 8125}/fjarrkontroll`);
+    return out;
+  }
+
+  _usersHtml() {
+    const list = this._users, ed = this._userEdit;
+    const role = (r) => T(r === "admin" ? "Administratör" : "Användare");
+    const rows = (list || []).map((u) => `<div class="row" style="flex-wrap:nowrap;margin:6px 0">
+        <span style="flex:1"><b>${esc(u.name)}</b> <span class="muted">${esc(u.username)} · ${esc(role(u.role))}</span></span>
+        <button class="btn small" data-act="useredit" data-id="${esc(u.id)}">${esc(T("Ändra"))}</button>
+        <button class="btn small danger" data-act="userdel" data-id="${esc(u.id)}">${esc(T("Ta bort"))}</button></div>`).join("");
+    const form = ed ? `<div class="card" style="margin:10px 0 0;padding:12px">
+        <div class="grid2"><label class="field">${esc(T("Namn"))}<input data-us="name" value="${esc(ed.name || "")}"></label>
+          <label class="field">${esc(T("Användarnamn"))}<input data-us="username" value="${esc(ed.username || "")}" autocapitalize="off" autocomplete="off"></label></div>
+        <div class="grid2"><label class="field">${esc(T(ed.id ? "Nytt lösenord (tomt = oförändrat)" : "Lösenord"))}<input data-us="password" type="password" autocomplete="new-password" value="${esc(ed.password || "")}"></label>
+          <label class="field">${esc(T("Behörighet"))}<select data-us="role"><option value="user" ${ed.role !== "admin" ? "selected" : ""}>${esc(T("Användare"))}</option>
+            <option value="admin" ${ed.role === "admin" ? "selected" : ""}>${esc(T("Administratör"))}</option></select></label></div>
+        <div class="actions"><button class="btn primary" data-act="usersave">${esc(T("Spara användare"))}</button><button class="btn" data-act="usercancel">${esc(T("Avbryt"))}</button></div></div>` : "";
+    return `<div class="card" id="users"><h2>📱 ${esc(T("Fjärrkontroll – användare"))}</h2>
+      <p class="muted">${esc(T("Fjärrkontrollen är en webbsida där man bockar av dagordningar och checklistor, på vilken enhet som helst i hemnätverket. Man loggar in med ett av kontona nedan (de är Bildschemas egna, inte Home Assistants). Här i Home Assistant finns samma sak under fliken Fjärrkontroll."))}</p>
+      ${this._remoteUrls().map((u) => `<div class="row" style="flex-wrap:nowrap"><div class="url" style="flex:1">${esc(u)}</div>
+        <a class="btn" href="${esc(u)}" target="_blank" rel="noreferrer" title="${esc(T("Öppna"))}">↗</a></div>`).join("")}
+      ${list == null ? `<p class="muted">${esc(T("Läser in …"))}</p>` : rows || `<p class="muted">${esc(T("Inga användare ännu."))}</p>`}
+      ${form || `<div class="actions"><button class="btn" data-act="usernew">+ ${esc(T("Ny användare"))}</button></div>`}
+      <p class="muted">${esc(T("Administratörer ser samma sak som användare på fjärrkontrollen, plus en länk hit. Inloggningen gäller 90 dagar på varje enhet."))}</p>
+    </div>`;
+  }
+
+  async _usersLoad() {
+    try { this._users = (await this._ws("users")).users; } catch (_e) { this._users = []; }
+    if (this._settingsOpen) this._render();
+  }
+
+  async _userSave() {
+    const ed = this._userEdit;
+    try {
+      const res = await this._ws("user_save", { ...(ed.id ? { id: ed.id } : {}), name: ed.name || "", username: ed.username || "", role: ed.role || "user", password: ed.password || "" });
+      this._users = res.users; this._userEdit = null;
+      this._toast(T("Användaren är sparad."));
+    } catch (err) { this._toast(errText(err), true); }
+    this._render();
+  }
+
   // ------------------------------------------------------------ backup to / from a file
   _backupHtml() {
     const undo = this._bkUndo;
@@ -2208,6 +2276,7 @@ class BildschemaPanel extends HTMLElement {
         ${chk("require_key", "Kräv åtkomstnyckel i adressen")}
         ${s.require_key ? `<div class="row"><button class="btn" data-act="newkey">${esc(T("Ny nyckel"))}</button></div>` : `<p class="muted">${esc(T("Utan nyckel kan alla i nätverket som når porten se sidan."))}</p>`}
       </div>
+      ${this._usersHtml()}
       ${this._tlsHtml()}
       ${this._backupHtml()}
       <div class="savebar"><button class="btn primary" data-act="savesettings" ${this._savingSettings ? "disabled" : ""}>${esc(this._savingSettings ? T("Sparar …") : T("Spara inställningar"))}</button>
@@ -2240,6 +2309,17 @@ class BildschemaPanel extends HTMLElement {
       case "allplayers": this._allPlayers = !this._allPlayers; this._render(); break;
       case "togglesound": this._soundOpen = !this._soundOpen; this._render(); break;
       case "backupdl": this._backupDownload(); break;
+      case "usernew": this._userEdit = { role: "user" }; this._render(); break;
+      case "useredit": this._userEdit = { ...(this._users || []).find((u) => u.id === el.dataset.id) }; this._render(); break;
+      case "usercancel": this._userEdit = null; this._render(); break;
+      case "usersave": this._userSave(); break;
+      case "userdel": {
+        const u = (this._users || []).find((x) => x.id === el.dataset.id);
+        if (u && confirm(T("Ta bort användaren \"{0}\"?", u.name))) {
+          this._ws("user_delete", { id: u.id }).then((res) => { this._users = res.users; this._render(); }, (err) => this._toast(errText(err), true));
+        }
+        break;
+      }
       case "backupundo": this._backupRestore(null, true); break;
       case "togglescreens": this._screensOpen = !this._screensOpen; this._render(); break;
       case "reloadpage": location.reload(); break;
@@ -2248,6 +2328,7 @@ class BildschemaPanel extends HTMLElement {
         if (!this._settingsOpen) this._stopPreview?.();
         if (this._settingsOpen) this._tlsPoll(); else clearTimeout(this._tlsTimer);
         if (this._settingsOpen) this._backupInfo();
+        if (this._settingsOpen) this._usersLoad();
         if (this._settingsOpen) clearInterval(this._bdPoll); else if (this._boardOpen()) this._bdStart();
         this._render(); if (!this._settingsOpen && this._tab === "preview") this._startPreview();
         if (this._settingsOpen && el.dataset.scroll) requestAnimationFrame(() => this.shadowRoot.getElementById(el.dataset.scroll)?.scrollIntoView({ block: "start", behavior: "smooth" }));
@@ -2415,6 +2496,7 @@ class BildschemaPanel extends HTMLElement {
     }
     if (t.dataset.scr !== undefined && t.type !== "checkbox" && t.tagName !== "SELECT") { this._screenChange(t, false); return; }
     if (t.dataset.lt && t.type !== "checkbox" && t.tagName !== "SELECT") { this._lightChange(t, false); return; }
+    if (t.dataset.us && this._userEdit) { this._userEdit[t.dataset.us] = t.value; return; }
     if (t.dataset.ltfilter) { this._ltFilter = t.value; this._render(); return; }
     const r = this._routine;
     if (t.dataset.scope && ((t.dataset.cue && ["text", "seconds"].includes(t.dataset.k)) || t.dataset.snd === "volume")) { this._soundChange(t, false); return; }
@@ -2710,6 +2792,23 @@ class BildschemaPanel extends HTMLElement {
       <div class="actions"><button class="btn primary" data-act="closelight">${esc(T("Klar"))}</button>
         <button class="btn" data-act="lighttest">▶ ${esc(T("Prova (30 s)"))}</button></div>
     </div></div>`;
+  }
+
+  /** The remote control (agendas and checklists to tick off) – the same element as on the web page. */
+  _mountRemote() {
+    const box = this.shadowRoot.getElementById("remotebox");
+    if (!box) return;
+    if (!customElements.get("bildschema-remote")) {
+      if (!this._rmLoading) this._rmLoading = import(`/bildschema_static/bildschema-remote.js?v=${VERSION}`).then(() => this._render(), () => {});
+      return;
+    }
+    let el = this._remoteEl;
+    if (!el) {
+      el = this._remoteEl = document.createElement("bildschema-remote");
+      el.call = (msg) => this._hass.callWS(msg);
+    }
+    el.lang = LANG;
+    box.appendChild(el);
   }
 
   /** The same card as on dashboards, for ticking off the agenda being edited (moved into each redraw). */

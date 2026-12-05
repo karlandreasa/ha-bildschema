@@ -23,6 +23,8 @@ from .screens import ScreenControl
 from .backup import BackupView, RestoreView
 from .tls import TlsHelper
 from .wakelight import WakeLight
+from .core.users import Users
+from .platform_ha import HaPlatform
 
 PLATFORMS = ["select", "switch"]
 from .sound import SoundScheduler, SoundView, UploadImageView, UploadSoundView
@@ -40,7 +42,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await boards.async_load()
     wakelight = WakeLight(hass, manager)
     await wakelight.async_load()
-    hass.data[DOMAIN] = {"manager": manager, "server": server, "sounds": sounds, "screens": screens, "tls": tls, "boards": boards, "wakelight": wakelight}
+    users = Users(HaPlatform.of(hass))
+    await users.async_load()
+    hass.data[DOMAIN] = {"manager": manager, "server": server, "sounds": sounds, "screens": screens, "tls": tls, "boards": boards,
+                         "wakelight": wakelight, "users": users}
 
     await _async_register_panel(hass)
     websocket.async_register(hass)
@@ -150,6 +155,8 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
         sidebar_title=tr(hass, PANEL_TITLE),
         sidebar_icon=PANEL_ICON,
         module_url=f"{STATIC_URL}/bildschema-panel.js?v={VERSION}",
-        require_admin=True,
+        # Everyone may open it: those who aren't administrators only see the remote control tab
+        # (and the server refuses them everything else).
+        require_admin=False,
         config={},
     )

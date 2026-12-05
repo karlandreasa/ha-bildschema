@@ -81,5 +81,5 @@ ws.async_register_command = lambda h, handler: registered.append(handler)
 hass.http.register_view = lambda v: None
 importlib.import_module(f"{pkg}.websocket").async_register(hass)
 from custom_components.bildschema.core import api as core_api  # noqa: E402
-assert len(registered) == len(core_api.COMMANDS) == 31, (len(registered), len(core_api.COMMANDS))
+assert len(registered) == len(core_api.COMMANDS) == 36, (len(registered), len(core_api.COMMANDS))
 print(f"websocket: {len(registered)} commands registered from the core")

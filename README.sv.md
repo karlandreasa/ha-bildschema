@@ -28,6 +28,12 @@ Gör händelserna i en kalender (t.ex. Google Kalender) till en bild-tidslinje s
 
 En dagordning (under *Rutiner → Dagordningar*) ser ut som en rutin på skärmen, men utan tider – bara klockan visas. Den visas när en kalenderhändelse med dess namn börjar och ligger kvar tills händelsen slutar (eller med *Visa på skärmen nu* tills den stängs). Moment bockas av i panelen eller med kortet **Bildschema – dagordning** (`type: custom:bildschema-agenda-card`, valfritt `agenda: <namn>`) på valfri instrumentpanel – alla användare kan använda det. Ett avbockat moment försvinner från skärmen och de som är kvar centreras; tryck igen för att ångra. Rutan undertill visar första momentet som inte är avbockat. När allt är avbockat dyker *✕ Stäng dagordningen* upp. Dagordningar har inga ljud eller väckningsljus, och inbränningsskyddet körs inte medan de visas.
 
+## Fjärrkontroll: bocka av från vilken enhet som helst
+
+Fliken **Fjärrkontroll** i panelen visar dagordningar som pågår och alla checklistetavlor, för avbockning. Alla Home Assistant-användare kan öppna panelen; den som inte är administratör ser bara den här fliken (servern nekar allt annat).
+
+Samma sida finns också som webbsida i Bildschemas egen server: `http://<HA-adress>:8124/fjarrkontroll` (och `https://…:8125/fjarrkontroll` med HTTPS påslaget) – för mobiler och plattor utan Home Assistant-konto. Man loggar in med Bildschemas egna konton, som skapas under *Inställningar → Fjärrkontroll – användare* (namn, användarnamn, lösenord och behörighet **Användare** eller **Administratör**). Lösenorden sparas hashade, en inloggning gäller 90 dagar på varje enhet och efter upprepade felaktiga lösenord pausas inloggningen en stund. En administratör ser även en länk till panelen i Home Assistant. Byter man lösenord loggas användaren ut överallt. Liksom allt annat nås sidan bara i hemnätverket (eller via Tailscale).
+
 ## Tavlor: highscore, checklista, fotovisare och webbsida
 
 Under **Rutiner**, nedanför rutinerna, gör du **tavlor** – saker att visa när ingen rutin pågår:
@@ -107,7 +113,7 @@ chromium-browser --kiosk --noerrdialogs --autoplay-policy=no-user-gesture-requir
 
 ## Säkerhetskopia
 
-*Inställningar → Säkerhetskopia*: **Ladda ner** sparar allt i Bildschema i en zip-fil – rutiner, dagordningar, tavlor (med poäng och avbockningar), inställningar, uppladdade bilder och ljudklipp, nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi (förvara filen säkert). **Återställ från fil** ersätter allt med filens innehåll; det som fanns innan sparas först (de tre senaste i `config/bildschema_backups/`) så att **Ångra senaste återställning** kan ta tillbaka det. Https-certifikatet och DuckDNS-token ingår inte – de ägs av DuckDNS-appen.
+*Inställningar → Säkerhetskopia*: **Ladda ner** sparar allt i Bildschema i en zip-fil – rutiner, dagordningar, tavlor (med poäng och avbockningar), inställningar, uppladdade bilder och ljudklipp, fjärrkontrollens användare, nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi (förvara filen säkert). **Återställ från fil** ersätter allt med filens innehåll; det som fanns innan sparas först (de tre senaste i `config/bildschema_backups/`) så att **Ångra senaste återställning** kan ta tillbaka det. Https-certifikatet och DuckDNS-token ingår inte – de ägs av DuckDNS-appen.
 
 ## Installation
 

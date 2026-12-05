@@ -15,7 +15,7 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import DOMAIN, PANEL_URL_PATH
 from .core import clock, errors
 from .i18n import tr
 
@@ -78,6 +78,12 @@ class HaPlatform:
             return urlparse(get_url(self.hass, allow_external=False, allow_cloud=False, prefer_external=False)).hostname
         except NoURLAvailableError as err:
             raise HomeAssistantError(tr(self.hass, "Home Assistant saknar intern adress (Inställningar → System → Nätverk)")) from err
+
+    def admin_url(self) -> str | None:
+        try:
+            return get_url(self.hass, allow_external=False, allow_cloud=False, prefer_external=False) + "/" + PANEL_URL_PATH
+        except NoURLAvailableError:
+            return None
 
     def notify(self, message: str, title: str, notification_id: str) -> None:
         persistent_notification.async_create(self.hass, message, title=title, notification_id=notification_id)

@@ -1,0 +1,61 @@
+"""A stand-in for the remote control part of Bildschema's web server (for testing remote.html in a browser).
+Account: elsa / hemlig (user), admin / admin1 (administrator). Usage: python3 remote_mock.py <port>"""
+import http.server, json, pathlib, sys
+
+WEB = pathlib.Path(__file__).resolve().parents[2] / "core/bildschema_core/web"
+USERS = {"elsa": ("hemlig", {"name": "Elsa", "role": "user", "admin_url": None}),
+         "admin": ("admin1", {"name": "Pappa", "role": "admin", "admin_url": "http://ha.local:8123/bildschema"})}
+SESSIONS = {}
+DATA = {"agendas": [{"key": "a|1", "id": "a", "name": "Lördag", "start": "2026-12-05T08:00:00+01:00", "end": None, "manual": True,
+                     "steps": [{"id": "s1", "title": "Städa", "image": None, "done": False}, {"id": "s2", "title": "Handla", "image": None, "done": False}]}],
+        "checklists": [{"id": "c", "title": "Hem", "items": [{"id": "i1", "text": "Jacka", "done": False, "image": None}]}]}
+
+
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+    def send(self, code, body, ctype="application/json", headers=()):
+        b = body.encode() if isinstance(body, str) else body
+        self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Content-Length", len(b))
+        for k, v in headers: self.send_header(k, v)
+        self.end_headers(); self.wfile.write(b)
+
+    def user(self):
+        c = self.headers.get("Cookie") or ""
+        tok = next((x.split("=", 1)[1] for x in c.split("; ") if x.startswith("bildschema_session=")), None)
+        return SESSIONS.get(tok)
+
+    def do_GET(self):
+        if self.path.startswith("/fjarrkontroll/bildschema-remote.js"):
+            return self.send(200, (WEB / "bildschema-remote.js").read_bytes(), "text/javascript")
+        if self.path.startswith("/fjarrkontroll/me"):
+            return self.send(200, json.dumps({"user": self.user()}))
+        if self.path.startswith("/fjarrkontroll"):
+            html = (WEB / "remote.html").read_text().replace("/*BOOT*/null", json.dumps({"lang": "sv", "version": "x"}))
+            return self.send(200, html, "text/html; charset=utf-8")
+        self.send(404, "{}")
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        if self.path == "/fjarrkontroll/login":
+            u = USERS.get(body.get("username", "").lower())
+            if not u or u[0] != body.get("password"):
+                return self.send(401, json.dumps({"error": "Fel användarnamn eller lösenord"}))
+            tok = "t" + body["username"]; SESSIONS[tok] = u[1]
+            return self.send(200, json.dumps({"user": u[1]}), headers=[("Set-Cookie", f"bildschema_session={tok}; Path=/fjarrkontroll; HttpOnly; SameSite=Strict")])
+        if self.path == "/fjarrkontroll/logout":
+            return self.send(200, "{}", headers=[("Set-Cookie", "bildschema_session=; Path=/fjarrkontroll; Max-Age=0")])
+        if self.path == "/fjarrkontroll/api":
+            if not self.user():
+                return self.send(401, json.dumps({"error": "login"}))
+            t = body.get("type")
+            if t == "bildschema/agenda_check":
+                next(s for s in DATA["agendas"][0]["steps"] if s["id"] == body["step"])["done"] = body["done"]
+                return self.send(200, json.dumps({"agendas": DATA["agendas"]}))
+            if t == "bildschema/remote_check":
+                next(i for i in DATA["checklists"][0]["items"] if i["id"] == body["item"])["done"] = body["done"]
+            return self.send(200, json.dumps(DATA))
+        self.send(404, "{}")
+
+
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()

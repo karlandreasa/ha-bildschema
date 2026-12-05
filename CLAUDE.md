@@ -35,6 +35,7 @@ Samsung, Raspberry Pi) slås på/återställs automatiskt, ljud spelas i högtal
   - `sh dev/harness/sync.sh` kopierar in aktuell panel/visningssida/kort.
   - Panelen: `python3 -m http.server 8710` i `dev/harness`, öppna t.ex. `panel_bd.html` (objektet `p` = panelen,
     `window.calls` = websocket-anrop).
+  - Fjärrkontrollens webbsida: `python3 dev/harness/remote_mock.py <port>` (elsa/hemlig, admin/admin1).
   - Visningssidan: `python3 dev/harness/mock.py <läge> <port>` (lägen: running, idle, board-hs/-cl/-ph, board-nNN,
     board-web, agenda, agenda2, agendaall). Starta servrar i samma kommando som testet (bakgrundsprocesser dör).
 - Nytt kommando i panelen = ny `@command` i `core/bildschema_core/api.py` (registreras automatiskt i HA).
@@ -48,9 +49,9 @@ sökvägar, språk, notiser, kalender, media, ffmpeg, omstart), `clock.py` (`dt_
 sin tidsmodul; `callback`), `errors.py` (`raise error(text)` – i HA blir det HomeAssistantError),
 `manager.py`, `boards.py`, `server.py` (visningsserver), `backup.py`, `screens.py`/`sound.py`/`wakelight.py`
 (planeringen – när; själva styrningen är abstrakta metoder: `async_run`, `_deliver`, `_light*`),
-`control.py` (visa/sluta visa tavla, skärm på/av), `api.py` (**panelens alla kommandon**: `@command(namn, schema,
+`control.py` (visa/sluta visa tavla, skärm på/av), `users.py` (fjärrkontrollens konton: hashade lösenord, sessioner 90 dagar, spärr vid felförsök), `api.py` (**panelens alla kommandon**: `@command(namn, schema,
 admin=…)`, `run(p, caller, msg)`, `payload`, scheman; `Caller` = admin?, token, `sign(sökväg, tid)`), `const.py`, `i18n.py` (`tr(språk, …)`), `sound_cues.py`,
-`web/` (`bildschema-panel.js` – panelen, `display.html` – visningssidan, `bildschema-agenda-card.js` – kortet, ikoner),
+`web/` (`bildschema-panel.js` – panelen, `display.html` – visningssidan, `bildschema-agenda-card.js` – kortet, `bildschema-remote.js` + `remote.html` – fjärrkontrollen (fliken i panelen resp. webbsidan `/fjarrkontroll`), ikoner),
 `sounds/` (inbyggda ljud). I integrationen: `platform_ha.py` (`HaPlatform.of(hass)`), och `manager.py`/`boards.py`/
 `server.py`/`screens.py`/`sound.py`/`wakelight.py` är underklasser som ger kärnans klasser HA som plattform
 (och behåller `.hass`); `screens.py` (tv/Pi via HA-tjänster och SSH), `sound.py` (`_deliver` via media_player/TTS +
@@ -99,7 +100,7 @@ Ordning (HA-versionen ska fungera efter varje steg):
         flytta rutiner/dagordningar/tavlor/visningsserver/säkerhetskopia
    - 2c ✅ skärmar, ljud, väckningsljus: planering i kärnan, drivrutiner i HA (känsligast – styr tv:n)
    - 2d ✅ panelens kommandon till kärnan, HA-websocket som tunna omslag
-3. Användare/behörigheter + den gemensamma sidan med avbockning (i HA först)
+3. Användare/behörigheter + den gemensamma sidan med avbockning (i HA först) ✅ (0.0.69: fliken/sidan heter Fjärrkontroll)
 4. Fristående skal: server, lagring, inloggning, visningsskärm, installationsskript
 5. Kalendrar (Google, CalDAV)
 6. Enhetssökning, tv, högtalare (inkl. AirPlay 2)

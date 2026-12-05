@@ -43,6 +43,8 @@ async def _async_state(p: Platform) -> dict[str, Any]:
         "main": {"routines": mgr.routines, "images": mgr.images, "sounds": mgr.sounds, "settings": mgr.settings, "override": None},
         "boards": {"boards": boards.boards, "places": boards.places, "night": boards.night, "overrides": {}},
         "agenda": {"done": mgr.agenda_done, "closed": mgr.agenda_closed},
+        # The remote control's accounts (password hashes, no logins).
+        "users": d["users"].backup() if d.get("users") else {"users": []},
     }
 
 
@@ -158,6 +160,9 @@ async def async_restore(p: Platform, path: Path, save_current: bool = True) -> N
         "settings": mgr.settings, "override": None})
     await boards._store.async_save({**{"boards": [], "places": {}, "night": {}}, **(data.get("boards") or {}), "overrides": {}})  # noqa: SLF001
     await mgr._agenda_store.async_save({"done": {}, "closed": [], **(data.get("agenda") or {})})  # noqa: SLF001
+    if (users := d.get("users")) is not None and "users" in data:  # backups from before 0.0.69 have no accounts
+        users.restore(data["users"])
+        await users._store.async_save({"users": users.users, "sessions": {}})  # noqa: SLF001
     await p.run(_apply_files, path, config)
 
     # Start again with what was restored (servers, screens, entities).
