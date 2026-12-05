@@ -25,8 +25,8 @@ const hass = { user: { is_admin: !location.search.includes('user') },language:"s
    if (m.type==="bildschema/remote") return {agendas: window.AG||[], checklists: window.CL||[]};
    if (m.type==="bildschema/remote_check") { const it=window.CL.find(b=>b.id===m.board).items.find(i=>i.id===m.item); it.done=m.done; return {agendas: window.AG||[], checklists: window.CL}; }
    if (m.type==="bildschema/users") return {users: window.US||(window.US=[])};
-   if (m.type==="bildschema/user_save") { window.US=window.US||[]; const u={id:m.id||String(Math.random()).slice(2,8), name:m.name||m.username, username:m.username, role:m.role}; window.US=window.US.filter(x=>x.id!==u.id).concat([u]); return {users: window.US}; }
-   if (m.type==="bildschema/user_delete") { window.US=window.US.filter(x=>x.id!==m.id); return {users: window.US}; }
+   if (m.type==="bildschema/user_save") { window.US=window.US||[]; const u={id:m.user||String(Math.random()).slice(2,8), name:m.name||m.username, username:m.username, role:m.role}; window.US=window.US.filter(x=>x.id!==u.id).concat([u]); return {users: window.US}; }
+   if (m.type==="bildschema/user_delete") { window.US=window.US.filter(x=>x.id!==m.user); return {users: window.US}; }
    if (m.type==="bildschema/backup_info") return {undo:null};
    if (m.type==="bildschema/agenda") return {agendas: window.AG||[]};
    if (m.type==="bildschema/agenda_check") { for (const a of window.AG) if (a.key===m.key) a.steps.find(x=>x.id===m.step).done=m.done; return {agendas:window.AG}; }

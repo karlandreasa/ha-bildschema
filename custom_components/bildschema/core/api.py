@@ -586,19 +586,20 @@ async def users_list(p, caller, msg):
     return {"users": _users(p).export()}
 
 
+# Not "id": Home Assistant's websocket uses that for the message number.
 @command("bildschema/user_save", {
-    vol.Optional("id"): vol.Any(None, str),
+    vol.Optional("user"): vol.Any(None, str),
     vol.Optional("name", default=""): vol.All(str, vol.Length(max=60)),
     vol.Required("username"): vol.All(str, vol.Length(min=1, max=60)),
     vol.Optional("role", default="user"): vol.In(["admin", "user"]),
     vol.Optional("password", default=""): vol.All(str, vol.Length(max=200)),
 })
 async def user_save(p, caller, msg):
-    await _users(p).async_save_user(msg)
+    await _users(p).async_save_user({**msg, "id": msg.get("user")})
     return {"users": _users(p).export()}
 
 
-@command("bildschema/user_delete", {vol.Required("id"): str})
+@command("bildschema/user_delete", {vol.Required("user"): str})
 async def user_delete(p, caller, msg):
-    await _users(p).async_delete_user(msg["id"])
+    await _users(p).async_delete_user(msg["user"])
     return {"users": _users(p).export()}

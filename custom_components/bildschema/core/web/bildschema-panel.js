@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.69";
+const VERSION = "0.0.70";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -2063,7 +2063,7 @@ class BildschemaPanel extends HTMLElement {
   async _userSave() {
     const ed = this._userEdit;
     try {
-      const res = await this._ws("user_save", { ...(ed.id ? { id: ed.id } : {}), name: ed.name || "", username: ed.username || "", role: ed.role || "user", password: ed.password || "" });
+      const res = await this._ws("user_save", { ...(ed.id ? { user: ed.id } : {}), name: ed.name || "", username: ed.username || "", role: ed.role || "user", password: ed.password || "" });
       this._users = res.users; this._userEdit = null;
       this._toast(T("Användaren är sparad."));
     } catch (err) { this._toast(errText(err), true); }
@@ -2316,7 +2316,7 @@ class BildschemaPanel extends HTMLElement {
       case "userdel": {
         const u = (this._users || []).find((x) => x.id === el.dataset.id);
         if (u && confirm(T("Ta bort användaren \"{0}\"?", u.name))) {
-          this._ws("user_delete", { id: u.id }).then((res) => { this._users = res.users; this._render(); }, (err) => this._toast(errText(err), true));
+          this._ws("user_delete", { user: u.id }).then((res) => { this._users = res.users; this._render(); }, (err) => this._toast(errText(err), true));
         }
         break;
       }
