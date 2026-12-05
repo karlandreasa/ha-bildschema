@@ -10,12 +10,14 @@ from typing import Any
 from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_track_point_in_utc_time, async_track_time_interval
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .core import clock, errors
+from .i18n import tr
 
 # The core uses Home Assistant's own date/time functions, and its errors are HomeAssistantErrors
 # (so services and the panel show them as before).
@@ -65,6 +67,17 @@ class HaPlatform:
 
     def every(self, interval: timedelta, action: Callable[[datetime], Any]) -> Callable[[], None]:
         return async_track_time_interval(self.hass, action, interval)
+
+    def at(self, when: datetime, action: Callable[[datetime], Any]) -> Callable[[], None]:
+        return async_track_point_in_utc_time(self.hass, action, when)
+
+    def local_host(self) -> str:
+        from urllib.parse import urlparse  # noqa: PLC0415
+
+        try:
+            return urlparse(get_url(self.hass, allow_external=False, allow_cloud=False, prefer_external=False)).hostname
+        except NoURLAvailableError as err:
+            raise HomeAssistantError(tr(self.hass, "Home Assistant saknar intern adress (Inställningar → System → Nätverk)")) from err
 
     def notify(self, message: str, title: str, notification_id: str) -> None:
         persistent_notification.async_create(self.hass, message, title=title, notification_id=notification_id)

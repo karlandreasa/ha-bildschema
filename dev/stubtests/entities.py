@@ -15,7 +15,8 @@ for n in ["homeassistant","homeassistant.helpers","homeassistant.components"]: m
 mod("homeassistant.core", HomeAssistant=object, callback=lambda f:f, ServiceCall=object)
 class HAErr(Exception): pass
 mod("homeassistant.exceptions", HomeAssistantError=HAErr)
-mod("homeassistant.helpers.event", async_track_time_interval=lambda *a: (lambda: None))
+mod("homeassistant.helpers.event", async_track_time_interval=lambda *a: (lambda: None), async_track_point_in_utc_time=lambda *a: (lambda: None))
+mod("homeassistant.helpers.network", NoURLAvailableError=Exception, get_url=lambda *a, **k: "http://192.168.1.50:8123")
 class Store:
     def __init__(s,*a): s.d=None
     async def async_load(s): return s.d

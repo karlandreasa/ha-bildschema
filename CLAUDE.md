@@ -39,21 +39,21 @@ Samsung, Raspberry Pi) slås på/återställs automatiskt, ljud spelas i högtal
     board-web, agenda, agenda2, agendaall). Starta servrar i samma kommando som testet (bakgrundsprocesser dör).
 - `dev/stubtests/*.py`: Python-tester. Kärnan testas med `fakeplatform.py` (ingen HA alls); `import_all.py`
   importerar hela integrationen med HA utbytt och skapar manager/boards/server – kör den efter flyttar.
-- `node --check` på JS, `python3 -m py_compile` på Python och `python3 dev/check_imports.py` (relativa importer
-  pekar på något som finns) före commit.
+- **`sh dev/run_tests.sh` före varje commit** (kopian av kärnan, importer, syntax, alla Python-tester).
 
 ## Struktur i dag
 `core/bildschema_core/` (kärnan, utan HA): `platform.py` (gränssnittet kärnan använder: lagring, klocka/timers,
 sökvägar, språk, notiser, kalender, media, ffmpeg, omstart), `clock.py` (`dt_util` – plattformen installerar
 sin tidsmodul; `callback`), `errors.py` (`raise error(text)` – i HA blir det HomeAssistantError),
-`manager.py`, `boards.py`, `server.py` (visningsserver), `backup.py`, `const.py`, `i18n.py` (`tr(språk, …)`), `sound_cues.py`,
+`manager.py`, `boards.py`, `server.py` (visningsserver), `backup.py`, `screens.py`/`sound.py`/`wakelight.py`
+(planeringen – när; själva styrningen är abstrakta metoder: `async_run`, `_deliver`, `_light*`), `const.py`, `i18n.py` (`tr(språk, …)`), `sound_cues.py`,
 `web/` (`bildschema-panel.js` – panelen, `display.html` – visningssidan, `bildschema-agenda-card.js` – kortet, ikoner),
 `sounds/` (inbyggda ljud). I integrationen: `platform_ha.py` (`HaPlatform.of(hass)`), och `manager.py`/`boards.py`/
-`server.py` är tunna underklasser som ger kärnans klasser HA som plattform (och behåller `.hass` åt delarna som inte
-flyttats än); `backup.py` = bara HTTP-vyerna; `const.py` genväg, `i18n.py` omslag (`tr(hass, …)`).
+`server.py`/`screens.py`/`sound.py`/`wakelight.py` är underklasser som ger kärnans klasser HA som plattform
+(och behåller `.hass`); `screens.py` (tv/Pi via HA-tjänster och SSH), `sound.py` (`_deliver` via media_player/TTS +
+HTTP-vyer för ljud/uppladdning) och `wakelight.py` (`_light*` via lampor/scener) innehåller drivrutinerna; `backup.py` = bara HTTP-vyerna; `const.py` genväg, `i18n.py` omslag (`tr(hass, …)`).
 
-`custom_components/bildschema/` (kvar att flytta): `screens.py` (tv-styrning), `sound.py`, `wakelight.py`,
-`tls.py` (DuckDNS-certifikat), `websocket.py`, `control.py` + `select.py`/`switch.py`/`entity.py` (entiteter),
+`custom_components/bildschema/` (kvar att flytta): `tls.py` (DuckDNS-certifikat), `websocket.py`, `control.py` + `select.py`/`switch.py`/`entity.py` (entiteter),
 `core/` (kopia av kärnan).
 
 ## Beslutad plan: fristående version (pågår)
@@ -92,7 +92,7 @@ Ordning (HA-versionen ska fungera efter varje steg):
    - 2a ✅ kärnans mappar, kopieringsskript, const/i18n/sound_cues och webbfilerna
    - 2b ✅ plattformsgränssnitt (lagring med SAMMA nycklar/format, klocka/timers, sökvägar, språk, notiser);
         flytta rutiner/dagordningar/tavlor/visningsserver/säkerhetskopia
-   - 2c skärmar, ljud, väckningsljus: planering i kärnan, drivrutiner i HA (känsligast – styr tv:n)
+   - 2c ✅ skärmar, ljud, väckningsljus: planering i kärnan, drivrutiner i HA (känsligast – styr tv:n)
    - 2d panelens kommandon till kärnan, HA-websocket som tunna omslag
 3. Användare/behörigheter + den gemensamma sidan med avbockning (i HA först)
 4. Fristående skal: server, lagring, inloggning, visningsskärm, installationsskript

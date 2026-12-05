@@ -92,6 +92,7 @@ class FakePlatform:
         self.notes: list = []
         self.events: list = []  # calendar events returned by calendar_events
         self.reloaded = 0
+        self.timers: list = []
 
     def path(self, *parts):
         return os.path.join(self.folder, *parts)
@@ -107,6 +108,13 @@ class FakePlatform:
 
     def every(self, interval, action):
         return lambda: None
+
+    def at(self, when, action):
+        self.timers.append((when, action))
+        return lambda: None
+
+    def local_host(self):
+        return "192.168.1.50"
 
     def notify(self, message, title, notification_id):
         self.notes.append((notification_id, message))

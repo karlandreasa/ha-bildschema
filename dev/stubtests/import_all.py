@@ -64,3 +64,14 @@ assert mgr.builtin_dir.is_dir(), mgr.builtin_dir
 from custom_components.bildschema.core import server as core_server  # noqa: E402
 assert core_server.DISPLAY_HTML.is_file(), core_server.DISPLAY_HTML
 print("created: manager, boards, server; builtin sounds and display page found")
+
+screens = importlib.import_module(f"{pkg}.screens").ScreenControl(hass, mgr)
+sounds = importlib.import_module(f"{pkg}.sound").SoundScheduler(hass, mgr)
+light = importlib.import_module(f"{pkg}.wakelight").WakeLight(hass, mgr)
+from custom_components.bildschema.core import screens as cs, sound as cso, wakelight as cw  # noqa: E402
+assert type(screens).async_run is not cs.ScreenControl.async_run
+assert type(sounds)._deliver is not cso.SoundScheduler._deliver
+for name in ("_light", "_light_on", "_light_off", "_light_snapshot", "_light_restore"):
+    assert getattr(type(light), name) is not getattr(cw.WakeLight, name), name
+assert screens.p is mgr.p and sounds.p is mgr.p and light.p is mgr.p
+print("created: screens, sounds, wake-up light – HA drivers in place")

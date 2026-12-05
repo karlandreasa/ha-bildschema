@@ -48,6 +48,13 @@ class Platform(Protocol):
         """Calls `action(now)` every `interval`; returns a function that stops it. `action` is a coroutine
         function or marked with clock.callback."""
 
+    def at(self, when: datetime, action: Callable[[datetime], Any]) -> Callable[[], None]:
+        """Calls `action(now)` once at `when` (UTC); returns a function that cancels it."""
+
+    def local_host(self) -> str:
+        """This computer's address in the home network (for links given to TVs and speakers).
+        Raises (with a text for the user) if it isn't known."""
+
     def notify(self, message: str, title: str, notification_id: str) -> None: ...
 
     def dismiss(self, notification_id: str) -> None: ...
