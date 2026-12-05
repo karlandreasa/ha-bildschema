@@ -1,0 +1,543 @@
+"""The panel's commands (the same names in Home Assistant's websocket and the standalone program's).
+
+Each command: a name ("bildschema/…"), a voluptuous schema for its fields, whether only administrators may use
+it, and a handler `async (p, caller, msg) -> result`. A result of None means "the whole panel data" (`payload`).
+User-facing problems are raised with `errors.error(text)`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import timedelta
+import secrets
+import time
+from typing import Any
+
+import voluptuous as vol
+
+from . import backup, control
+from .const import CUES, VERSION
+from .errors import BildschemaError, error
+from .platform import Platform
+
+# Addresses served by the platform's web server (Home Assistant's: signed links for the panel).
+IMAGE_API = "/api/bildschema/image"
+STILL_API = "/api/bildschema/still"
+PHOTO_API = "/api/bildschema/photo"
+SOUND_API = "/api/bildschema/sound"
+
+HM = vol.Match(r"^\d{1,2}:\d{2}$")
+BOARD = vol.Schema(
+    {
+        vol.Optional("id"): vol.Any(None, str),
+        vol.Required("type"): vol.In(["highscore", "checklist", "photos", "web"]),
+        vol.Optional("title", default=""): vol.All(str, vol.Length(max=120)),
+        # high score
+        vol.Optional("unit"): vol.All(str, vol.Length(max=30)),
+        vol.Optional("order"): vol.In(["desc", "asc"]),
+        vol.Optional("sep"): vol.In([".", ",", " ", "\u202f", ""]),
+        vol.Optional("top"): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
+        vol.Optional("rows"): [vol.Schema({vol.Optional("id"): vol.Any(None, str), vol.Required("name"): vol.All(str, vol.Length(max=60)),
+                                            vol.Optional("score", default=0): vol.Coerce(float)}, extra=vol.REMOVE_EXTRA)],
+        # checklist
+        vol.Optional("items"): [vol.Schema({vol.Optional("id"): vol.Any(None, str), vol.Required("text"): vol.All(str, vol.Length(max=200)),
+                                             vol.Optional("image"): vol.Any(None, str)}, extra=vol.REMOVE_EXTRA)],
+        vol.Optional("reset"): vol.In(["daily", "manual"]),
+        vol.Optional("reset_time"): HM,
+        # photo frame
+        vol.Optional("images"): [str],
+        vol.Optional("folder"): vol.Any(None, vol.All(str, vol.Length(max=400))),
+        vol.Optional("subfolders"): bool,
+        vol.Optional("seconds"): vol.All(vol.Coerce(int), vol.Range(min=4, max=3600)),
+        vol.Optional("kenburns"): bool,
+        vol.Optional("shuffle"): bool,
+        # web page
+        vol.Optional("url"): vol.Any(None, vol.All(str, vol.Length(max=2000))),
+        vol.Optional("zoom"): vol.All(vol.Coerce(int), vol.Range(min=25, max=400)),
+        vol.Optional("reload"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1440)),
+        vol.Optional("clock"): bool,
+    },
+    extra=vol.REMOVE_EXTRA,
+)
+PLACE = vol.Schema(
+    {
+        vol.Optional("boards", default=[]): [str],
+        vol.Optional("mode", default="off"): vol.In(["off", "idle", "calendar", "schedule"]),
+        vol.Optional("schedule", default=[]): [vol.Schema({vol.Optional("days", default=[]): [vol.All(vol.Coerce(int), vol.Range(min=0, max=6))],
+                                                          vol.Required("from"): HM, vol.Required("to"): HM}, extra=vol.REMOVE_EXTRA)],
+        vol.Optional("night", default=False): bool,
+        vol.Optional("turn_on", default=False): bool,
+        vol.Optional("rotate", default=30): vol.All(vol.Coerce(int), vol.Range(min=5, max=3600)),
+    },
+    extra=vol.REMOVE_EXTRA,
+)
+NIGHT = vol.Schema({vol.Optional("enabled", default=False): bool, vol.Optional("from", default="22:00"): HM, vol.Optional("to", default="06:00"): HM})
+
+CUE = vol.Schema(
+    {
+        vol.Optional("mode", default="off"): vol.In(["off", "sound", "tts", "inherit"]),
+        vol.Optional("sound"): vol.Any(None, str),
+        vol.Optional("text", default=""): vol.All(str, vol.Length(max=300)),
+        vol.Optional("seconds"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3600)),
+    }
+)
+STEP_SOUND = vol.Schema(
+    {
+        vol.Optional("own_targets", default=False): bool,
+        vol.Optional("players", default=[]): [str],
+        vol.Optional("browser", default=False): bool,
+        vol.Optional("volume"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100))),
+        vol.Optional("cues", default={}): {vol.In(["start", "warn", "stop"]): CUE},
+    }
+)
+VIEW = vol.Schema(
+    {
+        vol.Optional("fit", default="contain"): vol.In(["contain", "cover"]),
+        vol.Optional("x", default=50): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+        vol.Optional("y", default=50): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+        vol.Optional("zoom", default=1): vol.All(vol.Coerce(float), vol.Range(min=1, max=4)),
+        vol.Optional("lock_x", default=False): bool,
+    }
+)
+LIGHT = vol.Schema(
+    {
+        vol.Optional("on", default=False): bool,
+        vol.Optional("lights", default=[]): [vol.All(str, vol.Match(r"^light\.[a-z0-9_]+$"))],
+        vol.Optional("duration", default=30): vol.All(vol.Coerce(float), vol.Range(min=0, max=180)),
+        vol.Optional("offset", default=0): vol.All(vol.Coerce(float), vol.Range(min=-120, max=120)),
+        vol.Optional("bri_from", default=0): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+        vol.Optional("bri_to", default=100): vol.All(vol.Coerce(float), vol.Range(min=1, max=100)),
+        vol.Optional("k_from"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=1000, max=10000))),
+        vol.Optional("k_to", default=3000): vol.All(vol.Coerce(int), vol.Range(min=1000, max=10000)),
+        vol.Optional("color", default=True): bool,
+        vol.Optional("fade", default=2): vol.All(vol.Coerce(float), vol.Range(min=0, max=60)),
+    },
+    extra=vol.REMOVE_EXTRA,
+)
+STEP = vol.Schema(
+    {
+        vol.Optional("id"): vol.Any(None, str),
+        vol.Optional("title", default=""): vol.All(str, vol.Length(max=120)),
+        vol.Required("minutes"): vol.All(vol.Coerce(float), vol.Range(min=0, max=24 * 60)),
+        vol.Optional("image"): vol.Any(None, str),
+        vol.Optional("sound"): vol.Any(None, STEP_SOUND),
+        vol.Optional("view"): vol.Any(None, {vol.Optional("row"): VIEW, vol.Optional("big"): VIEW}),
+        vol.Optional("still"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0))),
+        vol.Optional("light"): vol.Any(None, LIGHT),
+    }
+)
+SOUND = vol.Schema(
+    {
+        vol.Optional("players", default=[]): [str],
+        vol.Optional("browser", default=False): bool,
+        vol.Optional("volume"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100))),
+        vol.Optional("cues", default={}): {vol.In(CUES): CUE},
+    }
+)
+ROUTINE = vol.Schema(
+    {
+        vol.Optional("id"): vol.Any(None, str),
+        vol.Required("name"): vol.All(str, vol.Length(min=1, max=120)),
+        vol.Optional("steps", default=[]): [STEP],
+        vol.Optional("sound"): vol.Any(None, SOUND),
+        vol.Optional("screens"): vol.Any(None, [str]),
+        vol.Optional("keep_light", default=False): bool,
+        vol.Optional("agenda", default=False): bool,
+    }
+)
+SCREEN = vol.Schema(
+    {
+        vol.Required("id"): str,
+        vol.Optional("name", default=""): str,
+        vol.Required("type"): vol.In(["webos", "android", "samsung", "pi"]),
+        vol.Optional("enabled", default=True): bool,
+        vol.Optional("routines", default=[]): [str],
+        vol.Optional("minutes_before", default=2): vol.All(vol.Coerce(float), vol.Range(min=0, max=120)),
+        vol.Optional("turn_off", default=False): bool,
+        vol.Optional("entity", default=""): vol.Any(None, str),
+        vol.Optional("mac", default=""): vol.Any(None, str),
+        vol.Optional("off_source"): vol.Any(None, str),
+        vol.Optional("press_ok", default=True): bool,
+        # Volume during the routine, 0–100 (None = leave as it is); put back afterwards.
+        vol.Optional("volume"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100))),
+        vol.Optional("host", default=""): str,
+        vol.Optional("port", default=22): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
+        vol.Optional("username", default=""): str,
+        vol.Optional("auth", default="key"): vol.In(["key", "password"]),
+        vol.Optional("password", default=""): str,
+        vol.Optional("cec", default=False): bool,
+        vol.Optional("screen_power", default=True): bool,
+    }
+)
+SETTINGS = vol.Schema(
+    {
+        vol.Optional("calendar"): vol.Any(None, str),
+        vol.Optional("tts_engine"): vol.Any(None, str),
+        vol.Optional("screens"): [SCREEN],
+        vol.Optional("default_screens"): vol.Any(None, [str]),
+        vol.Optional("idle_black"): bool,
+        vol.Optional("port"): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
+        vol.Optional("http"): bool,
+        vol.Optional("https"): bool,
+        vol.Optional("https_port"): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
+        vol.Optional("cert_file"): str,
+        vol.Optional("key_file"): str,
+        vol.Optional("require_key"): bool,
+        vol.Optional("theme"): vol.In(["dark", "light"]),
+        vol.Optional("show_seconds"): bool,
+        vol.Optional("show_total"): bool,
+        vol.Optional("dim_done"): bool,
+        vol.Optional("animate_row"): bool,
+        vol.Optional("blur_bg"): bool,
+        vol.Optional("lead_minutes"): vol.All(vol.Coerce(float), vol.Range(min=0, max=24 * 60)),
+        vol.Optional("linger_minutes"): vol.All(vol.Coerce(float), vol.Range(min=0, max=24 * 60)),
+    }
+)
+
+
+@dataclass
+class Caller:
+    """Who sends a command: an administrator or not, their login (token), and how to make a signed link
+    to one of the addresses above that their browser may open."""
+
+    admin: bool
+    token: str | None
+    sign: Callable[[str, timedelta], str]
+
+
+@dataclass
+class Command:
+    type: str
+    schema: dict
+    handler: Callable[[Platform, Caller, dict[str, Any]], Awaitable[Any]]
+    admin: bool = True
+
+
+COMMANDS: dict[str, Command] = {}
+
+
+def command(type_: str, schema: dict | None = None, admin: bool = True):
+    def register(func):
+        COMMANDS[type_] = Command(type_, schema or {}, func, admin)
+        return func
+
+    return register
+
+
+def _mgr(p: Platform):
+    return p.objects["manager"]
+
+
+def _boards(p: Platform):
+    return p.objects["boards"]
+
+
+async def run(p: Platform, caller: Caller, msg: dict[str, Any]) -> Any:
+    """Runs a command; returns its result (the panel data when the handler returns None)."""
+    cmd = COMMANDS[msg["type"]]
+    if cmd.admin and not caller.admin:
+        raise error("Admin only")
+    result = await cmd.handler(p, caller, msg)
+    return payload(p, caller) if result is None else result
+
+
+def payload(p: Platform, caller: Caller) -> dict[str, Any]:
+    mgr = _mgr(p)
+    data = mgr.export()
+    if boards := p.objects.get("boards"):
+        data["boards"] = boards.export()
+    for image in data["images"]:
+        image["url"] = caller.sign(f"{IMAGE_API}/{image['id']}", timedelta(days=1))
+        if int(image.get("frames") or 1) > 1:
+            # Moving pictures are shown still in the panel (they move when the pointer is over them).
+            image["still_url"] = caller.sign(f"{STILL_API}/{image['id']}/0", timedelta(days=1))
+    for sound in data["sounds"]:
+        sound["url"] = f"{SOUND_API}/{sound['id']}"
+    screens = p.objects["screens"]
+    data["screen_status"] = dict(screens.last)
+    data["screen_seen"] = dict(screens.seen)
+    data["ssh_public_key"] = screens.public_key
+    data["version"] = VERSION
+    return data
+
+
+# The same signed address is reused for a while, so the preview doesn't redraw every second.
+_signed: dict[tuple[Any, str], tuple[str, float]] = {}
+
+
+def _signed_cached(caller: Caller) -> Callable[[str], str]:
+    now = time.monotonic()
+
+    def signed(path: str) -> str:
+        key = (caller.token, path)
+        hit = _signed.get(key)
+        if hit and now - hit[1] < 1800:
+            return hit[0]
+        url = caller.sign(path, timedelta(hours=1))
+        _signed[key] = (url, now)
+        return url
+
+    return signed
+
+
+# ---------------------------------------------------------------- panel data, routines, settings
+@command("bildschema/get")
+async def get(p, caller, msg):
+    return None
+
+
+@command("bildschema/save_routines", {vol.Required("routines"): [ROUTINE]})
+async def save_routines(p, caller, msg):
+    await _mgr(p).async_set_routines(msg["routines"])
+
+
+@command("bildschema/save_settings", {vol.Required("settings"): SETTINGS})
+async def save_settings(p, caller, msg):
+    mgr = _mgr(p)
+    mgr.settings.update(msg["settings"])
+    await mgr.async_save()
+    await p.objects["server"].async_apply()
+
+
+@command("bildschema/new_key")
+async def new_key(p, caller, msg):
+    mgr = _mgr(p)
+    mgr.settings["key"] = secrets.token_urlsafe(12)
+    await mgr.async_save()
+
+
+@command("bildschema/upload_image", {vol.Optional("name", default=""): str, vol.Required("data"): str})
+async def upload_image(p, caller, msg):
+    image = await _mgr(p).async_add_image(msg["name"], msg["data"])
+    return {"image": image, **payload(p, caller)}
+
+
+@command("bildschema/delete_image", {vol.Required("image_id"): str})
+async def delete_image(p, caller, msg):
+    await _mgr(p).async_delete_image(msg["image_id"])
+
+
+@command("bildschema/start_now", {vol.Required("routine_id"): str})
+async def start_now(p, caller, msg):
+    await _mgr(p).async_start_now(msg["routine_id"])
+
+
+@command("bildschema/stop_now")
+async def stop_now(p, caller, msg):
+    await _mgr(p).async_stop_now()
+    p.create_task(p.objects["screens"].async_after_stop())
+
+
+@command("bildschema/delete_sound", {vol.Required("sound_id"): str})
+async def delete_sound(p, caller, msg):
+    await _mgr(p).async_delete_sound(msg["sound_id"])
+
+
+@command("bildschema/test_sound", {
+    vol.Required("players"): [str],
+    vol.Required("cue"): CUE,
+    vol.Optional("volume"): vol.Any(None, vol.Coerce(float)),
+    vol.Optional("routine", default=""): str,
+})
+async def test_sound(p, caller, msg):
+    try:
+        await p.objects["sounds"].async_test(msg["players"], msg["cue"], msg.get("volume"), msg["routine"])
+    except BildschemaError:
+        raise
+    except Exception as err:  # noqa: BLE001 – e.g. a speaker that refuses the URL
+        raise error(str(err)) from err
+    return {"ok": True}
+
+
+@command("bildschema/light_test", {vol.Required("light"): LIGHT})
+async def light_test(p, caller, msg):
+    """The whole wake-up light in 30 seconds, then the lamps go back as they were (runs on by itself)."""
+    p.create_task(p.objects["wakelight"].async_test(msg["light"]))
+    return {"ok": True}
+
+
+@command("bildschema/test_screen", {vol.Required("screen"): SCREEN, vol.Required("action"): vol.In(["on", "off", "test"])})
+async def test_screen(p, caller, msg):
+    try:
+        text = await p.objects["screens"].async_run(msg["screen"], msg["action"])
+    except BildschemaError:
+        raise
+    except Exception as err:  # noqa: BLE001 – shown in the panel
+        raise error(str(err)) from err
+    return {"text": text}
+
+
+@command("bildschema/import_media", {vol.Required("media_content_id"): str, vol.Optional("name", default=""): str})
+async def import_media(p, caller, msg):
+    image = await _mgr(p).async_import_media(msg["media_content_id"], msg["name"], caller.token)
+    return {"image": image, **payload(p, caller)}
+
+
+@command("bildschema/frame", {vol.Required("image_id"): str, vol.Required("frame"): vol.Coerce(int)})
+async def frame(p, caller, msg):
+    return {"url": await _mgr(p).async_still_data_url(msg["image_id"], msg["frame"])}
+
+
+@command("bildschema/preview_state", {
+    vol.Optional("routine"): vol.Any(None, str),
+    vol.Optional("position", default=0): vol.Coerce(float),
+    vol.Optional("place"): vol.Any(None, str),
+})
+async def preview_state(p, caller, msg):
+    """The display page's state for the panel's preview; pictures as signed addresses."""
+    signed = _signed_cached(caller)
+    preview = {"routine": msg.get("routine"), "position": msg["position"]} if msg.get("routine") else None
+    state = await _mgr(p).async_display_state(
+        lambda image_id: signed(f"{IMAGE_API}/{image_id}"),
+        None,
+        lambda image_id, frame: signed(f"{STILL_API}/{image_id}/{frame}"),
+        preview=preview,
+    )
+    if not preview and (boards := p.objects.get("boards")):
+        # "As the screens show it now": with that place's boards (or night), like the real page.
+        await boards.async_apply(
+            state, msg.get("place") or "http:full",
+            lambda image_id: signed(f"{IMAGE_API}/{image_id}"), lambda board_id, key: signed(f"{PHOTO_API}/{board_id}/{key}"),
+        )
+    return state
+
+
+@command("bildschema/ssh_key")
+async def ssh_key(p, caller, msg):
+    try:
+        key = await p.objects["screens"].async_public_key()
+    except BildschemaError:
+        raise
+    except Exception as err:  # noqa: BLE001
+        raise error(str(err)) from err
+    return {"key": key}
+
+
+# ---------------------------------------------------------------- https (where the platform has it)
+def _tls(p: Platform):
+    tls = p.objects.get("tls")
+    if tls is None:
+        raise error("HTTPS setup is not available here")
+    return tls
+
+
+@command("bildschema/tls_status")
+async def tls_status(p, caller, msg):
+    return await _tls(p).async_status()
+
+
+@command("bildschema/tls_setup", {vol.Required("name"): str, vol.Required("token"): str, vol.Optional("replace", default=False): bool})
+async def tls_setup(p, caller, msg):
+    tls = _tls(p)
+    tls.async_start_setup(msg["name"], msg["token"], msg["replace"])
+    return await tls.async_status()
+
+
+# ---------------------------------------------------------------- boards
+@command("bildschema/save_boards", {vol.Required("boards"): [BOARD], vol.Required("places"): {str: PLACE}, vol.Required("night"): NIGHT})
+async def save_boards(p, caller, msg):
+    await _boards(p).async_set(msg["boards"], msg["places"], msg["night"])
+    return _boards(p).export()
+
+
+@command("bildschema/board_check", {vol.Required("board"): str, vol.Required("item"): str, vol.Optional("done"): vol.Any(None, bool)})
+async def board_check(p, caller, msg):
+    await _boards(p).async_check(msg["board"], msg["item"], msg.get("done"))
+    return _boards(p).export()
+
+
+@command("bildschema/board_reset", {vol.Required("board"): str})
+async def board_reset(p, caller, msg):
+    await _boards(p).async_reset(msg["board"])
+    return _boards(p).export()
+
+
+@command("bildschema/media_folders")
+async def media_folders(p, caller, msg):
+    return {"folders": await _boards(p).async_media_folders()}
+
+
+@command("bildschema/preview_board", {vol.Required("boards"): [str], vol.Optional("rotate", default=30): vol.Coerce(int)})
+async def preview_board(p, caller, msg):
+    """The display state with these boards, for the preview in the panel (signed addresses)."""
+    signed = _signed_cached(caller)
+    state = await _mgr(p).async_display_state(lambda image_id: signed(f"{IMAGE_API}/{image_id}"))
+    state["routine"] = None
+    state["board"] = await _boards(p).async_board_state(
+        {"rotate": msg["rotate"]},
+        lambda image_id: signed(f"{IMAGE_API}/{image_id}"),
+        lambda board_id, key: signed(f"{PHOTO_API}/{board_id}/{key}"),
+        force=msg["boards"],
+    )
+    return state
+
+
+@command("bildschema/boards")
+async def boards_get(p, caller, msg):
+    return _boards(p).export()
+
+
+@command("bildschema/board_show", {vol.Required("board"): str, vol.Required("place"): str})
+async def board_show(p, caller, msg):
+    """Show a board now on one address or screen (a screen that is off is turned on)."""
+    await control.async_show(p, msg["place"], msg["board"])
+    return _boards(p).export()
+
+
+@command("bildschema/board_stop", {vol.Required("place"): str})
+async def board_stop(p, caller, msg):
+    """Stop "show now"; a screen is put back (and turned off if it was off before)."""
+    await control.async_stop(p, msg["place"])
+    return _boards(p).export()
+
+
+# ---------------------------------------------------------------- backup
+@command("bildschema/backup_info")
+async def backup_info(p, caller, msg):
+    """Whether the last restore can be undone (and when the copy was made)."""
+    return {"undo": await backup.async_undo_info(p)}
+
+
+@command("bildschema/backup_undo")
+async def backup_undo(p, caller, msg):
+    await backup.async_undo(p)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- agendas (open to every user)
+async def _agenda_list(p: Platform, caller: Caller) -> list[dict[str, Any]]:
+    mgr = _mgr(p)
+    out = []
+    for inst in await mgr.async_agendas_now():
+        r = inst["routine"]
+        steps = []
+        for st in r.get("steps", []):
+            img = st.get("image") if st.get("image") and mgr.image_path(st["image"]) else None
+            url = None
+            if img:
+                path = f"{STILL_API}/{img}/{int(st.get('still') or 0)}" if mgr.frames(img) > 1 else f"{IMAGE_API}/{img}"
+                url = caller.sign(path, timedelta(hours=2))
+            steps.append({"id": st.get("id"), "title": st.get("title", ""), "image": url, "done": st.get("id") in inst["done"]})
+        out.append({"key": inst["key"], "id": r["id"], "name": r.get("name", ""), "start": inst["start"].isoformat(),
+                    "end": None if inst["manual"] else inst["end"].isoformat(), "manual": inst["manual"], "steps": steps})
+    return out
+
+
+@command("bildschema/agenda", admin=False)
+async def agenda(p, caller, msg):
+    """The agendas on the screens now, with what has been ticked off."""
+    return {"agendas": await _agenda_list(p, caller)}
+
+
+@command("bildschema/agenda_check", {vol.Required("key"): str, vol.Required("step"): str, vol.Required("done"): bool}, admin=False)
+async def agenda_check(p, caller, msg):
+    await _mgr(p).async_agenda_check(msg["key"], msg["step"], msg["done"])
+    return {"agendas": await _agenda_list(p, caller)}
+
+
+@command("bildschema/agenda_close", {vol.Required("key"): str}, admin=False)
+async def agenda_close(p, caller, msg):
+    await _mgr(p).async_agenda_close(msg["key"])
+    p.create_task(p.objects["screens"].async_after_stop())
+    return {"agendas": await _agenda_list(p, caller)}

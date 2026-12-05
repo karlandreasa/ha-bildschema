@@ -13,6 +13,10 @@ from zoneinfo import ZoneInfo
 CORE = pathlib.Path(__file__).resolve().parents[2] / "core"
 if str(CORE) not in sys.path:
     sys.path.insert(0, str(CORE))
+try:
+    import voluptuous  # noqa: F401
+except ImportError:  # not installed here: a stand-in that only builds schemas
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "_stubs"))
 
 from bildschema_core import clock  # noqa: E402
 

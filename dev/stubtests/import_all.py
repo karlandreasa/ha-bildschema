@@ -75,3 +75,11 @@ for name in ("_light", "_light_on", "_light_off", "_light_snapshot", "_light_res
     assert getattr(type(light), name) is not getattr(cw.WakeLight, name), name
 assert screens.p is mgr.p and sounds.p is mgr.p and light.p is mgr.p
 print("created: screens, sounds, wake-up light – HA drivers in place")
+
+registered = []
+ws.async_register_command = lambda h, handler: registered.append(handler)
+hass.http.register_view = lambda v: None
+importlib.import_module(f"{pkg}.websocket").async_register(hass)
+from custom_components.bildschema.core import api as core_api  # noqa: E402
+assert len(registered) == len(core_api.COMMANDS) == 31, (len(registered), len(core_api.COMMANDS))
+print(f"websocket: {len(registered)} commands registered from the core")

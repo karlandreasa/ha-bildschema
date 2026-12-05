@@ -31,7 +31,8 @@ class ScreenControl:
         self._fired: dict[str, datetime] = {}
         self._unsub: list[Callable[[], None]] = []
         self.last: dict[str, dict[str, Any]] = {}  # screen id -> {"at", "ok", "text"}
-        self.seen: dict[str, dict[str, Any]] = {}  # screen id -> what the page there last reported
+        self.seen: dict[str, dict[str, Any]] = {}
+        self.public_key: str | None = None  # for Raspberry Pi screens over SSH (set by the platform)  # screen id -> what the page there last reported
         # How each TV was before Bildschema switched it (input, volume, on/off), until it is put back.
         # Kept on disk so a restart of HA in the middle of a routine still restores it.
         self._store = platform.store("bildschema.screen_state", 1)
@@ -231,6 +232,10 @@ class ScreenControl:
             return f"http://{host}:{s['port']}/{key}"
         # HTTPS only: the certificate is made for the DuckDNS name, so use that name when there is one.
         return f"https://{s.get('tls_domain') or host}:{s['https_port']}/{key}"
+
+    async def async_public_key(self) -> str:
+        """The public SSH key to put on Raspberry Pi screens. Provided by the platform."""
+        raise NotImplementedError
 
     async def async_run(self, screen: dict[str, Any], action: str) -> str:
         """action: "on", "end" (routine over: put back, turn off if set), "off" (turn off now), "test".
