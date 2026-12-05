@@ -1,0 +1,118 @@
+"""The core's platform in Home Assistant: storage, clock, files, calendar … via Home Assistant."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Coroutine
+from datetime import datetime, timedelta
+import shutil
+from typing import Any
+
+from homeassistant.components import persistent_notification
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import DOMAIN
+from .core import clock, errors
+
+# The core uses Home Assistant's own date/time functions, and its errors are HomeAssistantErrors
+# (so services and the panel show them as before).
+clock.use(dt_util)
+errors.use(HomeAssistantError)
+
+
+class HaPlatform:
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    @classmethod
+    def of(cls, hass: HomeAssistant) -> HaPlatform:
+        """One per Home Assistant (kept beside the integration's data, survives reloads)."""
+        key = f"{DOMAIN}_platform"
+        if key not in hass.data:
+            hass.data[key] = cls(hass)
+        return hass.data[key]
+
+    @property
+    def language(self) -> str | None:
+        return self.hass.config.language
+
+    @property
+    def time_zone(self) -> str:
+        return self.hass.config.time_zone
+
+    @property
+    def media_dirs(self) -> dict[str, str]:
+        return dict(getattr(self.hass.config, "media_dirs", None) or {})
+
+    @property
+    def objects(self) -> dict[str, Any]:
+        return self.hass.data.get(DOMAIN) or {}
+
+    def path(self, *parts: str) -> str:
+        return self.hass.config.path(*parts)
+
+    async def run(self, func: Callable[..., Any], *args: Any) -> Any:
+        return await self.hass.async_add_executor_job(func, *args)
+
+    def create_task(self, coro: Coroutine[Any, Any, Any]) -> Any:
+        return self.hass.async_create_task(coro)
+
+    def store(self, key: str, version: int = 1) -> Store:
+        return Store(self.hass, version, key)
+
+    def every(self, interval: timedelta, action: Callable[[datetime], Any]) -> Callable[[], None]:
+        return async_track_time_interval(self.hass, action, interval)
+
+    def notify(self, message: str, title: str, notification_id: str) -> None:
+        persistent_notification.async_create(self.hass, message, title=title, notification_id=notification_id)
+
+    def dismiss(self, notification_id: str) -> None:
+        persistent_notification.async_dismiss(self.hass, notification_id)
+
+    async def calendar_events(self, calendar: str, start: datetime, end: datetime) -> list[dict[str, Any]]:
+        response = await self.hass.services.async_call(
+            "calendar",
+            "get_events",
+            {"entity_id": calendar, "start_date_time": start, "end_date_time": end},
+            blocking=True,
+            return_response=True,
+        )
+        return (response or {}).get(calendar, {}).get("events", [])
+
+    async def fetch_media(self, media_id: str, refresh_token_id: str | None) -> bytes:
+        """A picture from a media source that isn't a local folder (e.g. a photo integration)."""
+        from homeassistant.components import media_source  # noqa: PLC0415
+        from homeassistant.components.http.auth import async_sign_path  # noqa: PLC0415
+        from homeassistant.helpers.aiohttp_client import async_get_clientsession  # noqa: PLC0415
+        from homeassistant.helpers.network import get_url  # noqa: PLC0415
+
+        play = await media_source.async_resolve_media(self.hass, media_id, None)
+        url = play.url
+        if url.startswith("/"):
+            url = get_url(self.hass, allow_external=False, allow_cloud=False, prefer_external=False) + async_sign_path(
+                self.hass, url, timedelta(minutes=5), refresh_token_id=refresh_token_id
+            )
+        session = async_get_clientsession(self.hass, verify_ssl=False)
+        async with session.get(url, timeout=30) as resp:
+            resp.raise_for_status()
+            return await resp.read()
+
+    def find_ffmpeg(self) -> str | None:
+        """Runs in the executor."""
+        try:
+            from homeassistant.components.ffmpeg import get_ffmpeg_manager  # noqa: PLC0415
+
+            binary = get_ffmpeg_manager(self.hass).binary
+            if binary and shutil.which(binary):
+                return shutil.which(binary)
+        except Exception:  # noqa: BLE001 – the ffmpeg integration is not loaded
+            pass
+        return shutil.which("ffmpeg")
+
+    async def reload(self) -> None:
+        entries = self.hass.config_entries.async_entries(DOMAIN)
+        if entries:
+            await self.hass.config_entries.async_reload(entries[0].entry_id)

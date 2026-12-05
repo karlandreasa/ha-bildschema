@@ -1,44 +1,16 @@
 import asyncio, sys, types, datetime as dt, os, tempfile
-from zoneinfo import ZoneInfo
-import pathlib as _pl, shutil as _sh, tempfile as _tf
-# Copies the integration's modules into a temporary package "bs" (Home Assistant itself is stubbed below).
-_SRC = _pl.Path(__file__).resolve().parents[2] / "custom_components/bildschema"
-_TMP = _pl.Path(_tf.mkdtemp()); (_TMP / "bs").mkdir(); (_TMP / "bs/__init__.py").write_text("")
-for _f in ['i18n.py', 'const.py', 'boards.py']:
-    _sh.copy(_SRC / _f, _TMP / "bs" / _f)
-_sh.copytree(_SRC / "core", _TMP / "bs" / "core", ignore=_sh.ignore_patterns("__pycache__", "web", "sounds"))
-sys.path.insert(0, str(_TMP))
-def mod(name, **kw):
-    m=types.ModuleType(name); m.__dict__.update(kw); sys.modules[name]=m; return m
-TZ=ZoneInfo("Europe/Stockholm"); NOW=[dt.datetime(2026,12,4,16,0,tzinfo=TZ)]
-mod("homeassistant"); mod("homeassistant.helpers")
-mod("homeassistant.core", HomeAssistant=object, callback=lambda f:f)
-class HAErr(Exception): pass
-mod("homeassistant.exceptions", HomeAssistantError=HAErr)
-mod("homeassistant.helpers.event", async_track_time_interval=lambda *a: (lambda: None))
-class Store:
-    def __init__(s,*a): s.d=None
-    async def async_load(s): return s.d
-    async def async_save(s,d): s.d=d
-mod("homeassistant.helpers.storage", Store=Store)
-mod("homeassistant.util"); mod("homeassistant.util.dt", now=lambda: NOW[0], as_utc=lambda d: d.astimezone(dt.timezone.utc))
-sys.modules["homeassistant.util"].dt=sys.modules["homeassistant.util.dt"]
-import bs.boards as B
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+from fakeplatform import FakePlatform, NOW, TZ
+import bildschema_core.boards as B
 tmp=tempfile.mkdtemp(); os.makedirs(f"{tmp}/media/Foton/Sub")
 from PIL import Image
 Image.new("RGB",(4000,3000),(200,50,50)).save(f"{tmp}/media/Foton/a.jpg"); Image.new("RGB",(800,600)).save(f"{tmp}/media/Foton/Sub/b.png"); open(f"{tmp}/media/Foton/x.txt","w").write("x")
-class Cfg:
-    language="sv"; media_dirs={"local":f"{tmp}/media"}
-    def path(s,*p): return os.path.join(tmp,*p)
-class H:
-    config=Cfg()
-    async def async_add_executor_job(s,f,*a): return f(*a)
-    def async_create_task(s,c): return asyncio.ensure_future(c)
+P = FakePlatform(media_dirs={"local": f"{tmp}/media"}, folder=tmp)
 class M:
     def async_add_listener(s,l): return lambda: None
     def image_path(s,i): return i=="img1" or None
 async def main():
-    bm=B.BoardManager(H(),M()); await bm.async_load()
+    bm=B.BoardManager(P,M()); await bm.async_load()
     await bm.async_set([{"id":"c","type":"checklist","title":"Hem","items":[{"id":"i1","text":"Jacka"}],"reset":"daily","reset_time":"03:00"},
                         {"id":"h","type":"highscore","title":"Läsning","rows":[]},
                         {"id":"p","type":"photos","folder":"local/Foton","images":["img1"],"seconds":8}],

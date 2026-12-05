@@ -18,7 +18,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS
 
 from .const import CUES, DOMAIN, VERSION
-from . import backup, control
+from . import control
+from .core import backup
+from .platform_ha import HaPlatform
 
 IMAGE_API = "/api/bildschema/image"
 STILL_API = "/api/bildschema/still"
@@ -246,7 +248,7 @@ def async_register(hass: HomeAssistant) -> None:
 @websocket_api.async_response
 async def ws_backup_info(hass, connection, msg) -> None:
     """Whether the last restore can be undone (and when the copy was made)."""
-    connection.send_result(msg["id"], {"undo": await backup.async_undo_info(hass)})
+    connection.send_result(msg["id"], {"undo": await backup.async_undo_info(HaPlatform.of(hass))})
 
 
 @websocket_api.require_admin
@@ -254,7 +256,7 @@ async def ws_backup_info(hass, connection, msg) -> None:
 @websocket_api.async_response
 async def ws_backup_undo(hass, connection, msg) -> None:
     async def run():
-        await backup.async_undo(hass)
+        await backup.async_undo(HaPlatform.of(hass))
         return {"ok": True}
 
     await _run(connection, msg, run(), hass)

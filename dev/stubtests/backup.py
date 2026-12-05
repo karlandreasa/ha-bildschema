@@ -1,20 +1,7 @@
-import asyncio, sys, types, json, zipfile, pathlib as _pl, shutil as _sh, tempfile as _tf
-_SRC = _pl.Path(__file__).resolve().parents[2] / "custom_components/bildschema"
-_TMP = _pl.Path(_tf.mkdtemp()); (_TMP / "bs").mkdir(); (_TMP / "bs/__init__.py").write_text("")
-for _f in ["backup.py", "const.py", "i18n.py"]:
-    _sh.copy(_SRC / _f, _TMP / "bs" / _f)
-_sh.copytree(_SRC / "core", _TMP / "bs" / "core", ignore=_sh.ignore_patterns("__pycache__", "web", "sounds"))
-sys.path.insert(0, str(_TMP))
-def mod(name, **kw):
-    m=types.ModuleType(name); m.__dict__.update(kw); sys.modules[name]=m; return m
-for n in ["homeassistant","homeassistant.components","aiohttp"]: mod(n)
-mod("aiohttp.web"); sys.modules["aiohttp"].web=sys.modules["aiohttp.web"]
-mod("homeassistant.components.http", KEY_HASS="hass", HomeAssistantView=object)
-mod("homeassistant.core", HomeAssistant=object)
-class HAErr(Exception): pass
-mod("homeassistant.exceptions", HomeAssistantError=HAErr)
-import bs.backup as B
-
+import asyncio, sys, types, json, zipfile, pathlib as _pl, tempfile as _tf
+sys.path.insert(0, str(_pl.Path(__file__).resolve().parent))
+from fakeplatform import FakePlatform
+import bildschema_core.backup as B
 cfg = _pl.Path(_tf.mkdtemp())
 (cfg/".storage").mkdir(); (cfg/"bildschema_images").mkdir(); (cfg/"bildschema_sounds").mkdir()
 (cfg/"bildschema_images/a.png").write_bytes(b"PNG-A"); (cfg/"bildschema_sounds/s.mp3").write_bytes(b"MP3")
@@ -29,18 +16,9 @@ class Mgr:
 class Bd:
     boards=[{"id":"h","type":"highscore","rows":[{"name":"A","score":5}]}]; places={"http:full":{"mode":"idle"}}; night={"enabled":False}; overrides={"http:full":"h"}
     _store=St()
-reloaded=[]
-class CE:
-    def async_entries(s,d): return [types.SimpleNamespace(entry_id="e1")]
-    async def async_reload(s,i): reloaded.append(i)
-class H:
-    data={"bildschema":{"manager":Mgr(),"boards":Bd()}}
-    config=types.SimpleNamespace(path=lambda *p: str(cfg.joinpath(*p)), language="sv")
-    config_entries=CE()
-    async def async_add_executor_job(s,f,*a): return f(*a)
-    def async_create_task(s,c): return asyncio.ensure_future(c)
+P = FakePlatform(folder=str(cfg)); P.objects.update(manager=Mgr(), boards=Bd())
 async def main():
-    h=H(); z=_pl.Path(_tf.mkdtemp())/"b.zip"
+    h=P; z=_pl.Path(_tf.mkdtemp())/"b.zip"
     await B.async_make_zip(h, z)
     with zipfile.ZipFile(z) as zf:
         print(sorted(zf.namelist())); d=json.loads(zf.read("bildschema.json")); print(d["format"], d["main"]["settings"]["key"], d["boards"]["overrides"])
@@ -49,7 +27,7 @@ async def main():
     Mgr.routines=[]
     await B.async_restore(h, z); await asyncio.sleep(0)
     print("images", sorted(p.name for p in (cfg/"bildschema_images").iterdir()), "key", (cfg/".storage/bildschema_ssh_key").read_text(), oct((cfg/".storage/bildschema_ssh_key").stat().st_mode & 0o777))
-    print("stored", Mgr._store.saved["routines"], Bd._store.saved["boards"][0]["rows"], Mgr._agenda_store.saved, "reload", reloaded)
+    print("stored", Mgr._store.saved["routines"], Bd._store.saved["boards"][0]["rows"], Mgr._agenda_store.saved, "reload", P.reloaded)
     print("undo", await B.async_undo_info(h))
     with zipfile.ZipFile(sorted((cfg/"bildschema_backups").iterdir())[-1]) as zf: print("undo copy has", sorted(zf.namelist()))
     await B.async_undo(h); await asyncio.sleep(0)
@@ -57,8 +35,8 @@ async def main():
     bad=_pl.Path(_tf.mkdtemp())/"x.zip"
     with zipfile.ZipFile(bad,"w") as zf: zf.writestr("bildschema.json", json.dumps({"format":"bildschema-backup","format_version":1})); zf.writestr("../evil","x")
     try: await B.async_restore(h, bad)
-    except HAErr as e: print("rejected:", e)
+    except B.error('').__class__ as e: print("rejected:", e)
     notzip=_pl.Path(_tf.mkdtemp())/"n.zip"; notzip.write_text("hello")
     try: await B.async_restore(h, notzip)
-    except HAErr as e: print("rejected:", e)
+    except B.error('').__class__ as e: print("rejected:", e)
 asyncio.run(main())

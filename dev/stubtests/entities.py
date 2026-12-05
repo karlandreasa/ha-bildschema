@@ -4,7 +4,7 @@ import pathlib as _pl, shutil as _sh, tempfile as _tf
 # Copies the integration's modules into a temporary package "bs" (Home Assistant itself is stubbed below).
 _SRC = _pl.Path(__file__).resolve().parents[2] / "custom_components/bildschema"
 _TMP = _pl.Path(_tf.mkdtemp()); (_TMP / "bs").mkdir(); (_TMP / "bs/__init__.py").write_text("")
-for _f in ['control.py', 'entity.py', 'select.py', 'switch.py', 'const.py', 'i18n.py', 'boards.py']:
+for _f in ['control.py', 'entity.py', 'select.py', 'switch.py', 'const.py', 'i18n.py', 'boards.py', 'platform_ha.py']:
     _sh.copy(_SRC / _f, _TMP / "bs" / _f)
 _sh.copytree(_SRC / "core", _TMP / "bs" / "core", ignore=_sh.ignore_patterns("__pycache__", "web", "sounds"))
 sys.path.insert(0, str(_TMP))
@@ -33,6 +33,8 @@ class Entity:
 mod("homeassistant.helpers.entity", Entity=Entity)
 mod("homeassistant.components.select", SelectEntity=object)
 mod("homeassistant.components.switch", SwitchEntity=object)
+mod("homeassistant.components.persistent_notification", async_create=lambda *a, **k: None, async_dismiss=lambda *a, **k: None)
+sys.modules["homeassistant.components"].persistent_notification = sys.modules["homeassistant.components.persistent_notification"]
 import bs.boards as B, bs.control as C, bs.select as S, bs.switch as W
 tmp=tempfile.mkdtemp()
 class Cfg:
