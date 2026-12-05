@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.62";
+const VERSION = "0.0.63";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -337,6 +337,13 @@ const EN = {
   "Highscore": "High score",
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
+  "Dagordningar": "Agendas",
+  "Ta bort dagordningen \"{0}\"?": "Delete the agenda \"{0}\"?",
+  "Ny dagordning": "New agenda",
+  "Ta bort dagordning": "Delete agenda",
+  "Avbockning": "Ticking off",
+  "{0} moment": "{0} steps",
+  "Dagordningen visas när en händelse i kalendern som heter <b>{0}</b> börjar, och ligger kvar tills händelsen slutar.": "The agenda is shown when an event in the calendar called <b>{0}</b> begins, and stays until the event ends.",
   "Sök lampa …": "Search lamp …",
   "Så här ser soluppgången ut": "What the sunrise looks like",
   "Ljusstyrka i början": "Brightness at the start",
@@ -694,6 +701,7 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .ltrow input[type=number] { width: 80px; }
 .ltpick { display: block; margin: 4px 0 14px; }
 .ltfilter { width: 100%; box-sizing: border-box; margin-top: 4px; }
+.agcard { display: block; margin: 0 0 12px; }
 .sunbar { height: 22px; border-radius: 11px; border: 1px solid var(--divider-color); margin: 4px 0 14px; }
 .lgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; margin-bottom: 10px; }
 :host([mobile]) .lgrid { grid-template-columns: 1fr; }
@@ -960,6 +968,7 @@ class BildschemaPanel extends HTMLElement {
     const menu = this.shadowRoot.querySelector("ha-menu-button");
     if (menu) menu.hass = hass;
     if (this._ltPicker) this._ltPicker.hass = hass;
+    if (this._agCard) this._agCard.hass = hass;
     // Fetch again when HA's connection is back (e.g. after the tab was in the background).
     if (hass.connection && hass.connection !== this._conn) {
       this._conn = hass.connection;
@@ -1141,6 +1150,7 @@ class BildschemaPanel extends HTMLElement {
     this._afterCal(wkScroll);
     this._refocus(keep);
     if (this._lightModal != null) this._mountLightPicker();
+    this._mountAgendaCard();
   }
 
   /** A field you are typing in keeps focus (and the phone keyboard stays up) if the page is redrawn. */
@@ -1163,11 +1173,14 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _renderRoutines() {
-    const list = this._routines.map((r) => {
+    const item = (r) => {
       const total = r.steps.reduce((a, s) => a + (Number(s.minutes) || 0), 0);
-      return `<button class="item ${r.id === this._sel && this._kind !== "board" ? "on" : ""}" data-act="select" data-id="${r.id}">${esc(r.name || "…")}<small>${r.steps.length} · ${esc(dur(total))}</small></button>`;
-    }).join("");
+      return `<button class="item ${r.id === this._sel && this._kind !== "board" ? "on" : ""}" data-act="select" data-id="${r.id}">${esc(r.name || "…")}<small>${r.agenda ? esc(T("{0} moment", r.steps.length)) : `${r.steps.length} · ${esc(dur(total))}`}</small></button>`;
+    };
+    const list = this._routines.filter((r) => !r.agenda).map(item).join("");
+    const agendas = this._routines.filter((r) => r.agenda).map(item).join("");
     const r = this._kind === "board" ? null : this._routine;
+    const ag = !!r?.agenda;
     let editor = `<div class="card muted">${esc(T("Inga rutiner ännu."))}</div>`;
     if (r) {
       const steps = r.steps.map((s, i) => {
@@ -1176,11 +1189,11 @@ class BildschemaPanel extends HTMLElement {
           <div class="thumb ${img ? "has" : ""}" data-act="pick" data-i="${i}" title="${esc(T("Välj bild"))}">${img
             ? `${this._glassFor(img, null)}<div class="vimg ${animCls(img)}" style="${bgCss(img)}"></div>` : "🖼"}</div>
           <input data-f="title" data-i="${i}" value="${esc(s.title)}" placeholder="${esc(T("Rubrik"))}">
-          <input data-f="minutes" data-i="${i}" type="number" min="0.5" step="0.5" value="${esc(s.minutes)}" title="${esc(T("Minuter"))}">
+          ${ag ? "<span></span>" : `<input data-f="minutes" data-i="${i}" type="number" min="0.5" step="0.5" value="${esc(s.minutes)}" title="${esc(T("Minuter"))}">`}
           <div class="row" style="flex-wrap:nowrap;gap:2px">
             <button class="icon crop ${ownView(s) ? "on" : ""}" data-act="stepview" data-i="${i}" title="${esc(T("Bildutsnitt"))}" ${img ? "" : "disabled"}>⛶</button>
-            <button class="icon spk ${this._hasOwnSound(s) ? "on" : ""}" data-act="stepsound" data-i="${i}" title="${esc(T("Ljud för det här momentet"))}">${this._hasOwnSound(s) ? "🔊" : "🔈"}</button>
-            <span class="sun ${s.light?.on ? "on" : ""}"><input type="checkbox" data-lton="${i}" ${s.light?.on ? "checked" : ""} title="${esc(T("Väckningsljus: lamporna tänds långsamt så att de lyser fullt när momentet börjar"))}"><button class="icon" data-act="steplight" data-i="${i}" title="${esc(T("Väckningsljus"))}">🌅</button></span></div>
+            ${ag ? "" : `<button class="icon spk ${this._hasOwnSound(s) ? "on" : ""}" data-act="stepsound" data-i="${i}" title="${esc(T("Ljud för det här momentet"))}">${this._hasOwnSound(s) ? "🔊" : "🔈"}</button>
+            <span class="sun ${s.light?.on ? "on" : ""}"><input type="checkbox" data-lton="${i}" ${s.light?.on ? "checked" : ""} title="${esc(T("Väckningsljus: lamporna tänds långsamt så att de lyser fullt när momentet börjar"))}"><button class="icon" data-act="steplight" data-i="${i}" title="${esc(T("Väckningsljus"))}">🌅</button></span>`}</div>
           <div class="row" style="flex-wrap:nowrap">
             <button class="icon" data-act="up" data-i="${i}" title="${esc(T("Flytta upp"))}" ${i === 0 ? "disabled" : ""}>▲</button>
             <button class="icon" data-act="down" data-i="${i}" title="${esc(T("Flytta ner"))}" ${i === r.steps.length - 1 ? "disabled" : ""}>▼</button>
@@ -1190,24 +1203,27 @@ class BildschemaPanel extends HTMLElement {
       const running = this._data.override?.routine === r.id;
       editor = `<div class="card">
         <label class="field">${esc(T("Namn"))}<input data-f="name" value="${esc(r.name)}"></label>
-        <div class="muted" id="hintname" style="margin:-4px 0 14px">${T("Rutinen startar när en händelse i kalendern som heter <b>{0}</b> börjar.", esc(r.name))}</div>
+        <div class="muted" id="hintname" style="margin:-4px 0 14px">${ag
+          ? T("Dagordningen visas när en händelse i kalendern som heter <b>{0}</b> börjar, och ligger kvar tills händelsen slutar.", esc(r.name))
+          : T("Rutinen startar när en händelse i kalendern som heter <b>{0}</b> börjar.", esc(r.name))}</div>
+        ${ag ? `<h2>${esc(T("Avbockning"))}</h2><div id="agcard" class="agcard"></div>` : ""}
         <h2>${esc(T("Moment"))}</h2>
-        <div class="step muted" style="font-size:12px"><span></span><span>${esc(T("Rubrik"))}</span><span>${esc(T("Minuter"))}</span><span></span><span></span></div>
+        <div class="step muted" style="font-size:12px"><span></span><span>${esc(T("Rubrik"))}</span><span>${ag ? "" : esc(T("Minuter"))}</span><span></span><span></span></div>
         <div class="steps">${steps}</div>
         <div class="actions" style="margin-top:8px"><button class="btn" data-act="addstep">${esc(T("+ Lägg till moment"))}</button>
-          <span class="muted" id="total">${esc(T("Totalt {0}", dur(this._total(r))))}</span></div>
+          ${ag ? "" : `<span class="muted" id="total">${esc(T("Totalt {0}", dur(this._total(r))))}</span>`}</div>
         <h2 style="margin-top:20px">${esc(T("Förhandsvisning"))}</h2>
         <div class="pwrap"><div class="preview" id="preview">${this._previewHtml(r)}</div></div>
-        ${this._soundHtml(r)}
+        ${ag ? "" : this._soundHtml(r)}
         ${this._routineScreensHtml(r)}
-        ${r.steps.some((x) => x.light?.on) ? `<label class="check" style="margin-top:10px"><input type="checkbox" data-kl="1" ${r.keep_light ? "checked" : ""}>🌅 ${esc(T("Behåll morgonljuset tänt efter att rutinen är klar"))}</label>` : ""}
+        ${!ag && r.steps.some((x) => x.light?.on) ? `<label class="check" style="margin-top:10px"><input type="checkbox" data-kl="1" ${r.keep_light ? "checked" : ""}>🌅 ${esc(T("Behåll morgonljuset tänt efter att rutinen är klar"))}</label>` : ""}
         <div class="actions">
           <button class="btn primary" data-act="save" ${this._dirty ? "" : "disabled"}>${esc(T("Spara"))}</button>
           <button class="btn" data-act="revert" ${this._dirty ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
           <button class="btn" data-act="startnow">${esc(running ? "▶ " : "")}${esc(T(running ? "Starta om på skärmen" : "Visa på skärmen nu"))}</button>
           ${running ? `<button class="btn" data-act="stopnow">■ ${esc(T("Sluta visa"))}</button>` : ""}
           <span style="flex:1"></span>
-          <button class="btn danger" data-act="delroutine">${esc(T("Ta bort rutin"))}</button>
+          <button class="btn danger" data-act="delroutine">${esc(T(ag ? "Ta bort dagordning" : "Ta bort rutin"))}</button>
         </div>
         ${this._dirty ? `<div class="dirty" style="margin-top:8px">● ${esc(T("Osparade ändringar"))}</div>` : ""}
       </div>`;
@@ -1217,6 +1233,7 @@ class BildschemaPanel extends HTMLElement {
     const boards = this._bdData().boards.map((b) => `<button class="item ${this._kind === "board" && b.id === this._bdSel ? "on" : ""}" data-act="bdsel" data-id="${b.id}">${icon[b.type]} ${esc(b.title || T(BOARD_NAMES[b.type]))}<small>${esc(T(BOARD_NAMES[b.type]))}</small></button>`).join("");
     return `<div class="cols">
       <div class="card list"><div class="sublabel lh">${esc(T("Rutiner"))}</div>${list}<div class="actions"><button class="btn" data-act="newroutine">+ ${esc(T("Ny rutin"))}</button></div>
+        <div class="sublabel lh" style="margin-top:18px">${esc(T("Dagordningar"))}</div>${agendas}<div class="actions"><button class="btn" data-act="newagenda">+ ${esc(T("Ny dagordning"))}</button></div>
         <div class="sublabel lh" style="margin-top:18px">${esc(T("Tavlor"))}</div>${boards}
         <div class="newboard">${["highscore", "checklist", "photos", "web"].map((t) => `<button class="btn small" data-act="bdnew" data-type="${t}" title="${esc(T("Ny tavla: {0}", T(BOARD_NAMES[t])))}">+ ${icon[t]} ${esc(T(BOARD_NAMES[t]))}</button>`).join("")}</div></div>
       <div>${editor}</div></div>`;
@@ -1225,10 +1242,10 @@ class BildschemaPanel extends HTMLElement {
   _total(r) { return r.steps.reduce((a, s) => a + (Number(s.minutes) || 0), 0); }
 
   _previewHtml(r) {
-    return r.steps.filter((s) => Number(s.minutes) > 0).map((s) => {
+    return r.steps.filter((s) => r.agenda || Number(s.minutes) > 0).map((s) => {
       const img = this._img(s.image);
-      return `<div style="flex:${Number(s.minutes)} 1 0"><div class="pbox">${img ? `${this._glassFor(img, s.view?.row)}<div class="vimg ${animCls(img)}" style="${bgCss(img)}${viewCss(s.view?.row)}"></div>` : ""}<span>${esc(dur(s.minutes))}</span></div>
-        <div class="ptitle">${esc(s.title)}</div><div class="pbar"></div></div>`;
+      return `<div style="flex:${r.agenda ? 1 : Number(s.minutes)} 1 0"><div class="pbox">${img ? `${this._glassFor(img, s.view?.row)}<div class="vimg ${animCls(img)}" style="${bgCss(img)}${viewCss(s.view?.row)}"></div>` : ""}${r.agenda ? "" : `<span>${esc(dur(s.minutes))}</span>`}</div>
+        <div class="ptitle">${esc(s.title)}</div>${r.agenda ? "" : `<div class="pbar"></div>`}</div>`;
     }).join("");
   }
 
@@ -2169,18 +2186,23 @@ class BildschemaPanel extends HTMLElement {
         this._render();
         if (this._tab === "preview") this._startPreview();
         break;
-      case "select": this._sel = el.dataset.id; this._kind = "routine"; clearInterval(this._bdPoll); this._render(); this._refreshCal(); break;
+      case "select": this._sel = el.dataset.id; this._kind = this._routine?.agenda ? "agenda" : "routine"; clearInterval(this._bdPoll); this._render(); this._refreshCal(); break;
+      case "newagenda": {
+        this._kind = "agenda";
+        const na = { id: uid(), name: T("Ny dagordning"), agenda: true, steps: [{ id: uid(), title: "", minutes: 0, image: null }] };
+        this._routines.push(na); this._sel = na.id; changed(); break;
+      }
       case "newroutine": {
         this._kind = "routine";
         const nr = { id: uid(), name: T("Ny rutin"), steps: [{ id: uid(), title: "", minutes: 5, image: null }] };
         this._routines.push(nr); this._sel = nr.id; changed(); break;
       }
-      case "addstep": r.steps.push({ id: uid(), title: "", minutes: 5, image: null }); changed(); break;
+      case "addstep": r.steps.push({ id: uid(), title: "", minutes: r.agenda ? 0 : 5, image: null }); changed(); break;
       case "remove": r.steps.splice(i, 1); changed(); break;
       case "up": [r.steps[i - 1], r.steps[i]] = [r.steps[i], r.steps[i - 1]]; changed(); break;
       case "down": [r.steps[i + 1], r.steps[i]] = [r.steps[i], r.steps[i + 1]]; changed(); break;
       case "delroutine":
-        if (!confirm(T("Ta bort rutinen \"{0}\"?", r.name))) return;
+        if (!confirm(T(r.agenda ? "Ta bort dagordningen \"{0}\"?" : "Ta bort rutinen \"{0}\"?", r.name))) return;
         this._routines = this._routines.filter((x) => x !== r); this._sel = this._routines[0]?.id ?? null; changed(); break;
       case "revert": this._routines = clone(this._data.routines); this._dirty = false;
         if (!this._routine) this._sel = this._routines[0]?.id ?? null; this._render(); break;
@@ -2409,7 +2431,7 @@ class BildschemaPanel extends HTMLElement {
       const r = this._calRoutineObj(), out = this.shadowRoot.getElementById("dend");
       if (r && out) out.textContent = hm(new Date(s.getTime() + this._itemMinutes(r) * 60000));
       const ein = this.shadowRoot.querySelector('[data-c="dendin"]');
-      if (r?.board && ein) ein.value = hm(new Date(s.getTime() + this._itemMinutes(r) * 60000));
+      if ((r?.board || r?.agenda) && ein) ein.value = hm(new Date(s.getTime() + this._itemMinutes(r) * 60000));
       return;
     }
     if (t.dataset.c === "dendin" && this._draft && t.value) {
@@ -2612,6 +2634,23 @@ class BildschemaPanel extends HTMLElement {
       <div class="actions"><button class="btn primary" data-act="closelight">${esc(T("Klar"))}</button>
         <button class="btn" data-act="lighttest">▶ ${esc(T("Prova (30 s)"))}</button></div>
     </div></div>`;
+  }
+
+  /** The same card as on dashboards, for ticking off the agenda being edited (moved into each redraw). */
+  _mountAgendaCard() {
+    const box = this.shadowRoot.getElementById("agcard"), r = this._routine;
+    if (!box || !r?.agenda) return;
+    if (!customElements.get("bildschema-agenda-card")) {
+      if (!this._agLoading) {
+        this._agLoading = import(`/bildschema_static/bildschema-agenda-card.js?v=${VERSION}`).then(() => this._render(), () => {});
+      }
+      return;
+    }
+    let card = this._agCard;
+    if (!card) card = this._agCard = document.createElement("bildschema-agenda-card");
+    if (card._for !== r.id) { card._for = r.id; card.setConfig({ agenda: r.id, embedded: true }); }
+    card.hass = this._hass;
+    box.appendChild(card);
   }
 
   /** Home Assistant's own entity picker (search, areas, icons), limited to lamps. It is only loaded by
@@ -2958,7 +2997,7 @@ class BildschemaPanel extends HTMLElement {
   // ------------------------------------------------------------ actions
   _clean() {
     return this._routines.map((r) => ({
-      id: r.id, name: (r.name || "").trim(),
+      id: r.id, name: (r.name || "").trim(), agenda: !!r.agenda,
       steps: r.steps.map((s) => ({
         id: s.id, title: s.title || "", minutes: Number(s.minutes) || 0, image: s.image || null,
         view: s.view && Object.keys(s.view).length ? s.view : null,
@@ -3080,14 +3119,17 @@ class BildschemaPanel extends HTMLElement {
     // Beside the editor, the routine or board being edited is the one to put in the calendar.
     if (this._wide && this._tab === "routines") {
       if (this._kind === "board") return asItem(this._bdCur());
-      if (this._routine && this._total(this._routine) > 0) return this._routine;
+      if (this._routine && this._calOk(this._routine)) return this._routine;
     }
-    const list = this._routines.filter((r) => this._total(r) > 0).concat(this._bdData().boards.map(asItem).filter(Boolean));
+    const list = this._routines.filter((r) => this._calOk(r)).concat(this._bdData().boards.map(asItem).filter(Boolean));
     return list.find((r) => r.id === this._calRoutine) || list[0] || null;
   }
 
   /** Minutes an item lasts in the calendar: a routine its steps, a board what you choose (1 h). */
-  _itemMinutes(x) { return x?.board ? (this._draft?.minutes || 60) : this._total(x); }
+  _itemMinutes(x) { return x?.board || x?.agenda ? (this._draft?.minutes || 60) : this._total(x); }
+
+  /** Can be put in the calendar: a routine with time, or an agenda with steps. */
+  _calOk(r) { return r.agenda ? r.steps.length > 0 : this._total(r) > 0; }
 
   _bdMatch(summary) {
     const norm = (t) => String(t || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
@@ -3198,8 +3240,10 @@ class BildschemaPanel extends HTMLElement {
     const month = this._prefs.calView === "month";
     const rsel = this._calRoutineObj();
     const bItems = this._bdData().boards.filter((b) => (b.title || "").trim());
-    const routineOpts = this._wide && this._tab === "routines" ? "" : `<optgroup label="${esc(T("Rutiner"))}">${this._routines.filter((r) => this._total(r) > 0)
+    const routineOpts = this._wide && this._tab === "routines" ? "" : `<optgroup label="${esc(T("Rutiner"))}">${this._routines.filter((r) => !r.agenda && this._total(r) > 0)
       .map((r) => `<option value="${r.id}" ${rsel?.id === r.id ? "selected" : ""}>${esc(r.name)} (${esc(dur(this._total(r)))})</option>`).join("")}</optgroup>`
+      + (this._routines.some((r) => r.agenda && r.steps.length) ? `<optgroup label="${esc(T("Dagordningar"))}">${this._routines.filter((r) => r.agenda && r.steps.length)
+      .map((r) => `<option value="${r.id}" ${rsel?.id === r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</optgroup>` : "")
       + (bItems.length ? `<optgroup label="${esc(T("Tavlor"))}">${bItems.map((b) => `<option value="b:${b.id}" ${rsel?.id === `b:${b.id}` ? "selected" : ""}>${esc(b.title)}</option>`).join("")}</optgroup>` : "");
     let range;
     if (month) range = this._month.toLocaleDateString(loc, { month: "long", year: "numeric" });
@@ -3210,7 +3254,7 @@ class BildschemaPanel extends HTMLElement {
     const status = this._calErr ? `<p class="err">${esc(this._calErr)}</p>` : this._calXErr ? `<p class="err" style="font-size:13px">${esc(this._calXErr)}</p>` : "";
     const writeHint = !this._canWrite()
       ? `<p class="err">${esc(T("Kalendern går inte att lägga in händelser i från Home Assistant. För Google Kalender: ge integrationen läs- och skrivbehörighet."))}</p>`
-      : rsel ? `<p class="muted" style="margin:6px 0 0">${esc(month ? T("Klicka på en dag för att lägga in {0}.", rsel.name) : rsel.board ? T("Klicka i kalendern för att lägga in {0} och välj hur länge den ska visas.", rsel.name) : T("Klicka i kalendern för att lägga in {0} – du ser direkt när den slutar.", rsel.name))}</p>`
+      : rsel ? `<p class="muted" style="margin:6px 0 0">${esc(month ? T("Klicka på en dag för att lägga in {0}.", rsel.name) : rsel.board || rsel.agenda ? T("Klicka i kalendern för att lägga in {0} och välj hur länge den ska visas.", rsel.name) : T("Klicka i kalendern för att lägga in {0} – du ser direkt när den slutar.", rsel.name))}</p>`
       : `<p class="muted" style="margin:6px 0 0">${esc(this._kind === "board" ? T("Ge tavlan ett namn först.") : T("Skapa en rutin med moment först."))}</p>`;
     return `${head}
         <div class="row calbar">
@@ -3301,7 +3345,7 @@ class BildschemaPanel extends HTMLElement {
         <p class="muted" style="margin:0 0 12px">${esc(s.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" }))}</p>
         <div class="row">
           <label class="field">${esc(T("Starttid"))}<input type="time" data-c="dstart" value="${hm(s)}" step="300"></label>
-          ${r.board ? `<label class="field">${esc(T("Sluttid"))}<input type="time" data-c="dendin" value="${hm(end)}" step="300"></label>`
+          ${r.board || r.agenda ? `<label class="field">${esc(T("Sluttid"))}<input type="time" data-c="dendin" value="${hm(end)}" step="300"></label>`
             : `<div class="endbox"><div class="muted" style="font-size:13px">${esc(T("Slutar"))}</div><div id="dend">${esc(hm(end))}</div></div>`}
           <div class="muted" style="padding-top:14px" id="ddur">(${esc(dur(this._itemMinutes(r)))})</div>
         </div>

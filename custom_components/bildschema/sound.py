@@ -78,6 +78,8 @@ class SoundScheduler:
                 del self._fired[key]
         for inst in self.manager._instances(events):  # noqa: SLF001
             routine = inst["routine"]
+            if routine.get("agenda"):
+                continue  # agendas have no times: no sounds, no wake-up light
             for item in cue_times(routine, inst["start"]):
                 if not item["players"]:
                     continue

@@ -139,6 +139,7 @@ ROUTINE = vol.Schema(
         vol.Optional("sound"): vol.Any(None, SOUND),
         vol.Optional("screens"): vol.Any(None, [str]),
         vol.Optional("keep_light", default=False): bool,
+        vol.Optional("agenda", default=False): bool,
     }
 )
 SCREEN = vol.Schema(
@@ -227,11 +228,63 @@ def async_register(hass: HomeAssistant) -> None:
         ws_board_reset,
         ws_media_folders,
         ws_preview_board,
+        ws_agenda,
+        ws_agenda_check,
+        ws_agenda_close,
     ):
         websocket_api.async_register_command(hass, handler)
     hass.http.register_view(ImageView())
     hass.http.register_view(StillView())
     hass.http.register_view(PhotoView())
+
+
+# ---------------------------------------------------------------- agendas (open to every user)
+async def _agenda_list(hass, connection) -> list[dict[str, Any]]:
+    mgr = _mgr(hass)
+    out = []
+    for inst in await mgr.async_agendas_now():
+        r = inst["routine"]
+        steps = []
+        for st in r.get("steps", []):
+            img = st.get("image") if st.get("image") and mgr.image_path(st["image"]) else None
+            url = None
+            if img:
+                path = f"{STILL_API}/{img}/{int(st.get('still') or 0)}" if mgr.frames(img) > 1 else f"{IMAGE_API}/{img}"
+                url = async_sign_path(hass, path, timedelta(hours=2), refresh_token_id=connection.refresh_token_id)
+            steps.append({"id": st.get("id"), "title": st.get("title", ""), "image": url, "done": st.get("id") in inst["done"]})
+        out.append({"key": inst["key"], "id": r["id"], "name": r.get("name", ""), "start": inst["start"].isoformat(),
+                    "end": None if inst["manual"] else inst["end"].isoformat(), "manual": inst["manual"], "steps": steps})
+    return out
+
+
+@websocket_api.websocket_command({vol.Required("type"): "bildschema/agenda"})
+@websocket_api.async_response
+async def ws_agenda(hass, connection, msg) -> None:
+    """The agendas on the screens now, with what has been ticked off."""
+    connection.send_result(msg["id"], {"agendas": await _agenda_list(hass, connection)})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "bildschema/agenda_check", vol.Required("key"): str, vol.Required("step"): str, vol.Required("done"): bool}
+)
+@websocket_api.async_response
+async def ws_agenda_check(hass, connection, msg) -> None:
+    async def run():
+        await _mgr(hass).async_agenda_check(msg["key"], msg["step"], msg["done"])
+        return {"agendas": await _agenda_list(hass, connection)}
+
+    await _run(connection, msg, run(), hass)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "bildschema/agenda_close", vol.Required("key"): str})
+@websocket_api.async_response
+async def ws_agenda_close(hass, connection, msg) -> None:
+    async def run():
+        await _mgr(hass).async_agenda_close(msg["key"])
+        hass.async_create_task(hass.data[DOMAIN]["screens"].async_after_stop())
+        return {"agendas": await _agenda_list(hass, connection)}
+
+    await _run(connection, msg, run(), hass)
 
 
 def _payload(hass: HomeAssistant, connection) -> dict[str, Any]:

@@ -188,6 +188,20 @@ def _make_still(src: Path, dest: Path | None, frame: int, max_side: int | None) 
     return data
 
 
+AGENDA_MANUAL_HOURS = 24
+
+
+def agenda_key(routine_id: str, start: datetime) -> str:
+    return f"{routine_id}|{int(start.timestamp())}"
+
+
+def _key_time(key: str) -> float:
+    try:
+        return float(key.rsplit("|", 1)[1])
+    except (IndexError, ValueError):
+        return 0.0
+
+
 def _ms(value: datetime) -> int:
     return int(value.timestamp() * 1000)
 
@@ -212,6 +226,10 @@ class BildschemaManager:
         self._events_error: str | None = None
         self.server_status: dict[str, Any] = {"running": False, "error": None, "url": None, "https": {"running": False, "error": None}}
         self._listeners: list[Callable[[], None]] = []
+        # Agendas (routines without time): ticked-off steps and closed runs, per run ("<id>|<start>").
+        self._agenda_store: Store = Store(hass, 1, f"{DOMAIN}.agenda")
+        self.agenda_done: dict[str, list[str]] = {}
+        self.agenda_closed: list[str] = []
 
     # ------------------------------------------------------------------ storage
     async def async_load(self) -> None:
@@ -225,6 +243,9 @@ class BildschemaManager:
         if stored.get("https") and "https_port" not in stored:
             self.settings.update(http=False, https_port=self.settings["port"])
         self.override = data.get("override")
+        agenda = await self._agenda_store.async_load() or {}
+        self.agenda_done = agenda.get("done", {})
+        self.agenda_closed = agenda.get("closed", [])
         if not self.settings.get("key"):
             self.settings["key"] = secrets.token_urlsafe(12)
         await self.hass.async_add_executor_job(self.image_dir.mkdir, 0o755, True, True)
@@ -584,16 +605,64 @@ class BildschemaManager:
         out = []
         if self.override and (routine := self.routine(self.override["routine"])):
             start = dt_util.utc_from_timestamp(self.override["start"])
-            out.append({"routine": routine, "start": start, "manual": True})
+            out.append({"routine": routine, "start": start, "manual": True, "event_end": None})
         for event in events:
             if event["all_day"] or not event["routine"]:
                 continue
             routine = self.routine(event["routine"])
             if routine:
-                out.append({"routine": routine, "start": event["start"], "manual": False})
+                out.append({"routine": routine, "start": event["start"], "manual": False, "event_end": event.get("end")})
         for inst in out:
-            inst["end"] = inst["start"] + timedelta(minutes=self.total_minutes(inst["routine"]))
-        return [i for i in out if i["end"] > i["start"]]
+            if inst["routine"].get("agenda"):
+                # An agenda lasts as long as its calendar event (started by hand: until it is closed).
+                inst["end"] = inst["event_end"] or (inst["start"] + timedelta(hours=AGENDA_MANUAL_HOURS))
+                inst["key"] = agenda_key(inst["routine"]["id"], inst["start"])
+            else:
+                inst["end"] = inst["start"] + timedelta(minutes=self.total_minutes(inst["routine"]))
+        return [i for i in out if i["end"] > i["start"] and i.get("key") not in self.agenda_closed]
+
+    # ------------------------------------------------------------------ agendas
+    def _agenda_save(self) -> None:
+        # Forget runs older than two days.
+        cutoff = time.time() - 2 * 86400
+        self.agenda_done = {k: v for k, v in self.agenda_done.items() if _key_time(k) > cutoff}
+        self.agenda_closed = [k for k in self.agenda_closed if _key_time(k) > cutoff]
+        self._agenda_store.async_delay_save(lambda: {"done": self.agenda_done, "closed": self.agenda_closed}, 1)
+        if boards := self.hass.data.get(DOMAIN, {}).get("boards"):
+            boards.notify()  # the displays show it at once
+
+    async def async_agendas_now(self) -> list[dict[str, Any]]:
+        """Agendas running now (or starting within the lead time), for ticking off."""
+        events = await self._async_display_events()
+        now = dt_util.utcnow()
+        lead = timedelta(minutes=float(self.settings.get("lead_minutes") or 0))
+        out = []
+        for inst in self._instances(events):
+            if not inst["routine"].get("agenda") or not (inst["start"] - lead <= now < inst["end"]):
+                continue
+            out.append({"key": inst["key"], "routine": inst["routine"], "start": inst["start"], "end": inst["end"],
+                        "manual": inst["manual"], "done": list(self.agenda_done.get(inst["key"], []))})
+        out.sort(key=lambda i: i["start"])
+        return out
+
+    async def async_agenda_check(self, key: str, step_id: str, done: bool) -> None:
+        routine = self.routine(key.split("|", 1)[0])
+        if not routine or not any(s.get("id") == step_id for s in routine.get("steps", [])):
+            raise HomeAssistantError(tr(self.hass, "Momentet finns inte"))
+        ticked = [x for x in self.agenda_done.get(key, []) if x != step_id]
+        if done:
+            ticked.append(step_id)
+        self.agenda_done[key] = ticked
+        self._agenda_save()
+
+    async def async_agenda_close(self, key: str) -> None:
+        """The cross shown when everything is ticked off: the agenda leaves the screens."""
+        if self.override and agenda_key(self.override["routine"], dt_util.utc_from_timestamp(self.override["start"])) == key:
+            self.override = None
+            await self.async_save()
+        if key not in self.agenda_closed:
+            self.agenda_closed.append(key)
+        self._agenda_save()
 
     async def async_display_state(
         self,
@@ -631,11 +700,36 @@ class BildschemaManager:
         if preview and (routine := self.routine(preview.get("routine") or "")):
             start = now - timedelta(seconds=float(preview.get("position") or 0))
             current = {"routine": routine, "start": start, "manual": False,
-                       "end": start + timedelta(minutes=self.total_minutes(routine))}
+                       "end": start + (timedelta(hours=1) if routine.get("agenda") else timedelta(minutes=self.total_minutes(routine)))}
         nxt = min((i for i in instances if i["start"] > now and i is not current), key=lambda i: i["start"], default=None)
 
         def routine_json(inst: dict[str, Any]) -> dict[str, Any]:
             routine = inst["routine"]
+            if routine.get("agenda"):
+                done = set(self.agenda_done.get(inst.get("key") or "", []))
+                return {
+                    "id": routine["id"],
+                    "name": routine.get("name", ""),
+                    "agenda": True,
+                    "start": _ms(inst["start"]),
+                    "end": _ms(inst["end"]),
+                    "manual": inst["manual"],
+                    "steps": [
+                        {
+                            "id": s.get("id"),
+                            "title": s.get("title", ""),
+                            "minutes": 1,
+                            "done": s.get("id") in done,
+                            "image": image_url(s["image"]) if s.get("image") and self.image_path(s["image"]) else None,
+                            "still": still_url(s["image"], int(s.get("still") or 0))
+                            if still_url and s.get("image") and self.frames(s["image"]) > 1 else None,
+                            "view": s.get("view") or None,
+                            "transparent": bool(self._image_meta(s.get("image")).get("transparent")),
+                        }
+                        for s in routine.get("steps", [])
+                    ],
+                    "cues": None,
+                }
             return {
                 "id": routine["id"],
                 "name": routine.get("name", ""),
@@ -702,7 +796,7 @@ class BildschemaManager:
         routine = self.routine(routine_id)
         if not routine:
             raise HomeAssistantError(tr(self.hass, "Rutinen finns inte"))
-        if self.total_minutes(routine) <= 0:
+        if (not routine.get("steps")) if routine.get("agenda") else self.total_minutes(routine) <= 0:
             raise HomeAssistantError(tr(self.hass, "Rutinen har inga moment"))
         self.override = {"routine": routine_id, "start": time.time()}
         await self.async_save()

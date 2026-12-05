@@ -120,6 +120,8 @@ class WakeLight:
         wanted: dict[str, dict[str, Any]] = {}
         for inst in self.manager._instances(events):  # noqa: SLF001
             routine = inst["routine"]
+            if routine.get("agenda"):
+                continue  # agendas have no times: no sounds, no wake-up light
             for ch in chains(routine, inst["start"]):
                 key = f"{routine['id']}|{inst['start'].timestamp():.0f}|{ch['index']}"
                 ch["keep"] = bool(routine.get("keep_light"))

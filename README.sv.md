@@ -24,6 +24,10 @@ Gör händelserna i en kalender (t.ex. Google Kalender) till en bild-tidslinje s
 - Allt skalas efter fönstret – fungerar från liggande mobil till 720p/1080p-tv, och håller sig undan mobilens notch. Tryck en gång för helskärm.
 - **iPhone/iPad** (Safari, och Firefox/Chrome där): webbsidor kan inte visas i helskärm, så lägg till sidan på hemskärmen (*Dela → Lägg till på hemskärmen*). Öppnad därifrån visas den utan webbläsarens fält. Android kan göra likadant.
 
+## Dagordningar: moment utan tid som bockas av
+
+En dagordning (under *Rutiner → Dagordningar*) ser ut som en rutin på skärmen, men utan tider – bara klockan visas. Den visas när en kalenderhändelse med dess namn börjar och ligger kvar tills händelsen slutar (eller med *Visa på skärmen nu* tills den stängs). Moment bockas av i panelen eller med kortet **Bildschema – dagordning** (`type: custom:bildschema-agenda-card`, valfritt `agenda: <namn>`) på valfri instrumentpanel – alla användare kan använda det. Ett avbockat moment försvinner från skärmen och de som är kvar centreras; tryck igen för att ångra. Rutan undertill visar första momentet som inte är avbockat. När allt är avbockat dyker *✕ Stäng dagordningen* upp. Dagordningar har inga ljud eller väckningsljus, och inbränningsskyddet körs inte medan de visas.
+
 ## Tavlor: highscore, checklista, fotovisare och webbsida
 
 Under **Rutiner**, nedanför rutinerna, gör du **tavlor** – saker att visa när ingen rutin pågår:

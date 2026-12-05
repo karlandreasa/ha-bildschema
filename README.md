@@ -24,6 +24,10 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
 - Everything scales to the window – from a phone in landscape to a 720p/1080p TV, and stays clear of a phone's notch. Tap once for full screen.
 - **iPhone/iPad** (Safari, and Firefox/Chrome there): web pages can't go full screen, so add the page to the home screen (*Share → Add to Home Screen*). Opened from there it runs without the browser's bars. Android can do the same.
 
+## Agendas: steps without times, ticked off
+
+An agenda (under *Routines → Agendas*) looks like a routine on the screen, but without times – only the clock is shown. It is shown when a calendar event with its name begins and stays until the event ends (or, with *Show on the screen now*, until it is closed). Steps are ticked off in the panel or with the **Bildschema – agenda** card (`type: custom:bildschema-agenda-card`, optional `agenda: <name>`) on any dashboard – every user can use it. A ticked-off step leaves the screen and the rest are centred; tap again to undo. The box below shows the first step not ticked off. When everything is ticked off, *✕ Close the agenda* appears. Agendas have no sounds or wake-up light, and the burn-in protection doesn't run while they are shown.
+
 ## Boards: high score, checklist, photo frame and web page
 
 Under **Routines**, below the routines, you make **boards** – things to show when no routine is running:

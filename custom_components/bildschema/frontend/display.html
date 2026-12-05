@@ -64,6 +64,10 @@
   #row { -webkit-flex: 0 0 auto; -ms-flex: 0 0 auto; flex: 0 0 auto; margin-bottom: 1.5rem; -webkit-box-align: stretch; -webkit-align-items: stretch; align-items: stretch; }
   .col { min-width: 0; width: 0; margin-right: 1.2rem; -webkit-flex-direction: column; -ms-flex-direction: column; flex-direction: column; -webkit-box-orient: vertical; }
   .col.last { margin-right: 0; }
+  body.agenda #row { -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
+  body.agenda .col { margin: 0; padding: 0 0.6rem; -webkit-box-sizing: border-box; box-sizing: border-box; }
+  body.agenda .col.gone { display: none; }
+  body.agenda .box .dur, body.agenda .timer .bar, body.agenda .timer .elapsed, body.agenda .big .bar { display: none; }
   .box { position: relative; height: 24rem; border-radius: 1.2rem; background: #1c232b; border: 2px solid #2c3640; overflow: hidden; }
   .box .img { position: absolute; left: 6%; top: 6%; right: 6%; bottom: 6%; background-position: center; background-repeat: no-repeat; -webkit-background-size: contain; background-size: contain; }
   .box .noimg { position: absolute; left: 0; top: 0; right: 0; bottom: 0; padding: 6%; text-align: center; color: #9aa4ae; font-weight: 600; font-size: 3em;
@@ -464,8 +468,11 @@
     var html = "", n = r.steps.length;
     for (var i = 0; i < n; i++) {
       var s = r.steps[i], g = s.minutes;
-      html += '<div class="col flex' + (i === 0 ? " first" : "") + (i === n - 1 ? " last" : "") +
-        '" style="-webkit-box-flex:' + g + ";-webkit-flex:" + g + " 1 0px;-ms-flex:" + g + " 1 0px;flex:" + g + ' 1 0px">' +
+      // An agenda: every step as wide as with all of them shown; ticked-off ones are left out and the rest centred.
+      var size = r.agenda ? "-webkit-box-flex:0;-webkit-flex:0 0 auto;-ms-flex:0 0 auto;flex:0 0 auto;width:" + (100 / n).toFixed(4) + "%"
+        : "-webkit-box-flex:" + g + ";-webkit-flex:" + g + " 1 0px;-ms-flex:" + g + " 1 0px;flex:" + g + " 1 0px";
+      html += '<div class="col flex' + (i === 0 ? " first" : "") + (i === n - 1 ? " last" : "") + (r.agenda && s.done ? " gone" : "") +
+        '" style="' + size + '">' +
         boxHtml(s, "row", false) +
         '<div class="timer"><div class="name">' + esc(s.title) + '</div><div class="bar"><i></i></div><div class="elapsed"></div></div></div>';
     }
@@ -564,6 +571,7 @@
     var c = clock(now), clockEl = $("clock");
     if (clockEl._c !== c) { clockEl._c = c; clockEl.innerHTML = c; }
     var r = state && state.routine;
+    setClass(document.body, "agenda", !!(r && r.agenda));
     var bs = state && !r && state.board && state.board.list && state.board.list.length ? state.board : null;
     setClass(document.body, "boarding", !!bs);
     if (bs) {
@@ -594,6 +602,7 @@
     var key = JSON.stringify([r.id, r.start, r.steps, !!state.blur_bg]);
     if (key !== sig) { sig = key; build(r); layout(); }
     setText($("title"), r.name + (r.manual ? " · " + L.manual : ""));
+    if (r.agenda) { renderAgenda(r, now); return; }
 
     var t0 = r.start, current = -1, total = 0, i;
     for (i = 0; i < r.steps.length; i++) total += r.steps[i].minutes * 60000;
@@ -636,6 +645,31 @@
       big.bar.style.width = "100%";
       setText(big.left, mmss(total));
     }
+  }
+
+  /** An agenda: no times. The big box shows the first step not ticked off; ✓ when all are. */
+  function renderAgenda(r, now) {
+    var current = -1, i;
+    for (i = 0; i < r.steps.length; i++) if (!r.steps[i].done) { current = i; break; }
+    for (i = 0; i < cols.length; i++) {
+      var col = cols[i], isCur = i === current && now >= r.start;
+      setClass(col.el, "current", isCur);
+      var move = isCur && state.animate_row !== false;
+      if (col.img && col.step.still && col.moving !== move) {
+        col.moving = move;
+        col.img.style.backgroundImage = "url('" + (move ? col.step.image : col.step.still) + "')";
+      }
+    }
+    var mode = now < r.start ? "pending" : (current < 0 || now >= r.end ? "finished" : "running");
+    var bigKey = mode + ":" + current + ":" + !!state.blur_bg;
+    if (big.key !== bigKey) {
+      big.key = bigKey;
+      buildBig(mode, mode === "pending" ? r.steps[current < 0 ? 0 : current] : r.steps[current]);
+    }
+    if (mode === "pending") {
+      var txt = f(L.starts, hhmm(r.start)) + " · " + f(L.inn, relative(r.start - now));
+      if (big.left._t !== txt) { big.left._t = txt; big.left.innerHTML = '<span class="badge">' + esc(txt) + "</span>"; }
+    } else setText(big.left, "");
   }
 
   /* ---------------------------------------------------------- boards */

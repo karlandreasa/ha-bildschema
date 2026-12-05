@@ -137,6 +137,8 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
             [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "frontend"), False)]
         )
         hass.data[static_key] = True
+        # The card for ticking off agendas, on every dashboard.
+        frontend.add_extra_js_url(hass, f"{STATIC_URL}/bildschema-agenda-card.js?v={VERSION}")
 
     await panel_custom.async_register_panel(
         hass,
