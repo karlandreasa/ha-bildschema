@@ -39,7 +39,7 @@ Samsung, Raspberry Pi) slås på/återställs automatiskt, ljud spelas i högtal
 ## Struktur i dag
 `custom_components/bildschema/`: `manager.py` (lagring, kalender, vad som visas), `boards.py`, `screens.py`
 (tv-styrning), `sound.py`, `wakelight.py`, `server.py` (egen aiohttp-server för visningssidan, http 8124 / https 8125),
-`tls.py` (DuckDNS-certifikat), `websocket.py`, `control.py` + `select.py`/`switch.py`/`entity.py` (entiteter),
+`tls.py` (DuckDNS-certifikat), `backup.py` (säkerhetskopia till/från zip), `websocket.py`, `control.py` + `select.py`/`switch.py`/`entity.py` (entiteter),
 `frontend/` (`bildschema-panel.js` – panelen, `display.html` – visningssidan, `bildschema-agenda-card.js` – kortet).
 
 ## Beslutad plan: fristående version (pågår)

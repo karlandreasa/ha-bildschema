@@ -105,6 +105,10 @@ Helskärmssidan fungerar i gamla smart-tv-apparater, telefoner och Raspberry Pi 
 chromium-browser --kiosk --noerrdialogs --autoplay-policy=no-user-gesture-required http://<HA-adress>:8124/
 ```
 
+## Säkerhetskopia
+
+*Inställningar → Säkerhetskopia*: **Ladda ner** sparar allt i Bildschema i en zip-fil – rutiner, dagordningar, tavlor (med poäng och avbockningar), inställningar, uppladdade bilder och ljudklipp, nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi (förvara filen säkert). **Återställ från fil** ersätter allt med filens innehåll; det som fanns innan sparas först (de tre senaste i `config/bildschema_backups/`) så att **Ångra senaste återställning** kan ta tillbaka det. Https-certifikatet och DuckDNS-token ingår inte – de ägs av DuckDNS-appen.
+
 ## Installation
 
 Lägg till förrådet `https://github.com/karlandreasa/ha-bildschema` i Home Assistants marknadsplats (eller kopiera `custom_components/bildschema` till `config/custom_components/`), starta om och lägg till integrationen **Bildschema** under *Inställningar → Enheter och tjänster*.

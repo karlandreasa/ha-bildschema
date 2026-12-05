@@ -105,6 +105,10 @@ The full-screen page works on old smart TVs, phones and a Raspberry Pi in kiosk 
 chromium-browser --kiosk --noerrdialogs --autoplay-policy=no-user-gesture-required http://<HA address>:8124/
 ```
 
+## Backup
+
+*Settings → Backup*: **Download** saves everything in Bildschema in one zip file – routines, agendas, boards (with scores and ticks), settings, uploaded pictures and sound clips, the key in the display addresses and the SSH key for Raspberry Pi (keep the file safe). **Restore from file** replaces everything with the file's contents; what was there is saved first (the three latest in `config/bildschema_backups/`) so **Undo the last restore** can bring it back. The https certificate and DuckDNS token are not included – they belong to the DuckDNS app.
+
 ## Installation
 
 Add the repository `https://github.com/karlandreasa/ha-bildschema` in Home Assistant's marketplace (or copy `custom_components/bildschema` to `config/custom_components/`), restart and add the **Bildschema** integration under *Settings → Devices & services*.

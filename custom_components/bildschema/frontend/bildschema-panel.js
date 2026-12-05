@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.63";
+const VERSION = "0.0.64";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -337,6 +337,20 @@ const EN = {
   "Highscore": "High score",
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
+  "Säkerhetskopia": "Backup",
+  "Allt i Bildschema i en zip-fil: rutiner, dagordningar, tavlor (med poäng och avbockningar), alla inställningar, uppladdade bilder och ljudklipp. Filen innehåller också nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi – förvara den säkert.": "Everything in Bildschema in one zip file: routines, agendas, boards (with scores and ticks), all settings, uploaded pictures and sound clips. The file also holds the key in the display addresses and the SSH key for Raspberry Pi – keep it safe.",
+  "Ladda ner säkerhetskopia": "Download backup",
+  "Återställ från fil …": "Restore from file …",
+  "Ångra senaste återställning": "Undo the last restore",
+  "Innan en återställning sparas en kopia av hur allt såg ut. Den senaste är från {0}.": "Before a restore, a copy of how everything was is saved. The latest is from {0}.",
+  "Gör säkerhetskopia …": "Making the backup …",
+  "Säkerhetskopian är nedladdad ({0} MB).": "The backup is downloaded ({0} MB).",
+  "Säkerhetskopian misslyckades: {0}": "The backup failed: {0}",
+  "Ångra den senaste återställningen? Allt i Bildschema går tillbaka till hur det var innan den.": "Undo the last restore? Everything in Bildschema goes back to how it was before it.",
+  "Ersätta ALLT i Bildschema med innehållet i \"{0}\"? Det som finns nu sparas först, så att du kan ångra.": "Replace EVERYTHING in Bildschema with the contents of \"{0}\"? What is here now is saved first, so you can undo.",
+  "Återställer … Bildschema startar om, det tar en stund.": "Restoring … Bildschema restarts, this takes a moment.",
+  "Återställt. Sidan laddas om …": "Restored. Reloading the page …",
+  "Återställningen misslyckades: {0}": "The restore failed: {0}",
   "Dagordningar": "Agendas",
   "Ta bort dagordningen \"{0}\"?": "Delete the agenda \"{0}\"?",
   "Ny dagordning": "New agenda",
@@ -1988,6 +2002,63 @@ class BildschemaPanel extends HTMLElement {
     this._render();
   }
 
+  // ------------------------------------------------------------ backup to / from a file
+  _backupHtml() {
+    const undo = this._bkUndo;
+    const when = (iso) => { try { return new Date(iso).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }); } catch (_e) { return iso; } };
+    return `<div class="card" id="backup"><h2>💾 ${esc(T("Säkerhetskopia"))}</h2>
+      <p class="muted">${esc(T("Allt i Bildschema i en zip-fil: rutiner, dagordningar, tavlor (med poäng och avbockningar), alla inställningar, uppladdade bilder och ljudklipp. Filen innehåller också nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi – förvara den säkert."))}</p>
+      <div class="row">
+        <button class="btn" data-act="backupdl" ${this._bkBusy ? "disabled" : ""}>⬇ ${esc(T("Ladda ner säkerhetskopia"))}</button>
+        <label class="btn ${this._bkBusy ? "disabled" : ""}">⬆ ${esc(T("Återställ från fil …"))}<input type="file" accept=".zip,application/zip" data-f="restorefile" hidden ${this._bkBusy ? "disabled" : ""}></label>
+        ${undo ? `<button class="btn" data-act="backupundo" ${this._bkBusy ? "disabled" : ""}>↶ ${esc(T("Ångra senaste återställning"))}</button>` : ""}
+      </div>
+      ${this._bkBusy ? `<p class="muted">⏳ ${esc(this._bkBusy)}</p>` : ""}
+      ${undo ? `<p class="muted">${esc(T("Innan en återställning sparas en kopia av hur allt såg ut. Den senaste är från {0}.", when(undo.created)))}</p>` : ""}
+    </div>`;
+  }
+
+  async _backupInfo() {
+    try { this._bkUndo = (await this._ws("backup_info")).undo; } catch (_e) { this._bkUndo = null; }
+    if (this._settingsOpen) this._render();
+  }
+
+  async _backupDownload() {
+    this._bkBusy = T("Gör säkerhetskopia …"); this._render();
+    try {
+      const res = await this._hass.fetchWithAuth("/api/bildschema/backup");
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || res.statusText);
+      const blob = await res.blob();
+      const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || "bildschema.zip";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      this._toast(T("Säkerhetskopian är nedladdad ({0} MB).", (blob.size / 1048576).toFixed(1)));
+    } catch (err) { this._toast(T("Säkerhetskopian misslyckades: {0}", err.message || err), true); }
+    this._bkBusy = null; this._render();
+  }
+
+  async _backupRestore(file, undo) {
+    if (!undo && !file) return;
+    const q = undo ? T("Ångra den senaste återställningen? Allt i Bildschema går tillbaka till hur det var innan den.")
+      : T("Ersätta ALLT i Bildschema med innehållet i \"{0}\"? Det som finns nu sparas först, så att du kan ångra.", file.name);
+    if (!confirm(q)) { this._render(); return; }
+    this._bkBusy = T("Återställer … Bildschema startar om, det tar en stund."); this._render();
+    try {
+      if (undo) await this._ws("backup_undo");
+      else {
+        const res = await this._hass.fetchWithAuth("/api/bildschema/restore", { method: "POST", body: file, headers: { "Content-Type": "application/zip" } });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || res.statusText);
+      }
+      this._toast(T("Återställt. Sidan laddas om …"));
+      setTimeout(() => location.reload(), 4000);
+    } catch (err) {
+      this._toast(T("Återställningen misslyckades: {0}", err.message || err), true);
+      this._bkBusy = null; this._render();
+    }
+  }
+
   _tlsHtml() {
     const st = this._tls, s = this._data.settings;
     const head = `<h2>${esc(T("HTTPS för DAKboard"))}</h2>`;
@@ -2138,6 +2209,7 @@ class BildschemaPanel extends HTMLElement {
         ${s.require_key ? `<div class="row"><button class="btn" data-act="newkey">${esc(T("Ny nyckel"))}</button></div>` : `<p class="muted">${esc(T("Utan nyckel kan alla i nätverket som når porten se sidan."))}</p>`}
       </div>
       ${this._tlsHtml()}
+      ${this._backupHtml()}
       <div class="savebar"><button class="btn primary" data-act="savesettings" ${this._savingSettings ? "disabled" : ""}>${esc(this._savingSettings ? T("Sparar …") : T("Spara inställningar"))}</button>
         <span id="setstatus">${this._setStatusHtml()}</span></div>`;
   }
@@ -2167,12 +2239,15 @@ class BildschemaPanel extends HTMLElement {
       case "pvplay": this._pv.playing = !this._pv.playing; this._render(); this._startPreview(); break;
       case "allplayers": this._allPlayers = !this._allPlayers; this._render(); break;
       case "togglesound": this._soundOpen = !this._soundOpen; this._render(); break;
+      case "backupdl": this._backupDownload(); break;
+      case "backupundo": this._backupRestore(null, true); break;
       case "togglescreens": this._screensOpen = !this._screensOpen; this._render(); break;
       case "reloadpage": location.reload(); break;
       case "settings":
         this._settingsOpen = !this._settingsOpen;
         if (!this._settingsOpen) this._stopPreview?.();
         if (this._settingsOpen) this._tlsPoll(); else clearTimeout(this._tlsTimer);
+        if (this._settingsOpen) this._backupInfo();
         if (this._settingsOpen) clearInterval(this._bdPoll); else if (this._boardOpen()) this._bdStart();
         this._render(); if (!this._settingsOpen && this._tab === "preview") this._startPreview();
         if (this._settingsOpen && el.dataset.scroll) requestAnimationFrame(() => this.shadowRoot.getElementById(el.dataset.scroll)?.scrollIntoView({ block: "start", behavior: "smooth" }));
@@ -2367,6 +2442,7 @@ class BildschemaPanel extends HTMLElement {
   _change(e) {
     const t = e.target;
     if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
+    if (t.dataset.f === "restorefile") { const f = t.files[0]; t.value = ""; this._backupRestore(f, false); return; }
     if (t.dataset.bdup !== undefined) { this._bdUpload(t); return; }
     if (t.dataset.addscreen) { if (t.value) this._addScreen(t.value); return; }
     if (t.dataset.shownow) { this._showTarget = t.value; return; }

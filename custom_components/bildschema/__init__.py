@@ -20,6 +20,7 @@ from .boards import BoardManager
 from .manager import BildschemaManager, _norm
 from .server import DisplayServer
 from .screens import ScreenControl
+from .backup import BackupView, RestoreView
 from .tls import TlsHelper
 from .wakelight import WakeLight
 
@@ -48,6 +49,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.http.register_view(SoundView())
         hass.http.register_view(UploadSoundView())
         hass.http.register_view(UploadImageView())
+        hass.http.register_view(BackupView())
+        hass.http.register_view(RestoreView())
         hass.data[f"{DOMAIN}_sound_view"] = True
     sounds.start()
     boards.start()
