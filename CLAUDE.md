@@ -202,5 +202,12 @@ B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid pus
 - Källpaket för allt i avbildningen publiceras vid varje release och sparas minst 3 år (GPL). Firmware
   (Broadcom/Cypress) får spridas binärt, oförändrat, för Raspberry Pi – licenstexterna ska ligga kvar.
 
+## Plan framåt: wifi och hotspot (fristående, inte påbörjat – frågor ställda 2026-12-07)
+- Wifi-inställningar i inställningspanelen (söka nät, ansluta, glömma).
+- Hotspot: synligt wifi-namn och slumpat lösenord när ingen kabel är inkopplad och inget admin-konto finns än.
+  Delar vidare internet från LAN (NAT) men spärrar åtkomst från hotspoten till alla andra enheter på LAN.
+  Vid anslutning: "logga in på det här nätverket" (captive portal) som leder till Bildschemas inloggning eller
+  den sida som valts i inställningarna.
+
 ## Öppna frågor / väntar
 - Varning när väckningsljus tänds igen senare i samma rutin – användaren vill vänta med det.
