@@ -183,6 +183,27 @@ KIOSK_NEW=0; [ -f /etc/systemd/system/bildschema-kiosk.service ] || KIOSK_NEW=1
 install -m 0755 -o root -g root "$TMP/src/standalone/bildschema-kiosk" /usr/local/bin/bildschema-kiosk
 install -m 0644 -o root -g root "$TMP/src/standalone/bildschema-kiosk.service" /etc/systemd/system/bildschema-kiosk.service
 install -m 0644 -o root -g root "$TMP/src/standalone/bildschema-kiosk.pam" /etc/pam.d/bildschema-kiosk
+# No mouse pointer on the local screen: an invisible cursor theme for cage and cog (both draw the theme's pointer).
+python3 - <<'PY'
+import os, struct
+d = "/usr/local/share/bildschema/cursors/bildschema-blank/cursors"
+os.makedirs(d, exist_ok=True)
+# Xcursor: file header + one 1x1 image that is fully transparent.
+image = struct.pack("<9I", 36, 0xFFFD0002, 1, 1, 1, 1, 0, 0, 0) + struct.pack("<I", 0)
+data = b"Xcur" + struct.pack("<3I", 16, 0x10000, 1) + struct.pack("<3I", 0xFFFD0002, 1, 28) + image
+with open(os.path.join(d, "left_ptr"), "wb") as fh:
+    fh.write(data)
+for name in ("default", "arrow", "pointer", "hand2", "text", "xterm", "watch", "wait", "progress", "left_arrow", "top_left_arrow"):
+    link = os.path.join(d, name)
+    if not os.path.lexists(link):
+        os.symlink("left_ptr", link)
+with open(os.path.join(os.path.dirname(d), "index.theme"), "w") as fh:
+    fh.write("[Icon Theme]\nName=bildschema-blank\n")
+# cog asks for the theme "default" (it doesn't read XCURSOR_THEME): the same invisible one.
+default = "/usr/local/share/bildschema/cursors/default"
+if not os.path.lexists(default):
+    os.symlink("bildschema-blank", default)
+PY
 VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$TMP/src/core/bildschema_core/const.py")
 
 # The service's own user, which may run only the helper above as root.

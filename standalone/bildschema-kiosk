@@ -4,6 +4,10 @@
 # The Wayland socket is made in /run/bildschema-kiosk and may be used by the group (Bildschema's own user is in it),
 # so Bildschema can turn the outputs off and on without root.
 export XDG_RUNTIME_DIR=/run/bildschema-kiosk
+# No mouse pointer: an invisible cursor theme (made by install.sh).
+if [ -d /usr/local/share/bildschema/cursors/bildschema-blank ]; then
+  export XCURSOR_PATH=/usr/local/share/bildschema/cursors XCURSOR_THEME=bildschema-blank
+fi
 umask 0007
 # Wait for Bildschema (it writes its port when its server is up).
 PORT=8124
