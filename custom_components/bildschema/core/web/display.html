@@ -123,6 +123,14 @@
   #hint { position: fixed; left: 0; right: 0; top: 1rem; text-align: center; color: #9aa4ae; font-size: 2rem; opacity: 0;
     -webkit-transition: opacity 0.6s; transition: opacity 0.6s; pointer-events: none; }
   #hint.show { opacity: 0.9; }
+  /* The computer's own screen (standalone version): where to log in, for a while after it starts. */
+  #loginqr { position: fixed; right: calc(1.5rem + var(--sr, 0px)); bottom: calc(1.5rem + var(--sb, 0px)); z-index: 60; display: none;
+    background: #fff; color: #1c232b; border-radius: 1.2rem; padding: 1.4rem 1.6rem; text-align: center; font-size: 1.7rem; line-height: 1.35;
+    box-shadow: 0 0.6rem 2.4rem rgba(0, 0, 0, 0.45); max-width: 34rem; }
+  #loginqr.show { display: block; }
+  #loginqr img { display: block; width: 20rem; height: 20rem; margin: 0 auto 0.8rem; }
+  #loginqr b { display: block; font-size: 1.9rem; }
+  #loginqr span { word-break: break-all; }
   body.idle #row, body.idle #now { display: none; }
 
   /* ---------------- part views (?view=timeline / ?view=now) and transparent background */
@@ -212,6 +220,7 @@
 <div id="status"></div>
 <div id="safe"></div>
 <div id="hint"></div>
+<div id="loginqr"></div>
 <script>
 (function () {
   "use strict";
@@ -230,12 +239,12 @@
   var L = SV ? {
     next: "Nästa", nothing: "Inget inplanerat just nu", starts: "Börjar kl {0}", inn: "om {0}", left: "{0} kvar",
     done: "Klart!", tomorrow: "i morgon", fs: "Tryck för helskärm", ios: "Helskärm: Dela → Lägg till på hemskärmen, och öppna därifrån", manual: "startad för hand",
-    unlock: "Tryck på skärmen för att slå på ljudet", speech: "sv-SE", allDone: "Allt klart! 🎉",
+    unlock: "Tryck på skärmen för att slå på ljudet", speech: "sv-SE", allDone: "Allt klart! 🎉", login: "Logga in på Bildschema",
     days: ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"]
   } : {
     next: "Next", nothing: "Nothing scheduled right now", starts: "Starts at {0}", inn: "in {0}", left: "{0} left",
     done: "Done!", tomorrow: "tomorrow", fs: "Tap for full screen", ios: "Full screen: Share → Add to Home Screen, and open it from there", manual: "started by hand",
-    unlock: "Tap the screen to turn on sound", speech: "en-US", allDone: "All done! 🎉",
+    unlock: "Tap the screen to turn on sound", speech: "en-US", allDone: "All done! 🎉", login: "Log in to Bildschema",
     days: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
   };
 
@@ -1008,6 +1017,31 @@
     }, false);
   }
   window.onresize = layout;
+
+  /* The computer's own screen (standalone): ?qr=<until, ms> – a QR code to the login page in the corner until then.
+     The address is asked for again now and then, in case the network wasn't up yet when the page opened. */
+  (function () {
+    var until = +((/[?&]qr=(\d+)/.exec(location.search) || [])[1] || 0);
+    if (!until || Date.now() >= until) return;
+    var box = $("loginqr"), shown = null;
+    function ask() {
+      if (Date.now() >= until) { setClass(box, "show", false); return; }
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", "/api/bildschema/login_url?t=" + Date.now(), true);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4 || xhr.status !== 200) return;
+        var url = (xhr.responseText || "").replace(/\s+/g, "");
+        if (!url || url === shown) return;
+        shown = url;
+        box.innerHTML = '<img alt="" src="/api/bildschema/qr.svg?d=' + encodeURIComponent(url) + '"><b>' + esc(L.login) + "</b><span>" + esc(url) + "</span>";
+        setClass(box, "show", true);
+      };
+      xhr.send();
+      setTimeout(ask, 10000);
+    }
+    ask();
+    setTimeout(function () { setClass(box, "show", false); }, Math.max(0, until - Date.now()));
+  })();
   if (window.addEventListener) window.addEventListener("orientationchange", function () { setTimeout(layout, 250); });
   window.onerror = function () { jsErrors++; };  // the next successful poll reloads the page
 
@@ -1127,7 +1161,7 @@
     var IOS = /iP(hone|od|ad)/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1);
     var standalone = navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches);
     if (IOS && !standalone && !embedded) { hint(L.ios, true); setTimeout(function () { setClass($("hint"), "show", false); }, 10000); }
-    else if (fsReq && !TV && !embedded && !standalone) hint(L.fs);
+    else if (fsReq && !TV && !embedded && !standalone && !/[?&]kiosk=1/.test(location.search)) hint(L.fs);  // (kiosk: the computer's own screen, always full)
     // OK on a TV remote (or Enter on a keyboard) also turns full screen on: browsers only allow
     // full screen after a button press.
     // Keys are listened for on the window, early (capture), so a TV browser that sends them

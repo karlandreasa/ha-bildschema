@@ -11,6 +11,10 @@ Environment=PYTHONDONTWRITEBYTECODE=1
 Environment=BILDSCHEMA_CLIAIRPLAY=/opt/bildschema/bin/cliairplay
 ExecStart=/opt/bildschema/venv/bin/python -m bildschema_standalone serve --data /var/lib/bildschema
 Restart=always
+# /run/bildschema/port tells the computer's own screen (bildschema-kiosk) where the page is.
+RuntimeDirectory=bildschema
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
 RestartSec=5
 
 [Install]

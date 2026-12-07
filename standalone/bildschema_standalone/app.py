@@ -25,7 +25,10 @@ from bildschema_core.manager import BildschemaManager
 from bildschema_core.server import DisplayServer
 from bildschema_core.users import SESSION_DAYS, Users
 
-from . import remote_access, system  # noqa: F401 – their panel commands
+import socket
+from urllib.parse import urlsplit, urlunsplit
+
+from . import kiosk, remote_access, system  # noqa: F401 – their panel commands
 from .calendars import Calendars
 from .control import Screens, Sounds
 from .devices import Devices
@@ -62,12 +65,16 @@ class Server(DisplayServer):
         r.add_post("/api/bildschema/backup", self._backup)
         r.add_post("/api/bildschema/restore", self._restore)
         r.add_get("/api/bildschema/qr.svg", self._qr)
+        r.add_get("/kiosk", self._kiosk)
+        r.add_get("/api/bildschema/login_url", self._login_url)
 
     async def async_apply(self) -> None:
         # The panel lives on this server: plain HTTP can't be turned off unless HTTPS is on.
         if not self.manager.settings.get("https"):
             self.manager.settings["http"] = True
         await super().async_apply()
+        if port := self.manager.server_status.get("port"):
+            kiosk.write_port(port)  # the computer's own screen opens the page on this port
 
     # ------------------------------------------------------------ who is logged in
     def _user(self, request: web.Request) -> dict | None:
@@ -251,6 +258,30 @@ class Server(DisplayServer):
         out, _ = await proc.communicate()
         return web.Response(body=out, headers={"Content-Type": "image/svg+xml", "Cache-Control": "no-store"})
 
+    async def _kiosk(self, request: web.Request) -> web.Response:
+        """The computer's own screen starts here: on to its display page (on this computer, with the login QR code
+        for a while). Only from this computer."""
+        if not self._local(request):
+            raise web.HTTPForbidden()
+        screens = self.p.objects["screens"]
+        local = next((s for s in self.manager.settings.get("screens") or [] if s.get("type") == "local"), None)
+        parts = urlsplit(screens.display_url(local["id"] if local else None))
+        query = "&".join(x for x in (parts.query, "kiosk=1", f"qr={int((time.time() + kiosk.QR_SECONDS) * 1000)}") if x)
+        url = urlunsplit(("http", f"127.0.0.1:{parts.port or self.manager.settings.get('port') or 8124}", parts.path or "/", query, ""))
+        screens.kiosk_started()
+        raise web.HTTPFound(url)
+
+    async def _login_url(self, request: web.Request) -> web.Response:
+        """The address of the login page in the home network (for the QR code on the computer's own screen)."""
+        if not self._local(request):
+            raise web.HTTPForbidden()
+        port = self.manager.settings.get("port") or 8124
+        try:
+            host = self.p.local_host()
+        except BildschemaError:
+            host = f"{socket.gethostname()}.local"
+        return web.Response(text=f"http://{host}:{port}/", headers={"Cache-Control": "no-store"})
+
     @staticmethod
     def _local(request: web.Request) -> bool:
         return (request.remote or "") in ("127.0.0.1", "::1")
@@ -326,6 +357,9 @@ class App:
         boards.start()
         screens.start()
         status = manager.server_status
+        await kiosk.async_ensure_screen(p, manager, tr(p.language, "Den här datorns skärm"))
+        if await kiosk.running():
+            screens.kiosk_started()  # (after an update: off again if nothing is to be shown)
         if status.get("running"):
             _LOGGER.info("Bildschema %s: http://%s:%s/", VERSION, _host(p), status.get("port"))
         else:

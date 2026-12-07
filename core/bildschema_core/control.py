@@ -80,4 +80,4 @@ async def async_screen(p: Platform, sc: dict[str, Any], on: bool) -> None:
         await screens._safe(sc, "on")  # noqa: SLF001
     else:
         await _d(p)["boards"].async_stop_showing(f"screen:{sc['id']}")
-        await screens._safe(sc, "end" if sc.get("type") != "pi" else "off")  # noqa: SLF001
+        await screens._safe(sc, "end" if sc.get("type") not in ("pi", "local") else "off")  # noqa: SLF001

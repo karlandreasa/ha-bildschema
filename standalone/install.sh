@@ -121,7 +121,8 @@ fi
 say "== Bildschema: installerar paket …" "== Bildschema: installing packages …"
 [ $UPDATE = 1 ] && apt_update
 apt_run install python3 python3-venv python3-aiohttp python3-voluptuous python3-cryptography python3-dateutil ffmpeg qrencode \
-  curl ca-certificates sudo tzdata console-setup libcap2-bin
+  curl ca-certificates sudo tzdata console-setup libcap2-bin \
+  cage cog wlr-randr cec-utils v4l-utils
 
 say "== Hämtar Bildschema …" "== Downloading Bildschema …"
 TMP=$(mktemp -d)
@@ -172,12 +173,27 @@ fi
 install -m 0755 -o root -g root "$TMP/src/standalone/bildschema-system" /usr/local/sbin/bildschema-system
 install -m 0755 -o root -g root "$TMP/src/standalone/bildschema" /usr/local/bin/bildschema
 install -m 0644 -o root -g root "$TMP/src/standalone/bildschema.service" /etc/systemd/system/bildschema.service
+# The computer's own screen (HDMI): on by default the first time, unless the computer has a desktop of its own or no graphics.
+KIOSK_NEW=0; [ -f /etc/systemd/system/bildschema-kiosk.service ] || KIOSK_NEW=1
+install -m 0755 -o root -g root "$TMP/src/standalone/bildschema-kiosk" /usr/local/bin/bildschema-kiosk
+install -m 0644 -o root -g root "$TMP/src/standalone/bildschema-kiosk.service" /etc/systemd/system/bildschema-kiosk.service
+install -m 0644 -o root -g root "$TMP/src/standalone/bildschema-kiosk.pam" /etc/pam.d/bildschema-kiosk
 VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$TMP/src/core/bildschema_core/const.py")
 
 # The service's own user, which may run only the helper above as root.
 if ! id bildschema >/dev/null 2>&1; then
   useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin bildschema
 fi
+# The local screen's own user (the browser doesn't run as the user with Bildschema's data). Bildschema's user may
+# use its Wayland socket (turn the outputs off/on) and HDMI-CEC (the group video).
+if ! id bildschema-kiosk >/dev/null 2>&1; then
+  useradd --system --create-home --home-dir /var/lib/bildschema-kiosk --shell /usr/sbin/nologin bildschema-kiosk
+fi
+for g in video render input audio; do
+  getent group "$g" >/dev/null && usermod -aG "$g" bildschema-kiosk
+done
+usermod -aG bildschema-kiosk bildschema
+getent group video >/dev/null && usermod -aG video bildschema
 mkdir -p "$DATA"
 chown -R bildschema:bildschema "$DATA"
 chmod 750 "$DATA"
@@ -217,7 +233,20 @@ fi
 
 systemctl daemon-reload
 systemctl enable bildschema >/dev/null 2>&1
+if [ $KIOSK_NEW = 1 ] && ls /dev/dri/card* >/dev/null 2>&1 && ! systemctl is-enabled --quiet display-manager.service 2>/dev/null; then
+  systemctl enable bildschema-kiosk >/dev/null 2>&1 || true
+fi
 systemctl restart bildschema
+# The local screen takes over tty1. If someone is logged in there (perhaps running this script), it waits a minute
+# (so that terminal and its QR code aren't cut off) – the screen then shows its own QR code to the login page.
+KIOSK_LATER=0
+if systemctl is-enabled --quiet bildschema-kiosk 2>/dev/null && [ $REBOOT = 0 ]; then
+  if who 2>/dev/null | awk '$2 == "tty1" { found = 1 } END { exit !found }'; then
+    systemd-run --on-active=60 --unit=bildschema-kiosk-start /usr/bin/systemctl restart bildschema-kiosk >>"$LOG" 2>&1 && KIOSK_LATER=1
+  else
+    systemctl restart bildschema-kiosk >/dev/null 2>&1 || true
+  fi
+fi
 
 PORT=$(python3 - "$DATA/.storage/bildschema.data" <<'PY' 2>/dev/null || echo 8124
 import json, sys
@@ -252,6 +281,10 @@ if [ $REBOOT = 1 ]; then
     say "Starta om datorn när det passar (sudo reboot) för att uppdateringen ska bli klar." \
         "Restart the computer when it suits you (sudo reboot) to finish the update."
   fi
+fi
+if [ $KIOSK_LATER = 1 ]; then
+  say "Om en minut visas Bildschema på den här skärmen (stängs av under Inställningar → Datorn)." \
+      "In a minute Bildschema is shown on this screen (turn it off under Settings → The computer)."
 fi
 # The QR code is the last thing written, so it stays on the screen.
 case "$(locale charmap 2>/dev/null)" in

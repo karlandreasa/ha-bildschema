@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.80";
+const VERSION = "0.0.81";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -338,6 +338,12 @@ const EN = {
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
   "Kopiera adressen:": "Copy the address:",
+  "Datorns egen skärm (HDMI). På: sidan visas och tv:n slås på via HDMI-CEC. Av: bildutgången stängs av (äldre skärmar går i viloläge) och tv:n ställs i viloläge via HDMI-CEC.": "The computer's own screen (HDMI). On: the page is shown and the TV is turned on with HDMI-CEC. Off: the video output is turned off (older screens go to sleep) and the TV is put in standby with HDMI-CEC.",
+  "Den här datorn": "This computer",
+  "Visa Bildschema på datorns egen skärm (HDMI)": "Show Bildschema on the computer's own screen (HDMI)",
+  "Sidan visas i helskärm på skärmen eller tv:n som sitter i datorn, och styrs under Skärmar som \"Den här datorns skärm\". När den startar visas en QR-kod till inloggningen i två minuter.": "The page is shown full screen on the screen or TV connected to the computer, and is controlled under Screens as \"This computer's screen\". When it starts, a QR code to the login page is shown for two minutes.",
+  "Den här datorns skärm (HDMI)": "This computer's screen (HDMI)",
+  "Den här datorns skärm": "This computer's screen",
   "Fjärråtkomst (Tailscale)": "Remote access (Tailscale)",
   "Nå Bildschema hemifrån via ditt eget Tailscale-nätverk. Inget öppnas mot internet.": "Reach Bildschema away from home through your own Tailscale network. Nothing is opened to the internet.",
   "Installerar … (en minut eller två)": "Installing … (a minute or two)",
@@ -1591,7 +1597,8 @@ class BildschemaPanel extends HTMLElement {
     if (s.http === false && s.https) return this._httpsUrl(view, clear);
     const host = location.hostname;
     const q = [];
-    if (s.require_key) q.push(`k=${encodeURIComponent(s.key)}`);
+    // Standalone: the panel is on "/" too, so the display page always has the key in its address.
+    if (s.require_key || this._standalone) q.push(`k=${encodeURIComponent(s.key)}`);
     if (view) q.push(`view=${view}`);
     if (clear) q.push("bg=transparent");
     return `http://${host.includes(":") ? `[${host}]` : host}:${s.port}/${q.length ? "?" + q.join("&") : ""}`;
@@ -2351,7 +2358,9 @@ class BildschemaPanel extends HTMLElement {
       <div class="grid2"><label class="field">${esc(T("Tangentbordslayout"))}<select data-sys="keyboard">
           ${sy.keyboard && !sy.keyboards[sy.keyboard] ? `<option value="" selected>${esc(sy.keyboard)}</option>` : !sy.keyboard ? `<option value="" selected>–</option>` : ""}
           ${opts(kbs, (this._sysPending || {}).keyboard ?? sy.keyboard)}</select></label><span></span></div>
-      <p class="muted">${esc(T("Språket gäller Bildschema. Tidszon och tangentbordslayout ändras för hela datorn."))}</p></div>`;
+      <p class="muted">${esc(T("Språket gäller Bildschema. Tidszon och tangentbordslayout ändras för hela datorn."))}</p>
+      ${sy.kiosk ? `<label class="check"><input type="checkbox" data-sys="kiosk" ${((this._sysPending || {}).kiosk ?? sy.kiosk) === "on" ? "checked" : ""}>${esc(T("Visa Bildschema på datorns egen skärm (HDMI)"))}</label>
+      <p class="muted">${esc(T("Sidan visas i helskärm på skärmen eller tv:n som sitter i datorn, och styrs under Skärmar som \"Den här datorns skärm\". När den startar visas en QR-kod till inloggningen i två minuter."))}</p>` : ""}</div>`;
   }
 
   async _systemLoad() {
@@ -2374,6 +2383,7 @@ class BildschemaPanel extends HTMLElement {
     if (!Object.keys(pending).length) return;
     this._system = await this._ws("system_set", pending);
     this._sysPending = {};
+    if (pending.kiosk) this._apply(await this._ws("get"), true);  // "This computer's screen" may have been added
     if (pending.language) {
       try { sessionStorage.setItem("bildschema-reopen-settings", "system"); } catch (_e) { /* private mode */ }
       location.reload();
@@ -2938,7 +2948,7 @@ class BildschemaPanel extends HTMLElement {
     if (t.dataset.devm && this._devManual) { this._devManual[t.dataset.devm] = t.value; return; }
     if (t.hasAttribute?.("data-devcode")) { this._devCode = t.value; return; }
     if (t.dataset.cd && this._dForm) { this._dForm[t.dataset.cd] = t.value; if (t.dataset.cd === "preset") this._render(); return; }
-    if (t.dataset.sys) { this._systemSet(t.dataset.sys, t.value); return; }
+    if (t.dataset.sys) { this._systemSet(t.dataset.sys, t.type === "checkbox" ? (t.checked ? "on" : "off") : t.value); return; }
     if (t.dataset.ltfilter) { this._ltFilter = t.value; this._render(); return; }
     const r = this._routine;
     if (t.dataset.scope && ((t.dataset.cue && ["text", "seconds"].includes(t.dataset.k)) || t.dataset.snd === "volume")) { this._soundChange(t, false); return; }
@@ -3440,7 +3450,9 @@ class BildschemaPanel extends HTMLElement {
       const f = (k, label, extra = "") => `<label class="field">${esc(T(label))}<input data-scr="${i}" data-k="${k}" value="${esc(sc[k] ?? "")}" ${extra}></label>`;
       const c = (k, label) => `<label class="check"><input type="checkbox" data-scr="${i}" data-k="${k}" ${sc[k] ? "checked" : ""}>${esc(T(label))}</label>`;
       let specific = "";
-      if (sc.type !== "pi") {
+      if (sc.type === "local") {
+        specific = `<p class="muted">${esc(T("Datorns egen skärm (HDMI). På: sidan visas och tv:n slås på via HDMI-CEC. Av: bildutgången stängs av (äldre skärmar går i viloläge) och tv:n ställs i viloläge via HDMI-CEC."))}</p>`;
+      } else if (sc.type !== "pi") {
         const PLATFORMS = { webos: ["webostv"], android: ["androidtv", "androidtv_remote"], samsung: ["samsungtv"] }[sc.type] || [];
         const known = !!this._hass.entities;
         const tvs = players.filter((x) => !known || PLATFORMS.includes(this._hass.entities[x.entity_id]?.platform) || x.entity_id === sc.entity);
@@ -3499,7 +3511,7 @@ class BildschemaPanel extends HTMLElement {
       }
       const st = status[sc.id];
       const open = this._scrOpen?.has(sc.id);
-      const badge = { webos: "LG webOS", android: "Android TV", samsung: "Samsung", pi: "Raspberry Pi" }[sc.type] || sc.type;
+      const badge = { webos: "LG webOS", android: "Android TV", samsung: "Samsung", pi: "Raspberry Pi", local: T("Den här datorn") }[sc.type] || sc.type;
       if (!open) {
         return `<div class="scr folded">
           <button class="scrhead" data-act="scrtoggle" data-id="${esc(sc.id)}"><span class="chev">▸</span><b>${esc(sc.name || badge)}</b>
@@ -3515,7 +3527,7 @@ class BildschemaPanel extends HTMLElement {
           <button class="icon" data-act="delscreen" data-i="${i}" title="${esc(T("Ta bort"))}">✕</button></div>
         ${specific}
         <div class="row" style="margin:6px 0 10px">${esc(T("Starta"))} <input type="number" min="0" max="120" step="0.5" data-scr="${i}" data-k="minutes_before" value="${esc(sc.minutes_before ?? 2)}" style="width:80px"> ${esc(T("minuter före rutinen"))}</div>
-        ${c("turn_off", sc.type === "pi" ? "Stäng av när rutinen är klar (efter visningstiden)" : "Stäng av när rutinen är klar (om tv:n var avstängd innan)")}
+        ${c("turn_off", sc.type === "pi" || sc.type === "local" ? "Stäng av när rutinen är klar (efter visningstiden)" : "Stäng av när rutinen är klar (om tv:n var avstängd innan)")}
         <div class="actions">
           ${sc.type === "pi" ? `<button class="btn" data-act="scr" data-a="test" data-i="${i}">${esc(T("Testa anslutning"))}</button>` : ""}
           <button class="btn" data-act="scr" data-a="on" data-i="${i}">${esc(T("Slå på och visa sidan"))}</button>
@@ -3552,7 +3564,7 @@ class BildschemaPanel extends HTMLElement {
     return `<select data-addscreen="1" class="addscr">
       <option value="">+ ${esc(T("Lägg till skärm …"))}</option>
       ${opts ? `<optgroup label="${esc(T(this._standalone ? "Tv-apparater" : "Tv-apparater i Home Assistant"))}">${opts}</optgroup>` : ""}
-      <optgroup label="${esc(T("Annat"))}"><option value="pi">Raspberry Pi (SSH)</option></optgroup>
+      <optgroup label="${esc(T("Annat"))}">${this._standalone && !list.some((x) => x.type === "local") ? `<option value="local">${esc(T("Den här datorns skärm (HDMI)"))}</option>` : ""}<option value="pi">Raspberry Pi (SSH)</option></optgroup>
     </select>
     ${opts ? "" : `<span class="muted">${esc(T(this._standalone ? "Inga fler tv-apparater. Lägg till tv:n under Inställningar → Enheter först." : "Inga fler tv-apparater hittades. Lägg till tv:n i Home Assistant först (LG webOS TV, Android TV Remote/Android Debug Bridge eller Samsung Smart TV)."))}</span>`}`;
   }
@@ -3560,7 +3572,8 @@ class BildschemaPanel extends HTMLElement {
   _addScreen(value) {
     const TYPES = { webostv: "webos", androidtv: "android", androidtv_remote: "android", samsungtv: "samsung" };
     let sc;
-    if (value === "pi") sc = { id: uid(), type: "pi", name: "Raspberry Pi", enabled: true, routines: [], minutes_before: 2, turn_off: true, host: "", port: 22, username: "pi", auth: "key", password: "", cec: true, screen_power: true };
+    if (value === "local") sc = { id: uid(), type: "local", name: T("Den här datorns skärm"), enabled: true, routines: [], minutes_before: 2, turn_off: true };
+    else if (value === "pi") sc = { id: uid(), type: "pi", name: "Raspberry Pi", enabled: true, routines: [], minutes_before: 2, turn_off: true, host: "", port: 22, username: "pi", auth: "key", password: "", cec: true, screen_power: true };
     else {
       const entity = value.slice(3), st = this._hass.states[entity];
       sc = { id: uid(), type: TYPES[this._hass.entities?.[entity]?.platform] || "webos", name: st?.attributes.friendly_name || T("Tv"), enabled: true, routines: [],

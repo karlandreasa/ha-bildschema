@@ -1,0 +1,5 @@
+# Bildschema on the computer's own screen: a session on tty1 for the user bildschema-kiosk (no password – it is
+# only started by bildschema-kiosk.service).
+account  required  pam_unix.so
+session  required  pam_unix.so
+session  optional  pam_systemd.so

@@ -3,6 +3,7 @@
 #   bildschema-system timezone <Area/City>    the computer's time zone
 #   bildschema-system keyboard <layout>       the computer's keyboard layout (console and local screen)
 #   bildschema-system tailscale-install      installs Tailscale (official source), the service's user as operator
+#   bildschema-system kiosk on|off           Bildschema on the computer's own screen (instead of the login prompt on tty1)
 set -eu
 case "${1:-}" in
   timezone)
@@ -37,7 +38,17 @@ case "${1:-}" in
     for _ in $(seq 1 20); do tailscale status >/dev/null 2>&1 && break; [ -S /var/run/tailscale/tailscaled.sock ] && break; sleep 1; done
     tailscale set --operator=bildschema
     ;;
+  kiosk)
+    case "${2:-}" in
+      on) systemctl enable --now bildschema-kiosk.service ;;
+      off)
+        systemctl disable --now bildschema-kiosk.service
+        systemctl start getty@tty1.service >/dev/null 2>&1 || true
+        ;;
+      *) echo "usage: bildschema-system kiosk on|off"; exit 2 ;;
+    esac
+    ;;
   *)
-    echo "usage: bildschema-system timezone <Area/City> | keyboard <layout> | tailscale-install"; exit 2
+    echo "usage: bildschema-system timezone <Area/City> | keyboard <layout> | tailscale-install | kiosk on|off"; exit 2
     ;;
 esac

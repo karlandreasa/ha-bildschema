@@ -149,8 +149,17 @@ Ordning (HA-versionen ska fungera efter varje steg):
    ts_down`), root-hjälpen `tailscale-install` (Tailscales officiella skript + `tailscale set --operator=bildschema`,
    så tjänsten ansluter/kopplar från utan root). Kortet *Fjärråtkomst (Tailscale)* under Inställningar visar
    inloggningslänk + QR (`/api/bildschema/qr.svg?d=` via qrencode). Ingen Funnel/Serve. Test `dev/stubtests/tailscale.py`.
-8. Lokal skärm + HDMI-CEC (ordningen behålls). Valet "visa på den här datorns skärm" görs under Inställningar (inte i
-   installationsskriptet). Förslag: cage + Chromium eller cog som egen användare via systemd mot localhost, CEC med cec-utils.
+8. Lokal skärm + HDMI-CEC ✅ (0.0.81) – `bildschema-kiosk.service` (användaren `bildschema-kiosk`, tty1, PAM
+   `/etc/pam.d/bildschema-kiosk`) kör `bildschema-kiosk`: cage + cog mot `http://127.0.0.1:<port>/kiosk` (porten i
+   `/run/bildschema/port`). `/kiosk` skickar vidare till visningssidan med `screen=`, `kiosk=1`, `qr=<till, ms>`
+   (QR-kod till inloggningen i hörnet i 2 min, adressen från `/api/bildschema/login_url`). Skärmtypen `local`
+   (`standalone/…/kiosk.py` + `control.py`): på = HDMI-CEC på + utgångarna på, av = utgångarna av (wlr-randr via
+   cage-socketen i `/run/bildschema-kiosk`, gruppen bildschema-kiosk – cage saknar output-power-management, så
+   avstängd utgång = ingen signal) + CEC standby. Efter QR-tiden stängs den av om inget ska visas. Paketen installeras
+   alltid; kiosken slås på första gången (om /dev/dri finns och ingen display-manager), skärmen läggs till en gång
+   (`.storage/bildschema.kiosk`). Av/på under Inställningar → Datorn (root-hjälpen `kiosk on|off`).
+   Fristående visningsadresser har alltid `k=` (panelen ligger också på `/`). Test `dev/stubtests/kiosk.py`.
+   OBS: inte provat på riktig Pi/skärm (cog-ljud/autoplay, Pi 3-prestanda, CEC).
 
 ## Senare: färdig avbildning "Bildschema OS" (efter steg 5–8)
 - Bara Raspberry Pi (64-bit, Pi 3 och nyare); kanske en VM-avbildning i framtiden. Datorer använder install.sh.

@@ -8,6 +8,7 @@ import asyncio
 import contextlib
 import logging
 from pathlib import Path
+from urllib.parse import quote
 from typing import Any
 
 from bildschema_core.api import SOUND_API
@@ -16,6 +17,8 @@ from bildschema_core.i18n import tr
 from bildschema_core.remote_cmds import CEC_OFF, CEC_ON, CLOSE_BROWSER, SCREEN_OFF, SCREEN_ON, SHELL_ENV, _browser_cmd
 from bildschema_core.screens import TV_TYPES, ScreenControl
 from bildschema_core.sound import SoundScheduler
+
+from . import kiosk
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -53,6 +56,14 @@ class Screens(ScreenControl):
         self._ssh_key = None
         self.public_key: str | None = None
 
+    def display_url(self, screen_id: str | None = None) -> str:
+        """As in Home Assistant, but always with the key: the panel is on "/" too, the key tells them apart."""
+        url = super().display_url(screen_id)
+        if "k=" in url:
+            return url
+        key = f"k={quote(self.manager.settings.get('key') or '')}"
+        return url.replace("/?", f"/?{key}&", 1) if "/?" in url else f"{url}?{key}"
+
     def _t(self, text: str, **kw: Any) -> str:
         return tr(self.p.language, text, **kw)
 
@@ -69,7 +80,54 @@ class Screens(ScreenControl):
                 if action == "skip":
                     return self._t("Lämnad på")
             return await self._pi(screen, action)
+        if screen.get("type") == "local":
+            if action == "end":
+                action = "off" if screen.get("turn_off") else "skip"
+                if action == "skip":
+                    return self._t("Lämnad på")
+            return await self._local(screen, action)
         raise error("Unknown screen type")
+
+    # ---------------------------------------------------------------- this computer's own screen (HDMI)
+    async def _local(self, screen: dict[str, Any], action: str) -> str:
+        if not kiosk.available():
+            raise error(self._t("Den här datorns skärm kan bara styras när Bildschema är installerat med installationsskriptet"))
+        if not await kiosk.running():
+            raise error(self._t("Visa på datorns egen skärm är avstängt (Inställningar → Datorn)"))
+        if action == "test":
+            return self._t("Påslagen") if self.pi_on.get(screen["id"]) is not False else self._t("Avstängd")
+        if action == "off" and (boards := self.p.objects.get("boards")):
+            await boards.async_stop_showing(f"screen:{screen['id']}")
+        on = action == "on"
+        # Both at once: the TV over HDMI-CEC, and the output itself (older screens sleep without a signal).
+        if on:
+            await kiosk.cec(True)
+            problem = await kiosk.outputs(True)
+        else:
+            problem = await kiosk.outputs(False)
+            await kiosk.cec(False)
+        if problem:
+            _LOGGER.info("Bildschema: local screen outputs: %s", problem)
+        self.pi_on[screen["id"]] = on
+        self._changed()
+        return self._t("Påslagen") if on else self._t("Avstängd")
+
+    def kiosk_started(self) -> None:
+        """The local screen has just opened the page (the computer or the kiosk started): it shows the login QR
+        code for a while, then it is turned off unless something is to be shown."""
+        for screen in self._screens():
+            if screen.get("type") == "local":
+                self.pi_on[screen["id"]] = True
+        self.p.create_task(self._kiosk_settle())
+
+    async def _kiosk_settle(self) -> None:
+        if (task := getattr(self, "_settle_task", None)) and task is not asyncio.current_task() and not task.done():
+            task.cancel()  # started again: the time counts from now
+        self._settle_task = asyncio.current_task()
+        await asyncio.sleep(kiosk.QR_SECONDS + 5)
+        for screen in self._screens():
+            if screen.get("type") == "local" and screen.get("turn_off") and not self._needed_soon(screen) and self.is_showing(screen, strict=True):
+                await self._safe(screen, "end")
 
     # ---------------------------------------------------------------- TVs
     async def _tv(self, screen: dict[str, Any], action: str) -> str:

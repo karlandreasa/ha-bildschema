@@ -19,6 +19,8 @@ _LOGGER = logging.getLogger(__name__)
 PLAN_EVERY = timedelta(seconds=20)
 PLAN_AHEAD = timedelta(seconds=90)
 TV_TYPES = ("webos", "android", "samsung")
+# Screens that are a computer showing the page itself: a Raspberry Pi over SSH, or this computer (standalone).
+PI_LIKE = ("pi", "local")
 
 
 class ScreenControl:
@@ -54,7 +56,7 @@ class ScreenControl:
     def is_showing(self, screen: dict[str, Any], strict: bool = False) -> bool:
         """Does Bildschema have the page open on this screen? (A Pi after a restart: not known –
         counted as showing, so "stop" still puts it back, unless strict.)"""
-        if screen.get("type") == "pi":
+        if screen.get("type") in PI_LIKE:
             known = self.pi_on.get(screen["id"])
             return known is True if strict else known is not False
         return screen["id"] in self.snap
@@ -179,8 +181,8 @@ class ScreenControl:
         (and turn them off if they were off), unless something else needs them now."""
         await asyncio.sleep(1)
         for screen in self._screens():
-            if (screen["id"] in self.snap or screen.get("type") == "pi") and not self._needed_soon(screen):
-                if screen.get("type") == "pi" and not screen.get("turn_off"):
+            if (screen["id"] in self.snap or screen.get("type") in PI_LIKE) and not self._needed_soon(screen):
+                if screen.get("type") in PI_LIKE and not screen.get("turn_off"):
                     continue
                 await self._safe(screen, "end")
 

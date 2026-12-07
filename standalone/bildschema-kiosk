@@ -1,0 +1,15 @@
+#!/bin/bash
+# Bildschema on the computer's own screen: cog (a small browser) full-screen in cage (a kiosk "desktop"),
+# started by bildschema-kiosk.service as the user bildschema-kiosk on tty1.
+# The Wayland socket is made in /run/bildschema-kiosk and may be used by the group (Bildschema's own user is in it),
+# so Bildschema can turn the outputs off and on without root.
+export XDG_RUNTIME_DIR=/run/bildschema-kiosk
+umask 0007
+# Wait for Bildschema (it writes its port when its server is up).
+PORT=8124
+for _ in $(seq 1 180); do
+  [ -r /run/bildschema/port ] && PORT=$(tr -dc 0-9 < /run/bildschema/port)
+  curl -fs -o /dev/null --max-time 2 "http://127.0.0.1:${PORT:-8124}/ping" && break
+  sleep 1
+done
+exec cage -d -- cog "http://127.0.0.1:${PORT:-8124}/kiosk"

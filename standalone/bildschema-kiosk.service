@@ -1,0 +1,27 @@
+[Unit]
+Description=Bildschema on the computer's own screen
+After=bildschema.service systemd-user-sessions.service getty@tty1.service plymouth-quit-wait.service
+Wants=bildschema.service
+Conflicts=getty@tty1.service
+
+[Service]
+User=bildschema-kiosk
+Group=bildschema-kiosk
+PAMName=bildschema-kiosk
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+RuntimeDirectory=bildschema-kiosk
+RuntimeDirectoryMode=0750
+ExecStart=/usr/local/bin/bildschema-kiosk
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

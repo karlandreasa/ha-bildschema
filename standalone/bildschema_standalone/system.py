@@ -17,7 +17,7 @@ from bildschema_core import api
 from bildschema_core.errors import error
 from bildschema_core.i18n import tr
 
-from . import dt
+from . import dt, kiosk
 
 STORE_KEY = "bildschema.system"
 HELPER = os.environ.get("BILDSCHEMA_SYSTEM_HELPER", "/usr/local/sbin/bildschema-system")
@@ -89,14 +89,16 @@ async def system_info(p, caller, msg) -> dict[str, Any]:
     zones = await p.run(time_zones)
     if p.time_zone not in zones:
         zones = sorted([*zones, p.time_zone])
+    on = await kiosk.enabled()
     return {"language": p.language, "languages": LANGUAGES, "time_zone": p.time_zone, "time_zones": zones,
-            "keyboard": await p.run(keyboard), "keyboards": kb}
+            "keyboard": await p.run(keyboard), "keyboards": kb, "kiosk": None if on is None else ("on" if on else "off")}
 
 
 @api.command("bildschema/system_set", {
     vol.Optional("language"): vol.In(list(LANGUAGES)),
     vol.Optional("time_zone"): vol.All(str, vol.Match(ZONE)),
     vol.Optional("keyboard"): vol.All(str, vol.Match(LAYOUT)),
+    vol.Optional("kiosk"): vol.In(["on", "off"]),
 })
 async def system_set(p, caller, msg) -> dict[str, Any]:
     if (tz := msg.get("time_zone")) and tz != p.time_zone:
@@ -111,6 +113,10 @@ async def system_set(p, caller, msg) -> dict[str, Any]:
                 listener()
     if (kb := msg.get("keyboard")) and kb != await p.run(keyboard):
         await _helper(p, "keyboard", kb)
+    if (want := msg.get("kiosk")) and kiosk.available() and (want == "on") != await kiosk.enabled():
+        await _helper(p, "kiosk", want, timeout=60)
+        if want == "on" and (mgr := p.objects.get("manager")):
+            await kiosk.async_ensure_screen(p, mgr, tr(p.language, "Den här datorns skärm"))
     if (lang := msg.get("language")) and lang != p.language:
         p.language = lang
         await p.store(STORE_KEY).async_save({"language": lang})

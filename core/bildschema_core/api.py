@@ -150,7 +150,7 @@ SCREEN = vol.Schema(
     {
         vol.Required("id"): str,
         vol.Optional("name", default=""): str,
-        vol.Required("type"): vol.In(["webos", "android", "samsung", "pi"]),
+        vol.Required("type"): vol.In(["webos", "android", "samsung", "pi", "local"]),
         vol.Optional("enabled", default=True): bool,
         vol.Optional("routines", default=[]): [str],
         vol.Optional("minutes_before", default=2): vol.All(vol.Coerce(float), vol.Range(min=0, max=120)),
