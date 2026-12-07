@@ -146,6 +146,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
   är aktiv och att filen töms när man loggar in med ett vanligt administratörskonto. Saknas filen (raderad) vid en uppstart visas formuläret oavsett om det
   finns administratörer (enkel räddning utan datorvana – samma fysiska åtkomst som att fylla i filen), tills en ny
   administratör skapats där; befintliga konton ligger kvar. Filen skapas på nytt med de tomma raderna.
+- Allt förinstallerat i avbildningen; vid första starten bara Pi OS egna steg, sedan startar Bildschema direkt
+  (inloggningen så snart nätverket är uppe). Tidszonsuppslag och uppdateringar i bakgrunden.
+- Värdnamn `bildschema` som standard (→ `http://bildschema.local`), och sidan nås även på port 80 (tjänsten får
+  bara rätt till porten, körs inte som root); 8124 fungerar som förut.
 - Tidszon från Imagers inställning, annars slås den upp vid första starten. unattended-upgrades på.
 - Källpaket för allt i avbildningen publiceras vid varje release och sparas minst 3 år (GPL). Firmware
   (Broadcom/Cypress) får spridas binärt, oförändrat, för Raspberry Pi – licenstexterna ska ligga kvar.
