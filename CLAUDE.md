@@ -140,8 +140,9 @@ Ordning (HA-versionen ska fungera efter varje steg):
   med dem som tillfällig administratör (inget konto skapas). Filen återställs till de tomma raderna först när
   någon har lyckats logga in med ett vanligt administratörskonto – fram till dess fungerar code.txt igen,
   t.ex. efter utloggning. Finns ingen administratör och filen är tom: webben visar ett
-  formulär där admin-lösenordet sätts. Saknas filen (raderad) räknas den som tom och skapas på nytt med de tomma
-  raderna vid uppstart.
+  formulär där admin-lösenordet sätts. Saknas filen (raderad) vid en uppstart visas formuläret oavsett om det
+  finns administratörer (enkel räddning utan datorvana – samma fysiska åtkomst som att fylla i filen), tills en ny
+  administratör skapats där; befintliga konton ligger kvar. Filen skapas på nytt med de tomma raderna.
 - Tidszon från Imagers inställning, annars slås den upp vid första starten. unattended-upgrades på.
 - Källpaket för allt i avbildningen publiceras vid varje release och sparas minst 3 år (GPL). Firmware
   (Broadcom/Cypress) får spridas binärt, oförändrat, för Raspberry Pi – licenstexterna ska ligga kvar.
