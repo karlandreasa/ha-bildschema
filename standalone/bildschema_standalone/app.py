@@ -21,13 +21,13 @@ from bildschema_core.const import SOUND_MIME, VERSION
 from bildschema_core.errors import BildschemaError, error
 from bildschema_core.i18n import tr
 from bildschema_core.manager import BildschemaManager
-from bildschema_core.screens import ScreenControl
 from bildschema_core.server import DisplayServer
-from bildschema_core.sound import SoundScheduler
 from bildschema_core.users import SESSION_DAYS, Users
 
 from . import system
 from .calendars import Calendars
+from .control import Screens, Sounds
+from .devices import Devices
 from .platform import StandalonePlatform
 from .store import async_flush_all
 
@@ -39,24 +39,6 @@ COOKIE = "bildschema_session"
 MAX_UPLOAD = 50 * 1024 * 1024
 MAX_IMAGE_UPLOAD = 30 * 1024 * 1024
 STATIC_NAME = re.compile(r"^[\w.-]+\.(js|png|svg|css|json)$")
-
-
-class Screens(ScreenControl):
-    """Screens are planned as in Home Assistant, but can't be switched yet (TV drivers come later)."""
-
-    async def async_public_key(self) -> str:
-        raise error(tr(self.p.language, "Skärmar kan ännu inte styras i den fristående versionen"))
-
-    async def async_run(self, screen: dict[str, Any], action: str) -> str:
-        raise error(tr(self.p.language, "Skärmar kan ännu inte styras i den fristående versionen"))
-
-
-class Sounds(SoundScheduler):
-    """Sound on the display page works; speakers come later."""
-
-    async def _deliver(self, players, cue, volume, values, raise_errors) -> None:
-        if raise_errors:
-            raise error(tr(self.p.language, "Högtalare kan ännu inte styras i den fristående versionen"))
 
 
 class Server(DisplayServer):
@@ -315,8 +297,11 @@ class App:
         await users.async_load()
         calendars = Calendars(p)
         await calendars.async_load()
+        devices = Devices(p)
+        await devices.async_load()
         p.objects.clear()
-        p.objects.update(manager=manager, server=server, sounds=sounds, screens=screens, boards=boards, users=users, calendars=calendars)
+        p.objects.update(manager=manager, server=server, sounds=sounds, screens=screens, boards=boards, users=users, calendars=calendars,
+                         devices=devices)
         await server.async_apply()
         sounds.start()
         boards.start()
@@ -334,8 +319,9 @@ class App:
                 d[name].stop()
         if d.get("server"):
             await d["server"].async_stop()
-        if d.get("calendars"):
-            await d["calendars"].async_stop()
+        for name in ("calendars", "devices"):
+            if d.get(name):
+                await d[name].async_stop()
         await async_flush_all()
 
     async def async_restart(self) -> None:

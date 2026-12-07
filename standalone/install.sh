@@ -12,7 +12,14 @@ set -euo pipefail
 
 REPO="karlandreasa/ha-bildschema"
 APP=/opt/bildschema/app
+VENV=/opt/bildschema/venv
+BIN=/opt/bildschema/bin
 DATA=/var/lib/bildschema
+# Music Assistant's AirPlay program (GPL-3.0, https://github.com/music-assistant/airplay-cli): built by them for
+# 64-bit Linux on ARM (Raspberry Pi 3 and newer) and x86-64; the files are checked against these sums.
+AIRPLAY_VERSION="v0.5.9"
+AIRPLAY_SHA_aarch64="37fcc7dc59e4878f465afd2520923baefeb2c9b761c29f4d7fe5b2815bb3b354"
+AIRPLAY_SHA_x86_64="affa85c5b3edff370f7c08f921d6a3095444acbc10579a3d12713e3b1ebe0425"
 UPDATE=0
 [ "${1:-}" = "--update" ] && UPDATE=1
 # BILDSCHEMA_SOURCE=<folder with the repository> installs from there instead of GitHub (for testing).
@@ -113,8 +120,8 @@ fi
 
 say "== Bildschema: installerar paket …" "== Bildschema: installing packages …"
 [ $UPDATE = 1 ] && apt_update
-apt_run install python3 python3-aiohttp python3-voluptuous python3-cryptography python3-dateutil ffmpeg qrencode \
-  curl ca-certificates sudo tzdata console-setup
+apt_run install python3 python3-venv python3-aiohttp python3-voluptuous python3-cryptography python3-dateutil ffmpeg qrencode \
+  curl ca-certificates sudo tzdata console-setup libcap2-bin
 
 say "== Hämtar Bildschema …" "== Downloading Bildschema …"
 TMP=$(mktemp -d)
@@ -135,6 +142,33 @@ cp -r "$TMP/src/core/bildschema_core" "$APP.new/core/"
 cp -r "$TMP/src/standalone/bildschema_standalone" "$APP.new/standalone/"
 find "$APP.new" -name __pycache__ -prune -exec rm -rf {} +
 python3 -m compileall -q "$APP.new" >/dev/null || true
+# Python libraries for TVs and speakers, in a separate environment that also sees Debian's packages.
+say "== Installerar Python-bibliotek för tv och högtalare (kan ta en stund) …" "== Installing Python libraries for TVs and speakers (may take a while) …"
+[ -x "$VENV/bin/python" ] || python3 -m venv --system-site-packages "$VENV" >>"$LOG" 2>&1 || die "Python-miljön kunde inte skapas (se $LOG)." "the Python environment could not be made (see $LOG)."
+"$VENV/bin/pip" install -q --disable-pip-version-check --upgrade -r "$TMP/src/standalone/requirements.txt" >>"$LOG" 2>&1 \
+  || { tail -n 15 "$LOG" >&2; die "Python-biblioteken kunde inte installeras (se $LOG)." "the Python libraries could not be installed (see $LOG)."; }
+
+# AirPlay (1 and 2): Music Assistant's cliairplay, for this processor.
+mkdir -p "$BIN"
+ARCH=$(uname -m)
+case "$ARCH" in aarch64|arm64) ARCH=aarch64 ;; x86_64|amd64) ARCH=x86_64 ;; *) ARCH="" ;; esac
+if [ -n "$ARCH" ]; then
+  WANT_SHA="AIRPLAY_SHA_$ARCH"; WANT_SHA="${!WANT_SHA}"
+  if [ ! -x "$BIN/cliairplay" ] || [ "$(sha256sum "$BIN/cliairplay" | cut -d' ' -f1)" != "$WANT_SHA" ]; then
+    say "== Hämtar AirPlay-programmet …" "== Downloading the AirPlay program …"
+    if curl -fsSL -o "$TMP/cliairplay" "https://github.com/music-assistant/airplay-cli/releases/download/$AIRPLAY_VERSION/cliairplay-linux-$ARCH" \
+       && [ "$(sha256sum "$TMP/cliairplay" | cut -d' ' -f1)" = "$WANT_SHA" ]; then
+      install -m 0755 -o root -g root "$TMP/cliairplay" "$BIN/cliairplay"
+    else
+      say "   AirPlay-programmet kunde inte hämtas – AirPlay fungerar inte förrän nästa uppdatering." "   The AirPlay program could not be downloaded – AirPlay won't work until the next update."
+    fi
+  fi
+  # AirPlay 2 timing (PTP) uses the ports 319/320: only that right, not root.
+  [ -x "$BIN/cliairplay" ] && setcap cap_net_bind_service=+ep "$BIN/cliairplay" 2>>"$LOG" || true
+else
+  say "   AirPlay kräver 64-bitars system (ARM eller x86-64)." "   AirPlay needs a 64-bit system (ARM or x86-64)."
+fi
+
 install -m 0755 -o root -g root "$TMP/src/standalone/bildschema-system" /usr/local/sbin/bildschema-system
 install -m 0755 -o root -g root "$TMP/src/standalone/bildschema" /usr/local/bin/bildschema
 install -m 0644 -o root -g root "$TMP/src/standalone/bildschema.service" /etc/systemd/system/bildschema.service
@@ -157,7 +191,7 @@ rm -rf "$APP.old"
 mv "$APP.new" "$APP"
 rm -rf "$APP.old"
 
-run_as() { runuser -u bildschema -- env PYTHONPATH="$APP/core:$APP/standalone" python3 -m bildschema_standalone "$@" --data "$DATA"; }
+run_as() { runuser -u bildschema -- env PYTHONPATH="$APP/core:$APP/standalone" "$VENV/bin/python" -m bildschema_standalone "$@" --data "$DATA"; }
 LANGCODE=en; [ $SV = 1 ] && LANGCODE=sv
 run_as setup --language "$LANGCODE"
 

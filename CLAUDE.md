@@ -64,7 +64,7 @@ HTTP-vyer för ljud/uppladdning) och `wakelight.py` (`_light*` via lampor/scener
 `/`, visningssidan på `/?k=`, panelens kommandon via `POST /api/bildschema/ws`, bilder/ljud/uppladdning/säkerhetskopia;
 `Screens`/`Sounds` utan drivrutiner ännu), `platform.py`, `dt.py` (som HA:s dt_util), `store.py` (JSON i
 `.storage/` med HA:s format), `system.py` (språk, tidszon, tangentbord + kommandona `system`/`system_set`),
-`__main__.py` (`serve|setup|adduser|users --data`), `calendars.py`/`ical.py` (kalendrar), `web/index.html` (inloggning + ersättare för `hass`);
+`__main__.py` (`serve|setup|adduser|users --data`), `calendars.py`/`ical.py` (kalendrar), `devices/` + `control.py` (tv/högtalare), `web/index.html` (inloggning + ersättare för `hass`);
 `install.sh`, `bildschema` (`update`), `bildschema-system` (enda root-hjälpen, via sudoers), `bildschema.service`.
 Kärnans server har kroken `_add_routes(app)`.
 
@@ -134,7 +134,17 @@ Ordning (HA-versionen ska fungera efter varje steg):
    Säkerhetskopia (kärnan, även HA): valfritt lösenord → krypterad fil (`crypt.py`, AES-GCM + scrypt); kalender-
    inloggningar bara med lösenord (och i ångra-kopiorna, 0600). Tester: `dev/stubtests/calendars.py`,
    `backup_password.py`, låtsasservrar i `fake_calendars.py`; UI `dev/harness/standalone_calendar_ui.py` (FAKE_CAL=1).
-6. Enhetssökning, tv, högtalare (inkl. AirPlay 2)
+6. Enhetssökning, tv, högtalare (inkl. AirPlay 2) ✅ (0.0.78) – `standalone/bildschema_standalone/devices/`:
+   `discovery.py` (zeroconf + SSDP), `drivers.py` (aiowebostv, samsungtvws, androidtvremote2, pychromecast, soco,
+   cliairplay för AirPlay 1+2: PCM via ffmpeg på stdin, `--cmdpipe` START/STOP, PIN-parkoppling via stdin),
+   `__init__.py` (Devices: lagring `.storage/bildschema.devices`, parkopplingsflöden, kommandon `dev_*`). Enheterna
+   syns för panelen som HA:s `media_player.*` + `hass.entities` (plattformsnamn som HA:s integrationer).
+   `control.py`: Screens/Sounds fristående – stegen följer HA:s `screens.py` (dubblerat, kan slås ihop senare);
+   Pi-kommandona ligger nu i kärnan `remote_cmds.py` (HA importerar dem). Bibliotek i venv `/opt/bildschema/venv`
+   (`standalone/requirements.txt`, pip); cliairplay v0.5.9 från music-assistant/airplay-cli (sha256 i install.sh,
+   setcap för PTP-portar). Säkerhetskopia: enheternas nycklar bara med lösenord (`SECRET_PARTS`).
+   Tester med låtsasdrivrutiner: `dev/stubtests/devices.py`, UI `dev/harness/standalone_devices_ui.py` (FAKE_DEV=1).
+   OBS: drivrutinerna är skrivna mot bibliotekens källkod men inte provade mot riktiga enheter här.
 7. Tailscale m.fl. från enhetssidan
 8. Lokal skärm + HDMI-CEC (ordningen behålls). Valet "visa på den här datorns skärm" görs under Inställningar (inte i
    installationsskriptet). Förslag: cage + Chromium eller cog som egen användare via systemd mot localhost, CEC med cec-utils.

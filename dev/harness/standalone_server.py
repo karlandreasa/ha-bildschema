@@ -21,6 +21,12 @@ if not (data / ".storage/bildschema.users").exists():
         sys.stdin = io.StringIO(line); sys.argv = ["x", "adduser", "--data", str(data)] + (["--admin"] if admin else []); cli.main()
 
 
+if os.environ.get("FAKE_DEV"):
+    sys.path.insert(0, str(ROOT / "dev/stubtests"))
+    import fake_devices  # noqa: E402
+    fake_devices.install()
+
+
 async def main():
     app = A.App(data)
     await app.async_start()

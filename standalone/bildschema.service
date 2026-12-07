@@ -8,7 +8,8 @@ User=bildschema
 Group=bildschema
 Environment=PYTHONPATH=/opt/bildschema/app/core:/opt/bildschema/app/standalone
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/usr/bin/python3 -m bildschema_standalone serve --data /var/lib/bildschema
+Environment=BILDSCHEMA_CLIAIRPLAY=/opt/bildschema/bin/cliairplay
+ExecStart=/opt/bildschema/venv/bin/python -m bildschema_standalone serve --data /var/lib/bildschema
 Restart=always
 RestartSec=5
 

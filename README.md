@@ -133,7 +133,11 @@ curl -fsSL https://raw.githubusercontent.com/karlandreasa/ha-bildschema/main/sta
 
 It can be the first thing you run after the first start. The script asks for the first administrator, waits for the clock, updates the whole system, installs what is needed, picks the local time zone (if the computer still has the default one – looked up from the public IP address) and ends by showing the address with a QR code. If the update needs it, the computer restarts a minute later and Bildschema starts by itself. Open it and log in: administrators see the whole panel, users only the remote control. Users and their permission (**User** or **Administrator**) are created under *Settings*, as are the language, the time zone and the keyboard layout (the last two change the computer's own). The display page has the same addresses as in Home Assistant (`http://<computer>:8124/?k=…`). Update with `sudo bildschema update` (only Bildschema, not the rest of the system).
 
-Still missing in this version: switching TVs and speakers, and the wake-up light (only in Home Assistant).
+The wake-up light and text-to-speech are only in Home Assistant.
+
+### TVs and speakers without Home Assistant
+
+Under *Settings → Devices*, **Search the home network** finds LG webOS, Samsung and Android TV / Google TV sets, Chromecast and Google speakers, Sonos and AirPlay speakers (HomePod, Apple TV, AirPlay 2 speakers); a TV can also be added by its address. Approve the connection on the TV (LG, Samsung) or enter the code it shows (Android TV); an Apple TV may need *Pair with PIN*. Added TVs are then chosen as screens and speakers for sounds, as in Home Assistant – with the same libraries Home Assistant uses, and AirPlay 1 and 2 through Music Assistant's [cliairplay](https://github.com/music-assistant/airplay-cli) (GPL-3.0, built by them for 64-bit ARM and x86-64; downloaded and checked by the install script). Fill in a TV's MAC address if it doesn't wake by itself. Raspberry Pi screens work over SSH as in Home Assistant.
 
 ### Calendars without Home Assistant
 

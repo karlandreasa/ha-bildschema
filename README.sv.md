@@ -133,7 +133,11 @@ curl -fsSL https://raw.githubusercontent.com/karlandreasa/ha-bildschema/main/sta
 
 Det kan vara det första du kör efter första starten. Skriptet frågar efter den första administratören, väntar på att klockan ställs, uppdaterar hela systemet, installerar det som behövs, väljer lokal tidszon (om datorn har kvar standardvärdet – slås upp utifrån den publika IP-adressen) och visar till sist adressen med en QR-kod. Behöver uppdateringen det startar datorn om en minut senare, och Bildschema startar av sig självt. Öppna den och logga in: administratörer ser hela panelen, användare bara fjärrkontrollen. Användare och deras behörighet (**Användare** eller **Administratör**) skapas under *Inställningar*, liksom språk, tidszon och tangentbordslayout (de två sista ändrar datorns egna). Visningssidan har samma adresser som i Home Assistant (`http://<dator>:8124/?k=…`). Uppdatera med `sudo bildschema update` (bara Bildschema, inte resten av systemet).
 
-Det som saknas ännu i den här versionen: styrning av tv och högtalare, och väckningsljus (bara i Home Assistant).
+Väckningsljus och uppläsning (TTS) finns bara i Home Assistant.
+
+### Tv och högtalare utan Home Assistant
+
+Under *Inställningar → Enheter* hittar **Sök i hemnätverket** tv-apparater från LG (webOS), Samsung och Android TV / Google TV, Chromecast- och Google-högtalare, Sonos och AirPlay-högtalare (HomePod, Apple TV, AirPlay 2-högtalare); en tv kan också läggas till med sin adress. Godkänn anslutningen på tv:n (LG, Samsung) eller skriv in koden den visar (Android TV); en Apple TV kan behöva *Parkoppla med PIN*. Tillagda tv-apparater väljs sedan som skärmar och högtalarna för ljud, som i Home Assistant – med samma bibliotek som Home Assistant använder, och AirPlay 1 och 2 via Music Assistants [cliairplay](https://github.com/music-assistant/airplay-cli) (GPL-3.0, byggt av dem för 64-bitars ARM och x86-64; hämtas och kontrolleras av installationsskriptet). Fyll i tv:ns MAC-adress om den inte vaknar av sig själv. Raspberry Pi som skärm fungerar via SSH som i Home Assistant.
 
 ### Kalendrar utan Home Assistant
 

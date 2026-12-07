@@ -107,16 +107,21 @@ async function start() {
       const q = new URLSearchParams(m[2]);
       return (await post("/api/bildschema/ws", { type: "bildschema/cal_events", entity_id: decodeURIComponent(m[1]), start: q.get("start"), end: q.get("end") })).events;
     },
-    reloadCalendars: async () => {
+    // The calendars and devices (TVs, speakers) as Home Assistant's states and entity registry.
+    reloadStates: async () => {
       if (!me.user.is_admin) return;
-      const st = (await post("/api/bildschema/ws", { type: "bildschema/cal_states" })).states;
-      for (const k of Object.keys(hass.states)) if (k.startsWith("calendar.")) delete hass.states[k];
-      Object.assign(hass.states, st);
+      const [cal, dev] = await Promise.all([post("/api/bildschema/ws", { type: "bildschema/cal_states" }), post("/api/bildschema/ws", { type: "bildschema/dev_states" })]);
+      for (const k of Object.keys(hass.states)) delete hass.states[k];
+      for (const k of Object.keys(hass.entities)) delete hass.entities[k];
+      Object.assign(hass.states, cal.states, dev.states);
+      Object.assign(hass.entities, dev.entities);
     },
+    reloadCalendars: () => hass.reloadStates(),
+    reloadDevices: () => hass.reloadStates(),
     fetchWithAuth: (url, opts = {}) => fetch(url, { ...opts, credentials: "same-origin" }),
     logout: async () => { try { await post("/api/bildschema/logout"); } catch (_e) { /* logged out anyway */ } location.reload(); },
   };
-  try { await hass.reloadCalendars(); } catch (_e) { /* the calendar shows the error */ }
+  try { await hass.reloadStates(); } catch (_e) { /* the calendar and settings show the errors */ }
   const panel = document.createElement("bildschema-panel");
   const narrow = () => { panel.narrow = innerWidth < 870; };
   narrow();

@@ -4,7 +4,7 @@ In the file: routines, agendas, boards (with scores, checklists and what is tick
 secret key of the display addresses), the SSH key for Raspberry Pi screens, uploaded pictures and sound clips.
 Not in it: what is shown right now / TV snapshots / wake-up lights in progress (they are rebuilt), the https
 certificate (made again by the DuckDNS app), pictures in Home Assistant's media folders.
-Logins to calendars (the standalone version) are only in it when the file is protected with a password
+Logins to calendars and the paired devices (the standalone version) are only in it when the file is protected with a password
 (and in the undo copies, which stay on this computer).
 
 Before a restore the current state is saved as a backup of its own, so a restore can be undone.
@@ -24,6 +24,9 @@ from typing import Any
 
 from . import crypt
 from .const import IMAGE_DIR, SOUND_DIR, VERSION
+
+# Parts with logins, keys and tokens (the standalone version's calendars and devices).
+SECRET_PARTS = ("calendars", "devices")
 from .errors import error
 from .i18n import tr
 from .platform import Platform
@@ -42,7 +45,7 @@ async def _async_state(p: Platform, secrets: bool = False) -> dict[str, Any]:
     """Everything that is kept in storage, as it is right now."""
     d = p.objects
     mgr, boards = d["manager"], d["boards"]
-    extra = {"calendars": d["calendars"].backup()} if secrets and d.get("calendars") else {}
+    extra = {name: d[name].backup() for name in SECRET_PARTS if secrets and d.get(name)}
     return {**extra,
         "main": {"routines": mgr.routines, "images": mgr.images, "sounds": mgr.sounds, "settings": mgr.settings, "override": None},
         "boards": {"boards": boards.boards, "places": boards.places, "night": boards.night, "overrides": {}},
@@ -206,8 +209,9 @@ async def async_restore(p: Platform, path: Path, save_current: bool = True, pass
     if (users := d.get("users")) is not None and "users" in data:  # backups from before 0.0.69 have no accounts
         users.restore(data["users"])
         await users._store.async_save({"users": users.users, "sessions": {}})  # noqa: SLF001
-    if (cals := d.get("calendars")) is not None and "calendars" in data:  # only in password protected backups
-        await cals.async_restore(data["calendars"])
+    for name in SECRET_PARTS:  # only in password protected backups (and the undo copies)
+        if (part := d.get(name)) is not None and name in data:
+            await part.async_restore(data[name])
     await p.run(_apply_files, path, config)
 
     # Start again with what was restored (servers, screens, entities).

@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.77";
+const VERSION = "0.0.78";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -337,6 +337,32 @@ const EN = {
   "Highscore": "High score",
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
+  "Tv-apparater": "TVs",
+  "Inga fler tv-apparater. Lägg till tv:n under Inställningar → Enheter först.": "No more TVs. Add the TV under Settings → Devices first.",
+  "Inga högtalare ännu. Lägg till dem under Inställningar → Enheter.": "No speakers yet. Add them under Settings → Devices.",
+  "Enheter": "Devices",
+  "inte parkopplad": "not paired",
+  "MAC-adress (för att väcka)": "MAC address (to wake it)",
+  "Parkoppla med PIN": "Pair with PIN",
+  "Parkoppla": "Pair",
+  "Testa": "Test",
+  "Klart!": "Done!",
+  "Skriv in koden som visas på {0}:": "Enter the code shown on {0}:",
+  "Godkänn anslutningen på {0} (svara med fjärrkontrollen) …": "Allow the connection on {0} (answer with the remote) …",
+  "Skicka": "Send",
+  "Tv-apparater och högtalare som Bildschema styr. Tillagda enheter kan sedan väljas som skärmar och högtalare, som i Home Assistant.": "TVs and speakers that Bildschema controls. Added devices can then be chosen as screens and speakers, as in Home Assistant.",
+  "AirPlay-programmet saknas på datorn – kör sudo bildschema update.": "The AirPlay program is missing on the computer – run sudo bildschema update.",
+  "Inga enheter ännu.": "No devices yet.",
+  "Söker …": "Searching …",
+  "Sök i hemnätverket": "Search the home network",
+  "Lägg till tv med adress": "Add a TV by address",
+  "Inget nytt hittades. Tv:n måste vara påslagen och i samma nätverk.": "Nothing new was found. The TV has to be on and in the same network.",
+  "Typ": "Type",
+  "Adress (IP)": "Address (IP)",
+  "Enheten är tillagd.": "The device is added.",
+  "Enheten är parkopplad.": "The device is paired.",
+  "Avstängd eller utom räckhåll": "Off or out of reach",
+  "Ta bort \"{0}\" från Bildschema?": "Remove \"{0}\" from Bildschema?",
   "Inga kalendrar ännu. Lägg till en under Inställningar → Kalendrar.": "No calendars yet. Add one under Settings → Calendars.",
   "Kalendrar": "Calendars",
   "Ta bort konto": "Remove account",
@@ -2062,6 +2088,100 @@ class BildschemaPanel extends HTMLElement {
     this._render();
   }
 
+  // ------------------------------------------------------------ devices: TVs and speakers (standalone version only)
+  _devicesHtml() {
+    if (!this._standalone) return "";
+    const d = this._devs, head = `<h2>📡 ${esc(T("Enheter"))}</h2>`;
+    if (!d) return `<div class="card" id="devices">${head}<p class="muted">${esc(this._devErr || T("Läser in …"))}</p></div>`;
+    const rows = d.devices.map((x) => `<div class="row" style="flex-wrap:wrap;margin:8px 0;gap:8px">
+        <span style="flex:1;min-width:180px"><b>${esc(x.name)}</b> <span class="muted">${esc(x.type)} · ${esc(x.host)}</span>
+          ${x.paired ? "" : ` <span class="badge" style="background:var(--warning-color);color:#fff">${esc(T("inte parkopplad"))}</span>`}</span>
+        ${x.tv ? `<label class="field" style="margin:0;max-width:170px">${esc(T("MAC-adress (för att väcka)"))}<input data-devmac="${esc(x.entity)}" value="${esc(x.mac)}" placeholder="aa:bb:cc:dd:ee:ff"></label>` : ""}
+        ${!x.paired || x.pin ? `<button class="btn small" data-act="devpair" data-ent="${esc(x.entity)}">${esc(T(x.pin ? "Parkoppla med PIN" : "Parkoppla"))}</button>` : ""}
+        ${x.tv ? `<button class="btn small" data-act="devtest" data-ent="${esc(x.entity)}">${esc(T("Testa"))}</button>` : ""}
+        <button class="btn small danger" data-act="devremove" data-ent="${esc(x.entity)}">${esc(T("Ta bort"))}</button></div>`).join("");
+    const f = this._devFlow;
+    let flow = "";
+    if (f) {
+      const dev = d.devices.find((x) => x.entity === f.entity);
+      const msg = f.step === "error" ? f.error : f.step === "done" ? T("Klart!") : f.step === "code" ? T("Skriv in koden som visas på {0}:", dev?.name || "")
+        : T("Godkänn anslutningen på {0} (svara med fjärrkontrollen) …", dev?.name || "");
+      flow = `<div class="card" style="margin:10px 0;padding:12px"><p>${esc(msg)}</p>
+        ${f.step === "code" ? `<div class="row"><input data-devcode value="${esc(this._devCode || "")}" style="max-width:160px;font-size:20px;letter-spacing:2px" autocomplete="off">
+          <button class="btn primary" data-act="devcode">${esc(T("Skicka"))}</button></div>` : ""}
+        <div class="actions"><button class="btn" data-act="devflowclose">${esc(T(f.step === "waiting" || f.step === "code" ? "Avbryt" : "Stäng"))}</button></div></div>`;
+    }
+    const found = (d.found || []).filter((x) => !x.added);
+    const scan = d.scan || {};
+    const m = this._devManual;
+    return `<div class="card" id="devices">${head}
+      <p class="muted">${esc(T("Tv-apparater och högtalare som Bildschema styr. Tillagda enheter kan sedan väljas som skärmar och högtalare, som i Home Assistant."))}</p>
+      ${d.airplay ? "" : `<p class="muted">⚠ ${esc(T("AirPlay-programmet saknas på datorn – kör sudo bildschema update."))}</p>`}
+      ${rows || `<p class="muted">${esc(T("Inga enheter ännu."))}</p>`}
+      ${flow}
+      <div class="actions"><button class="btn" data-act="devscan" ${scan.running ? "disabled" : ""}>🔍 ${esc(T(scan.running ? "Söker …" : "Sök i hemnätverket"))}</button>
+        <button class="btn" data-act="devmanual">+ ${esc(T("Lägg till tv med adress"))}</button></div>
+      ${scan.error ? `<p class="muted">${esc(scan.error)}</p>` : ""}
+      ${scan.at && !scan.running ? (found.length ? found.map((x) => `<div class="row" style="flex-wrap:nowrap;margin:6px 0">
+          <span style="flex:1"><b>${esc(x.name)}</b> <span class="muted">${esc(x.type)} · ${esc(x.host)}${x.model ? " · " + esc(x.model) : ""}</span></span>
+          <button class="btn small primary" data-act="devadd" data-key="${esc(x.key)}">${esc(T("Lägg till"))}</button></div>`).join("")
+        : `<p class="muted">${esc(T("Inget nytt hittades. Tv:n måste vara påslagen och i samma nätverk."))}</p>`) : ""}
+      ${m ? `<div class="card" style="margin:10px 0 0;padding:12px"><div class="grid2">
+          <label class="field">${esc(T("Typ"))}<select data-devm="platform">${[["webos", "LG webOS"], ["samsung", "Samsung"], ["android", "Android TV / Google TV"]].map(([v, l]) => `<option value="${v}" ${m.platform === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+          <label class="field">${esc(T("Adress (IP)"))}<input data-devm="host" value="${esc(m.host || "")}" placeholder="192.168.1.50"></label></div>
+        <div class="grid2"><label class="field">${esc(T("Namn"))}<input data-devm="name" value="${esc(m.name || "")}"></label>
+          <label class="field">${esc(T("MAC-adress (för att väcka)"))}<input data-devm="mac" value="${esc(m.mac || "")}"></label></div>
+        <div class="actions"><button class="btn primary" data-act="devmadd">${esc(T("Lägg till"))}</button><button class="btn" data-act="devmcancel">${esc(T("Avbryt"))}</button></div></div>` : ""}
+    </div>`;
+  }
+
+  async _devLoad() {
+    try { this._devs = await this._ws("devices"); this._devErr = null; } catch (err) { this._devErr = errText(err); }
+    if (this._settingsOpen) this._render();
+  }
+
+  async _devChanged(res) {
+    if (res?.devices) this._devs = { devices: res.devices, found: res.found, scan: res.scan, airplay: res.airplay };
+    await this._hass.reloadDevices?.();
+    this._render();
+  }
+
+  async _devScan() {
+    try { this._devs = await this._ws("dev_scan"); } catch (err) { this._toast(errText(err), true); return; }
+    this._render();
+    for (let i = 0; i < 40 && this._devs?.scan?.running; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      try { this._devs = await this._ws("devices"); } catch (_e) { break; }
+    }
+    this._render();
+  }
+
+  async _devStartFlow(promise) {
+    try {
+      const res = await promise;
+      await this._devChanged(res);
+      if (!res.flow) { this._toast(T("Enheten är tillagd.")); return; }
+      this._devFlow = { flow: res.flow, entity: res.entity, step: res.step, error: res.error };
+      this._devCode = "";
+      this._render();
+      this._devPoll(res.flow);
+    } catch (err) { this._toast(errText(err), true); }
+  }
+
+  async _devPoll(flow) {
+    while (this._devFlow?.flow === flow && this._devFlow.step === "waiting") {
+      await new Promise((r) => setTimeout(r, 1500));
+      if (this._devFlow?.flow !== flow) return;
+      try {
+        const res = await this._ws("dev_flow", { flow });
+        this._devFlow = { ...this._devFlow, step: res.step, error: res.error };
+        if (res.step !== "waiting") await this._devChanged(res);
+      } catch (err) { this._devFlow = { ...this._devFlow, step: "error", error: errText(err) }; }
+      this._render();
+    }
+    if (this._devFlow?.flow === flow && this._devFlow.step === "done") { this._toast(T("Enheten är parkopplad.")); this._devFlow = null; this._render(); }
+  }
+
   // ------------------------------------------------------------ calendars (standalone version only)
   _calendarsHtml() {
     if (!this._standalone) return "";
@@ -2470,6 +2590,7 @@ class BildschemaPanel extends HTMLElement {
         <label class="field">${esc(T("Visa rutinen så här många minuter före start"))}<input type="number" min="0" data-s="lead_minutes" value="${esc(s.lead_minutes)}"></label>
         <label class="field">${esc(T("Visa rutinen så här många minuter efter att den är klar"))}<input type="number" min="0" data-s="linger_minutes" value="${esc(s.linger_minutes)}"></label>
       </div>
+      ${this._devicesHtml()}
       ${this._screensHtml()}
       ${this._placesHtml()}
       <div class="card"><h2>${esc(T("Webbserver"))}</h2>
@@ -2519,6 +2640,36 @@ class BildschemaPanel extends HTMLElement {
       case "backupdl": this._backupDownload(); break;
       case "logout": this._hass.logout(); break;
       case "usernew": this._userEdit = { role: "user" }; this._render(); break;
+      case "devscan": this._devScan(); break;
+      case "devadd": this._devStartFlow(this._ws("dev_add", { key: el.dataset.key })); break;
+      case "devpair": this._devStartFlow(this._ws("dev_pair", { entity_id: el.dataset.ent })); break;
+      case "devmanual": this._devManual = { platform: "webos" }; this._render(); break;
+      case "devmcancel": this._devManual = null; this._render(); break;
+      case "devmadd": {
+        const m = this._devManual || {};
+        this._devStartFlow(this._ws("dev_add", { platform: m.platform || "webos", host: m.host || "", name: m.name || "", mac: m.mac || "" }).then((r) => { this._devManual = null; return r; }));
+        break;
+      }
+      case "devflowclose": this._devFlow = null; this._render(); break;
+      case "devcode": {
+        const f = this._devFlow;
+        if (!f) break;
+        this._ws("dev_code", { flow: f.flow, code: this._devCode || "" }).then(async (res) => { this._devFlow = null; await this._devChanged(res); this._toast(T("Enheten är parkopplad.")); },
+          (err) => this._toast(errText(err), true));
+        break;
+      }
+      case "devtest":
+        this._ws("dev_test", { entity_id: el.dataset.ent }).then(async (res) => {
+          await this._devChanged(res);
+          const st = res.state || {};
+          this._toast(st.on ? T("Påslagen") + (st.source ? ` (${st.source})` : "") : T("Avstängd eller utom räckhåll"));
+        }, (err) => this._toast(errText(err), true));
+        break;
+      case "devremove": {
+        const x = (this._devs?.devices || []).find((v) => v.entity === el.dataset.ent);
+        if (x && confirm(T("Ta bort \"{0}\" från Bildschema?", x.name))) this._ws("dev_remove", { entity_id: x.entity }).then((res) => this._devChanged(res), (err) => this._toast(errText(err), true));
+        break;
+      }
       case "calgoogle": this._gForm = {}; this._dForm = null; this._render(); break;
       case "calcaldav": this._dForm = { preset: "icloud" }; this._gForm = null; this._render(); break;
       case "calcancel": this._gForm = null; this._dForm = null; this._gFlow = null; this._render(); break;
@@ -2550,7 +2701,7 @@ class BildschemaPanel extends HTMLElement {
         if (this._settingsOpen) this._tlsPoll(); else clearTimeout(this._tlsTimer);
         if (this._settingsOpen) this._backupInfo();
         if (this._settingsOpen) this._usersLoad();
-        if (this._settingsOpen && this._standalone) { this._systemLoad(); this._calsLoad(); }
+        if (this._settingsOpen && this._standalone) { this._systemLoad(); this._calsLoad(); this._devLoad(); }
         if (this._settingsOpen) clearInterval(this._bdPoll); else if (this._boardOpen()) this._bdStart();
         this._render(); if (!this._settingsOpen && this._tab === "preview") this._startPreview();
         if (this._settingsOpen && el.dataset.scroll) requestAnimationFrame(() => this.shadowRoot.getElementById(el.dataset.scroll)?.scrollIntoView({ block: "start", behavior: "smooth" }));
@@ -2720,6 +2871,8 @@ class BildschemaPanel extends HTMLElement {
     if (t.dataset.lt && t.type !== "checkbox" && t.tagName !== "SELECT") { this._lightChange(t, false); return; }
     if (t.dataset.us && this._userEdit) { this._userEdit[t.dataset.us] = t.value; return; }
     if (t.dataset.cg && this._gForm) { this._gForm[t.dataset.cg] = t.value; return; }
+    if (t.dataset.devm && this._devManual) { this._devManual[t.dataset.devm] = t.value; return; }
+    if (t.hasAttribute?.("data-devcode")) { this._devCode = t.value; return; }
     if (t.dataset.cd && this._dForm) { this._dForm[t.dataset.cd] = t.value; if (t.dataset.cd === "preset") this._render(); return; }
     if (t.dataset.sys) { this._systemSet(t.dataset.sys, t.value); return; }
     if (t.dataset.ltfilter) { this._ltFilter = t.value; this._render(); return; }
@@ -2750,6 +2903,10 @@ class BildschemaPanel extends HTMLElement {
     const t = e.target;
     if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
     if (t.dataset.f === "bkpass") { this._bkPass = t.value; return; }
+    if (t.dataset.devmac) {
+      this._ws("dev_update", { entity_id: t.dataset.devmac, mac: t.value }).then((res) => this._devChanged(res), (err) => this._toast(errText(err), true));
+      return;
+    }
     if (t.dataset.calon) {
       this._ws("cal_toggle", { entity_id: t.dataset.calon, enabled: t.checked }).then((res) => this._calsChanged(res), (err) => this._toast(errText(err), true));
       return;
@@ -2916,7 +3073,7 @@ class BildschemaPanel extends HTMLElement {
       const announce = (st.attributes.supported_features || 0) & 1048576;
       return `<label class="check pl"><input type="checkbox" data-scope="${scope}" data-snd="player" value="${esc(st.entity_id)}" ${(cfg.players || []).includes(st.entity_id) ? "checked" : ""}>
         ${esc(st.attributes.friendly_name || st.entity_id)}${announce ? ` <span class="badge ok" title="${esc(T("Musik som spelas pausas och fortsätter efter ljudet."))}">${esc(T("utrop"))}</span>` : ""}</label>`;
-    }).join("") : `<p class="muted">${esc(T("Inga högtalare hittades i Home Assistant."))}</p>`;
+    }).join("") : `<p class="muted">${esc(T(this._standalone ? "Inga högtalare ännu. Lägg till dem under Inställningar → Enheter." : "Inga högtalare hittades i Home Assistant."))}</p>`;
     return `<div class="sndgrid">
         <div><div class="sublabel">${esc(T("Spela upp på"))}</div>
           <label class="check"><input type="checkbox" data-scope="${scope}" data-snd="browser" ${cfg.browser ? "checked" : ""}>${esc(T("Helskärmssidan (webbläsaren)"))}</label>
@@ -3330,10 +3487,10 @@ class BildschemaPanel extends HTMLElement {
     }).join("");
     return `<select data-addscreen="1" class="addscr">
       <option value="">+ ${esc(T("Lägg till skärm …"))}</option>
-      ${opts ? `<optgroup label="${esc(T("Tv-apparater i Home Assistant"))}">${opts}</optgroup>` : ""}
+      ${opts ? `<optgroup label="${esc(T(this._standalone ? "Tv-apparater" : "Tv-apparater i Home Assistant"))}">${opts}</optgroup>` : ""}
       <optgroup label="${esc(T("Annat"))}"><option value="pi">Raspberry Pi (SSH)</option></optgroup>
     </select>
-    ${opts ? "" : `<span class="muted">${esc(T("Inga fler tv-apparater hittades. Lägg till tv:n i Home Assistant först (LG webOS TV, Android TV Remote/Android Debug Bridge eller Samsung Smart TV)."))}</span>`}`;
+    ${opts ? "" : `<span class="muted">${esc(T(this._standalone ? "Inga fler tv-apparater. Lägg till tv:n under Inställningar → Enheter först." : "Inga fler tv-apparater hittades. Lägg till tv:n i Home Assistant först (LG webOS TV, Android TV Remote/Android Debug Bridge eller Samsung Smart TV)."))}</span>`}`;
   }
 
   _addScreen(value) {
