@@ -169,7 +169,8 @@ B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid pus
 - `.github/workflows/image.yml` (knappen *Bildschema OS* under Actions): pi-gen (gren arm64, trixie) i docker på
   GitHubs ARM-maskin, stage0–2 + `image/stage-bildschema` (kör `install.sh --image` i chroot, låser pi-användaren;
   `01-sources` samlar källkoden). Lägger `Bildschema-OS-<v>.img.xz` (+ .sha256) och `…-sources.tar.xz` i releasen
-  `v<VERSION>` (som måste finnas). Värdnamn bildschema, ingen SSH, ingen förstagångsguide för användare.
+  `v<VERSION>` (som måste finnas). Värdnamn bildschema, ingen SSH, ingen förstagångsguide för användare,
+  utan Raspberry Pi Connect (sluten källkod, fjärråtkomst via deras moln – Tailscale används).
 - `install.sh --image`: inga frågor, inget startas; code.txt i /boot/firmware, drop-in `bildschema-os.conf`
   (BILDSCHEMA_CODE_FILE, BILDSCHEMA_EXTRA_PORT=80, CAP_NET_BIND_SERVICE), `bildschema-firstboot` (tidszon vid första
   starten om den är standard, sedan omstart av tjänsten), unattended-upgrades, kiosken på. Språket = systemets.
@@ -202,12 +203,15 @@ B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid pus
 - Källpaket för allt i avbildningen publiceras vid varje release och sparas minst 3 år (GPL). Firmware
   (Broadcom/Cypress) får spridas binärt, oförändrat, för Raspberry Pi – licenstexterna ska ligga kvar.
 
-## Plan framåt: wifi och hotspot (fristående, inte påbörjat – frågor ställda 2026-12-07)
-- Wifi-inställningar i inställningspanelen (söka nät, ansluta, glömma).
-- Hotspot: synligt wifi-namn och slumpat lösenord när ingen kabel är inkopplad och inget admin-konto finns än.
-  Delar vidare internet från LAN (NAT) men spärrar åtkomst från hotspoten till alla andra enheter på LAN.
-  Vid anslutning: "logga in på det här nätverket" (captive portal) som leder till Bildschemas inloggning eller
-  den sida som valts i inställningarna.
+## Plan framåt: wifi och hotspot (fristående, inte påbörjat)
+- Wifi-flik i inställningarna: wifi-klient (söka nät, ansluta, glömma) ELLER hotspot – aldrig båda samtidigt.
+- Hotspot automatiskt när datorn inte har något nät alls (ingen kabel, inget wifi) [och inget admin-konto? – fråga]:
+  synligt wifi-namn och slumpat lösenord, som visas som QR-kod det första man ser på den egna skärmen.
+- Hotspot inställd under wifi-fliken: eget lösenord, som INTE visas på skärmen.
+- Sitter kabel i med internet delas det vidare ut i hotspoten (NAT), men hotspoten når inga andra enheter på LAN.
+- Vid anslutning: "logga in på det här nätverket" (captive portal) → Bildschemas inloggning eller den sida som
+  valts i inställningarna.
+- Öppet: när den automatiska hotspoten stängs av; vilka sidor captive portal kan peka på.
 
 ## Öppna frågor / väntar
 - Varning när väckningsljus tänds igen senare i samma rutin – användaren vill vänta med det.
