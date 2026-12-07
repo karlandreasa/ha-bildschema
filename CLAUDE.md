@@ -166,6 +166,7 @@ B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid pus
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
 
 ## Bildschema OS (påbörjad 0.0.83, inte provad på riktig Pi än)
+- **Bygg ALDRIG en ny avbildning (starta inte workflowen) utan att fråga användaren först.**
 - `.github/workflows/image.yml` (knappen *Bildschema OS* under Actions): pi-gen (gren arm64, trixie) i docker på
   GitHubs ARM-maskin, stage0–2 + `image/stage-bildschema` (kör `install.sh --image` i chroot, låser pi-användaren;
   `01-sources` samlar källkoden). Lägger `Bildschema-OS-<v>.img.xz` (+ .sha256) och `…-sources.tar.xz` i releasen
@@ -205,7 +206,7 @@ B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid pus
 
 ## Plan framåt: wifi och hotspot (fristående, inte påbörjat)
 - Wifi-flik i inställningarna: wifi-klient (söka nät, ansluta, glömma) ELLER hotspot – aldrig båda samtidigt.
-- Hotspot automatiskt när datorn inte har något nät alls (ingen kabel, inget wifi) [och inget admin-konto? – fråga]:
+- Hotspot automatiskt bara innan något admin-konto finns, och bara när datorn inte har något nät alls (ingen kabel, inget wifi):
   synligt wifi-namn och slumpat lösenord, som visas som QR-kod det första man ser på den egna skärmen.
 - Hotspot inställd under wifi-fliken: eget lösenord, som INTE visas på skärmen.
 - Sitter kabel i med internet delas det vidare ut i hotspoten (NAT), men hotspoten når inga andra enheter på LAN.
