@@ -141,7 +141,9 @@ Ordning (HA-versionen ska fungera efter varje steg):
   någon har lyckats logga in med ett vanligt administratörskonto – fram till dess fungerar code.txt igen,
   t.ex. efter utloggning. Finns ingen administratör och filen är tom: webben visar ett
   formulär där admin-lösenordet sätts. Finns ingen administratör men filen är ifylld: inget öppet formulär –
-  man skickas till inloggningen och måste logga in med uppgifterna i code.txt. Saknas filen (raderad) vid en uppstart visas formuläret oavsett om det
+  man skickas till inloggningen och måste logga in med uppgifterna i code.txt.
+  Finns administratör och filen är ifylld: inloggningssidan visar en text om att reservinloggningen i code.txt
+  är aktiv och att filen töms när man loggar in med ett vanligt administratörskonto. Saknas filen (raderad) vid en uppstart visas formuläret oavsett om det
   finns administratörer (enkel räddning utan datorvana – samma fysiska åtkomst som att fylla i filen), tills en ny
   administratör skapats där; befintliga konton ligger kvar. Filen skapas på nytt med de tomma raderna.
 - Tidszon från Imagers inställning, annars slås den upp vid första starten. unattended-upgrades på.
