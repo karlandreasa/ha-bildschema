@@ -209,9 +209,9 @@ B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid pus
   synligt wifi-namn och slumpat lösenord, som visas som QR-kod det första man ser på den egna skärmen.
 - Hotspot inställd under wifi-fliken: eget lösenord, som INTE visas på skärmen.
 - Sitter kabel i med internet delas det vidare ut i hotspoten (NAT), men hotspoten når inga andra enheter på LAN.
-- Vid anslutning: "logga in på det här nätverket" (captive portal) → Bildschemas inloggning eller den sida som
-  valts i inställningarna.
-- Öppet: när den automatiska hotspoten stängs av; vilka sidor captive portal kan peka på.
+- Vid anslutning: "logga in på det här nätverket" (captive portal) → Bildschemas inloggning; efter inloggning den
+  vanliga förstasidan – administratör: allt, användare: bara de sidor användare får se.
+- Den automatiska hotspoten stängs av när datorn får annat nät, eller när wifi ställs om under inställningarna.
 
 ## Öppna frågor / väntar
 - Varning när väckningsljus tänds igen senare i samma rutin – användaren vill vänta med det.
