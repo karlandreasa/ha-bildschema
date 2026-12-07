@@ -155,6 +155,71 @@ def _count_frames(path: Path) -> int:
         return 1
 
 
+
+
+def _make_glass(src: Path, frame: int, p: dict[str, float]) -> bytes:
+    """The blurred "glass" behind a picture, made here instead of in the browsers (a TV or a Raspberry Pi 3 has
+    a hard time blurring a canvas): the picture where it is shown in its box, its outermost edge pixels drawn out
+    to the box's edges, blurred and a little more colourful. Covers 106 % of the box, like the display page's CSS.
+    p: ar = box height/width, ex/ey/ew/eh = where the picture's area is in the box (fractions), x/y = focus point (%),
+    z = zoom, b = blur radius as a fraction of the box's width, w = width in pixels (about a tenth of the box: it is
+    blurred anyway, the browser only scales it up)."""
+    import io  # noqa: PLC0415
+
+    from PIL import Image, ImageEnhance, ImageFilter  # noqa: PLC0415
+
+    with Image.open(src) as img:
+        img.seek(max(0, min(frame, int(getattr(img, "n_frames", 1) or 1) - 1)))
+        pic = img.convert("RGB")
+    cw = int(p.get("w") or 96)
+    pic.thumbnail((cw * 3, cw * 3))
+    iw, ih = pic.size
+    bw, bh = 1.0, p["ar"]
+    ch = max(8, round(cw * bh))
+    ex, ey, ew, eh = p["ex"] * bw, p["ey"] * bh, p["ew"] * bw, p["eh"] * bh
+    k = min(ew / iw, eh / ih)
+    w, h = iw * k, ih * k
+    fx, fy, z = p["x"] / 100, p["y"] / 100, p["z"] or 1
+    left, top = ex + (ew - w) * fx, ey + (eh - h) * fy
+    ox, oy = ex + ew * fx, ey + eh * fy
+    left, top, w, h = ox + (left - ox) * z, oy + (top - oy) * z, w * z, h * z
+    sx, sy = cw / (bw * 1.06), ch / (bh * 1.06)
+    L, T, W, H = (left + bw * 0.03) * sx, (top + bh * 0.03) * sy, w * sx, h * sy
+    R, B = L + W, T + H
+    out = Image.new("RGB", (cw, ch))
+    cov = max(cw / iw, ch / ih)
+    out.paste(pic.resize((max(1, round(iw * cov)), max(1, round(ih * cov)))), (round((cw - iw * cov) / 2), round((ch - ih * cov) / 2)))
+    e = max(1, round(min(iw, ih) * 0.015))
+
+    def put(box: tuple[int, int, int, int], x0: float, y0: float, x1: float, y1: float) -> None:
+        tw, th = round(x1) - round(x0), round(y1) - round(y0)
+        if tw > 0 and th > 0:
+            out.paste(pic.crop(box).resize((tw, th)), (round(x0), round(y0)))
+
+    put((0, 0, iw, ih), L, T, R, B)
+    if L > 0:
+        put((0, 0, e, ih), 0, T, L + 1, B)
+    if R < cw:
+        put((iw - e, 0, iw, ih), R - 1, T, cw, B)
+    if T > 0:
+        put((0, 0, iw, e), L, 0, R, T + 1)
+    if B < ch:
+        put((0, ih - e, iw, ih), L, B - 1, R, ch)
+    if L > 0 and T > 0:
+        put((0, 0, e, e), 0, 0, L + 1, T + 1)
+    if R < cw and T > 0:
+        put((iw - e, 0, iw, e), R - 1, 0, cw, T + 1)
+    if L > 0 and B < ch:
+        put((0, ih - e, e, ih), 0, B - 1, L + 1, ch)
+    if R < cw and B < ch:
+        put((iw - e, ih - e, iw, ih), R - 1, B - 1, cw, ch)
+    out = out.filter(ImageFilter.GaussianBlur(max(0.6, p["b"] * cw)))
+    out = ImageEnhance.Color(out).enhance(1.1)
+    buf = io.BytesIO()
+    out.save(buf, "PNG", optimize=True)
+    return buf.getvalue()
+
+
 def _make_still(src: Path, dest: Path | None, frame: int, max_side: int | None) -> bytes:
     import io  # noqa: PLC0415
 
@@ -490,6 +555,22 @@ class BildschemaManager:
         if not await self.p.run(dest.exists):
             await self.p.run(_make_still, src, dest, frame, None)
         return dest
+
+    async def async_glass(self, image_id: str, frame: int, params: dict[str, float]) -> bytes | None:
+        """The pre-made blurred "glass" for a picture in a box (kept in memory, the newest 300)."""
+        src = self.image_path(image_id)
+        if src is None:
+            return None
+        key = (image_id, frame, tuple(sorted(params.items())))
+        cache = self.__dict__.setdefault("_glass_cache", {})
+        if key in cache:
+            cache[key] = cache.pop(key)  # most recently used last
+            return cache[key]
+        data = await self.p.run(_make_glass, src, frame, params)
+        cache[key] = data
+        while len(cache) > 300:
+            cache.pop(next(iter(cache)))
+        return data
 
     async def async_still_data_url(self, image_id: str, frame: int) -> str:
         """A small preview of one frame, for the panel."""

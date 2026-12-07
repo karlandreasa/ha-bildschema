@@ -73,6 +73,7 @@ class DisplayServer:
             app.router.add_get("/image/{image_id}", self._image)
             app.router.add_get("/sound/{sound_id}", self._sound)
             app.router.add_get("/still/{image_id}/{frame}", self._still)
+            app.router.add_get("/glass/{image_id}", self._glass)
             app.router.add_post("/check", self._check)
             app.router.add_get("/manifest.webmanifest", self._manifest)
             app.router.add_get("/icon-{size:(180|192|512)}.png", self._icon)
@@ -410,6 +411,27 @@ class DisplayServer:
         if path is None:
             raise web.HTTPNotFound()
         return web.FileResponse(path, headers={"Cache-Control": "public, max-age=604800, immutable"})
+
+    async def _glass(self, request: web.Request) -> web.Response:
+        """The blurred "glass" behind a picture, made here (see manager._make_glass)."""
+        if not self._allowed(request):
+            return self._forbidden()
+        q = request.query
+        try:
+            frame = max(0, int(q.get("f", "0")))
+            params = {
+                "ar": min(4.0, max(0.25, float(q["ar"]))), "ex": float(q["ex"]), "ey": float(q["ey"]), "ew": float(q["ew"]),
+                "eh": float(q["eh"]), "x": float(q.get("x", 50)), "y": float(q.get("y", 50)), "z": min(4.0, max(0.5, float(q.get("z", 1)))),
+                "b": min(0.5, max(0.0, float(q.get("b", 0.03)))), "w": min(240, max(16, int(q.get("w", 96)))),
+            }
+            if not all(0 <= params[k] <= 1.5 for k in ("ex", "ey", "ew", "eh")) or params["ew"] <= 0 or params["eh"] <= 0:
+                raise ValueError
+        except (KeyError, ValueError) as err:
+            raise web.HTTPBadRequest() from err
+        data = await self.manager.async_glass(request.match_info["image_id"], frame, params)
+        if data is None:
+            raise web.HTTPNotFound()
+        return web.Response(body=data, content_type="image/png", headers={"Cache-Control": "public, max-age=604800, immutable"})
 
     async def _sound(self, request: web.Request) -> web.StreamResponse:
         if not self._allowed(request):

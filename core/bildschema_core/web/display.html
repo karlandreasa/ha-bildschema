@@ -77,9 +77,10 @@
     -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
   .box .dur { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-weight: 700; padding: 0.3em 2px; font-size: 3em; white-space: nowrap;
     background: rgba(28, 35, 43, 0.75); }
-  /* "Glass": a blurred, enlarged copy of the picture fills the box behind it. */
-  .box canvas.glass { position: absolute; left: -3%; top: -3%; width: 106%; height: 106%;
-    -webkit-filter: blur(0.7rem) saturate(1.1); filter: blur(0.7rem) saturate(1.1); }
+  /* "Glass": a blurred, enlarged copy of the picture fills the box behind it – made blurred by Bildschema's server,
+     so the browser only shows a small picture (no blur filter or canvas: easy for TVs and a Raspberry Pi 3). */
+  .box .glass { position: absolute; left: -3%; top: -3%; width: 106%; height: 106%;
+    -webkit-background-size: 100% 100%; background-size: 100% 100%; background-repeat: no-repeat; }
   /* "Fill the box": the picture uses the whole box (cropped around the focus point). */
   .box .img.fill, .big .box .img.fill { left: 0; top: 0; right: 0; bottom: 0; }
   .col.current .box { border-color: #ffc94d; -webkit-box-shadow: 0 0 0 2px #ffc94d; box-shadow: 0 0 0 2px #ffc94d; }
@@ -480,7 +481,7 @@
     // "Glass": the picture's own edges drawn out to the edges of the box and softened, so the
     // background meets the picture without a visible border (drawn by paintGlass below; from the still).
     var glass = step.image && !step.transparent && state && state.blur_bg && !(v && v.fit === "cover")
-      ? '<canvas class="glass" data-src="' + esc(step.still || step.image) + '" data-v="' + esc(JSON.stringify(v || {})) + '"></canvas>' : "";
+      ? '<div class="glass" data-src="' + esc(step.still || step.image) + '" data-v="' + esc(JSON.stringify(v || {})) + '"></div>' : "";
     var img = step.image
       ? glass + '<div class="img' + (v && v.fit === "cover" ? " fill" : "") + '" style="background-image:url(\'' + esc(url) + '\');' + viewStyle(v) + '"></div>'
       : '<div class="noimg flex">' + esc(step.title) + "</div>";
@@ -529,67 +530,31 @@
   }
 
   /* ---------------------------------------------------------- glass background */
-  var glassImgs = {};
-  /** Draw every glass canvas: the picture where it is shown, with its outermost edge pixels
-      stretched out to the box's edges. Drawn small and scaled up, which softens it by itself. */
+  /** Every glass: asks the server for the blurred picture for exactly this box (its shape, where the picture is
+      in it, focus point and zoom), and shows it. Only a new address when something changed. */
   function paintGlass() {
-    var all = document.getElementsByTagName("canvas");
+    var all = document.querySelectorAll ? document.querySelectorAll(".glass") : [];
     for (var i = 0; i < all.length; i++) {
-      (function (c) {
-        var src = c.getAttribute("data-src");
-        if (!src) return;
-        var img = glassImgs[src];
-        if (!img) {
-          img = glassImgs[src] = new Image();
-          img.onload = function () { paintGlass(); };
-          img.src = src;
-        }
-        if (img.complete && img.naturalWidth) drawGlass(c, img);
-      })(all[i]);
+      var g = all[i], url = glassUrl(g);
+      if (url && g._u !== url) { g._u = url; g.style.backgroundImage = "url('" + url + "')"; }
     }
   }
 
-  function drawGlass(c, img) {
-    var box = c.parentNode, fg = byClass(box, "img");
+  function r2(n) { return Math.round(n * 100) / 100; }
+
+  function glassUrl(g) {
+    var m = /^(?:image|still)\/([^\/?]+)(?:\/(\d+))?(\?[^#]*)?$/.exec(g.getAttribute("data-src") || "");
+    var box = g.parentNode, fg = byClass(box, "img");
     var bw = box.clientWidth, bh = box.clientHeight;
-    if (!fg || !bw || !bh || !c.getContext) return;
+    if (!m || !fg || !bw || !bh) return null;
     var v = {};
-    try { v = JSON.parse(c.getAttribute("data-v") || "{}") || {}; } catch (e) { v = {}; }
-    var S = 0.1;                                       // canvas is 1/10 of the box: cheap, and soft when scaled up
-    var cw = Math.max(8, Math.round(bw * S)), ch = Math.max(8, Math.round(bh * S));
-    if (c.width !== cw) c.width = cw;
-    if (c.height !== ch) c.height = ch;
-    // Where the picture is drawn in the box (same maths as the CSS: contain, focus point, zoom).
-    var ex = fg.offsetLeft, ey = fg.offsetTop, ew = fg.offsetWidth, eh = fg.offsetHeight;
-    var iw = img.naturalWidth, ih = img.naturalHeight;
-    var k = Math.min(ew / iw, eh / ih), w = iw * k, h = ih * k;
-    var fx = (v.x == null ? 50 : v.x) / 100, fy = (v.y == null ? 50 : v.y) / 100, z = v.zoom || 1;
-    var left = ex + (ew - w) * fx, top = ey + (eh - h) * fy, ox = ex + ew * fx, oy = ey + eh * fy;
-    left = ox + (left - ox) * z; top = oy + (top - oy) * z; w *= z; h *= z;
-    // The canvas covers 106 % of the box (see CSS), shifted by 3 %.
-    var sc = cw / (bw * 1.06), offX = bw * 0.03, offY = bh * 0.03;
-    var L = (left + offX) * sc, T = (top + offY) * (ch / (bh * 1.06)), W = w * sc, H = h * (ch / (bh * 1.06));
-    var R = L + W, B = T + H;
-    var g = c.getContext("2d");
-    g.clearRect(0, 0, cw, ch);
-    var e = Math.max(1, Math.round(Math.min(iw, ih) * 0.015));  // edge strip of the picture, in its own pixels
-    try {
-      // Underneath, faintly: the picture filling the box. Only shows where the picture is
-      // transparent (e.g. an emoji or a cut-out), so those get a soft glow of their colours.
-      var cov = Math.max(cw / iw, ch / ih);
-      g.globalAlpha = 0.5;
-      g.drawImage(img, (cw - iw * cov) / 2, (ch - ih * cov) / 2, iw * cov, ih * cov);
-      g.globalAlpha = 1;
-      g.drawImage(img, 0, 0, iw, ih, L, T, W, H);
-      if (L > 0) g.drawImage(img, 0, 0, e, ih, 0, T, L + 1, H);
-      if (R < cw) g.drawImage(img, iw - e, 0, e, ih, R - 1, T, cw - R + 1, H);
-      if (T > 0) g.drawImage(img, 0, 0, iw, e, L, 0, W, T + 1);
-      if (B < ch) g.drawImage(img, 0, ih - e, iw, e, L, B - 1, W, ch - B + 1);
-      if (L > 0 && T > 0) g.drawImage(img, 0, 0, e, e, 0, 0, L + 1, T + 1);
-      if (R < cw && T > 0) g.drawImage(img, iw - e, 0, e, e, R - 1, 0, cw - R + 1, T + 1);
-      if (L > 0 && B < ch) g.drawImage(img, 0, ih - e, e, e, 0, B - 1, L + 1, ch - B + 1);
-      if (R < cw && B < ch) g.drawImage(img, iw - e, ih - e, e, e, R - 1, B - 1, cw - R + 1, ch - B + 1);
-    } catch (err) { /* picture not ready */ }
+    try { v = JSON.parse(g.getAttribute("data-v") || "{}") || {}; } catch (e) { v = {}; }
+    var q = m[3] ? m[3] + "&" : "?";
+    // About a tenth of the box (rounded, so similar boxes share the picture): blurred anyway.
+    return "glass/" + m[1] + q + "f=" + (m[2] || 0) + "&w=" + Math.max(16, Math.min(240, Math.round(bw / 80) * 8)) + "&ar=" + r2(bh / bw) +
+      "&ex=" + r2(fg.offsetLeft / bw) + "&ey=" + r2(fg.offsetTop / bh) + "&ew=" + r2(fg.offsetWidth / bw) + "&eh=" + r2(fg.offsetHeight / bh) +
+      "&x=" + Math.round(v.x == null ? 50 : v.x) + "&y=" + Math.round(v.y == null ? 50 : v.y) + "&z=" + r2(v.zoom || 1) +
+      "&b=" + (Math.round(0.7 * unit / (bw * 1.06) * 1000) / 1000);
   }
 
   /* ---------------------------------------------------------- rendering */

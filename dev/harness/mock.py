@@ -23,6 +23,31 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == "/pages": return self.send(str(getattr(self.server,"pages",0)),"text/plain")
         if p.startswith("/sound/"):
             b=open(REPO / "core/bildschema_core/sounds/pling.wav","rb").read(); self.send_response(200); self.send_header("Content-Type","audio/wav"); self.send_header("Content-Length",len(b)); self.end_headers(); self.wfile.write(b); return
+        if p.startswith("/glass/") or (p.startswith("/image/") and p[7:] in ("eat", "dress")):
+            # Real pictures (PNG) for the photo-like steps, and the server-made "glass" behind them (as Bildschema makes it).
+            import io, urllib.parse
+            from PIL import Image, ImageDraw
+            sys.path.insert(0, str(REPO / "core"))
+            from bildschema_core.manager import _make_glass
+            name = p.split("/")[2]
+            path = pathlib.Path(f"/tmp/mock-{name}.png")
+            if not path.exists():
+                if name == "dress":
+                    im = Image.new("RGB", (300, 200), "#ff9a3c"); d = ImageDraw.Draw(im)
+                    for y in range(200): d.line([(0, y), (300, y)], fill=(255, 154 - y // 3, 60 + y // 2))
+                    d.ellipse((110, 50, 190, 130), fill="#2f6fde"); d.rectangle((0, 160, 300, 200), fill="#3b8a3e")
+                else:
+                    im = Image.new("RGB", (400, 400), "#ffb3d1"); d = ImageDraw.Draw(im)
+                    d.ellipse((90, 90, 310, 310), fill="#fff0a0", outline="#5a3b2e", width=10)
+                im.save(path)
+            if p.startswith("/image/"):
+                b = path.read_bytes(); ct = "image/png"
+            else:
+                q = dict(urllib.parse.parse_qsl(self.path.split("?", 1)[1]))
+                b = _make_glass(path, 0, {k: float(q[k]) for k in ("ar", "ex", "ey", "ew", "eh", "x", "y", "z", "b", "w")}); ct = "image/png"
+                self.server.glass = getattr(self.server, "glass", 0) + 1
+            self.send_response(200); self.send_header("Content-Type", ct); self.send_header("Content-Length", len(b)); self.end_headers(); self.wfile.write(b); return
+        if p == "/glasscount": return self.send(str(getattr(self.server, "glass", 0)), "text/plain")
         if p.startswith("/image/"): return self.send(PINK if p[7:]=="eat" else PHOTO if p[7:]=="dress" else svg(EMO[p[7:]]), "image/svg+xml")
         if p.startswith("/still/"): return self.send(svg("⏸"), "image/svg+xml")
         now = int(time.time()*1000)

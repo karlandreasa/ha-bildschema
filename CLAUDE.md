@@ -167,6 +167,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    root-hjälpen `update` (systemd-run `bildschema update`), panelen väntar på ny version och laddar om.
    OBS: inte provat på riktig Pi/skärm (Pi 3-prestanda, CEC). Pi 3: cog kraschade med bilder (inte med en
    dagordning utan bilder, inte ljudet) – misstänkt "glas"-oskärpan (canvas) eller minnet; väntar på test.
+   0.0.86: "glaset" (den suddiga bakgrunden runt bilderna) görs av servern: `/glass/<bild>?f&w&ar&ex&ey&ew&eh&x&y&z&b`
+   (`manager._make_glass` med Pillow – samma geometri som den gamla canvasen, PNG ~1/10 av rutan, minnescache 300),
+   visningssidan visar bara en bild (ingen canvas/blur-filter) – gäller alla skärmar, även i HA. Panelens förhandsvisning
+   har kvar sin canvas. Test `dev/stubtests/glass.py`; mock.py gör riktiga glas för "eat"/"dress".
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
