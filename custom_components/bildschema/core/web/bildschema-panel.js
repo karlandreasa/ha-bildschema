@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.78";
+const VERSION = "0.0.79";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -337,6 +337,16 @@ const EN = {
   "Highscore": "High score",
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
+  "Fjärråtkomst (Tailscale)": "Remote access (Tailscale)",
+  "Nå Bildschema hemifrån via ditt eget Tailscale-nätverk. Inget öppnas mot internet.": "Reach Bildschema away from home through your own Tailscale network. Nothing is opened to the internet.",
+  "Installerar … (en minut eller två)": "Installing … (a minute or two)",
+  "Installera Tailscale": "Install Tailscale",
+  "Ansluten som {0}": "Connected as {0}",
+  "Adressen fungerar på enheter som är inloggade i samma Tailscale-nätverk.": "The address works on devices logged in to the same Tailscale network.",
+  "Koppla från": "Disconnect",
+  "Logga in i ditt Tailscale-konto och godkänn den här datorn:": "Log in to your Tailscale account and approve this computer:",
+  "Väntar på inloggningen …": "Waiting for the login …",
+  "Anslut": "Connect",
   "Tv-apparater": "TVs",
   "Inga fler tv-apparater. Lägg till tv:n under Inställningar → Enheter först.": "No more TVs. Add the TV under Settings → Devices first.",
   "Inga högtalare ännu. Lägg till dem under Inställningar → Enheter.": "No speakers yet. Add them under Settings → Devices.",
@@ -2088,6 +2098,47 @@ class BildschemaPanel extends HTMLElement {
     this._render();
   }
 
+  // ------------------------------------------------------------ remote access with Tailscale (standalone version only)
+  _tailscaleHtml() {
+    if (!this._standalone) return "";
+    const t = this._ts, head = `<h2>🔒 ${esc(T("Fjärråtkomst (Tailscale)"))}</h2>`;
+    const intro = `<p class="muted">${esc(T("Nå Bildschema hemifrån via ditt eget Tailscale-nätverk. Inget öppnas mot internet."))}</p>`;
+    if (!t) return `<div class="card" id="tailscale">${head}<p class="muted">${esc(T("Läser in …"))}</p></div>`;
+    let body;
+    if (!t.installed) {
+      body = `${t.error ? `<p class="muted">⚠ ${esc(t.error)}</p>` : ""}
+        <div class="actions"><button class="btn primary" data-act="tsinstall" ${t.installing ? "disabled" : ""}>${esc(T(t.installing ? "Installerar … (en minut eller två)" : "Installera Tailscale"))}</button></div>`;
+    } else if (t.state === "Running") {
+      body = `<p>✓ ${esc(T("Ansluten som {0}", t.dns || t.name || ""))}</p>
+        ${t.address ? `<div class="row" style="flex-wrap:nowrap"><div class="url" style="flex:1">${esc(t.address)}</div></div>` : ""}
+        <p class="muted">${esc(T("Adressen fungerar på enheter som är inloggade i samma Tailscale-nätverk."))}</p>
+        <div class="actions"><button class="btn" data-act="tsdown">${esc(T("Koppla från"))}</button></div>`;
+    } else if (t.auth_url) {
+      body = `<p>${esc(T("Logga in i ditt Tailscale-konto och godkänn den här datorn:"))}</p>
+        <p><a href="${esc(t.auth_url)}" target="_blank" rel="noreferrer">${esc(t.auth_url)}</a></p>
+        <img src="/api/bildschema/qr.svg?d=${encodeURIComponent(t.auth_url)}" alt="" style="width:180px;height:180px;background:#fff;padding:6px;border-radius:8px">
+        <p class="muted">${esc(T("Väntar på inloggningen …"))}</p>`;
+    } else {
+      body = `${t.error ? `<p class="muted">⚠ ${esc(t.error)}</p>` : ""}
+        <div class="actions"><button class="btn primary" data-act="tsup">${esc(T("Anslut"))}</button></div>`;
+    }
+    return `<div class="card" id="tailscale">${head}${intro}${body}</div>`;
+  }
+
+  async _tsLoad() {
+    try { this._ts = await this._ws("ts_status"); } catch (err) { this._ts = { installed: false, error: errText(err) }; }
+    if (this._settingsOpen) this._render();
+    // Follow an installation or a login until it is done.
+    clearTimeout(this._tsTimer);
+    if (this._settingsOpen && (this._ts?.installing || (this._ts?.auth_url && this._ts.state !== "Running"))) this._tsTimer = setTimeout(() => this._tsLoad(), 3000);
+  }
+
+  async _tsDo(cmd) {
+    try { this._ts = await this._ws(cmd); } catch (err) { this._toast(errText(err), true); }
+    this._render();
+    this._tsLoad();
+  }
+
   // ------------------------------------------------------------ devices: TVs and speakers (standalone version only)
   _devicesHtml() {
     if (!this._standalone) return "";
@@ -2605,6 +2656,7 @@ class BildschemaPanel extends HTMLElement {
       </div>
       ${this._calendarsHtml()}
       ${this._systemHtml()}
+      ${this._tailscaleHtml()}
       ${this._usersHtml()}
       ${this._tlsHtml()}
       ${this._backupHtml()}
@@ -2641,6 +2693,9 @@ class BildschemaPanel extends HTMLElement {
       case "logout": this._hass.logout(); break;
       case "usernew": this._userEdit = { role: "user" }; this._render(); break;
       case "devscan": this._devScan(); break;
+      case "tsinstall": this._tsDo("ts_install"); break;
+      case "tsup": this._tsDo("ts_up"); break;
+      case "tsdown": this._tsDo("ts_down"); break;
       case "devadd": this._devStartFlow(this._ws("dev_add", { key: el.dataset.key })); break;
       case "devpair": this._devStartFlow(this._ws("dev_pair", { entity_id: el.dataset.ent })); break;
       case "devmanual": this._devManual = { platform: "webos" }; this._render(); break;
@@ -2701,7 +2756,7 @@ class BildschemaPanel extends HTMLElement {
         if (this._settingsOpen) this._tlsPoll(); else clearTimeout(this._tlsTimer);
         if (this._settingsOpen) this._backupInfo();
         if (this._settingsOpen) this._usersLoad();
-        if (this._settingsOpen && this._standalone) { this._systemLoad(); this._calsLoad(); this._devLoad(); }
+        if (this._settingsOpen && this._standalone) { this._systemLoad(); this._calsLoad(); this._devLoad(); this._tsLoad(); }
         if (this._settingsOpen) clearInterval(this._bdPoll); else if (this._boardOpen()) this._bdStart();
         this._render(); if (!this._settingsOpen && this._tab === "preview") this._startPreview();
         if (this._settingsOpen && el.dataset.scroll) requestAnimationFrame(() => this.shadowRoot.getElementById(el.dataset.scroll)?.scrollIntoView({ block: "start", behavior: "smooth" }));

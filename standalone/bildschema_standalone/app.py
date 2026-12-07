@@ -7,6 +7,7 @@ import asyncio
 import json
 import logging
 import re
+import shutil
 import tempfile
 import time
 from pathlib import Path
@@ -24,7 +25,7 @@ from bildschema_core.manager import BildschemaManager
 from bildschema_core.server import DisplayServer
 from bildschema_core.users import SESSION_DAYS, Users
 
-from . import system
+from . import remote_access, system  # noqa: F401 – their panel commands
 from .calendars import Calendars
 from .control import Screens, Sounds
 from .devices import Devices
@@ -60,6 +61,7 @@ class Server(DisplayServer):
         r.add_get("/api/bildschema/backup", self._backup)
         r.add_post("/api/bildschema/backup", self._backup)
         r.add_post("/api/bildschema/restore", self._restore)
+        r.add_get("/api/bildschema/qr.svg", self._qr)
 
     async def async_apply(self) -> None:
         # The panel lives on this server: plain HTTP can't be turned off unless HTTPS is on.
@@ -235,6 +237,23 @@ class Server(DisplayServer):
         finally:
             await self.p.run(lambda: tmp.unlink(missing_ok=True))
         return web.json_response({"sound": sound})
+
+    async def _qr(self, request: web.Request) -> web.Response:
+        """A QR code (SVG) of ?d=… – for the Tailscale login link and the address on the local screen."""
+        if not self._user(request) and not self._local(request):
+            raise web.HTTPUnauthorized()
+        text = request.query.get("d", "")[:1000]
+        exe = shutil.which("qrencode")
+        if not text or not exe:
+            raise web.HTTPNotFound()
+        proc = await asyncio.create_subprocess_exec(exe, "-t", "SVG", "-m", "1", "-o", "-", text, stdout=asyncio.subprocess.PIPE,
+                                                    stderr=asyncio.subprocess.DEVNULL)
+        out, _ = await proc.communicate()
+        return web.Response(body=out, headers={"Content-Type": "image/svg+xml", "Cache-Control": "no-store"})
+
+    @staticmethod
+    def _local(request: web.Request) -> bool:
+        return (request.remote or "") in ("127.0.0.1", "::1")
 
     async def _backup(self, request: web.Request) -> web.StreamResponse:
         if not self._admin(request):

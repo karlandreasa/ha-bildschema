@@ -137,7 +137,9 @@ The wake-up light and text-to-speech are only in Home Assistant.
 
 ### TVs and speakers without Home Assistant
 
-Under *Settings → Devices*, **Search the home network** finds LG webOS, Samsung and Android TV / Google TV sets, Chromecast and Google speakers, Sonos and AirPlay speakers (HomePod, Apple TV, AirPlay 2 speakers); a TV can also be added by its address. Approve the connection on the TV (LG, Samsung) or enter the code it shows (Android TV); an Apple TV may need *Pair with PIN*. Added TVs are then chosen as screens and speakers for sounds, as in Home Assistant – with the same libraries Home Assistant uses, and AirPlay 1 and 2 through Music Assistant's [cliairplay](https://github.com/music-assistant/airplay-cli) (GPL-3.0, built by them for 64-bit ARM and x86-64; downloaded and checked by the install script). Fill in a TV's MAC address if it doesn't wake by itself. Raspberry Pi screens work over SSH as in Home Assistant.
+Under *Settings → Devices*, **Search the home network** finds LG webOS, Samsung and Android TV / Google TV sets, Chromecast and Google speakers, Sonos and AirPlay speakers (HomePod, Apple TV, AirPlay 2 speakers); a TV can also be added by its address. Approve the connection on the TV (LG, Samsung) or enter the code it shows (Android TV); an Apple TV may need *Pair with PIN*. Added TVs are then chosen as screens and speakers for sounds, as in Home Assistant – with the same libraries Home Assistant uses, and AirPlay 1 and 2 through Music Assistant's [cliairplay](https://github.com/music-assistant/airplay-cli) (GPL-3.0, built by them for 64-bit ARM and x86-64; downloaded and checked by the install script). Fill in a TV's MAC address if it doesn't wake by itself.
+
+**Remote access:** *Settings → Remote access (Tailscale)* installs Tailscale and connects the computer to your own Tailscale network (log in with the link or QR code shown). Nothing is opened to the internet. Raspberry Pi screens work over SSH as in Home Assistant.
 
 ### Calendars without Home Assistant
 

@@ -137,7 +137,9 @@ Väckningsljus och uppläsning (TTS) finns bara i Home Assistant.
 
 ### Tv och högtalare utan Home Assistant
 
-Under *Inställningar → Enheter* hittar **Sök i hemnätverket** tv-apparater från LG (webOS), Samsung och Android TV / Google TV, Chromecast- och Google-högtalare, Sonos och AirPlay-högtalare (HomePod, Apple TV, AirPlay 2-högtalare); en tv kan också läggas till med sin adress. Godkänn anslutningen på tv:n (LG, Samsung) eller skriv in koden den visar (Android TV); en Apple TV kan behöva *Parkoppla med PIN*. Tillagda tv-apparater väljs sedan som skärmar och högtalarna för ljud, som i Home Assistant – med samma bibliotek som Home Assistant använder, och AirPlay 1 och 2 via Music Assistants [cliairplay](https://github.com/music-assistant/airplay-cli) (GPL-3.0, byggt av dem för 64-bitars ARM och x86-64; hämtas och kontrolleras av installationsskriptet). Fyll i tv:ns MAC-adress om den inte vaknar av sig själv. Raspberry Pi som skärm fungerar via SSH som i Home Assistant.
+Under *Inställningar → Enheter* hittar **Sök i hemnätverket** tv-apparater från LG (webOS), Samsung och Android TV / Google TV, Chromecast- och Google-högtalare, Sonos och AirPlay-högtalare (HomePod, Apple TV, AirPlay 2-högtalare); en tv kan också läggas till med sin adress. Godkänn anslutningen på tv:n (LG, Samsung) eller skriv in koden den visar (Android TV); en Apple TV kan behöva *Parkoppla med PIN*. Tillagda tv-apparater väljs sedan som skärmar och högtalarna för ljud, som i Home Assistant – med samma bibliotek som Home Assistant använder, och AirPlay 1 och 2 via Music Assistants [cliairplay](https://github.com/music-assistant/airplay-cli) (GPL-3.0, byggt av dem för 64-bitars ARM och x86-64; hämtas och kontrolleras av installationsskriptet). Fyll i tv:ns MAC-adress om den inte vaknar av sig själv.
+
+**Fjärråtkomst:** *Inställningar → Fjärråtkomst (Tailscale)* installerar Tailscale och ansluter datorn till ditt eget Tailscale-nätverk (logga in med länken eller QR-koden som visas). Inget öppnas mot internet. Raspberry Pi som skärm fungerar via SSH som i Home Assistant.
 
 ### Kalendrar utan Home Assistant
 

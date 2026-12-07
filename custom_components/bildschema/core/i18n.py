@@ -63,6 +63,8 @@ EN: dict[str, str] = {
     "Filen är ingen säkerhetskopia från Bildschema ({err}).": "The file is not a Bildschema backup ({err}).",
     "Det finns ingen återställning att ångra.": "There is no restore to undo.",
     "Filen är för stor.": "The file is too large.",
+    "Tailscale är inte installerat": "Tailscale is not installed",
+    "Tailscale svarade: {err}": "Tailscale answered: {err}",
     "Enheten finns inte": "The device does not exist",
     "Enheten hittades inte – sök igen": "The device was not found – search again",
     "Enheten är redan tillagd": "The device is already added",

@@ -70,11 +70,15 @@ def keyboard() -> str | None:
     return m.group(1) if m else None
 
 
-async def _helper(p, *args: str) -> None:
+async def _helper(p, *args: str, timeout: float = 120) -> None:
     if not shutil.which("sudo") or not Path(HELPER).exists():
         raise error(tr(p.language, "Det här kan bara ändras när Bildschema är installerat med installationsskriptet"))
     proc = await asyncio.create_subprocess_exec("sudo", "-n", HELPER, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
-    out, _ = await proc.communicate()
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout)
+    except TimeoutError as err:
+        proc.kill()
+        raise error(tr(p.language, "Ändringen misslyckades: {err}", err="timeout")) from err
     if proc.returncode:
         raise error(tr(p.language, "Ändringen misslyckades: {err}", err=out.decode(errors="replace").strip()[-300:] or proc.returncode))
 

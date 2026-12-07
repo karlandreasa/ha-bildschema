@@ -145,7 +145,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    setcap för PTP-portar). Säkerhetskopia: enheternas nycklar bara med lösenord (`SECRET_PARTS`).
    Tester med låtsasdrivrutiner: `dev/stubtests/devices.py`, UI `dev/harness/standalone_devices_ui.py` (FAKE_DEV=1).
    OBS: drivrutinerna är skrivna mot bibliotekens källkod men inte provade mot riktiga enheter här.
-7. Tailscale m.fl. från enhetssidan
+7. Tailscale från enhetssidan ✅ (0.0.79) – bara Tailscale. `remote_access.py` (kommandon `ts_status|ts_install|ts_up|
+   ts_down`), root-hjälpen `tailscale-install` (Tailscales officiella skript + `tailscale set --operator=bildschema`,
+   så tjänsten ansluter/kopplar från utan root). Kortet *Fjärråtkomst (Tailscale)* under Inställningar visar
+   inloggningslänk + QR (`/api/bildschema/qr.svg?d=` via qrencode). Ingen Funnel/Serve. Test `dev/stubtests/tailscale.py`.
 8. Lokal skärm + HDMI-CEC (ordningen behålls). Valet "visa på den här datorns skärm" görs under Inställningar (inte i
    installationsskriptet). Förslag: cage + Chromium eller cog som egen användare via systemd mot localhost, CEC med cec-utils.
 

@@ -2,6 +2,7 @@
 # Bildschema: the only things the service may do as root (see /etc/sudoers.d/bildschema):
 #   bildschema-system timezone <Area/City>    the computer's time zone
 #   bildschema-system keyboard <layout>       the computer's keyboard layout (console and local screen)
+#   bildschema-system tailscale-install      installs Tailscale (official source), the service's user as operator
 set -eu
 case "${1:-}" in
   timezone)
@@ -26,7 +27,17 @@ case "${1:-}" in
     if command -v setupcon >/dev/null; then setupcon -k --force </dev/null >/dev/null 2>&1 || true; fi
     if command -v udevadm >/dev/null; then udevadm trigger --subsystem-match=input --action=change >/dev/null 2>&1 || true; fi
     ;;
+  tailscale-install)
+    # Tailscale from its own package source (its official script), with the service's user as operator,
+    # so Bildschema can connect and disconnect without root. Nothing is opened to the internet.
+    if ! command -v tailscale >/dev/null; then
+      curl -fsSL https://tailscale.com/install.sh | sh
+    fi
+    systemctl enable --now tailscaled >/dev/null 2>&1 || true
+    for _ in $(seq 1 20); do tailscale status >/dev/null 2>&1 && break; [ -S /var/run/tailscale/tailscaled.sock ] && break; sleep 1; done
+    tailscale set --operator=bildschema
+    ;;
   *)
-    echo "usage: bildschema-system timezone <Area/City> | keyboard <layout>"; exit 2
+    echo "usage: bildschema-system timezone <Area/City> | keyboard <layout> | tailscale-install"; exit 2
     ;;
 esac
