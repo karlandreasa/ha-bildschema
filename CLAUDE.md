@@ -135,8 +135,11 @@ Ordning (HA-versionen ska fungera efter varje steg):
 - Bara Raspberry Pi (64-bit, Pi 3 och nyare); kanske en VM-avbildning i framtiden. Datorer använder install.sh.
 - Raspberry Pi OS Lite byggd med pi-gen + samma steg som install.sh, automatiskt på GitHub vid release (.img.xz).
   Namn "Bildschema OS" – "bygger på Raspberry Pi OS/Debian, för Raspberry Pi", ingen Raspberry Pi-logga.
-- Första administratören: ligger `code.txt` (användare + lösenord) på startpartitionen (FAT) används den, annars
-  visar webben ett formulär där admin-lösenordet sätts.
+- Första administratören / reservinloggning: avbildningen har `code.txt` på startpartitionen (FAT) med raderna
+  `användare=` och `lösenord=` (tomma). Står något i båda vid en uppstart (vilken som helst) går det att logga in
+  med dem som administratör (finns användarnamnet: nytt lösenord + admin). Efter lyckad inloggning med dem
+  återställs filen till de tomma raderna. Finns ingen administratör och filen är tom: webben visar ett formulär
+  där admin-lösenordet sätts.
 - Tidszon från Imagers inställning, annars slås den upp vid första starten. unattended-upgrades på.
 - Källpaket för allt i avbildningen publiceras vid varje release och sparas minst 3 år (GPL). Firmware
   (Broadcom/Cypress) får spridas binärt, oförändrat, för Raspberry Pi – licenstexterna ska ligga kvar.
