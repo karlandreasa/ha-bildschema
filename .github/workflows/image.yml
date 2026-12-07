@@ -1,0 +1,92 @@
+# Bildschema OS: a Raspberry Pi image (64-bit, Pi 3 and newer), built only when the button is pressed
+# (Actions → Bildschema OS → Run workflow). Built with Raspberry Pi's own tool pi-gen (Raspberry Pi OS Lite) plus
+# install.sh in its image mode, and added to the release of the current version together with the source (GPL).
+name: Bildschema OS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: image
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version and release
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' core/bildschema_core/const.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "name=Bildschema-OS-$version" >> "$GITHUB_OUTPUT"
+          gh release view "v$version" -R "${{ github.repository }}" >/dev/null || { echo "::error::The release v$version doesn't exist yet – wait for the Release workflow."; exit 1; }
+
+      - name: Room on the disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          sudo docker image prune -af >/dev/null || true
+          df -h /
+
+      - name: pi-gen
+        run: |
+          git clone --depth 1 --branch arm64 https://github.com/RPi-Distro/pi-gen.git pi-gen
+          git -C pi-gen log -1 --format='pi-gen %H %cd'
+          cp -r image/stage-bildschema pi-gen/
+          mkdir -p pi-gen/stage-bildschema/00-bildschema/files
+          git archive --format=tar -o pi-gen/stage-bildschema/00-bildschema/files/src.tar HEAD
+          touch pi-gen/stage2/SKIP_IMAGES
+          cat > pi-gen/config <<EOF
+          IMG_NAME="${{ steps.v.outputs.name }}"
+          PI_GEN_RELEASE="Bildschema OS ${{ steps.v.outputs.version }}"
+          RELEASE=trixie
+          TARGET_HOSTNAME=bildschema
+          FIRST_USER_NAME=pi
+          FIRST_USER_PASS="$(openssl rand -hex 24)"
+          DISABLE_FIRST_BOOT_USER_RENAME=1
+          ENABLE_SSH=0
+          DEPLOY_COMPRESSION=xz
+          STAGE_LIST="/pi-gen/stage0 /pi-gen/stage1 /pi-gen/stage2 /pi-gen/stage-bildschema"
+          EOF
+          sed -i 's/^[[:space:]]*//' pi-gen/config
+
+      - name: Build (30–90 minutes)
+        working-directory: pi-gen
+        run: sudo ./build-docker.sh
+
+      - name: Source of the AirPlay program (GPL-3.0)
+        run: |
+          av=$(sed -n 's/^AIRPLAY_VERSION="\(.*\)"/\1/p' standalone/install.sh)
+          git clone --quiet --depth 1 --branch "$av" --recurse-submodules --shallow-submodules https://github.com/music-assistant/airplay-cli.git "airplay-cli-$av"
+          sudo tar -rf "pi-gen/deploy/${{ steps.v.outputs.name }}-sources.tar" --exclude=.git "airplay-cli-$av"
+
+      - name: Add to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd pi-gen/deploy
+          ls -la
+          img=$(ls *.img.xz | head -n 1)
+          sudo mv "$img" "${{ steps.v.outputs.name }}.img.xz"
+          sudo xz -T0 "${{ steps.v.outputs.name }}-sources.tar"
+          sha256sum "${{ steps.v.outputs.name }}.img.xz" | sudo tee "${{ steps.v.outputs.name }}.img.xz.sha256"
+          gh release upload "v${{ steps.v.outputs.version }}" -R "${{ github.repository }}" --clobber \
+            "${{ steps.v.outputs.name }}.img.xz" "${{ steps.v.outputs.name }}.img.xz.sha256" "${{ steps.v.outputs.name }}-sources.tar.xz"
+
+      - name: Build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: |
+            pi-gen/deploy/*.log
+            pi-gen/deploy/*.info
+          if-no-files-found: ignore

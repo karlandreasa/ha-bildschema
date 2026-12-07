@@ -22,6 +22,10 @@ AIRPLAY_SHA_aarch64="37fcc7dc59e4878f465afd2520923baefeb2c9b761c29f4d7fe5b2815bb
 AIRPLAY_SHA_x86_64="affa85c5b3edff370f7c08f921d6a3095444acbc10579a3d12713e3b1ebe0425"
 UPDATE=0
 [ "${1:-}" = "--update" ] && UPDATE=1
+# --image: builds Bildschema OS (in pi-gen's chroot): no questions, nothing started, the first administrator is made
+# on the web page (or through code.txt on the boot partition), port 80 too, the time zone at the first start.
+IMAGE=0
+[ "${1:-}" = "--image" ] && IMAGE=1
 # BILDSCHEMA_SOURCE=<folder with the repository> installs from there instead of GitHub (for testing).
 SOURCE="${BILDSCHEMA_SOURCE:-}"
 
@@ -86,7 +90,7 @@ boot_packages() {
 
 # The first administrator is asked for at once, so the rest can run without anyone watching.
 ADMIN_USER=""
-if ! has_users; then
+if [ $IMAGE = 0 ] && ! has_users; then
   [ -r /dev/tty ] || die "ingen terminal att fråga i – kör skriptet i en terminal." "no terminal to ask in – run the script in a terminal."
   say "== Skapa administratören (loggar in på Bildschemas webbsida)" "== Create the administrator (logs in on Bildschema's web page)"
   while true; do
@@ -101,7 +105,7 @@ if ! has_users; then
 fi
 
 REBOOT=0
-if [ $UPDATE = 0 ]; then
+if [ $UPDATE = 0 ] && [ $IMAGE = 0 ]; then
   # A Raspberry Pi has no clock of its own: apt refuses packages while the time is wrong.
   if command -v timedatectl >/dev/null && [ "$(timedatectl show -p NTP --value 2>/dev/null)" = yes ] \
      && [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" != yes ]; then
@@ -119,10 +123,11 @@ if [ $UPDATE = 0 ]; then
 fi
 
 say "== Bildschema: installerar paket …" "== Bildschema: installing packages …"
-[ $UPDATE = 1 ] && apt_update
+[ $UPDATE = 1 ] || [ $IMAGE = 1 ] && apt_update
 apt_run install python3 python3-venv python3-aiohttp python3-voluptuous python3-cryptography python3-dateutil ffmpeg qrencode \
   curl ca-certificates sudo tzdata console-setup libcap2-bin \
   cage cog wlr-randr cec-utils v4l-utils
+[ $IMAGE = 1 ] && apt_run install unattended-upgrades
 
 say "== Hämtar Bildschema …" "== Downloading Bildschema …"
 TMP=$(mktemp -d)
@@ -209,7 +214,23 @@ rm -rf "$APP.old"
 
 run_as() { runuser -u bildschema -- env PYTHONPATH="$APP/core:$APP/standalone" "$VENV/bin/python" -m bildschema_standalone "$@" --data "$DATA"; }
 LANGCODE=en; [ $SV = 1 ] && LANGCODE=sv
-run_as setup --language "$LANGCODE"
+[ $IMAGE = 0 ] && run_as setup --language "$LANGCODE"
+
+if [ $IMAGE = 1 ]; then
+  # Bildschema OS: code.txt (the first administrator / reserve login), port 80, the time zone at the first start,
+  # security updates by themselves, and the local screen on.
+  BOOTDIR=/boot/firmware; [ -d "$BOOTDIR" ] || BOOTDIR=/boot
+  [ -f "$BOOTDIR/code.txt" ] || printf 'användare=\r\nlösenord=\r\n' > "$BOOTDIR/code.txt"
+  mkdir -p /etc/systemd/system/bildschema.service.d
+  printf '[Service]\nEnvironment=BILDSCHEMA_CODE_FILE=%s/code.txt\nEnvironment=BILDSCHEMA_EXTRA_PORT=80\nAmbientCapabilities=CAP_NET_BIND_SERVICE\n' "$BOOTDIR" \
+    > /etc/systemd/system/bildschema.service.d/bildschema-os.conf
+  install -m 0755 -o root -g root "$TMP/src/standalone/bildschema-firstboot" /usr/local/sbin/bildschema-firstboot
+  install -m 0644 -o root -g root "$TMP/src/standalone/bildschema-firstboot.service" /etc/systemd/system/bildschema-firstboot.service
+  printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
+  systemctl enable bildschema bildschema-kiosk bildschema-firstboot >/dev/null 2>&1
+  echo "Bildschema $(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$TMP/src/core/bildschema_core/const.py") (Bildschema OS) installed."
+  exit 0
+fi
 
 if [ -n "$ADMIN_USER" ] && [ "$(run_as users)" = "0" ]; then
   printf '%s\n%s\n' "$ADMIN_USER" "$ADMIN_PASS" | run_as adduser --admin \

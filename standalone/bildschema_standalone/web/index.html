@@ -30,6 +30,7 @@
   button.main { width: 100%; padding: 12px; border: 0; border-radius: 10px; background: var(--primary-color); color: #fff;
     font: inherit; font-weight: 600; font-size: 17px; cursor: pointer; }
   .err { color: var(--error-color); min-height: 1.3em; margin: 8px 0 0; }
+  .note { color: var(--secondary-text-color); font-size: 14px; line-height: 1.4; margin: 0 0 14px; }
   footer { text-align: center; color: var(--secondary-text-color); font-size: 12px; padding: 24px; }
   footer a { color: inherit; }
 </style>
@@ -38,8 +39,17 @@
 <div id="app"></div>
 <script type="module">
 const BOOT = /*BOOT*/null || { version: "", lang: "en" };
-const SV = { title: "Logga in i Bildschema", user: "Användarnamn", pass: "Lösenord", go: "Logga in", failed: "Inloggningen misslyckades." };
-const EN = { title: "Log in to Bildschema", user: "User name", pass: "Password", go: "Log in", failed: "Logging in failed." };
+const SV = { title: "Logga in i Bildschema", user: "Användarnamn", pass: "Lösenord", go: "Logga in", failed: "Inloggningen misslyckades.",
+  setup: "Välkommen till Bildschema", setupText: "Skapa administratören – kontot som får ändra allt i Bildschema.", pass2: "Lösenordet igen",
+  create: "Skapa och logga in", mismatch: "Lösenorden är olika.",
+  codeAdmins: "Reservinloggningen i code.txt är aktiv. Filen töms när någon loggar in med ett vanligt administratörskonto.",
+  codeNoAdmins: "Logga in med användarnamnet och lösenordet i code.txt (på minneskortets startpartition). Skapa sedan ett administratörskonto under Inställningar." };
+const EN = { title: "Log in to Bildschema", user: "User name", pass: "Password", go: "Log in", failed: "Logging in failed.",
+  setup: "Welcome to Bildschema", setupText: "Make the administrator – the account that may change everything in Bildschema.", pass2: "The password again",
+  create: "Make it and log in", mismatch: "The passwords are different.",
+  codeAdmins: "The reserve login in code.txt is active. The file is emptied when someone logs in with an ordinary administrator account.",
+  codeNoAdmins: "Log in with the user name and password in code.txt (on the memory card's boot partition). Then make an administrator account under Settings." };
+let ME = {};
 let lang = BOOT.lang === "sv" ? "sv" : "en";
 const T = () => (lang === "sv" ? SV : EN);
 const app = document.getElementById("app");
@@ -62,9 +72,32 @@ customElements.define("ha-icon", class extends HTMLElement {
   attributeChangedCallback() { this.textContent = GLYPHS[this.getAttribute("icon")] || ""; this.style.fontSize = "20px"; this.style.lineHeight = "22px"; }
 });
 
+function setup(error) {
+  const t = T();
+  app.innerHTML = `<div class="login"><form class="card"><h1>${esc(t.setup)}</h1><p class="note">${esc(t.setupText)}</p>
+      <label>${esc(t.user)}<input name="username" autocomplete="username" autocapitalize="off" required></label>
+      <label>${esc(t.pass)}<input name="password" type="password" autocomplete="new-password" minlength="4" required></label>
+      <label>${esc(t.pass2)}<input name="password2" type="password" autocomplete="new-password" minlength="4" required></label>
+      <button class="main">${esc(t.create)}</button><p class="err">${esc(error || "")}</p></form></div>
+    <footer>Bildschema ${esc(BOOT.version)} · <a href="https://servand.se" target="_blank" rel="noreferrer">SERVAND.se</a></footer>`;
+  const form = app.querySelector("form");
+  form.username.focus();
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (form.password.value !== form.password2.value) return setup(t.mismatch);
+    try {
+      await post("/api/bildschema/setup", { username: form.username.value, password: form.password.value });
+      start();
+    } catch (err) {
+      setup(err.message || t.failed);
+    }
+  });
+}
+
 function login(error) {
   const t = T();
-  app.innerHTML = `<div class="login"><form class="card"><h1>${esc(t.title)}</h1>
+  const note = ME.code ? (ME.admins ? t.codeAdmins : t.codeNoAdmins) : "";
+  app.innerHTML = `<div class="login"><form class="card"><h1>${esc(t.title)}</h1>${note ? `<p class="note">${esc(note)}</p>` : ""}
       <label>${esc(t.user)}<input name="username" autocomplete="username" autocapitalize="off" required></label>
       <label>${esc(t.pass)}<input name="password" type="password" autocomplete="current-password" required></label>
       <button class="main">${esc(t.go)}</button><p class="err">${esc(error || "")}</p></form></div>
@@ -84,9 +117,10 @@ function login(error) {
 
 async function start() {
   const me = await (await fetch("/api/bildschema/me", { credentials: "same-origin", cache: "no-store" })).json();
+  ME = me;
   lang = me.language === "sv" ? "sv" : "en";
   document.documentElement.lang = lang;
-  if (!me.user) return login();
+  if (!me.user) return me.setup ? setup() : login();
   await import(`/bildschema_static/bildschema-panel.js?v=${encodeURIComponent(BOOT.version)}`);
   const hass = {
     standalone: true,

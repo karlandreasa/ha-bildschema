@@ -6,12 +6,15 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
 import shutil
+import socket
 import tempfile
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from aiohttp import web
 
@@ -25,14 +28,12 @@ from bildschema_core.manager import BildschemaManager
 from bildschema_core.server import DisplayServer
 from bildschema_core.users import SESSION_DAYS, Users
 
-import socket
-from urllib.parse import urlsplit, urlunsplit
-
 from . import kiosk, remote_access, system  # noqa: F401 – their panel commands
 from .calendars import Calendars
 from .control import Screens, Sounds
 from .devices import Devices
 from .platform import StandalonePlatform
+from .rescue import Rescue
 from .store import async_flush_all
 
 _LOGGER = logging.getLogger("bildschema")
@@ -54,6 +55,7 @@ class Server(DisplayServer):
         r.add_get("/api/bildschema/me", self._me_view)
         r.add_post("/api/bildschema/login", self._login)
         r.add_post("/api/bildschema/logout", self._logout)
+        r.add_post("/api/bildschema/setup", self._setup)
         r.add_post("/api/bildschema/ws", self._command)
         r.add_get(api.IMAGE_API + "/{image_id}", self._api_image)
         r.add_get(api.STILL_API + "/{image_id}/{frame}", self._api_still)
@@ -75,11 +77,32 @@ class Server(DisplayServer):
         await super().async_apply()
         if port := self.manager.server_status.get("port"):
             kiosk.write_port(port)  # the computer's own screen opens the page on this port
+        await self._extra_port()
+
+    async def _extra_port(self) -> None:
+        """Bildschema OS: also on port 80 (http://bildschema.local). The service has only the right to that port."""
+        extra = int(os.environ.get("BILDSCHEMA_EXTRA_PORT") or 0)
+        if not extra or getattr(self, "_extra_site", None) or extra == self.manager.server_status.get("port"):
+            return
+        site = web.TCPSite(await self._async_runner(), host=None, port=extra)
+        try:
+            await site.start()
+            self._extra_site = site
+        except OSError as err:
+            _LOGGER.warning("Bildschema: port %s: %s", extra, err)
+
+    async def async_stop(self) -> None:
+        self._extra_site = None
+        await super().async_stop()
 
     # ------------------------------------------------------------ who is logged in
     def _user(self, request: web.Request) -> dict | None:
         users = self.p.objects.get("users")
-        return users.session(request.cookies.get(COOKIE)) if users else None
+        token = request.cookies.get(COOKIE)
+        user = users.session(token) if users else None
+        if user is None and (rescue := self.p.objects.get("rescue")):
+            user = rescue.session(token)  # the reserve login in code.txt (Bildschema OS)
+        return user
 
     def _admin(self, request: web.Request) -> bool:
         user = self._user(request)
@@ -87,7 +110,7 @@ class Server(DisplayServer):
 
     def _who(self, user: dict) -> dict:
         return {"name": user.get("name") or user.get("username"), "username": user.get("username"), "role": user.get("role"),
-                "is_admin": user.get("role") == "admin"}
+                "is_admin": user.get("role") == "admin", "temporary": bool(user.get("temporary"))}
 
     # ------------------------------------------------------------ pages
     async def _display(self, request: web.Request) -> web.Response:
@@ -110,19 +133,51 @@ class Server(DisplayServer):
 
     async def _me_view(self, request: web.Request) -> web.Response:
         user = self._user(request)
-        return web.json_response({"user": self._who(user) if user else None, "language": self.p.language},
+        rescue = self.p.objects.get("rescue")
+        return web.json_response({"user": self._who(user) if user else None, "language": self.p.language,
+                                  **(rescue.info() if rescue and rescue.enabled else {})},
                                  headers={"Cache-Control": "no-store"})
 
     async def _login(self, request: web.Request) -> web.Response:
         users = self.p.objects["users"]
         try:
             data = await request.json()
-            token, user = await users.async_login(str(data.get("username", "")), str(data.get("password", "")), request.remote or "?")
+            username, password = str(data.get("username", "")), str(data.get("password", ""))
+            rescue = self.p.objects.get("rescue")
+            fail = users._fails.get(request.remote or "?")  # noqa: SLF001 – the same pause after failed tries
+            if rescue and not (fail and fail[1] > time.time()) and rescue.check(username, password):
+                token, user = rescue.new_session()
+            else:
+                token, user = await users.async_login(username, password, request.remote or "?")
+                if user.get("role") == "admin" and rescue:
+                    await rescue.async_admin_logged_in()  # an ordinary administrator: code.txt is emptied
         except BildschemaError as err:
             return web.json_response({"error": str(err)}, status=401)
         except (ValueError, AttributeError):
             return web.json_response({"error": "bad request"}, status=400)
-        resp = web.json_response({"user": self._who(users.session(token) or user)})
+        resp = web.json_response({"user": self._who(self._session_user(token) or user)})
+        resp.set_cookie(COOKIE, token, max_age=SESSION_DAYS * 86400, path="/", httponly=True, samesite="Strict", secure=request.secure)
+        return resp
+
+    def _session_user(self, token: str) -> dict | None:
+        users, rescue = self.p.objects["users"], self.p.objects.get("rescue")
+        return users.session(token) or (rescue.session(token) if rescue else None)
+
+    async def _setup(self, request: web.Request) -> web.Response:
+        """Bildschema OS: the form where the administrator is made (only while it is open), then logged in."""
+        users, rescue = self.p.objects["users"], self.p.objects.get("rescue")
+        if not rescue or not rescue.form_open():
+            return web.json_response({"error": tr(self.p.language, "Administratören finns redan – logga in")}, status=403)
+        try:
+            data = await request.json()
+            username, password = str(data.get("username", "")).strip(), str(data.get("password", ""))
+            await rescue.async_setup(username, password)
+            token, user = await users.async_login(username, password, request.remote or "?")
+        except BildschemaError as err:
+            return web.json_response({"error": str(err)}, status=400)
+        except (ValueError, AttributeError):
+            return web.json_response({"error": "bad request"}, status=400)
+        resp = web.json_response({"user": self._who(user)})
         resp.set_cookie(COOKIE, token, max_age=SESSION_DAYS * 86400, path="/", httponly=True, samesite="Strict", secure=request.secure)
         return resp
 
@@ -130,6 +185,8 @@ class Server(DisplayServer):
         users = self.p.objects.get("users")
         if users:
             users.logout(request.cookies.get(COOKIE))
+        if rescue := self.p.objects.get("rescue"):
+            rescue.logout(request.cookies.get(COOKIE))
         resp = web.json_response({"ok": True})
         resp.del_cookie(COOKIE, path="/")
         return resp
@@ -345,12 +402,14 @@ class App:
         await boards.async_load()
         users = Users(p)
         await users.async_load()
+        rescue = Rescue(p, users)
+        await rescue.async_load()
         calendars = Calendars(p)
         await calendars.async_load()
         devices = Devices(p)
         await devices.async_load()
         p.objects.clear()
-        p.objects.update(manager=manager, server=server, sounds=sounds, screens=screens, boards=boards, users=users, calendars=calendars,
+        p.objects.update(manager=manager, server=server, sounds=sounds, screens=screens, boards=boards, users=users, rescue=rescue, calendars=calendars,
                          devices=devices)
         await server.async_apply()
         sounds.start()

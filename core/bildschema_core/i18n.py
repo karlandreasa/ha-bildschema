@@ -48,6 +48,7 @@ EN: dict[str, str] = {
     "Välj tv:n först": "Choose the TV first",
     "Lämnad på": "Left on",
     "Den här datorns skärm": "This computer's screen",
+    "Administratören finns redan – logga in": "The administrator already exists – log in",
     "Den här datorns skärm kan bara styras när Bildschema är installerat med installationsskriptet": "This computer's screen can only be controlled when Bildschema is installed with the install script",
     "Visa på datorns egen skärm är avstängt (Inställningar → Datorn)": "Showing on the computer's own screen is turned off (Settings → The computer)",
     "Påslagen": "On",

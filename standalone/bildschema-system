@@ -4,6 +4,7 @@
 #   bildschema-system keyboard <layout>       the computer's keyboard layout (console and local screen)
 #   bildschema-system tailscale-install      installs Tailscale (official source), the service's user as operator
 #   bildschema-system kiosk on|off           Bildschema on the computer's own screen (instead of the login prompt on tty1)
+#   bildschema-system codefile reset         Bildschema OS: code.txt on the boot partition back to its empty lines
 set -eu
 case "${1:-}" in
   timezone)
@@ -48,7 +49,13 @@ case "${1:-}" in
       *) echo "usage: bildschema-system kiosk on|off"; exit 2 ;;
     esac
     ;;
+  codefile)
+    [ "${2:-}" = reset ] || { echo "usage: bildschema-system codefile reset"; exit 2; }
+    dir=/boot/firmware; [ -d "$dir" ] || dir=/boot
+    printf 'användare=\r\nlösenord=\r\n' > "$dir/code.txt.new" && mv -f "$dir/code.txt.new" "$dir/code.txt"
+    sync
+    ;;
   *)
-    echo "usage: bildschema-system timezone <Area/City> | keyboard <layout> | tailscale-install | kiosk on|off"; exit 2
+    echo "usage: bildschema-system timezone <Area/City> | keyboard <layout> | tailscale-install | kiosk on|off | codefile reset"; exit 2
     ;;
 esac

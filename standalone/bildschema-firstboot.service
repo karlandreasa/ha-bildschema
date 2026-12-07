@@ -1,0 +1,12 @@
+[Unit]
+Description=Bildschema OS – the local time zone at the first start
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/var/lib/bildschema/.firstboot-done
+
+[Service]
+Type=exec
+ExecStart=/usr/local/sbin/bildschema-firstboot
+
+[Install]
+WantedBy=multi-user.target

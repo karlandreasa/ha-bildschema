@@ -165,6 +165,19 @@ B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid pus
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
 
+## Bildschema OS (påbörjad 0.0.83, inte provad på riktig Pi än)
+- `.github/workflows/image.yml` (knappen *Bildschema OS* under Actions): pi-gen (gren arm64, trixie) i docker på
+  GitHubs ARM-maskin, stage0–2 + `image/stage-bildschema` (kör `install.sh --image` i chroot, låser pi-användaren;
+  `01-sources` samlar källkoden). Lägger `Bildschema-OS-<v>.img.xz` (+ .sha256) och `…-sources.tar.xz` i releasen
+  `v<VERSION>` (som måste finnas). Värdnamn bildschema, ingen SSH, ingen förstagångsguide för användare.
+- `install.sh --image`: inga frågor, inget startas; code.txt i /boot/firmware, drop-in `bildschema-os.conf`
+  (BILDSCHEMA_CODE_FILE, BILDSCHEMA_EXTRA_PORT=80, CAP_NET_BIND_SERVICE), `bildschema-firstboot` (tidszon vid första
+  starten om den är standard, sedan omstart av tjänsten), unattended-upgrades, kiosken på. Språket = systemets.
+- Reservinloggning/första admin: `standalone/…/rescue.py` (bara när BILDSCHEMA_CODE_FILE finns), `/api/bildschema/setup`,
+  `me` → setup/code/admins, formuläret i `web/index.html`; root-hjälpen `codefile reset`. Test `dev/stubtests/rescue.py`.
+- Källkod: Raspberry Pis paket som källpaket, Debians som lista med snapshot.debian.org-adresser, Python-bibliotek
+  som lista, cliairplay (GPL-3.0) med undermoduler.
+
 ## Senare: färdig avbildning "Bildschema OS" (efter steg 5–8)
 - Bara Raspberry Pi (64-bit, Pi 3 och nyare); kanske en VM-avbildning i framtiden. Datorer använder install.sh.
 - Raspberry Pi OS Lite byggd med pi-gen + samma steg som install.sh, på GitHub **bara vid knapptryck** (workflow_dispatch),

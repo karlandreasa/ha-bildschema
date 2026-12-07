@@ -49,7 +49,7 @@ jobs:
             python3 -m py_compile "$f"
           done
           for f in core/bildschema_core/web/*.js; do node --check "$f"; done
-          for f in standalone/install.sh standalone/bildschema standalone/bildschema-system standalone/bildschema-kiosk; do bash -n "$f"; done
+          for f in standalone/install.sh standalone/bildschema standalone/bildschema-system standalone/bildschema-kiosk standalone/bildschema-firstboot; do bash -n "$f"; done
 
       - name: Release notes
         if: steps.v.outputs.new == '1'
