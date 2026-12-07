@@ -5,6 +5,7 @@
 #   bildschema-system tailscale-install      installs Tailscale (official source), the service's user as operator
 #   bildschema-system kiosk on|off           Bildschema on the computer's own screen (instead of the login prompt on tty1)
 #   bildschema-system codefile reset         Bildschema OS: code.txt on the boot partition back to its empty lines
+#   bildschema-system update                 "bildschema update" in the background (it restarts the service)
 set -eu
 case "${1:-}" in
   timezone)
@@ -49,6 +50,10 @@ case "${1:-}" in
       *) echo "usage: bildschema-system kiosk on|off"; exit 2 ;;
     esac
     ;;
+  update)
+    systemctl reset-failed bildschema-update.service >/dev/null 2>&1 || true
+    systemd-run --unit=bildschema-update --collect --quiet /usr/local/bin/bildschema update
+    ;;
   codefile)
     [ "${2:-}" = reset ] || { echo "usage: bildschema-system codefile reset"; exit 2; }
     dir=/boot/firmware; [ -d "$dir" ] || dir=/boot
@@ -56,6 +61,6 @@ case "${1:-}" in
     sync
     ;;
   *)
-    echo "usage: bildschema-system timezone <Area/City> | keyboard <layout> | tailscale-install | kiosk on|off | codefile reset"; exit 2
+    echo "usage: bildschema-system timezone <Area/City> | keyboard <layout> | tailscale-install | kiosk on|off | codefile reset | update"; exit 2
     ;;
 esac

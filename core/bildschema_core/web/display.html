@@ -923,6 +923,8 @@
 
   /** The server sends each cue as an offset from the routine's start (same cues as on the HA speakers). */
   function sounds(r, now) {
+    // The computer's own screen (standalone kiosk): Bildschema plays the sounds itself, straight to HDMI or 3.5 mm.
+    if (/[?&]kiosk=1/.test(location.search)) return;
     var list = r.cues;
     if (!list || !list.length) return;
     var key0 = r.id + "|" + r.start + "|", i;

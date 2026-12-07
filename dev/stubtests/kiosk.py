@@ -41,6 +41,9 @@ tool("wlr-randr", f"""\
     echo "wlr-randr $* [$WAYLAND_DISPLAY $XDG_RUNTIME_DIR]" >> {LOG}
     """)
 tool("cec-client", f'echo "cec $(cat)" >> {LOG}\n')
+tool("ffmpeg", f'echo "ffmpeg $*" | sed "s|-i [^ ]*/|-i .../|" >> {LOG}\n')
+CARDS = TMP / "cards"
+CARDS.write_text(" 0 [vc4hdmi        ]: vc4-hdmi - vc4-hdmi\n                      vc4-hdmi\n 1 [Headphones     ]: bcm2835_headpho - bcm2835 Headphones\n")
 tool("helper", f"""\
     echo "helper $*" >> {LOG}
     [ "$1 $2" = "kiosk on" ] && echo enabled > {ENABLED}
@@ -48,7 +51,7 @@ tool("helper", f"""\
     exit 0
     """)
 os.environ.update(PATH=f"{BIN}:{os.environ['PATH']}", BILDSCHEMA_SYSTEM_HELPER=str(BIN / "helper"), BILDSCHEMA_KIOSK_UNIT=str(UNIT),
-                  BILDSCHEMA_KIOSK_RUNTIME=str(RUNTIME), BILDSCHEMA_RUN_DIR=str(RUN))
+                  BILDSCHEMA_KIOSK_RUNTIME=str(RUNTIME), BILDSCHEMA_RUN_DIR=str(RUN), BILDSCHEMA_ASOUND_CARDS=str(CARDS))
 
 from bildschema_core import api  # noqa: E402
 from bildschema_standalone import app as A, kiosk  # noqa: E402
@@ -97,8 +100,22 @@ async def main():
     admin = api.Caller(admin=True, token="t", sign=lambda path, ttl: path)
     r = await api.run(p, admin, {"type": "bildschema/test_screen", "screen": local[0], "action": "on"})
     print("on:", r, log())
+    # The page's sounds: not in the kiosk browser, straight to HDMI or the 3.5 mm socket while the screen is on.
+    sounds = p.objects["sounds"]
+    item = {"browser": True, "players": []}
+    print("extra players:", sounds._extra_players(item), sounds._extra_players({"browser": False}))
+    cue = {"mode": "sound", "sound": "builtin:pling"}
+    await sounds._deliver([kiosk.LOCAL_AUDIO], cue, 50, {}, False); await asyncio.sleep(0.5)
+    print("hdmi:", log())
+    await api.run(p, admin, {"type": "bildschema/system_set", "audio_output": "analog"})
+    await sounds._deliver([kiosk.LOCAL_AUDIO], cue, None, {}, False); await asyncio.sleep(0.5)
+    print("3.5 mm:", log())
+    p.objects["screens"].pi_on[local[0]["id"]] = False
+    await sounds._deliver([kiosk.LOCAL_AUDIO], cue, None, {}, False); await asyncio.sleep(0.5)
+    print("screen off:", log())
+    p.objects["screens"].pi_on[local[0]["id"]] = True
     sy = await api.run(p, admin, {"type": "bildschema/system"})
-    print("system kiosk:", sy["kiosk"])
+    print("system kiosk:", sy["kiosk"], sy["audio_output"])
     sy = await api.run(p, admin, {"type": "bildschema/system_set", "kiosk": "off"})
     print("kiosk off:", sy["kiosk"], log())
     try:

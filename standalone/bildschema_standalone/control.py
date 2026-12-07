@@ -302,7 +302,24 @@ class Sounds(SoundScheduler):
         port = self.manager.settings.get("port") or 8124
         return f"http://{self.p.local_host()}:{port}{SOUND_API}/{sound_id}"
 
+    def _extra_players(self, item: dict[str, Any]) -> list[str]:
+        """The cues the display page plays: on this computer's own output instead of in the kiosk browser."""
+        if item.get("browser") and any(s.get("type") == "local" and s.get("enabled", True) for s in self.manager.settings.get("screens") or []):
+            return [kiosk.LOCAL_AUDIO]
+        return []
+
     async def _deliver(self, players: list[str], cue: dict[str, Any], volume: float | None, values: dict[str, Any], raise_errors: bool) -> None:
+        if kiosk.LOCAL_AUDIO in players:
+            players = [x for x in players if x != kiosk.LOCAL_AUDIO]
+            screens = self.p.objects.get("screens")
+            local = next((s for s in self.manager.settings.get("screens") or [] if s.get("type") == "local"), None)
+            # Only while the computer's own screen is on (what the page there would have played).
+            if local and screens and screens.pi_on.get(local["id"]) and cue.get("mode") == "sound" and (path := self.manager.sound_path(cue.get("sound"))):
+                level = max(0.0, min(1.0, float(volume) / 100)) if volume else None
+                output = getattr(self.p, "audio_output", None) or "hdmi"
+                self.p.create_task(self._local(Path(path), level, output))
+            if not players:
+                return
         if cue.get("mode") == "tts":
             if raise_errors:
                 raise error(tr(self.p.language, "Uppläsning (TTS) finns bara med Home Assistant"))
@@ -323,3 +340,9 @@ class Sounds(SoundScheduler):
                     raise error(f"{player}: {err}") from err
 
         await asyncio.gather(*(one(pl) for pl in players))
+
+    async def _local(self, path: Path, level: float | None, output: str) -> None:
+        try:
+            await kiosk.play_local(path, level, output)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Bildschema: sound on this computer (%s) failed: %s", output, err)

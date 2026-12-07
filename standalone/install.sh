@@ -198,7 +198,7 @@ for g in video render input audio; do
   getent group "$g" >/dev/null && usermod -aG "$g" bildschema-kiosk
 done
 usermod -aG bildschema-kiosk bildschema
-getent group video >/dev/null && usermod -aG video bildschema
+for g in video audio; do getent group "$g" >/dev/null && usermod -aG "$g" bildschema; done
 mkdir -p "$DATA"
 chown -R bildschema:bildschema "$DATA"
 chmod 750 "$DATA"

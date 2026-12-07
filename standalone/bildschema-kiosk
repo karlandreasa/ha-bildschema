@@ -12,4 +12,5 @@ for _ in $(seq 1 180); do
   curl -fs -o /dev/null --max-time 2 "http://127.0.0.1:${PORT:-8124}/ping" && break
   sleep 1
 done
-exec cage -d -- cog "http://127.0.0.1:${PORT:-8124}/kiosk"
+# If the page's renderer crashes, cog loads it again by itself (instead of staying on an error page).
+exec cage -d -- cog --webprocess-failure=restart "http://127.0.0.1:${PORT:-8124}/kiosk"

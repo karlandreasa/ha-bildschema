@@ -14,6 +14,7 @@ from zoneinfo import available_timezones
 import voluptuous as vol
 
 from bildschema_core import api
+from bildschema_core.const import VERSION
 from bildschema_core.errors import error
 from bildschema_core.i18n import tr
 
@@ -39,6 +40,12 @@ def default_language() -> str:
 async def async_load(p) -> None:
     data = await p.store(STORE_KEY).async_load() or {}
     p.language = data.get("language") or default_language()
+    p.audio_output = data.get("audio_output") if data.get("audio_output") in kiosk.OUTPUTS else "hdmi"
+
+
+async def _save(p, **changes: Any) -> None:
+    store = p.store(STORE_KEY)
+    await store.async_save({**(await store.async_load() or {}), **changes})
 
 
 def time_zones() -> list[str]:
@@ -91,7 +98,8 @@ async def system_info(p, caller, msg) -> dict[str, Any]:
         zones = sorted([*zones, p.time_zone])
     on = await kiosk.enabled()
     return {"language": p.language, "languages": LANGUAGES, "time_zone": p.time_zone, "time_zones": zones,
-            "keyboard": await p.run(keyboard), "keyboards": kb, "kiosk": None if on is None else ("on" if on else "off")}
+            "keyboard": await p.run(keyboard), "keyboards": kb, "kiosk": None if on is None else ("on" if on else "off"),
+            "audio_output": getattr(p, "audio_output", "hdmi"), "version": VERSION, "can_update": Path(HELPER).exists()}
 
 
 @api.command("bildschema/system_set", {
@@ -99,6 +107,7 @@ async def system_info(p, caller, msg) -> dict[str, Any]:
     vol.Optional("time_zone"): vol.All(str, vol.Match(ZONE)),
     vol.Optional("keyboard"): vol.All(str, vol.Match(LAYOUT)),
     vol.Optional("kiosk"): vol.In(["on", "off"]),
+    vol.Optional("audio_output"): vol.In(list(kiosk.OUTPUTS)),
 })
 async def system_set(p, caller, msg) -> dict[str, Any]:
     if (tz := msg.get("time_zone")) and tz != p.time_zone:
@@ -117,7 +126,41 @@ async def system_set(p, caller, msg) -> dict[str, Any]:
         await _helper(p, "kiosk", want, timeout=60)
         if want == "on" and (mgr := p.objects.get("manager")):
             await kiosk.async_ensure_screen(p, mgr, tr(p.language, "Den här datorns skärm"))
+    if (out := msg.get("audio_output")) and out != getattr(p, "audio_output", None):
+        p.audio_output = out
+        await _save(p, audio_output=out)
     if (lang := msg.get("language")) and lang != p.language:
         p.language = lang
-        await p.store(STORE_KEY).async_save({"language": lang})
+        await _save(p, language=lang)
     return await system_info(p, caller, msg)
+
+
+# ---------------------------------------------------------------- updating Bildschema from the panel
+VERSION_URL = "https://raw.githubusercontent.com/karlandreasa/ha-bildschema/main/core/bildschema_core/const.py"
+
+
+@api.command("bildschema/update_check")
+async def update_check(p, caller, msg) -> dict[str, Any]:
+    """The newest version (the same source as "sudo bildschema update")."""
+    import aiohttp  # noqa: PLC0415
+
+    try:
+        async with aiohttp.ClientSession() as session, session.get(VERSION_URL, timeout=aiohttp.ClientTimeout(total=15)) as resp:
+            text = await resp.text()
+    except Exception as err:  # noqa: BLE001
+        raise error(tr(p.language, "Kunde inte se efter uppdateringar: {err}", err=err)) from err
+    m = re.search(r'^VERSION = "([^"]+)"', text, re.M)
+    if not m:
+        raise error(tr(p.language, "Kunde inte se efter uppdateringar: {err}", err="?"))
+    return {"current": VERSION, "latest": m.group(1), "newer": _key(m.group(1)) > _key(VERSION)}
+
+
+def _key(version: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", version))
+
+
+@api.command("bildschema/update_run")
+async def update_run(p, caller, msg) -> dict[str, Any]:
+    """Starts "bildschema update" through the root helper (it runs on by itself while Bildschema restarts)."""
+    await _helper(p, "update", timeout=30)
+    return {"started": True}

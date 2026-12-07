@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.84";
+const VERSION = "0.0.85";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -340,6 +340,14 @@ const EN = {
   "Kopiera adressen:": "Copy the address:",
   "Datorns egen skärm (HDMI). På: sidan visas och tv:n slås på via HDMI-CEC. Av: bildutgången stängs av (äldre skärmar går i viloläge) och tv:n ställs i viloläge via HDMI-CEC.": "The computer's own screen (HDMI). On: the page is shown and the TV is turned on with HDMI-CEC. Off: the video output is turned off (older screens go to sleep) and the TV is put in standby with HDMI-CEC.",
   "Den här datorn": "This computer",
+  "Ljud på datorns egen skärm": "Sound on the computer's own screen",
+  "HDMI (skärmen eller tv:n)": "HDMI (the screen or TV)",
+  "Hörlursutgången (3,5 mm)": "The headphone socket (3.5 mm)",
+  "Uppdaterar … sidan laddas om när det är klart (några minuter).": "Updating … the page loads again when it is done (a few minutes).",
+  "Version {0} finns.": "Version {0} is available.",
+  "Uppdatera nu": "Update now",
+  "Du har den senaste versionen.": "You have the newest version.",
+  "Sök efter uppdatering": "Look for updates",
   "Visa Bildschema på datorns egen skärm (HDMI)": "Show Bildschema on the computer's own screen (HDMI)",
   "Sidan visas i helskärm på skärmen eller tv:n som sitter i datorn, och styrs under Skärmar som \"Den här datorns skärm\". När den startar visas en QR-kod till inloggningen i två minuter.": "The page is shown full screen on the screen or TV connected to the computer, and is controlled under Screens as \"This computer's screen\". When it starts, a QR code to the login page is shown for two minutes.",
   "Den här datorns skärm (HDMI)": "This computer's screen (HDMI)",
@@ -2360,7 +2368,22 @@ class BildschemaPanel extends HTMLElement {
           ${opts(kbs, (this._sysPending || {}).keyboard ?? sy.keyboard)}</select></label><span></span></div>
       <p class="muted">${esc(T("Språket gäller Bildschema. Tidszon och tangentbordslayout ändras för hela datorn."))}</p>
       ${sy.kiosk ? `<label class="check"><input type="checkbox" data-sys="kiosk" ${((this._sysPending || {}).kiosk ?? sy.kiosk) === "on" ? "checked" : ""}>${esc(T("Visa Bildschema på datorns egen skärm (HDMI)"))}</label>
-      <p class="muted">${esc(T("Sidan visas i helskärm på skärmen eller tv:n som sitter i datorn, och styrs under Skärmar som \"Den här datorns skärm\". När den startar visas en QR-kod till inloggningen i två minuter."))}</p>` : ""}</div>`;
+      <p class="muted">${esc(T("Sidan visas i helskärm på skärmen eller tv:n som sitter i datorn, och styrs under Skärmar som \"Den här datorns skärm\". När den startar visas en QR-kod till inloggningen i två minuter."))}</p>
+      <div class="grid2"><label class="field">${esc(T("Ljud på datorns egen skärm"))}<select data-sys="audio_output">${opts([["hdmi", T("HDMI (skärmen eller tv:n)")], ["analog", T("Hörlursutgången (3,5 mm)")]], (this._sysPending || {}).audio_output ?? sy.audio_output)}</select></label><span></span></div>` : ""}
+      ${sy.can_update ? this._updateHtml(sy) : ""}</div>`;
+  }
+
+  /** Standalone: Bildschema's version, and updating it from here (the same as "sudo bildschema update"). */
+  _updateHtml(sy) {
+    const u = this._upd || {};
+    let line = "";
+    if (u.running) line = `<span class="muted">${esc(T("Uppdaterar … sidan laddas om när det är klart (några minuter)."))}</span>`;
+    else if (u.busy) line = `<span class="muted">${esc(T("Söker …"))}</span>`;
+    else if (u.error) line = `<span class="muted">${esc(u.error)}</span>`;
+    else if (u.newer) line = `<span>${esc(T("Version {0} finns.", u.latest))}</span> <button class="btn primary small" data-act="updrun">${esc(T("Uppdatera nu"))}</button>`;
+    else if (u.latest) line = `<span class="muted">${esc(T("Du har den senaste versionen."))}</span>`;
+    return `<div class="row" style="margin-top:12px;align-items:center;gap:10px;flex-wrap:wrap"><span>Bildschema ${esc(sy.version || VERSION)}</span>
+      ${u.running ? "" : `<button class="btn small" data-act="updcheck">${esc(T("Sök efter uppdatering"))}</button>`} ${line}</div>`;
   }
 
   async _systemLoad() {
@@ -2388,6 +2411,28 @@ class BildschemaPanel extends HTMLElement {
       try { sessionStorage.setItem("bildschema-reopen-settings", "system"); } catch (_e) { /* private mode */ }
       location.reload();
     }
+  }
+
+  async _updCheck() {
+    this._upd = { busy: true }; this._render();
+    try { this._upd = await this._ws("update_check"); } catch (err) { this._upd = { error: errText(err) }; }
+    this._render();
+  }
+
+  /** Starts the update; Bildschema restarts during it, so the page asks again until the new version answers. */
+  async _updRun() {
+    try { await this._ws("update_run"); } catch (err) { this._upd = { error: errText(err) }; this._render(); return; }
+    this._upd = { running: true }; this._render();
+    const from = this._system?.version;
+    const started = Date.now();
+    const poll = async () => {
+      try {
+        const sy = await this._ws("system");
+        if (sy.version && sy.version !== from) { location.reload(); return; }
+      } catch (_e) { /* restarting */ }
+      if (Date.now() - started < 30 * 60000) setTimeout(poll, 5000);
+    };
+    setTimeout(poll, 10000);
   }
 
   _reopenSettings() {
@@ -2907,6 +2952,8 @@ class BildschemaPanel extends HTMLElement {
       case "scrtoggle": { const set = (this._scrOpen ||= new Set()); set.has(el.dataset.id) ? set.delete(el.dataset.id) : set.add(el.dataset.id); this._render(); break; }
       case "delscreen": if (confirm(T("Ta bort skärmen?"))) { this._settings.screens.splice(i, 1); this._render(); } break;
       case "scr": this._screenAction(i, el.dataset.a); break;
+      case "updcheck": this._updCheck(); break;
+      case "updrun": this._updRun(); break;
       case "copykey": this._copy(`mkdir -p ~/.ssh && echo '${this._data.ssh_public_key}' >> ~/.ssh/authorized_keys`); break;
       case "delsound":
         if (!confirm(T("Ta bort ljudet? Rutiner som använder det får \"Pling\" i stället."))) return;

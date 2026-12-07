@@ -29,6 +29,9 @@ RUN_DIR = Path(os.environ.get("BILDSCHEMA_RUN_DIR", "/run/bildschema"))
 KIOSK_RUNTIME = Path(os.environ.get("BILDSCHEMA_KIOSK_RUNTIME", "/run/bildschema-kiosk"))
 STORE_KEY = "bildschema.kiosk"
 QR_SECONDS = 120  # the login QR code in the corner after the screen starts
+LOCAL_AUDIO = "bildschema.local_audio"  # the cues the page would play, played by Bildschema itself
+OUTPUTS = ("hdmi", "analog")  # HDMI, or the 3.5 mm headphone socket
+CARDS = Path(os.environ.get("BILDSCHEMA_ASOUND_CARDS", "/proc/asound/cards"))
 
 
 def available() -> bool:
@@ -117,3 +120,34 @@ async def async_ensure_screen(p, manager, name: str) -> None:
         screens.append(new_screen(name))
         await manager.async_save()
     await store.async_save({**data, "screen_added": True})
+
+
+# ---------------------------------------------------------------- sound straight to HDMI or 3.5 mm
+def alsa_device(output: str) -> str:
+    """The ALSA device for "hdmi" or "analog", from the sound cards this computer has.
+    Raspberry Pi: vc4hdmi… (HDMI, through ALSA's hdmi: device, which converts to HDMI's format) and Headphones (3.5 mm)."""
+    try:
+        text = CARDS.read_text()
+    except OSError:
+        return "default"
+    cards = []  # (id, description)
+    for line in text.splitlines():
+        line = line.strip()
+        if line[:1].isdigit() and "[" in line and "]" in line:
+            cards.append((line.split("[", 1)[1].split("]", 1)[0].strip(), line.split("]:", 1)[-1].lower()))
+    hdmi = [c for c, d in cards if c.lower().startswith("vc4hdmi") or "hdmi" in c.lower() or "hdmi" in d]
+    if output == "hdmi":
+        return f"hdmi:CARD={hdmi[0]},DEV=0" if hdmi else "default"
+    analog = [c for c, _d in cards if c == "Headphones"] or [c for c, _d in cards if c not in hdmi]
+    return f"plughw:CARD={analog[0]},DEV=0" if analog else "default"
+
+
+async def play_local(path: Path, volume: float | None, output: str) -> None:
+    """A sound file on this computer's own output (ffmpeg decodes it and plays it with ALSA)."""
+    args = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-i", str(path)]
+    if volume is not None:
+        args += ["-af", f"volume={max(0.0, min(1.0, float(volume))):.2f}"]
+    args += ["-f", "alsa", alsa_device(output)]
+    code, out = await _out(*args, timeout=600)
+    if code:
+        raise RuntimeError(out[-300:] or f"ffmpeg: {code}")

@@ -159,7 +159,14 @@ Ordning (HA-versionen ska fungera efter varje steg):
    alltid; kiosken slås på första gången (om /dev/dri finns och ingen display-manager), skärmen läggs till en gång
    (`.storage/bildschema.kiosk`). Av/på under Inställningar → Datorn (root-hjälpen `kiosk on|off`).
    Fristående visningsadresser har alltid `k=` (panelen ligger också på `/`). Test `dev/stubtests/kiosk.py`.
-   OBS: inte provat på riktig Pi/skärm (cog-ljud/autoplay, Pi 3-prestanda, CEC).
+   0.0.85: cog `--webprocess-failure=restart` (laddar om sidan om den kraschar). Inget ljud i kiosken (`kiosk=1`):
+   cues som sidan skulle spela (browser) spelas av Bildschema själv via ffmpeg till ALSA – HDMI (`hdmi:CARD=vc4hdmi…`)
+   eller 3,5 mm (`plughw:CARD=Headphones`), val under Inställningar → Datorn (`audio_output` i `bildschema.system`),
+   bara medan den lokala skärmen är på. Kärnan: `SoundScheduler._extra_players(item)` (tom i HA).
+   Uppdatera Bildschema från panelen (Inställningar → Datorn): `update_check` (VERSION på main), `update_run` →
+   root-hjälpen `update` (systemd-run `bildschema update`), panelen väntar på ny version och laddar om.
+   OBS: inte provat på riktig Pi/skärm (Pi 3-prestanda, CEC). Pi 3: cog kraschade med bilder (inte med en
+   dagordning utan bilder, inte ljudet) – misstänkt "glas"-oskärpan (canvas) eller minnet; väntar på test.
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).

@@ -63,13 +63,14 @@ class SoundScheduler:
             if routine.get("agenda"):
                 continue  # agendas have no times: no sounds, no wake-up light
             for item in cue_times(routine, inst["start"]):
-                if not item["players"]:
+                players = [*item["players"], *self._extra_players(item)]
+                if not players:
                     continue
                 key = f"{routine['id']}|{inst['start'].timestamp():.0f}|{item['index']}|{item['kind']}"
                 if key in self._timers or key in self._fired:
                     continue
                 if now - LATE_OK <= item["at"] <= now + PLAN_AHEAD:
-                    self._timers[key] = self.p.at(max(item["at"], now), self._fire_cb(key, item))
+                    self._timers[key] = self.p.at(max(item["at"], now), self._fire_cb(key, {**item, "players": players}))
 
     def _fire_cb(self, key: str, item: dict[str, Any]):
         @callback
@@ -79,6 +80,11 @@ class SoundScheduler:
             self.p.create_task(self.async_play(item["players"], item["cue"], item["volume"], dict(item["values"])))
 
         return _fire
+
+    def _extra_players(self, item: dict[str, Any]) -> list[str]:
+        """More places for a cue besides its speakers (the standalone version: this computer's own sound output,
+        for the cues the display page would play). None in Home Assistant."""
+        return []
 
     # ---------------------------------------------------------------- playing
     async def async_play(self, players: list[str], cue: dict[str, Any], volume: float | None, values: dict[str, Any]) -> None:
