@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.75";
+const VERSION = "0.0.76";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -337,6 +337,32 @@ const EN = {
   "Highscore": "High score",
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
+  "Inga kalendrar ännu. Lägg till en under Inställningar → Kalendrar.": "No calendars yet. Add one under Settings → Calendars.",
+  "Kalendrar": "Calendars",
+  "Ta bort konto": "Remove account",
+  "bara läsning": "read only",
+  "Öppna adressen nedan på mobilen eller datorn, logga in med ditt Google-konto och skriv in koden:": "Open the address below on your phone or computer, sign in with your Google account and enter the code:",
+  "Väntar på att du godkänner …": "Waiting for you to approve …",
+  "Google kräver ett eget projekt i Google Cloud Console med Google Calendar API påslaget och inloggningsuppgifter av typen \"TVs and Limited Input devices\". Se README för steg för steg.": "Google needs a project of your own in Google Cloud Console with the Google Calendar API turned on and credentials of the type \"TVs and Limited Input devices\". See the README for step by step.",
+  "Fortsätt": "Continue",
+  "Tjänst": "Service",
+  "Annan CalDAV-server": "Other CalDAV server",
+  "Serverns adress": "Server address",
+  "För iCloud: användarnamnet är din Apple-ID-adress, och lösenordet ett appspecifikt lösenord som du skapar på account.apple.com → Inloggning och säkerhet.": "For iCloud: the user name is your Apple ID address, and the password an app-specific password you create at account.apple.com → Sign-In and Security.",
+  "För Fastmail: skapa ett applösenord med åtkomst till kalendrar (CalDAV) under Inställningar → Integritet och säkerhet.": "For Fastmail: create an app password with access to calendars (CalDAV) under Settings → Privacy & Security.",
+  "Letar efter kalendrar …": "Looking for calendars …",
+  "Lägg till": "Add",
+  "Kalendrar som är ibockade syns i kalendern och kan väljas för att styra skärmarna.": "Ticked calendars show in the calendar and can be chosen to control the screens.",
+  "Inga kalendrar ännu.": "No calendars yet.",
+  "Fyll i Client ID och Client secret.": "Fill in Client ID and Client secret.",
+  "Google-kontot är tillagt.": "The Google account is added.",
+  "Fyll i alla fält.": "Fill in all fields.",
+  "Kalendrarna är tillagda.": "The calendars are added.",
+  "Ta bort kontot \"{0}\" och dess kalendrar från Bildschema? Själva kalendrarna påverkas inte.": "Remove the account \"{0}\" and its calendars from Bildschema? The calendars themselves are not affected.",
+  "Lösenord för filen (valfritt)": "Password for the file (optional)",
+  "Med lösenord krypteras filen, och inloggningarna till kalendrarna följer med. Utan lösenord följer de inte med. Lösenordet behövs vid återställning – det går inte att få tillbaka.": "With a password the file is encrypted, and the logins to the calendars are included. Without one they are not. The password is needed to restore – it can't be recovered.",
+  "Med lösenord krypteras filen. Lösenordet behövs vid återställning – det går inte att få tillbaka.": "With a password the file is encrypted. The password is needed to restore – it can't be recovered.",
+  "Säkerhetskopian är skyddad med lösenord. Ange lösenordet:": "The backup is protected with a password. Enter the password:",
   "Språket gäller Bildschema. Tidszon och tangentbordslayout ändras för hela datorn.": "The language is Bildschema's. Time zone and keyboard layout are changed for the whole computer.",
   "Ändrat.": "Changed.",
   "Tangentbordslayout": "Keyboard layout",
@@ -1160,7 +1186,7 @@ class BildschemaPanel extends HTMLElement {
     const wkScroll = this._wkScroll();
     const tabs = [["routines", T("Rutiner"), T("Rutiner"), "mdi:format-list-checks"], ["calendar", T("Kalender"), T("Kalender"), "mdi:calendar-month"],
       ["preview", T("Förhandsvisning"), T("Visning"), "mdi:monitor"], ["remote", T("Fjärrkontroll"), T("Fjärrkontroll"), "mdi:remote"]]
-      .filter(([k]) => !(k === "calendar" && (this._wide || this._standalone))).filter(([k]) => this._admin || k === "remote");
+      .filter(([k]) => !(k === "calendar" && this._wide)).filter(([k]) => this._admin || k === "remote");
     let body = "";
     if (this._tab === "remote" && !this._settingsOpen) body = `<div class="card"><div id="remotebox"></div></div>`;
     else if (!this._data && this._loadError) {
@@ -2036,6 +2062,102 @@ class BildschemaPanel extends HTMLElement {
     this._render();
   }
 
+  // ------------------------------------------------------------ calendars (standalone version only)
+  _calendarsHtml() {
+    if (!this._standalone) return "";
+    const c = this._cals, busy = this._calBusy;
+    const head = `<h2>📅 ${esc(T("Kalendrar"))}</h2>`;
+    if (!c) return `<div class="card" id="calendars">${head}<p class="muted">${esc(this._calsErr || T("Läser in …"))}</p></div>`;
+    const accounts = c.accounts.map((a) => `<div style="margin:10px 0">
+        <div class="row" style="flex-wrap:nowrap"><b style="flex:1">${esc(a.kind === "google" ? "Google" : "CalDAV")}: ${esc(a.name)}</b>
+          <button class="btn small danger" data-act="calremove" data-acc="${esc(a.account)}">${esc(T("Ta bort konto"))}</button></div>
+        ${c.calendars.filter((x) => x.account === a.account).map((x) => `<label class="check"><input type="checkbox" data-calon="${esc(x.entity)}" ${x.enabled ? "checked" : ""}>
+          ${esc(x.name)}${x.writable ? "" : ` <span class="muted">(${esc(T("bara läsning"))})</span>`}</label>`).join("")}</div>`).join("");
+    let form = "";
+    const g = this._gForm, d = this._dForm, flow = this._gFlow;
+    if (flow) {
+      form = `<div class="card" style="margin:10px 0 0;padding:12px">
+        <p>${esc(T("Öppna adressen nedan på mobilen eller datorn, logga in med ditt Google-konto och skriv in koden:"))}</p>
+        <p><a href="${esc(flow.verification_url)}" target="_blank" rel="noreferrer">${esc(flow.verification_url)}</a></p>
+        <p style="font-size:28px;font-weight:700;letter-spacing:2px">${esc(flow.user_code)}</p>
+        <p class="muted">${esc(flow.error || T("Väntar på att du godkänner …"))}</p>
+        <div class="actions"><button class="btn" data-act="calcancel">${esc(T(flow.error ? "Stäng" : "Avbryt"))}</button></div></div>`;
+    } else if (g) {
+      form = `<div class="card" style="margin:10px 0 0;padding:12px">
+        <p class="muted">${esc(T("Google kräver ett eget projekt i Google Cloud Console med Google Calendar API påslaget och inloggningsuppgifter av typen \"TVs and Limited Input devices\". Se README för steg för steg."))}</p>
+        <label class="field">Client ID<input data-cg="client_id" value="${esc(g.client_id || "")}" autocomplete="off"></label>
+        <label class="field">Client secret<input data-cg="client_secret" type="password" value="${esc(g.client_secret || "")}" autocomplete="off"></label>
+        <div class="actions"><button class="btn primary" data-act="calgstart" ${busy ? "disabled" : ""}>${esc(T("Fortsätt"))}</button>
+          <button class="btn" data-act="calcancel">${esc(T("Avbryt"))}</button></div></div>`;
+    } else if (d) {
+      const needUrl = d.preset === "nextcloud" || d.preset === "other";
+      form = `<div class="card" style="margin:10px 0 0;padding:12px">
+        <label class="field">${esc(T("Tjänst"))}<select data-cd="preset">
+          ${[["icloud", "iCloud"], ["fastmail", "Fastmail"], ["nextcloud", "Nextcloud"], ["other", T("Annan CalDAV-server")]].map(([v, l]) => `<option value="${v}" ${d.preset === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+        ${needUrl ? `<label class="field">${esc(T("Serverns adress"))}<input data-cd="url" value="${esc(d.url || "")}" placeholder="${d.preset === "nextcloud" ? "https://moln.example.se/remote.php/dav" : "https://"}" autocapitalize="off"></label>` : ""}
+        <div class="grid2"><label class="field">${esc(T("Användarnamn"))}<input data-cd="username" value="${esc(d.username || "")}" autocapitalize="off" autocomplete="off"></label>
+          <label class="field">${esc(T("Lösenord"))}<input data-cd="password" type="password" value="${esc(d.password || "")}" autocomplete="off"></label></div>
+        ${d.preset === "icloud" ? `<p class="muted">${esc(T("För iCloud: användarnamnet är din Apple-ID-adress, och lösenordet ett appspecifikt lösenord som du skapar på account.apple.com → Inloggning och säkerhet."))}</p>` : ""}
+        ${d.preset === "fastmail" ? `<p class="muted">${esc(T("För Fastmail: skapa ett applösenord med åtkomst till kalendrar (CalDAV) under Inställningar → Integritet och säkerhet."))}</p>` : ""}
+        <div class="actions"><button class="btn primary" data-act="caldadd" ${busy ? "disabled" : ""}>${esc(T(busy ? "Letar efter kalendrar …" : "Lägg till"))}</button>
+          <button class="btn" data-act="calcancel">${esc(T("Avbryt"))}</button></div></div>`;
+    }
+    return `<div class="card" id="calendars">${head}
+      <p class="muted">${esc(T("Kalendrar som är ibockade syns i kalendern och kan väljas för att styra skärmarna."))}</p>
+      ${accounts || `<p class="muted">${esc(T("Inga kalendrar ännu."))}</p>`}
+      ${form || `<div class="actions"><button class="btn" data-act="calgoogle">+ Google</button><button class="btn" data-act="calcaldav">+ CalDAV (iCloud, Fastmail, Nextcloud …)</button></div>`}
+    </div>`;
+  }
+
+  async _calsLoad() {
+    try { this._cals = await this._ws("calendars"); this._calsErr = null; } catch (err) { this._calsErr = errText(err); }
+    if (this._settingsOpen) this._render();
+  }
+
+  async _calsChanged(res) {
+    if (res?.accounts) this._cals = { accounts: res.accounts, calendars: res.calendars };
+    await this._hass.reloadCalendars?.();
+    this._cal = null; this._calLoaded = null;
+    this._render();
+  }
+
+  async _calGoogleStart() {
+    const g = this._gForm || {};
+    if (!g.client_id || !g.client_secret) { this._toast(T("Fyll i Client ID och Client secret."), true); return; }
+    this._calBusy = true; this._render();
+    try {
+      this._gFlow = await this._ws("cal_google_start", { client_id: g.client_id, client_secret: g.client_secret });
+      this._gForm = null;
+      this._calGooglePoll(this._gFlow.flow);
+    } catch (err) { this._toast(errText(err), true); }
+    this._calBusy = false; this._render();
+  }
+
+  async _calGooglePoll(flow) {
+    while (this._gFlow?.flow === flow) {
+      await new Promise((r) => setTimeout(r, 3000));
+      if (this._gFlow?.flow !== flow) return;
+      let res;
+      try { res = await this._ws("cal_google_poll", { flow }); } catch (err) { res = { status: "error", error: errText(err) }; }
+      if (res.status === "done") { this._gFlow = null; this._toast(T("Google-kontot är tillagt.")); await this._calsChanged(res); return; }
+      if (res.status === "error") { this._gFlow = { ...this._gFlow, error: res.error }; this._render(); return; }
+    }
+  }
+
+  async _calDavAdd() {
+    const d = this._dForm || {};
+    const url = d.preset === "icloud" || d.preset === "fastmail" ? d.preset : (d.url || "");
+    if (!url || !d.username || !d.password) { this._toast(T("Fyll i alla fält."), true); return; }
+    this._calBusy = true; this._render();
+    try {
+      const res = await this._ws("cal_caldav_add", { url, username: d.username, password: d.password });
+      this._dForm = null;
+      this._toast(T("Kalendrarna är tillagda."));
+      await this._calsChanged(res);
+    } catch (err) { this._toast(errText(err), true); }
+    this._calBusy = false; this._render();
+  }
+
   // ------------------------------------------------------------ the computer (standalone version only)
   _systemHtml() {
     if (!this._standalone) return "";
@@ -2124,6 +2246,8 @@ class BildschemaPanel extends HTMLElement {
     const when = (iso) => { try { return new Date(iso).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }); } catch (_e) { return iso; } };
     return `<div class="card" id="backup"><h2>💾 ${esc(T("Säkerhetskopia"))}</h2>
       <p class="muted">${esc(T("Allt i Bildschema i en zip-fil: rutiner, dagordningar, tavlor (med poäng och avbockningar), alla inställningar, uppladdade bilder och ljudklipp. Filen innehåller också nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi – förvara den säkert."))}</p>
+      <label class="field" style="max-width:340px">${esc(T("Lösenord för filen (valfritt)"))}<input type="password" data-f="bkpass" autocomplete="new-password" value="${esc(this._bkPass || "")}"></label>
+      <p class="muted">${esc(T(this._standalone ? "Med lösenord krypteras filen, och inloggningarna till kalendrarna följer med. Utan lösenord följer de inte med. Lösenordet behövs vid återställning – det går inte att få tillbaka." : "Med lösenord krypteras filen. Lösenordet behövs vid återställning – det går inte att få tillbaka."))}</p>
       <div class="row">
         <button class="btn" data-act="backupdl" ${this._bkBusy ? "disabled" : ""}>⬇ ${esc(T("Ladda ner säkerhetskopia"))}</button>
         <label class="btn ${this._bkBusy ? "disabled" : ""}">⬆ ${esc(T("Återställ från fil …"))}<input type="file" accept=".zip,application/zip" data-f="restorefile" hidden ${this._bkBusy ? "disabled" : ""}></label>
@@ -2142,7 +2266,9 @@ class BildschemaPanel extends HTMLElement {
   async _backupDownload() {
     this._bkBusy = T("Gör säkerhetskopia …"); this._render();
     try {
-      const res = await this._hass.fetchWithAuth("/api/bildschema/backup");
+      const pw = this._bkPass || "";
+      const res = pw ? await this._hass.fetchWithAuth("/api/bildschema/backup", { method: "POST", body: JSON.stringify({ password: pw }), headers: { "Content-Type": "application/json" } })
+        : await this._hass.fetchWithAuth("/api/bildschema/backup");
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || res.statusText);
       const blob = await res.blob();
       const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "")?.[1] || "bildschema.zip";
@@ -2160,11 +2286,21 @@ class BildschemaPanel extends HTMLElement {
     const q = undo ? T("Ångra den senaste återställningen? Allt i Bildschema går tillbaka till hur det var innan den.")
       : T("Ersätta ALLT i Bildschema med innehållet i \"{0}\"? Det som finns nu sparas först, så att du kan ångra.", file.name);
     if (!confirm(q)) { this._render(); return; }
+    let pwHeader = {};
+    if (!undo) {
+      // A password protected backup starts with this marker.
+      const head = new Uint8Array(await file.slice(0, 15).arrayBuffer());
+      if (String.fromCharCode(...head) === "BILDSCHEMA-ENC\u0001") {
+        const pw = prompt(T("Säkerhetskopian är skyddad med lösenord. Ange lösenordet:"));
+        if (!pw) { this._render(); return; }
+        pwHeader = { "X-Bildschema-Password": btoa(String.fromCharCode(...new TextEncoder().encode(pw))) };
+      }
+    }
     this._bkBusy = T("Återställer … Bildschema startar om, det tar en stund."); this._render();
     try {
       if (undo) await this._ws("backup_undo");
       else {
-        const res = await this._hass.fetchWithAuth("/api/bildschema/restore", { method: "POST", body: file, headers: { "Content-Type": "application/zip" } });
+        const res = await this._hass.fetchWithAuth("/api/bildschema/restore", { method: "POST", body: file, headers: { "Content-Type": "application/zip", ...pwHeader } });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || res.statusText);
       }
       this._toast(T("Återställt. Sidan laddas om …"));
@@ -2325,6 +2461,7 @@ class BildschemaPanel extends HTMLElement {
         ${chk("require_key", "Kräv åtkomstnyckel i adressen")}
         ${s.require_key ? `<div class="row"><button class="btn" data-act="newkey">${esc(T("Ny nyckel"))}</button></div>` : `<p class="muted">${esc(T("Utan nyckel kan alla i nätverket som når porten se sidan."))}</p>`}
       </div>
+      ${this._calendarsHtml()}
       ${this._systemHtml()}
       ${this._usersHtml()}
       ${this._tlsHtml()}
@@ -2361,6 +2498,18 @@ class BildschemaPanel extends HTMLElement {
       case "backupdl": this._backupDownload(); break;
       case "logout": this._hass.logout(); break;
       case "usernew": this._userEdit = { role: "user" }; this._render(); break;
+      case "calgoogle": this._gForm = {}; this._dForm = null; this._render(); break;
+      case "calcaldav": this._dForm = { preset: "icloud" }; this._gForm = null; this._render(); break;
+      case "calcancel": this._gForm = null; this._dForm = null; this._gFlow = null; this._render(); break;
+      case "calgstart": this._calGoogleStart(); break;
+      case "caldadd": this._calDavAdd(); break;
+      case "calremove": {
+        const a = (this._cals?.accounts || []).find((x) => x.account === el.dataset.acc);
+        if (a && confirm(T("Ta bort kontot \"{0}\" och dess kalendrar från Bildschema? Själva kalendrarna påverkas inte.", a.name))) {
+          this._ws("cal_account_remove", { account: a.account }).then((res) => this._calsChanged(res), (err) => this._toast(errText(err), true));
+        }
+        break;
+      }
       case "useredit": this._userEdit = { ...(this._users || []).find((u) => u.id === el.dataset.id) }; this._render(); break;
       case "usercancel": this._userEdit = null; this._render(); break;
       case "usersave": this._userSave(); break;
@@ -2380,7 +2529,7 @@ class BildschemaPanel extends HTMLElement {
         if (this._settingsOpen) this._tlsPoll(); else clearTimeout(this._tlsTimer);
         if (this._settingsOpen) this._backupInfo();
         if (this._settingsOpen) this._usersLoad();
-        if (this._settingsOpen && this._standalone) this._systemLoad();
+        if (this._settingsOpen && this._standalone) { this._systemLoad(); this._calsLoad(); }
         if (this._settingsOpen) clearInterval(this._bdPoll); else if (this._boardOpen()) this._bdStart();
         this._render(); if (!this._settingsOpen && this._tab === "preview") this._startPreview();
         if (this._settingsOpen && el.dataset.scroll) requestAnimationFrame(() => this.shadowRoot.getElementById(el.dataset.scroll)?.scrollIntoView({ block: "start", behavior: "smooth" }));
@@ -2549,6 +2698,8 @@ class BildschemaPanel extends HTMLElement {
     if (t.dataset.scr !== undefined && t.type !== "checkbox" && t.tagName !== "SELECT") { this._screenChange(t, false); return; }
     if (t.dataset.lt && t.type !== "checkbox" && t.tagName !== "SELECT") { this._lightChange(t, false); return; }
     if (t.dataset.us && this._userEdit) { this._userEdit[t.dataset.us] = t.value; return; }
+    if (t.dataset.cg && this._gForm) { this._gForm[t.dataset.cg] = t.value; return; }
+    if (t.dataset.cd && this._dForm) { this._dForm[t.dataset.cd] = t.value; if (t.dataset.cd === "preset") this._render(); return; }
     if (t.dataset.sys) { this._systemSet(t.dataset.sys, t.value); return; }
     if (t.dataset.ltfilter) { this._ltFilter = t.value; this._render(); return; }
     const r = this._routine;
@@ -2577,6 +2728,11 @@ class BildschemaPanel extends HTMLElement {
   _change(e) {
     const t = e.target;
     if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
+    if (t.dataset.f === "bkpass") { this._bkPass = t.value; return; }
+    if (t.dataset.calon) {
+      this._ws("cal_toggle", { entity_id: t.dataset.calon, enabled: t.checked }).then((res) => this._calsChanged(res), (err) => this._toast(errText(err), true));
+      return;
+    }
     if (t.dataset.f === "restorefile") { const f = t.files[0]; t.value = ""; this._backupRestore(f, false); return; }
     if (t.dataset.bdup !== undefined) { this._bdUpload(t); return; }
     if (t.dataset.addscreen) { if (t.value) this._addScreen(t.value); return; }
@@ -3460,7 +3616,7 @@ class BildschemaPanel extends HTMLElement {
         ${cals.length ? `<label class="field" style="margin:0">${esc(T("Styr skärmarna"))}<select data-f="calendar">${opts}</select></label>` : ""}
         ${cur ? `<div class="legend"><span><i class="lg yes"></i>${esc(T("startar en rutin"))}</span><span><i class="lg bd"></i>${esc(T("visar en tavla"))}</span><span><i class="lg no"></i>${esc(T("övriga händelser"))}</span></div>` : ""}</div>
         ${extras}</div>
-        ${cals.length ? "" : `<p class="muted">${esc(T("Inga kalendrar hittades. Lägg till t.ex. Google Kalender under Inställningar → Enheter och tjänster."))}</p>`}`;
+        ${cals.length ? "" : `<p class="muted">${esc(T(this._standalone ? "Inga kalendrar ännu. Lägg till en under Inställningar → Kalendrar." : "Inga kalendrar hittades. Lägg till t.ex. Google Kalender under Inställningar → Enheter och tjänster."))}</p>`}`;
     const about = `<p class="muted" style="margin:6px 0 0">${esc(T("Händelser med samma namn som en rutin visar den rutinen. Rutinen startar när händelsen börjar och momentens längd bestämmer när den slutar. Heldagshändelser används inte."))}</p>`;
     if (!cur) return head + about;
 

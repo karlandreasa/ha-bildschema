@@ -4,6 +4,8 @@ In the file: routines, agendas, boards (with scores, checklists and what is tick
 secret key of the display addresses), the SSH key for Raspberry Pi screens, uploaded pictures and sound clips.
 Not in it: what is shown right now / TV snapshots / wake-up lights in progress (they are rebuilt), the https
 certificate (made again by the DuckDNS app), pictures in Home Assistant's media folders.
+Logins to calendars (the standalone version) are only in it when the file is protected with a password
+(and in the undo copies, which stay on this computer).
 
 Before a restore the current state is saved as a backup of its own, so a restore can be undone.
 """
@@ -20,6 +22,7 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from . import crypt
 from .const import IMAGE_DIR, SOUND_DIR, VERSION
 from .errors import error
 from .i18n import tr
@@ -35,11 +38,12 @@ KEEP_UNDO = 3
 MAX_RESTORE_BYTES = 2 * 1024**3
 
 
-async def _async_state(p: Platform) -> dict[str, Any]:
+async def _async_state(p: Platform, secrets: bool = False) -> dict[str, Any]:
     """Everything that is kept in storage, as it is right now."""
     d = p.objects
     mgr, boards = d["manager"], d["boards"]
-    return {
+    extra = {"calendars": d["calendars"].backup()} if secrets and d.get("calendars") else {}
+    return {**extra,
         "main": {"routines": mgr.routines, "images": mgr.images, "sounds": mgr.sounds, "settings": mgr.settings, "override": None},
         "boards": {"boards": boards.boards, "places": boards.places, "night": boards.night, "overrides": {}},
         "agenda": {"done": mgr.agenda_done, "closed": mgr.agenda_closed},
@@ -64,10 +68,36 @@ def _write_zip(target: Path, state: dict[str, Any], config: Path) -> None:
                 zf.write(path, f"ssh/{path.name}")
 
 
-async def async_make_zip(p: Platform, target: Path) -> None:
-    state = await _async_state(p)
+async def async_make_zip(p: Platform, target: Path, password: str | None = None, secrets: bool = False) -> None:
+    """The backup in `target`. With a password the file is encrypted, and calendar logins are in it too."""
+    state = await _async_state(p, secrets=secrets or bool(password))
     state = json.loads(json.dumps(state))  # a copy, so nothing changes while it is written
-    await p.run(_write_zip, target, state, Path(p.path()))
+    if not password:
+        await p.run(_write_zip, target, state, Path(p.path()))
+        await p.run(target.chmod, 0o600)
+        return
+    plain = Path(await p.run(lambda: tempfile.mkstemp(suffix=".zip", dir=str(target.parent))[1]))
+    try:
+        await p.run(_write_zip, plain, state, Path(p.path()))
+        await p.run(crypt.encrypt_file, plain, target, password)
+    finally:
+        await p.run(lambda: plain.unlink(missing_ok=True))
+
+
+async def async_is_encrypted(p: Platform, path: Path) -> bool:
+    return await p.run(crypt.is_encrypted, path)
+
+
+def password_header(value: str | None) -> str | None:
+    """The password sent with a restore, in the header X-Bildschema-Password (base64 of UTF-8)."""
+    if not value:
+        return None
+    import base64  # noqa: PLC0415
+
+    try:
+        return base64.b64decode(value).decode("utf-8") or None
+    except ValueError:
+        return None
 
 
 def _read_zip(path: Path) -> tuple[dict[str, Any], list[str]]:
@@ -129,8 +159,21 @@ async def async_undo_info(p: Platform) -> dict[str, Any] | None:
     return {"name": files[-1].name, "created": datetime.fromtimestamp(files[-1].stat().st_mtime).astimezone().isoformat(timespec="seconds")}
 
 
-async def async_restore(p: Platform, path: Path, save_current: bool = True) -> None:
+async def async_restore(p: Platform, path: Path, save_current: bool = True, password: str | None = None) -> None:
     """Replaces everything in Bildschema with the backup in `path`, then starts it all again."""
+    if await async_is_encrypted(p, path):
+        if not password:
+            raise error(tr(p.language, "Säkerhetskopian är skyddad med lösenord. Ange lösenordet."))
+        plain = Path(await p.run(lambda: tempfile.mkstemp(suffix=".zip", dir=str(path.parent))[1]))
+        try:
+            try:
+                await p.run(crypt.decrypt_file, path, plain, password)
+            except crypt.BadPassword as err:
+                raise error(tr(p.language, "Fel lösenord, eller så är filen skadad.")) from err
+            await async_restore(p, plain, save_current=save_current)
+        finally:
+            await p.run(lambda: plain.unlink(missing_ok=True))
+        return
     config = Path(p.path())
     try:
         data, _names = await p.run(_read_zip, path)
@@ -140,7 +183,7 @@ async def async_restore(p: Platform, path: Path, save_current: bool = True) -> N
     if save_current:
         folder = config / UNDO_DIR
         await p.run(lambda: folder.mkdir(exist_ok=True))
-        await async_make_zip(p, folder / f"innan-aterstallning-{time.strftime('%Y%m%d-%H%M%S')}.zip")
+        await async_make_zip(p, folder / f"innan-aterstallning-{time.strftime('%Y%m%d-%H%M%S')}.zip", secrets=True)
         for extra in (await p.run(_undo_files, config))[:-KEEP_UNDO]:
             await p.run(extra.unlink)
 
@@ -163,6 +206,8 @@ async def async_restore(p: Platform, path: Path, save_current: bool = True) -> N
     if (users := d.get("users")) is not None and "users" in data:  # backups from before 0.0.69 have no accounts
         users.restore(data["users"])
         await users._store.async_save({"users": users.users, "sessions": {}})  # noqa: SLF001
+    if (cals := d.get("calendars")) is not None and "calendars" in data:  # only in password protected backups
+        await cals.async_restore(data["calendars"])
     await p.run(_apply_files, path, config)
 
     # Start again with what was restored (servers, screens, entities).

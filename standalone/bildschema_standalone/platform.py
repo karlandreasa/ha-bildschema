@@ -117,7 +117,10 @@ class StandalonePlatform:
         self.notes.pop(notification_id, None)
 
     async def calendar_events(self, calendar: str, start: datetime, end: datetime) -> list[dict[str, Any]]:
-        return []  # calendars come in a later version (Google, CalDAV)
+        hub = self.objects.get("calendars")
+        if hub is None:
+            return []
+        return await hub.async_platform_events(calendar, start, end)
 
     async def fetch_media(self, media_id: str, refresh_token_id: str | None) -> bytes:
         raise error(tr(self.language, "Bilden kunde inte hämtas"))

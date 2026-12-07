@@ -9,7 +9,7 @@ for f in core/bildschema_core/web/*.js; do node --check "$f" || fail=1; done
 for f in standalone/bildschema_standalone/*.py; do python3 -m py_compile "$f" || fail=1; done
 for f in standalone/install.sh standalone/bildschema standalone/bildschema-system; do bash -n "$f" || fail=1; done
 for f in dev/stubtests/*.py; do
-  case "$f" in *fakeplatform.py) continue ;; esac
+  case "$f" in *fakeplatform.py|*fake_calendars.py) continue ;; esac
   if timeout 120 python3 "$f" > /tmp/bildschema_test.out 2>&1; then echo "ok   $f"; else echo "FAIL $f"; tail -5 /tmp/bildschema_test.out; fail=1; fi
 done
 [ $fail = 0 ] && echo "ALL OK" || { echo "SOMETHING FAILED"; exit 1; }

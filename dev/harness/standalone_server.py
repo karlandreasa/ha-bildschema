@@ -24,6 +24,25 @@ if not (data / ".storage/bildschema.users").exists():
 async def main():
     app = A.App(data)
     await app.async_start()
+    if os.environ.get("FAKE_CAL"):
+        # Stand-in calendar servers: CalDAV at https://caldav.example.com (anna/secret), Google approves at once.
+        sys.path.insert(0, str(ROOT / "dev/stubtests"))
+        from fake_calendars import FakeCalDav, FakeGoogle  # noqa: PLC0415
+        dav, goo = FakeCalDav(), FakeGoogle()
+        goo.approve()
+
+        async def route(method, url, **kw):
+            return await (goo if "google" in url else dav).request(method, url, **kw)
+
+        def patch():
+            app.p.objects["calendars"].http.request = route
+        patch()
+        old = app.async_start
+
+        async def start_again():
+            await old()
+            patch()
+        app.async_start = start_again
     app.p.objects["manager"].settings["port"] = port
     await app.p.objects["server"].async_apply()
     await asyncio.Event().wait()

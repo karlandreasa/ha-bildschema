@@ -113,7 +113,7 @@ fi
 
 say "== Bildschema: installerar paket …" "== Bildschema: installing packages …"
 [ $UPDATE = 1 ] && apt_update
-apt_run install python3 python3-aiohttp python3-voluptuous python3-cryptography ffmpeg qrencode \
+apt_run install python3 python3-aiohttp python3-voluptuous python3-cryptography python3-dateutil ffmpeg qrencode \
   curl ca-certificates sudo tzdata console-setup
 
 say "== Hämtar Bildschema …" "== Downloading Bildschema …"

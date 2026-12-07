@@ -113,7 +113,7 @@ chromium-browser --kiosk --noerrdialogs --autoplay-policy=no-user-gesture-requir
 
 ## Säkerhetskopia
 
-*Inställningar → Säkerhetskopia*: **Ladda ner** sparar allt i Bildschema i en zip-fil – rutiner, dagordningar, tavlor (med poäng och avbockningar), inställningar, uppladdade bilder och ljudklipp, fjärrkontrollens användare, nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi (förvara filen säkert). **Återställ från fil** ersätter allt med filens innehåll; det som fanns innan sparas först (de tre senaste i `config/bildschema_backups/`) så att **Ångra senaste återställning** kan ta tillbaka det. Https-certifikatet och DuckDNS-token ingår inte – de ägs av DuckDNS-appen.
+*Inställningar → Säkerhetskopia*: **Ladda ner** sparar allt i Bildschema i en zip-fil – rutiner, dagordningar, tavlor (med poäng och avbockningar), inställningar, uppladdade bilder och ljudklipp, fjärrkontrollens användare, nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi (förvara filen säkert). **Återställ från fil** ersätter allt med filens innehåll; det som fanns innan sparas först (de tre senaste i `config/bildschema_backups/`) så att **Ångra senaste återställning** kan ta tillbaka det. Https-certifikatet och DuckDNS-token ingår inte – de ägs av DuckDNS-appen. Med ett **lösenord** krypteras filen (AES-256); lösenordet behövs vid återställning och går inte att få tillbaka. I den fristående versionen följer inloggningarna till kalendrarna bara med i en lösenordsskyddad säkerhetskopia.
 
 ## Installation
 
@@ -133,7 +133,18 @@ curl -fsSL https://raw.githubusercontent.com/karlandreasa/ha-bildschema/main/sta
 
 Det kan vara det första du kör efter första starten. Skriptet frågar efter den första administratören, väntar på att klockan ställs, uppdaterar hela systemet, installerar det som behövs, väljer lokal tidszon (om datorn har kvar standardvärdet – slås upp utifrån den publika IP-adressen) och visar till sist adressen med en QR-kod. Behöver uppdateringen det startar datorn om en minut senare, och Bildschema startar av sig självt. Öppna den och logga in: administratörer ser hela panelen, användare bara fjärrkontrollen. Användare och deras behörighet (**Användare** eller **Administratör**) skapas under *Inställningar*, liksom språk, tidszon och tangentbordslayout (de två sista ändrar datorns egna). Visningssidan har samma adresser som i Home Assistant (`http://<dator>:8124/?k=…`). Uppdatera med `sudo bildschema update` (bara Bildschema, inte resten av systemet).
 
-Det som saknas ännu i den här versionen: kalendrar (Google, CalDAV – till dess startas rutiner med *Visa på skärmen nu*), styrning av tv och högtalare, och väckningsljus (bara i Home Assistant). Säkerhetskopior går att flytta mellan Home Assistant och den fristående versionen. Programmet ligger i `/opt/bildschema`, datan i `/var/lib/bildschema`, och tjänsten `bildschema` körs som en egen användare (inte root) som bara får ändra tidszon och tangentbordslayout som root.
+Det som saknas ännu i den här versionen: styrning av tv och högtalare, och väckningsljus (bara i Home Assistant).
+
+### Kalendrar utan Home Assistant
+
+Under *Inställningar → Kalendrar* lägger du till **Google** eller **CalDAV** (iCloud, Fastmail, Nextcloud och andra CalDAV-servrar). Ibockade kalendrar syns i kalenderfliken och kan väljas för att styra skärmarna, som i Home Assistant; händelser kan läggas in och tas bort från panelen.
+
+- **CalDAV:** välj tjänst, fyll i användarnamn och lösenord, så hittar Bildschema kalendrarna. iCloud kräver ett *appspecifikt lösenord* (account.apple.com → Inloggning och säkerhet); Fastmail ett applösenord med CalDAV-åtkomst.
+- **Google** kräver ett eget projekt i Google Cloud (som i Home Assistant):
+  1. Skapa ett projekt i [Google Cloud Console](https://console.cloud.google.com/) och slå på **Google Calendar API** (APIs & Services → Library).
+  2. Under *Google Auth Platform*: fyll i appens namn (t.ex. Bildschema) och din e-post; under *Audience* välj **External** och sedan **Publish app** (annars går inloggningen ut efter 7 dagar; ingen granskning behövs för eget bruk).
+  3. Under *Clients*: skapa en klient av typen **TVs and Limited Input devices** och kopiera dess Client ID och Client secret.
+  4. I Bildschema: *+ Google*, klistra in dem, *Fortsätt* – öppna sedan adressen som visas på mobilen eller datorn, skriv in koden och godkänn. Google kan varna för att appen inte är verifierad: välj *Avancerat → Gå till …* (det är ditt eget projekt). Säkerhetskopior går att flytta mellan Home Assistant och den fristående versionen. Programmet ligger i `/opt/bildschema`, datan i `/var/lib/bildschema`, och tjänsten `bildschema` körs som en egen användare (inte root) som bara får ändra tidszon och tangentbordslayout som root.
 
 ## Tjänster
 

@@ -113,7 +113,7 @@ chromium-browser --kiosk --noerrdialogs --autoplay-policy=no-user-gesture-requir
 
 ## Backup
 
-*Settings → Backup*: **Download** saves everything in Bildschema in one zip file – routines, agendas, boards (with scores and ticks), settings, uploaded pictures and sound clips, the remote control's users, the key in the display addresses and the SSH key for Raspberry Pi (keep the file safe). **Restore from file** replaces everything with the file's contents; what was there is saved first (the three latest in `config/bildschema_backups/`) so **Undo the last restore** can bring it back. The https certificate and DuckDNS token are not included – they belong to the DuckDNS app.
+*Settings → Backup*: **Download** saves everything in Bildschema in one zip file – routines, agendas, boards (with scores and ticks), settings, uploaded pictures and sound clips, the remote control's users, the key in the display addresses and the SSH key for Raspberry Pi (keep the file safe). **Restore from file** replaces everything with the file's contents; what was there is saved first (the three latest in `config/bildschema_backups/`) so **Undo the last restore** can bring it back. The https certificate and DuckDNS token are not included – they belong to the DuckDNS app. With a **password** the file is encrypted (AES-256); the password is needed to restore it and can't be recovered. In the standalone version the logins to the calendars are only included in a password protected backup.
 
 ## Installation
 
@@ -133,7 +133,18 @@ curl -fsSL https://raw.githubusercontent.com/karlandreasa/ha-bildschema/main/sta
 
 It can be the first thing you run after the first start. The script asks for the first administrator, waits for the clock, updates the whole system, installs what is needed, picks the local time zone (if the computer still has the default one – looked up from the public IP address) and ends by showing the address with a QR code. If the update needs it, the computer restarts a minute later and Bildschema starts by itself. Open it and log in: administrators see the whole panel, users only the remote control. Users and their permission (**User** or **Administrator**) are created under *Settings*, as are the language, the time zone and the keyboard layout (the last two change the computer's own). The display page has the same addresses as in Home Assistant (`http://<computer>:8124/?k=…`). Update with `sudo bildschema update` (only Bildschema, not the rest of the system).
 
-Still missing in this version: calendars (Google, CalDAV – until then routines are started with *Show on the screen now*), switching TVs and speakers, and the wake-up light (only in Home Assistant). Backups move between Home Assistant and the standalone version. The program is in `/opt/bildschema`, the data in `/var/lib/bildschema`, and the service `bildschema` runs as its own user (not root), which may only change the time zone and keyboard layout as root.
+Still missing in this version: switching TVs and speakers, and the wake-up light (only in Home Assistant).
+
+### Calendars without Home Assistant
+
+Under *Settings → Calendars*, add **Google** or **CalDAV** (iCloud, Fastmail, Nextcloud and other CalDAV servers). Ticked calendars show in the calendar tab and can be chosen to control the screens, as in Home Assistant; events can be added and deleted from the panel.
+
+- **CalDAV:** choose the service, enter the user name and password, and Bildschema finds the calendars. iCloud needs an *app-specific password* (account.apple.com → Sign-In and Security); Fastmail an app password with CalDAV access.
+- **Google** needs a Google Cloud project of your own (as in Home Assistant):
+  1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and turn on the **Google Calendar API** (APIs & Services → Library).
+  2. Under *Google Auth Platform*, fill in the app name (e.g. Bildschema) and your e-mail; under *Audience* choose **External** and then **Publish app** (otherwise the sign-in expires after 7 days; no review is needed for your own use).
+  3. Under *Clients*, create a client of the type **TVs and Limited Input devices** and copy its Client ID and Client secret.
+  4. In Bildschema: *+ Google*, paste them, *Continue* – then open the address shown on your phone or computer, enter the code and approve. Google may warn that the app isn't verified: choose *Advanced → Go to …* (it is your own project). Backups move between Home Assistant and the standalone version. The program is in `/opt/bildschema`, the data in `/var/lib/bildschema`, and the service `bildschema` runs as its own user (not root), which may only change the time zone and keyboard layout as root.
 
 ## Services
 

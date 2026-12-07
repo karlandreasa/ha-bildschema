@@ -15,7 +15,7 @@ from typing import Any
 from aiohttp import web
 
 from bildschema_core import api
-from bildschema_core.backup import MAX_RESTORE_BYTES, async_make_zip, async_restore
+from bildschema_core.backup import MAX_RESTORE_BYTES, async_make_zip, async_restore, password_header
 from bildschema_core.boards import BoardManager
 from bildschema_core.const import SOUND_MIME, VERSION
 from bildschema_core.errors import BildschemaError, error
@@ -27,6 +27,7 @@ from bildschema_core.sound import SoundScheduler
 from bildschema_core.users import SESSION_DAYS, Users
 
 from . import system
+from .calendars import Calendars
 from .platform import StandalonePlatform
 from .store import async_flush_all
 
@@ -75,6 +76,7 @@ class Server(DisplayServer):
         r.add_post("/api/bildschema/upload_image", self._upload_image)
         r.add_post("/api/bildschema/upload_sound", self._upload_sound)
         r.add_get("/api/bildschema/backup", self._backup)
+        r.add_post("/api/bildschema/backup", self._backup)
         r.add_post("/api/bildschema/restore", self._restore)
 
     async def async_apply(self) -> None:
@@ -255,10 +257,16 @@ class Server(DisplayServer):
     async def _backup(self, request: web.Request) -> web.StreamResponse:
         if not self._admin(request):
             return web.json_response({"message": "Admin only"}, status=403)
+        password = None
+        if request.method == "POST":
+            try:
+                password = str((await request.json()).get("password") or "") or None
+            except ValueError:
+                password = None
         tmp = Path(tempfile.mkstemp(suffix=".zip")[1])
         try:
-            await async_make_zip(self.p, tmp)
-            name = f"bildschema-{time.strftime('%Y-%m-%d-%H%M')}.zip"
+            await async_make_zip(self.p, tmp, password=password)
+            name = f"bildschema-{time.strftime('%Y-%m-%d-%H%M')}{'-skyddad' if password else ''}.zip"
             data = await self.p.run(tmp.read_bytes)
         finally:
             await self.p.run(lambda: tmp.unlink(missing_ok=True))
@@ -276,7 +284,7 @@ class Server(DisplayServer):
                     if size > MAX_RESTORE_BYTES:
                         return web.json_response({"message": tr(self.p.language, "Filen är för stor.")}, status=413)
                     fh.write(chunk)
-            await async_restore(self.p, tmp)
+            await async_restore(self.p, tmp, password=password_header(request.headers.get("X-Bildschema-Password")))
         except BildschemaError as err:
             return web.json_response({"message": str(err)}, status=400)
         finally:
@@ -305,8 +313,10 @@ class App:
         await boards.async_load()
         users = Users(p)
         await users.async_load()
+        calendars = Calendars(p)
+        await calendars.async_load()
         p.objects.clear()
-        p.objects.update(manager=manager, server=server, sounds=sounds, screens=screens, boards=boards, users=users)
+        p.objects.update(manager=manager, server=server, sounds=sounds, screens=screens, boards=boards, users=users, calendars=calendars)
         await server.async_apply()
         sounds.start()
         boards.start()
@@ -324,6 +334,8 @@ class App:
                 d[name].stop()
         if d.get("server"):
             await d["server"].async_stop()
+        if d.get("calendars"):
+            await d["calendars"].async_stop()
         await async_flush_all()
 
     async def async_restart(self) -> None:

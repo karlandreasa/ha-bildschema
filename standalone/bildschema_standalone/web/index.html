@@ -95,11 +95,28 @@ async function start() {
     user: { name: me.user.name, is_admin: !!me.user.is_admin },
     states: {},
     entities: {},
-    callWS: (msg) => post("/api/bildschema/ws", msg),
-    callApi: () => Promise.reject(new Error(lang === "sv" ? "Finns inte i den fristående versionen ännu" : "Not in the standalone version yet")),
+    // Home Assistant's calendar calls, answered by Bildschema's own calendars (Google, CalDAV).
+    callWS: (msg) => {
+      if (msg.type === "calendar/event/create") return post("/api/bildschema/ws", { ...msg, type: "bildschema/cal_create" });
+      if (msg.type === "calendar/event/delete") return post("/api/bildschema/ws", { ...msg, type: "bildschema/cal_delete" });
+      return post("/api/bildschema/ws", msg);
+    },
+    callApi: async (method, path) => {
+      const m = /^calendars\/([^?]+)\?(.*)$/.exec(path);
+      if (method !== "GET" || !m) throw new Error("not supported");
+      const q = new URLSearchParams(m[2]);
+      return (await post("/api/bildschema/ws", { type: "bildschema/cal_events", entity_id: decodeURIComponent(m[1]), start: q.get("start"), end: q.get("end") })).events;
+    },
+    reloadCalendars: async () => {
+      if (!me.user.is_admin) return;
+      const st = (await post("/api/bildschema/ws", { type: "bildschema/cal_states" })).states;
+      for (const k of Object.keys(hass.states)) if (k.startsWith("calendar.")) delete hass.states[k];
+      Object.assign(hass.states, st);
+    },
     fetchWithAuth: (url, opts = {}) => fetch(url, { ...opts, credentials: "same-origin" }),
     logout: async () => { try { await post("/api/bildschema/logout"); } catch (_e) { /* logged out anyway */ } location.reload(); },
   };
+  try { await hass.reloadCalendars(); } catch (_e) { /* the calendar shows the error */ }
   const panel = document.createElement("bildschema-panel");
   const narrow = () => { panel.narrow = innerWidth < 870; };
   narrow();

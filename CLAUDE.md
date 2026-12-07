@@ -64,7 +64,7 @@ HTTP-vyer för ljud/uppladdning) och `wakelight.py` (`_light*` via lampor/scener
 `/`, visningssidan på `/?k=`, panelens kommandon via `POST /api/bildschema/ws`, bilder/ljud/uppladdning/säkerhetskopia;
 `Screens`/`Sounds` utan drivrutiner ännu), `platform.py`, `dt.py` (som HA:s dt_util), `store.py` (JSON i
 `.storage/` med HA:s format), `system.py` (språk, tidszon, tangentbord + kommandona `system`/`system_set`),
-`__main__.py` (`serve|setup|adduser|users --data`), `web/index.html` (inloggning + ersättare för `hass`);
+`__main__.py` (`serve|setup|adduser|users --data`), `calendars.py`/`ical.py` (kalendrar), `web/index.html` (inloggning + ersättare för `hass`);
 `install.sh`, `bildschema` (`update`), `bildschema-system` (enda root-hjälpen, via sudoers), `bildschema.service`.
 Kärnans server har kroken `_add_routes(app)`.
 
@@ -126,7 +126,14 @@ Ordning (HA-versionen ska fungera efter varje steg):
         ipapi.co om den är UTC/Europe/London, omstart efter 60 s vid behov (QR sist). Paketkällor rörs inte
         (deb.debian.org/archive.raspberrypi.com väljer närmaste själva). `update` = bara Bildschema. ffmpeg behålls.
         0.0.75: apt visar en rad med procent + paket (APT::Status-Fd), och säger till om annan installation pågår.
-5. Kalendrar (Google, CalDAV)
+5. Kalendrar (Google, CalDAV) ✅ (0.0.76) – `standalone/bildschema_standalone/calendars.py` + `ical.py`: Google via
+   enhetsinloggning (eget Google-projekt, typen "TVs and Limited Input devices"), REST med aiohttp; CalDAV utan
+   bibliotek (PROPFIND/REPORT/PUT/DELETE, upprepningar expanderas själv med dateutil, ändringar = EXDATE/UNTIL).
+   Kalendrarna ser ut som HA:s `calendar.*` för panelen (ersättaren för `hass`: states, callApi calendars/…,
+   calendar/event/create|delete → `bildschema/cal_*`). Inloggningar i `.storage/bildschema.calendars`.
+   Säkerhetskopia (kärnan, även HA): valfritt lösenord → krypterad fil (`crypt.py`, AES-GCM + scrypt); kalender-
+   inloggningar bara med lösenord (och i ångra-kopiorna, 0600). Tester: `dev/stubtests/calendars.py`,
+   `backup_password.py`, låtsasservrar i `fake_calendars.py`; UI `dev/harness/standalone_calendar_ui.py` (FAKE_CAL=1).
 6. Enhetssökning, tv, högtalare (inkl. AirPlay 2)
 7. Tailscale m.fl. från enhetssidan
 8. Lokal skärm + HDMI-CEC (ordningen behålls). Valet "visa på den här datorns skärm" görs under Inställningar (inte i
