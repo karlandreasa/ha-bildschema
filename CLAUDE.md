@@ -131,5 +131,15 @@ Ordning (HA-versionen ska fungera efter varje steg):
 8. Lokal skärm + HDMI-CEC (ordningen behålls). Valet "visa på den här datorns skärm" görs under Inställningar (inte i
    installationsskriptet). Förslag: cage + Chromium eller cog som egen användare via systemd mot localhost, CEC med cec-utils.
 
+## Senare: färdig avbildning "Bildschema OS" (efter steg 5–8)
+- Bara Raspberry Pi (64-bit, Pi 3 och nyare); kanske en VM-avbildning i framtiden. Datorer använder install.sh.
+- Raspberry Pi OS Lite byggd med pi-gen + samma steg som install.sh, automatiskt på GitHub vid release (.img.xz).
+  Namn "Bildschema OS" – "bygger på Raspberry Pi OS/Debian, för Raspberry Pi", ingen Raspberry Pi-logga.
+- Första administratören: ligger `code.txt` (användare + lösenord) på startpartitionen (FAT) används den, annars
+  visar webben ett formulär där admin-lösenordet sätts.
+- Tidszon från Imagers inställning, annars slås den upp vid första starten. unattended-upgrades på.
+- Källpaket för allt i avbildningen publiceras vid varje release och sparas minst 3 år (GPL). Firmware
+  (Broadcom/Cypress) får spridas binärt, oförändrat, för Raspberry Pi – licenstexterna ska ligga kvar.
+
 ## Öppna frågor / väntar
 - Varning när väckningsljus tänds igen senare i samma rutin – användaren vill vänta med det.
