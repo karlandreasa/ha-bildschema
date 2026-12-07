@@ -137,9 +137,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
   Namn "Bildschema OS" – "bygger på Raspberry Pi OS/Debian, för Raspberry Pi", ingen Raspberry Pi-logga.
 - Första administratören / reservinloggning: avbildningen har `code.txt` på startpartitionen (FAT) med raderna
   `användare=` och `lösenord=` (tomma). Står något i båda vid en uppstart (vilken som helst) går det att logga in
-  med dem som administratör (finns användarnamnet: nytt lösenord + admin). Efter lyckad inloggning med dem
-  återställs filen till de tomma raderna. Finns ingen administratör och filen är tom: webben visar ett formulär
-  där admin-lösenordet sätts.
+  med dem som tillfällig administratör (inget konto skapas). Filen återställs till de tomma raderna först när ett
+  administratörskonto har sparats (nytt eller nytt lösenord) av någon inloggad via code.txt – fram till dess
+  fungerar code.txt igen, t.ex. efter utloggning. Finns ingen administratör och filen är tom: webben visar ett
+  formulär där admin-lösenordet sätts.
 - Tidszon från Imagers inställning, annars slås den upp vid första starten. unattended-upgrades på.
 - Källpaket för allt i avbildningen publiceras vid varje release och sparas minst 3 år (GPL). Firmware
   (Broadcom/Cypress) får spridas binärt, oförändrat, för Raspberry Pi – licenstexterna ska ligga kvar.
