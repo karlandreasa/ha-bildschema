@@ -1,0 +1,74 @@
+# A GitHub release (v0.0.x) every time the version number on main changes – HACS offers the releases as updates.
+# Stops without a release if the three version numbers differ or the core's copy in the integration is out of date.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version
+        id: v
+        run: |
+          core=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' core/bildschema_core/const.py)
+          manifest=$(python3 -c 'import json; print(json.load(open("custom_components/bildschema/manifest.json"))["version"])')
+          panel=$(sed -n 's/^const VERSION = "\(.*\)";/\1/p' core/bildschema_core/web/bildschema-panel.js)
+          echo "const.py=$core manifest.json=$manifest bildschema-panel.js=$panel"
+          if [ -z "$core" ] || [ "$core" != "$manifest" ] || [ "$core" != "$panel" ]; then
+            echo "::error::The version numbers differ: const.py=$core manifest.json=$manifest bildschema-panel.js=$panel"
+            exit 1
+          fi
+          echo "version=$core" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$core" >/dev/null; then
+            echo "new=0" >> "$GITHUB_OUTPUT"
+            echo "v$core is already released."
+          else
+            echo "new=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checks
+        if: steps.v.outputs.new == '1'
+        run: |
+          sh dev/check_core.sh
+          for f in custom_components/bildschema/*.py core/bildschema_core/*.py standalone/bildschema_standalone/*.py standalone/bildschema_standalone/devices/*.py; do
+            python3 -m py_compile "$f"
+          done
+          for f in core/bildschema_core/web/*.js; do node --check "$f"; done
+          for f in standalone/install.sh standalone/bildschema standalone/bildschema-system standalone/bildschema-kiosk; do bash -n "$f"; done
+
+      - name: Release notes
+        if: steps.v.outputs.new == '1'
+        run: |
+          prev=$(git tag --list 'v0.0.*' --sort=-v:refname | head -n 1)
+          {
+            echo "## Bildschema ${{ steps.v.outputs.version }}"
+            echo
+            if [ -n "$prev" ]; then range="$prev..HEAD"; else range="HEAD~20..HEAD"; fi
+            git log --no-merges --format='- %s' "$range" | sed -E 's/^- 0\.0\.[0-9]+: /- /'  | head -n 40
+            echo
+            echo "SERVAND.se"
+          } > notes.md
+          cat notes.md
+
+      - name: Create the release
+        if: steps.v.outputs.new == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.v.outputs.version }}" --target "$GITHUB_SHA" \
+            --title "Bildschema ${{ steps.v.outputs.version }}" --notes-file notes.md --latest

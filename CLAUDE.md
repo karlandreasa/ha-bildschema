@@ -161,6 +161,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    Fristående visningsadresser har alltid `k=` (panelen ligger också på `/`). Test `dev/stubtests/kiosk.py`.
    OBS: inte provat på riktig Pi/skärm (cog-ljud/autoplay, Pi 3-prestanda, CEC).
 
+B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
+   `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
+   Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
+
 ## Senare: färdig avbildning "Bildschema OS" (efter steg 5–8)
 - Bara Raspberry Pi (64-bit, Pi 3 och nyare); kanske en VM-avbildning i framtiden. Datorer använder install.sh.
 - Raspberry Pi OS Lite byggd med pi-gen + samma steg som install.sh, automatiskt på GitHub vid release (.img.xz).
