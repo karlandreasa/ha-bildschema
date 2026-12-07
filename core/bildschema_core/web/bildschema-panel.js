@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.76";
+const VERSION = "0.0.77";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -364,7 +364,6 @@ const EN = {
   "Med lösenord krypteras filen. Lösenordet behövs vid återställning – det går inte att få tillbaka.": "With a password the file is encrypted. The password is needed to restore – it can't be recovered.",
   "Säkerhetskopian är skyddad med lösenord. Ange lösenordet:": "The backup is protected with a password. Enter the password:",
   "Språket gäller Bildschema. Tidszon och tangentbordslayout ändras för hela datorn.": "The language is Bildschema's. Time zone and keyboard layout are changed for the whole computer.",
-  "Ändrat.": "Changed.",
   "Tangentbordslayout": "Keyboard layout",
   "Tidszon": "Time zone",
   "Språk": "Language",
@@ -1061,6 +1060,7 @@ class BildschemaPanel extends HTMLElement {
       this._apply(data, !this._data || !this._dirty);
       this._loadError = null; this._retries = 0;
       if (this._autoReload()) return;
+      this._reopenSettings();
     } catch (err) {
       // Usually HA paused the connection while the browser tab was in the background and is
       // reconnecting: try again quietly (1, 2, 4 … s, at most every 30 s) instead of giving up.
@@ -2166,27 +2166,48 @@ class BildschemaPanel extends HTMLElement {
     const opts = (list, cur) => list.map(([v, label]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(label)}</option>`).join("");
     const kbs = Object.entries(sy.keyboards || {}).sort((a, b) => a[1].localeCompare(b[1]));
     return `<div class="card" id="system"><h2>🖥 ${esc(T("Datorn"))}</h2>
-      <div class="grid2"><label class="field">${esc(T("Språk"))}<select data-sys="language">${opts(Object.entries(sy.languages), sy.language)}</select></label>
-        <label class="field">${esc(T("Tidszon"))}<select data-sys="time_zone">${opts(sy.time_zones.map((z) => [z, z.replace(/_/g, " ")]), sy.time_zone)}</select></label></div>
+      <div class="grid2"><label class="field">${esc(T("Språk"))}<select data-sys="language">${opts(Object.entries(sy.languages), (this._sysPending || {}).language ?? sy.language)}</select></label>
+        <label class="field">${esc(T("Tidszon"))}<select data-sys="time_zone">${opts(sy.time_zones.map((z) => [z, z.replace(/_/g, " ")]), (this._sysPending || {}).time_zone ?? sy.time_zone)}</select></label></div>
       <div class="grid2"><label class="field">${esc(T("Tangentbordslayout"))}<select data-sys="keyboard">
           ${sy.keyboard && !sy.keyboards[sy.keyboard] ? `<option value="" selected>${esc(sy.keyboard)}</option>` : !sy.keyboard ? `<option value="" selected>–</option>` : ""}
-          ${opts(kbs, sy.keyboard)}</select></label><span></span></div>
+          ${opts(kbs, (this._sysPending || {}).keyboard ?? sy.keyboard)}</select></label><span></span></div>
       <p class="muted">${esc(T("Språket gäller Bildschema. Tidszon och tangentbordslayout ändras för hela datorn."))}</p></div>`;
   }
 
   async _systemLoad() {
-    try { this._system = await this._ws("system"); this._systemErr = null; } catch (err) { this._systemErr = errText(err); }
+    try { this._system = await this._ws("system"); this._systemErr = null; this._sysPending = {}; } catch (err) { this._systemErr = errText(err); }
     if (this._settingsOpen) this._render();
   }
 
-  async _systemSet(key, value) {
-    if (!value) return;
-    try {
-      this._system = await this._ws("system_set", { [key]: value });
-      if (key === "language") { location.reload(); return; }
-      this._toast(T("Ändrat."));
-    } catch (err) { this._toast(errText(err), true); }
-    this._render();
+  /** Changes on the card "The computer" wait for "Save settings", like the other settings. */
+  _systemSet(key, value) {
+    if (!this._system) return;
+    this._sysPending = { ...(this._sysPending || {}) };
+    if (!value || value === this._system[key]) delete this._sysPending[key];
+    else this._sysPending[key] = value;
+  }
+
+  /** Saves the waiting changes on "The computer". A new language needs the page loaded again: the settings
+   *  are opened again afterwards. */
+  async _systemSave() {
+    const pending = this._sysPending || {};
+    if (!Object.keys(pending).length) return;
+    this._system = await this._ws("system_set", pending);
+    this._sysPending = {};
+    if (pending.language) {
+      try { sessionStorage.setItem("bildschema-reopen-settings", "system"); } catch (_e) { /* private mode */ }
+      location.reload();
+    }
+  }
+
+  _reopenSettings() {
+    let where = null;
+    try { where = sessionStorage.getItem("bildschema-reopen-settings"); sessionStorage.removeItem("bildschema-reopen-settings"); } catch (_e) { return; }
+    if (!where || this._settingsOpen) return;
+    requestAnimationFrame(() => {
+      this.shadowRoot.querySelector('[data-act="settings"]')?.click();
+      setTimeout(() => this.shadowRoot.getElementById(where)?.scrollIntoView({ block: "start" }), 400);
+    });
   }
 
   // ------------------------------------------------------------ users of the remote control web page
@@ -3430,6 +3451,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _settingsDirty() {
+    if (Object.keys(this._sysPending || {}).length) return true;
     if (!this._settings || !this._data?.settings) return false;
     try { return JSON.stringify(this._settingsPayload(this._settings)) !== JSON.stringify(this._settingsPayload(this._data.settings)); } catch (_e) { return false; }
   }
@@ -3445,6 +3467,7 @@ class BildschemaPanel extends HTMLElement {
     await this._do(async () => {
       this._screensSaved = true;
       this._apply(await this._ws("save_settings", { settings: send }), false);
+      await this._systemSave();
       this._savedAt = new Date().toLocaleTimeString(LANG === "sv" ? "sv-SE" : undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       this._toast(T("Inställningarna är sparade."));
     });
