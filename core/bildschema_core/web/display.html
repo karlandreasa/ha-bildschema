@@ -39,7 +39,9 @@
   /* Phones with a notch or rounded corners: keep everything inside the safe area
      (browsers that don't know env()/calc() just ignore these lines). */
   #app { padding-top: calc(1.5rem + env(safe-area-inset-top)); padding-right: calc(2rem + env(safe-area-inset-right));
-    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); padding-left: calc(2rem + env(safe-area-inset-left)); }
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); padding-left: calc(2rem + env(safe-area-inset-left));
+    /* Only the side the notch is on (worked out in insets() below); the line above is for browsers without var(). */
+    padding: calc(1.5rem + var(--st, 0px)) calc(2rem + var(--sr, 0px)) calc(1.5rem + var(--sb, 0px)) calc(2rem + var(--sl, 0px)); }
   #safe { position: absolute; visibility: hidden; pointer-events: none; padding-top: env(safe-area-inset-top); padding-right: env(safe-area-inset-right);
     padding-bottom: env(safe-area-inset-bottom); padding-left: env(safe-area-inset-left); }
 
@@ -126,7 +128,8 @@
   /* ---------------- part views (?view=timeline / ?view=now) and transparent background */
   body.v-timeline header, body.v-timeline #now, body.v-now header, body.v-now #row { display: none; }
   body.v-timeline #app, body.v-now #app { padding: 1rem; }
-  body.v-timeline #app, body.v-now #app { padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left)); }
+  body.v-timeline #app, body.v-now #app { padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
+    padding: calc(1rem + var(--st, 0px)) calc(1rem + var(--sr, 0px)) calc(1rem + var(--sb, 0px)) calc(1rem + var(--sl, 0px)); }
   body.v-timeline #row { -webkit-box-flex: 1; -webkit-flex: 1 1 0px; -ms-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; margin-bottom: 0; }
   body.v-timeline .col .box { height: auto; -webkit-box-flex: 1; -webkit-flex: 1 1 0px; -ms-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; }
   body.v-timeline .timer { -webkit-box-flex: 0; -webkit-flex: 0 0 auto; -ms-flex: 0 0 auto; flex: 0 0 auto; }
@@ -365,16 +368,33 @@
 
   /* ---------------------------------------------------------- sizing (instead of CSS min()/container queries) */
   var unit = 7;
+  /* The phone's own safe area (each model reports its notch, island and corners), but only where it is needed:
+     in landscape the notch is on one side only (iOS reports both), on the side the phone is turned to;
+     the home bar at the bottom needs only a little room. */
+  function insets() {
+    var sf = $("safe"), r = { t: 0, r: 0, b: 0, l: 0 };
+    if (!sf || !window.getComputedStyle) return r;
+    var cs = window.getComputedStyle(sf);
+    r = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+    var angle = (window.screen && screen.orientation && typeof screen.orientation.angle === "number") ? screen.orientation.angle
+      : (typeof window.orientation === "number" ? window.orientation : null);
+    if (r.l && r.r && r.l === r.r && angle !== null) {
+      if (angle === 90) r.r = 0;              // turned left: the notch is on the left
+      else if (angle === 270 || angle === -90) r.l = 0;  // turned right: on the right
+    }
+    r.b = Math.min(r.b, 12);
+    var root = document.documentElement.style;
+    root.setProperty("--st", r.t + "px"); root.setProperty("--sr", r.r + "px");
+    root.setProperty("--sb", r.b + "px"); root.setProperty("--sl", r.l + "px");
+    return r;
+  }
   function layout() {
     var w = window.innerWidth || document.documentElement.clientWidth;
     var h = window.innerHeight || document.documentElement.clientHeight;
     // Leave out what a notch or rounded corners cover.
-    var sf = $("safe");
-    if (sf && window.getComputedStyle) {
-      var cs = window.getComputedStyle(sf);
-      w -= (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-      h -= (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
-    }
+    var ins = insets();
+    w -= ins.l + ins.r;
+    h -= ins.t + ins.b;
     // In the part views the content fills the window, so sizes follow its height more closely.
     var hDiv = VIEW === "timeline" ? 36 : VIEW === "now" ? 55 : 100;
     unit = Math.max(2, Math.min(h / hDiv, w * (VIEW === "full" ? 0.006 : 0.01)));
@@ -988,6 +1008,7 @@
     }, false);
   }
   window.onresize = layout;
+  if (window.addEventListener) window.addEventListener("orientationchange", function () { setTimeout(layout, 250); });
   window.onerror = function () { jsErrors++; };  // the next successful poll reloads the page
 
   /* ---------------------------------------------------------- timers (with a watchdog for sleeping devices) */

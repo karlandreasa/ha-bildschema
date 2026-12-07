@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.79";
+const VERSION = "0.0.80";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -337,6 +337,7 @@ const EN = {
   "Highscore": "High score",
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
+  "Kopiera adressen:": "Copy the address:",
   "Fjärråtkomst (Tailscale)": "Remote access (Tailscale)",
   "Nå Bildschema hemifrån via ditt eget Tailscale-nätverk. Inget öppnas mot internet.": "Reach Bildschema away from home through your own Tailscale network. Nothing is opened to the internet.",
   "Installerar … (en minut eller två)": "Installing … (a minute or two)",
@@ -829,8 +830,13 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .preview .ptitle { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .preview .pbar { height: 6px; background: var(--divider-color); }
 .dirty { color: var(--warning-color, #f57c00); font-size: 14px; }
-.modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
-.modal .card { width: min(760px, 100%); max-height: 90vh; overflow: auto; margin: 0; }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; z-index: 30;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+/* Fits the visible screen (dvh: without the phone browser's bars) and scrolls inside, not the page behind. */
+.modal .card { width: min(760px, 100%); max-height: 90vh; max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; margin: 0; box-sizing: border-box; }
+:host([mobile]) .modal { padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); }
+:host([mobile]) .modal .card { max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 14px; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin: 12px 0; }
 .tile { position: relative; border: 2px solid var(--divider-color); border-radius: 10px; height: 110px; background: center / contain no-repeat;
   background-origin: content-box; padding: 6px; cursor: pointer; }
@@ -902,7 +908,7 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .guide { margin: 6px 0 0 0; padding-left: 1.3em; } .guide li { margin: 6px 0; }
 .hint { padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--primary-color) 9%, transparent); font-size: 14px; margin-top: 10px; }
 .ok { color: var(--success-color, #2e7d32); }
-#toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+#toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 40; display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .toast { background: #323232; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.3); max-width: 90vw; }
 .toast.bad { background: #b71c1c; }
 .saved { color: var(--success-color, #2e7d32); font-size: 14px; }
@@ -960,6 +966,7 @@ footer { text-align: center; padding: 8px 0 24px; }
 /* calendar beside the editor on very wide screens */
 main.wide { max-width: none; }
 .merged { display: grid; grid-template-columns: minmax(720px, 1fr) minmax(600px, 1.1fr); gap: 16px; align-items: start; }
+.merged > div { min-width: 0; }
 .merged .calcard { position: sticky; top: 8px; }
 .merged .wk { max-height: calc(100vh - 260px); }
 .cev.x { background: color-mix(in srgb, var(--c) 20%, var(--card-background-color)); border-left-color: var(--c); }
@@ -1381,14 +1388,16 @@ class BildschemaPanel extends HTMLElement {
     const srcFor = (where) => (where === "row" ? frameUrl : img.url);
     const block = (where, label) => {
       const v = { fit: "contain", x: 50, y: 50, zoom: 1, ...(step.view?.[where] || {}) };
-      const h = 220, w = Math.round(Math.min(560, h * ratios[where]));
+      // On a phone the boxes are made to fit the window (and lower, so there is room to scroll beside them).
+      const room = this._mobile ? Math.max(160, Math.min(window.innerWidth, this.clientWidth || window.innerWidth) - 60) : 560;
+      const h = this._mobile ? 150 : 220, w = Math.round(Math.min(room, h * ratios[where]));
       return `<div class="vblock"><div class="sublabel">${esc(T(label))}</div>
         <div class="vprev" data-vt="${where}" style="width:${w}px;height:${Math.round(w / ratios[where])}px">
           ${this._data.settings.blur_bg !== false && v.fit !== "cover" && !img.transparent ? `<canvas class="vglass" data-src="${esc(srcFor(where))}"></canvas>` : ""}
           <div class="vimg" style="background-image:url('${esc(srcFor(where))}');${previewInset(where, v)}${viewCss(v)}"></div>
           <div class="vdur">${esc(dur(step.minutes))}</div>
           <div class="vdot" style="left:${v.x}%;top:${v.y}%"></div></div>
-        <div class="row" style="margin-top:8px">
+        <div class="row" style="margin-top:8px;flex-wrap:wrap">
           <select data-view="${where}" data-k="fit"><option value="contain" ${v.fit !== "cover" ? "selected" : ""}>${esc(T("Hela bilden"))}</option>
             <option value="cover" ${v.fit === "cover" ? "selected" : ""}>${esc(T("Fyll rutan"))}</option></select>
           <label class="inl">${esc(T("Zoom"))} <input type="range" min="1" max="4" step="0.05" data-view="${where}" data-k="zoom" value="${v.zoom}"></label>
@@ -2847,10 +2856,10 @@ class BildschemaPanel extends HTMLElement {
       case "createev": this._createEvent(); break;
       case "delev": this._deleteEvent(el.dataset.range); break;
       case "copy":
-        navigator.clipboard?.writeText(this._displayUrl(el.dataset.page || "")).then(() => this._toast(T("Kopierat.")), () => {});
+        this._copy(this._displayUrl(el.dataset.page || ""));
         break;
       case "copyhttps":
-        navigator.clipboard?.writeText(this._httpsUrl(el.dataset.page || "", this._prefs.clearBg)).then(() => this._toast(T("Kopierat.")), () => {});
+        this._copy(this._httpsUrl(el.dataset.page || "", this._prefs.clearBg));
         break;
       case "tlssetup": this._tlsSetup(); break;
       case "tlsprobe": this._tlsProbe(true); break;
@@ -2888,7 +2897,7 @@ class BildschemaPanel extends HTMLElement {
       case "scrtoggle": { const set = (this._scrOpen ||= new Set()); set.has(el.dataset.id) ? set.delete(el.dataset.id) : set.add(el.dataset.id); this._render(); break; }
       case "delscreen": if (confirm(T("Ta bort skärmen?"))) { this._settings.screens.splice(i, 1); this._render(); } break;
       case "scr": this._screenAction(i, el.dataset.a); break;
-      case "copykey": navigator.clipboard?.writeText(`mkdir -p ~/.ssh && echo '${this._data.ssh_public_key}' >> ~/.ssh/authorized_keys`).then(() => this._toast(T("Kopierat.")), () => {}); break;
+      case "copykey": this._copy(`mkdir -p ~/.ssh && echo '${this._data.ssh_public_key}' >> ~/.ssh/authorized_keys`); break;
       case "delsound":
         if (!confirm(T("Ta bort ljudet? Rutiner som använder det får \"Pling\" i stället."))) return;
         this._do(async () => {
@@ -3655,6 +3664,34 @@ class BildschemaPanel extends HTMLElement {
     this._do(async () => { this._apply(await this._ws("start_now", { routine_id: id }), false); this._toast(T("Sparat.")); this._render(); });
   }
 
+  /** Copies exactly the text. The clipboard API only exists on https (or localhost); on plain http
+   *  (e.g. http://homeassistant.local:8123) a hidden text field is copied instead. */
+  async _copy(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        this._toast(T("Kopierat."));
+        return;
+      }
+    } catch (_e) { /* try the other way */ }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;";
+    document.body.appendChild(ta);
+    const sel = document.getSelection();
+    const before = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, text.length);  // iOS
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (_e) { ok = false; }
+    ta.remove();
+    if (before && sel) { sel.removeAllRanges(); sel.addRange(before); }
+    if (ok) this._toast(T("Kopierat."));
+    else prompt(T("Kopiera adressen:"), text);
+  }
+
   /** Unsaved, saved (when) – shown beside the button that stays at the bottom of the window. */
   _setStatusHtml() {
     if (this._savingSettings) return "";
@@ -4157,7 +4194,8 @@ function monthOf(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
 const sameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
 /** Colours of the extra calendars, in the order they were turned on. */
 const XCOLORS = ["#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#d81b60", "#795548", "#039be5", "#7cb342"];
-const WIDE_PX = 1500;
+// The calendar beside the routine editor only when both fit (list + editor ~1000 px, calendar ~700 px).
+const WIDE_PX = 1760;
 const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", photos: "Fotovisare", web: "Webbsida" };
 const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", photos: "🖼️", web: "🌐" };
 /** The colour of a white of k kelvin (approximate), as CSS. */
