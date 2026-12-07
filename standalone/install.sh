@@ -30,12 +30,37 @@ LOG=/var/log/bildschema-install.log
 export DEBIAN_FRONTEND=noninteractive
 # Waits for apt if the system is already updating itself (common just after the first boot).
 APT=(apt-get -y -q -o DPkg::Lock::Timeout=900 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+# Says so if another installation is running (apt then waits for it, up to 15 minutes).
+apt_wait_note() {
+  if pgrep -x 'apt|apt-get|dpkg|unattended-upgr|packagekitd' >/dev/null 2>&1; then
+    say "   Väntar på att systemet blir klart med en annan installation …" "   Waiting for the system to finish another installation …"
+  fi
+}
+# Runs apt with one line that is updated: how far it has come and which package (everything else goes to $LOG).
+apt_progress() {
+  local rc=0 line kind pkg pct text
+  apt_wait_note
+  while IFS= read -r line; do
+    kind=${line%%:*}
+    case "$kind" in
+      pmstatus|dlstatus)
+        IFS=: read -r _ pkg pct text <<<"$line"
+        pct=${pct%%.*}
+        if [ "$kind" = dlstatus ]; then text=$(say "hämtar" "downloading"); fi
+        [ -t 1 ] && printf '\r\033[K   %3s %%  %s' "$pct" "${text:0:70}"
+        ;;
+      __rc) rc=${line#__rc:} ;;
+    esac
+  done < <({ r=0; "${APT[@]}" -o APT::Status-Fd=3 "$@" 3>&1 1>>"$LOG" 2>&1 || r=$?; echo "__rc:$r"; })
+  [ -t 1 ] && printf '\r\033[K'
+  return "$rc"
+}
 apt_run() {
-  "${APT[@]}" "$@" >>"$LOG" 2>&1 || { tail -n 15 "$LOG" >&2; die "apt misslyckades (se $LOG)." "apt failed (see $LOG)."; }
+  apt_progress "$@" || { tail -n 15 "$LOG" >&2; die "apt misslyckades (se $LOG)." "apt failed (see $LOG)."; }
 }
 apt_update() {
   for _ in $(seq 1 30); do
-    "${APT[@]}" update >>"$LOG" 2>&1 && return 0
+    apt_progress update && return 0
     sleep 10
   done
   tail -n 15 "$LOG" >&2

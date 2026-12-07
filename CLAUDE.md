@@ -125,6 +125,7 @@ Ordning (HA-versionen ska fungera efter varje steg):
         Första installationen (0.0.74): frågar admin först, väntar på klocka/apt-lås, `full-upgrade`, tidszon via
         ipapi.co om den är UTC/Europe/London, omstart efter 60 s vid behov (QR sist). Paketkällor rörs inte
         (deb.debian.org/archive.raspberrypi.com väljer närmaste själva). `update` = bara Bildschema. ffmpeg behålls.
+        0.0.75: apt visar en rad med procent + paket (APT::Status-Fd), och säger till om annan installation pågår.
 5. Kalendrar (Google, CalDAV)
 6. Enhetssökning, tv, högtalare (inkl. AirPlay 2)
 7. Tailscale m.fl. från enhetssidan
