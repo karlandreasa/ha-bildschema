@@ -48,6 +48,10 @@ def _remote_sign(path: str, _ttl) -> str:
 class DisplayServer:
     """One web app, served on plain HTTP and/or HTTPS (each on its own port)."""
 
+    # The largest request body read at once (aiohttp's default, 1 MB). The standalone version takes the panel's
+    # commands here too – a picture is sent as text – so it allows more.
+    CLIENT_MAX_SIZE = 1024 * 1024
+
     def __init__(self, platform: Platform, manager: BildschemaManager) -> None:
         self.p = platform
         self.manager = manager
@@ -66,7 +70,7 @@ class DisplayServer:
 
     async def _async_runner(self) -> web.AppRunner:
         if self._runner is None:
-            app = web.Application()
+            app = web.Application(client_max_size=self.CLIENT_MAX_SIZE)
             app.router.add_get("/", self._display)
             app.router.add_get("/state", self._state)
             app.router.add_get("/ping", self._ping)

@@ -79,6 +79,8 @@ class Server(DisplayServer):
             kiosk.write_port(port)  # the computer's own screen opens the page on this port
         await self._extra_port()
 
+    CLIENT_MAX_SIZE = 16 * 1024 * 1024  # panel commands with a picture in them (up to 4 MB, as text)
+
     async def _extra_port(self) -> None:
         """Bildschema OS: also on port 80 (http://bildschema.local). The service has only the right to that port."""
         extra = int(os.environ.get("BILDSCHEMA_EXTRA_PORT") or 0)

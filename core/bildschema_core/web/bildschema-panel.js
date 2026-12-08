@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.87";
+const VERSION = "0.0.88";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -746,7 +746,16 @@ async function shrink(file, maxSide = 1024) {
     const c = document.createElement("canvas"); c.width = w; c.height = h;
     c.getContext("2d").drawImage(img, 0, 0, w, h);
     let data = c.toDataURL("image/webp", 0.85);
-    if (!data.startsWith("data:image/webp")) data = c.toDataURL("image/png");
+    if (!data.startsWith("data:image/webp")) {
+      // Safari can't make WebP: JPEG for a picture without see-through parts (a PNG of a photo is several MB),
+      // PNG only when something is transparent.
+      let clear = false;
+      try {
+        const px = c.getContext("2d").getImageData(0, 0, w, h).data;
+        for (let i = 3; i < px.length; i += 4) if (px[i] < 255) { clear = true; break; }
+      } catch (_e) { clear = true; }
+      data = clear ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.88);
+    }
     return data;
   } finally { URL.revokeObjectURL(url); }
 }

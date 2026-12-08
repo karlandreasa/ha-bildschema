@@ -207,13 +207,20 @@ class Request(dict):
             pass
         self.cookies = {k: m.value for k, m in jar.items()}
 
+    def _limit(self):
+        if len(self._body) > getattr(self, "_max", 1024 ** 2):
+            raise HTTPRequestEntityTooLarge()
+
     async def read(self):
+        self._limit()
         return self._body
 
     async def text(self):
+        self._limit()
         return self._body.decode()
 
     async def json(self):
+        self._limit()
         return _json.loads(self._body or b"null")
 
     async def post(self):
@@ -333,6 +340,7 @@ class TCPSite:
             peer = writer.get_extra_info("peername")
             req = Request(method.upper(), target, headers, body, writer, self.ssl is not None, peer[0] if peer else None)
             app = self.runner.app
+            req._max = app.client_max_size  # like aiohttp: read()/json()/post() refuse a larger body
             try:
                 handler, info = app.router.resolve(req.method, req.path)
                 req.match_info = info
