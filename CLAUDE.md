@@ -173,7 +173,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    har kvar sin canvas. Test `dev/stubtests/glass.py`; mock.py gör riktiga glas för "eat"/"dress".
    0.0.87: ingen muspekare på den lokala skärmen – install.sh gör ett osynligt pekartema
    (`/usr/local/share/bildschema/cursors/bildschema-blank`, + `default` eftersom cog läser temat "default"),
-   kiosken sätter XCURSOR_PATH/XCURSOR_THEME (cage läser XCURSOR_THEME).
+   kiosken sätter XCURSOR_PATH/XCURSOR_THEME (cage läser XCURSOR_THEME). Krav framåt: pekaren ska vara dold även med
+   pekskärm (cage döljer den när bara touch finns; pekskärmar som syns som mus får det osynliga temat).
    0.0.88: bilduppladdning från mobilen gav "Content Too Large" i den fristående versionen – panelens kommandon går
    som POST-text och aiohttp tar bara 1 MB. `DisplayServer.CLIENT_MAX_SIZE` (1 MB, HA:s visningsserver), fristående
    16 MB (`upload_size.py`; stubben `_aiohttp` nekar nu också för stora kroppar). 0.0.89: bilder upp till 12 MB
