@@ -192,6 +192,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    bredden) blandas in med en mask från 0 vid bildkanten till fullt en fjärdedels ruta bort (inga ränder vid smala bilder).
    0.0.94: panelens förhandsvisningar använder samma glas (kommandot `glass` → data-URL, cache i panelen per ruta);
    canvasen och `drawGlass` är borta.
+   0.0.95: HA:s websocket tar högst 4 MB per meddelande – panelen skickar en förminskad bild över 3 MB som
+   filuppladdning (`/api/bildschema/upload_image`) i stället, i båda versionerna.
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
@@ -245,6 +247,13 @@ B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid pus
 - Vid anslutning: "logga in på det här nätverket" (captive portal) → Bildschemas inloggning; efter inloggning den
   vanliga förstasidan – administratör: allt, användare: bara de sidor användare får se.
 - Den automatiska hotspoten stängs av när datorn får annat nät, eller när wifi ställs om under inställningarna.
+
+## Plan framåt: uppläst text (TTS) i den fristående versionen (inte påbörjat)
+- Samma syntes som HA:s lokala: Piper (OHF-Voice/piper1-gpl, GPL-3.0 – körs som eget program, inte importerat).
+- Röster följer med: svenska `sv_SE-nst` (NST-datat, CC0) och engelska med kommersiellt tillåten licens (t.ex.
+  `en_US-ljspeech`, LJ Speech = public domain). INTE röster byggda på Blizzard/lessac (bara icke-kommersiellt, t.ex.
+  lessac och amy). Andra språk hämtas vid behov från samma ställe som HA (Hugging Face rhasspy/piper-voices);
+  visa röstens licens och visa/tillåt bara röster vars licens tillåter kommersiellt bruk (maskinen säljs).
 
 ## Öppna frågor / väntar
 - Varning när väckningsljus tänds igen senare i samma rutin – användaren vill vänta med det.

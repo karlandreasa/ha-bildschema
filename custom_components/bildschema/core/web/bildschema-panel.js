@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.94";
+const VERSION = "0.0.95";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -3831,11 +3831,15 @@ class BildschemaPanel extends HTMLElement {
     let last = null;
     for (const file of files) {
       try {
-        if (/^image\/(gif|webp|apng)$/i.test(file.type) || /\.(gif|webp|apng)$/i.test(file.name)) {
+        let shrunk = null;
+        const moving = /^image\/(gif|webp|apng)$/i.test(file.type) || /\.(gif|webp|apng)$/i.test(file.name);
+        if (!moving) shrunk = await shrink(file);
+        // Home Assistant's websocket takes at most 4 MB per message: a big picture goes as a file upload instead.
+        if (moving || shrunk.length > 3000000) {
           // Possibly moving: a canvas would keep only the first frame, so the file goes as it is
           // and Home Assistant keeps the animation (shrinking it only if it is very big).
           const body = new FormData();
-          body.append("file", file, file.name);
+          body.append("file", moving ? file : await (await fetch(shrunk)).blob(), file.name);
           const r = await this._hass.fetchWithAuth("/api/bildschema/upload_image", { method: "POST", body });
           let json = {};
           try { json = await r.json(); } catch (_e) { /* not json */ }
@@ -3843,8 +3847,7 @@ class BildschemaPanel extends HTMLElement {
           this._apply(await this._ws("get"), false);
           last = json.image.id;
         } else {
-          const data = await shrink(file);
-          const res = await this._ws("upload_image", { name: file.name.replace(/\.[^.]+$/, ""), data });
+          const res = await this._ws("upload_image", { name: file.name.replace(/\.[^.]+$/, ""), data: shrunk });
           this._apply(res, false);
           last = res.image.id;
         }
