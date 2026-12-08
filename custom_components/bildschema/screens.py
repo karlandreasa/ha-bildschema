@@ -1,111 +1,64 @@
-"""Screens: talking to them through Home Assistant (the planning – when – is in the core).
+"""Screens in Home Assistant: the core plans when and does the steps (core/screens.py); this file says how a
+single command reaches the TV – through its Home Assistant integration (+ Wake-on-LAN):
 
-* Smart TVs through their Home Assistant integration (+ Wake-on-LAN):
   - LG webOS ("LG webOS TV"),
   - Android TV / Google TV / Fire TV ("Android Debug Bridge" or "Android TV Remote"),
   - Samsung Tizen ("Samsung Smart TV"; the browser opens on its start page).
-  Before switching, the TV's input and volume are noted; when the routine is over the browser
-  is closed and both are put back. A TV that was already on is left on.
-* Raspberry Pi (or any Linux computer with Chromium): over SSH, optionally turning
-  the TV on/off with HDMI-CEC.
+
+Raspberry Pi screens over SSH: in the core, with asyncssh installed by Home Assistant on first use.
 """
 
 from __future__ import annotations
 
-import asyncio
 import importlib
 import logging
 import re
 import shlex
-import socket
-import time
-from datetime import datetime, timedelta
-from pathlib import Path
-from typing import Any, Callable
-from urllib.parse import quote, urlparse
+from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.requirements import async_process_requirements
-from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .core.remote_cmds import CEC_OFF, CEC_ON, CLOSE_BROWSER, SCREEN_OFF, SCREEN_ON, SHELL_ENV, _browser_cmd, send_wol  # noqa: F401
-from .core.screens import TV_TYPES
-from .core.screens import ScreenControl as _CorePlanner
+from .core.errors import error
+from .core.remote_cmds import send_wol
+from .core.screens import ScreenControl as _CoreScreens
+from .core.screens import TvLink, _is_browser
 from .i18n import tr
 from .platform_ha import HaPlatform
 
 _LOGGER = logging.getLogger(__name__)
 
 ASYNCSSH = "asyncssh>=2.14.0"
-SSH_KEY_FILE = ".storage/bildschema_ssh_key"
-TV_WAIT_SECONDS = 60
 WEBOS_BROWSER = "com.webos.app.browser"
 SAMSUNG_BROWSER = "org.tizen.browser"
 VOLUME_SET = 4  # MediaPlayerEntityFeature.VOLUME_SET
 VOLUME_MUTE = 8
-BROWSER_WORDS = ("browser", "webbläsare", "internet", "chrome", "silk", "firefox", "tv bro", "webview")
-SSH_TIMEOUT = 25
-
-def _is_input(source: str) -> bool:
-    """The TV shows an external input (HDMI, AV …), i.e. not an app such as the web browser."""
-    low = source.lower()
-    return any(word in low for word in ("hdmi", "av ", "component", "komponent", "antenn", "antenna", "live tv", "tv-"))
 
 
-def _is_browser(source: str | None) -> bool:
-    low = (source or "").lower()
-    return any(word in low for word in BROWSER_WORDS)
+class HaTv(TvLink):
+    """One TV through its Home Assistant integration."""
 
-
-def _pick_source(sources: list[str], wanted: str | None) -> str | None:
-    """The chosen input, or HDMI 1 by default; "" means "don't change input"."""
-    if wanted == "":
-        return None
-    if wanted and wanted in sources:
-        return wanted
-    for source in sources:
-        if source.replace(" ", "").lower() in ("hdmi1", "hdmi-1"):
-            return source
-    return next((s for s in sources if "hdmi" in s.lower()), None)
-
-
-class ScreenControl(_CorePlanner):
-    """The core's screen planning, with the screens controlled through Home Assistant."""
-
-    def __init__(self, hass: HomeAssistant, manager) -> None:
-        super().__init__(HaPlatform.of(hass), manager)
+    def __init__(self, hass: HomeAssistant, screen: dict[str, Any], entity: str) -> None:
         self.hass = hass
-        self._ssh_key = None
-        self.public_key: str | None = None
+        self.screen = screen
+        self.entity = entity
+        self.kind = screen["type"]
 
-    async def async_run(self, screen: dict[str, Any], action: str) -> str:
-        """action: "on", "end" (routine over: put back, turn off if set), "off" (turn off now), "test"."""
-        if screen.get("type") in TV_TYPES:
-            return await self._tv(screen, action)
-        if screen.get("type") == "pi":
-            if action == "end":
-                action = "off" if screen.get("turn_off") else "skip"
-                if action == "skip":
-                    return tr(self.hass, "Lämnad på")
-            return await self._pi(screen, action)
-        raise HomeAssistantError("Unknown screen type")
-
-    # ---------------------------------------------------------------- smart TVs
-    def _attr(self, entity: str, key: str) -> Any:
-        state = self.hass.states.get(entity)
+    # ------------------------------------------------------------ helpers
+    def _attr(self, key: str) -> Any:
+        state = self.hass.states.get(self.entity)
         return state.attributes.get(key) if state else None
 
-    def _platform(self, entity: str) -> str | None:
-        entry = er.async_get(self.hass).async_get(entity)
+    def _platform(self) -> str | None:
+        entry = er.async_get(self.hass).async_get(self.entity)
         return entry.platform if entry else None
 
-    def _sibling(self, entity: str, domain: str) -> str | None:
+    def _sibling(self, domain: str) -> str | None:
         """Another entity of the same device, e.g. the TV's remote."""
         reg = er.async_get(self.hass)
-        entry = reg.async_get(entity)
+        entry = reg.async_get(self.entity)
         if not entry or not entry.device_id:
             return None
         return next((e.entity_id for e in er.async_entries_for_device(reg, entry.device_id) if e.domain == domain and not e.disabled_by), None)
@@ -118,300 +71,119 @@ class ScreenControl(_CorePlanner):
                 raise
             _LOGGER.debug("Bildschema: %s.%s %s failed: %s", domain, service, data, err)
 
-    async def _tv(self, screen: dict[str, Any], action: str) -> str:
-        entity = screen.get("entity")
-        if not entity:
-            raise HomeAssistantError(tr(self.hass, "Välj tv:n först"))
-        kind = screen["type"]
-        if action in ("off", "end"):
-            return await self._tv_end(screen, entity, power_off=bool(screen.get("turn_off")), force=action == "off")
-        if action == "test":
-            return tr(self.hass, "Påslagen") if self._is_on(entity) else tr(self.hass, "Avstängd")
+    def _features(self) -> int:
+        return int(self._attr("supported_features") or 0)
 
-        was_on = self._is_on(entity)
-        if not was_on:
-            await self._tv_wake(screen, entity)
-        if screen["id"] not in self.snap:
-            # Note how the TV was, once per run (routines right after each other keep the first note).
-            self.snap[screen["id"]] = {
-                "was_on": was_on,
-                "source": self._attr(entity, "source"),
-                "app_id": self._attr(entity, "app_id"),
-                "volume": self._attr(entity, "volume_level"),
-                "muted": self._attr(entity, "is_volume_muted"),
-                "at": dt_util.utcnow().isoformat(),
-            }
-            self._save_snap()
-        await self._tv_volume(screen, entity)
+    # ------------------------------------------------------------ the link
+    async def state(self) -> dict[str, Any]:
+        state = self.hass.states.get(self.entity)
+        attrs = state.attributes if state else {}
+        return {
+            "on": bool(state and state.state not in ("off", "unavailable", "unknown", "standby")),
+            "source": attrs.get("source"),
+            "sources": list(attrs.get("source_list") or []),
+            "app_id": attrs.get("app_id"),
+            "volume": attrs.get("volume_level"),
+            "muted": attrs.get("is_volume_muted"),
+        }
 
-        url = self.display_url(screen["id"])
-        if kind == "webos":
-            return await self._webos_open(screen, entity, url)
-        if kind == "android":
-            return await self._android_open(screen, entity, url)
-        return await self._samsung_open(screen, entity, url)
+    async def wake(self) -> None:
+        if self.screen.get("mac"):
+            await self.hass.async_add_executor_job(send_wol, self.screen["mac"])
+        await self._call("media_player", "turn_on", {"entity_id": self.entity}, quiet=True)  # WoL may still work
 
-    async def _tv_wake(self, screen: dict[str, Any], entity: str) -> None:
-        if screen.get("mac"):
-            await self.hass.async_add_executor_job(send_wol, screen["mac"])
-        await self._call("media_player", "turn_on", {"entity_id": entity}, quiet=True)  # WoL may still work
-        for _ in range(TV_WAIT_SECONDS // 2):
-            if self._is_on(entity):
-                break
-            await asyncio.sleep(2)
-        else:
-            if screen["type"] == "webos":
-                raise HomeAssistantError(tr(self.hass, "Tv:n startade inte. Slå på \"Quick Start+\" och \"Slå på via Wi-Fi\" i tv:ns inställningar, eller fyll i MAC-adressen."))
-            raise HomeAssistantError(tr(self.hass, "Tv:n startade inte. Kontrollera att den går att slå på från Home Assistant, eller fyll i MAC-adressen."))
-        # TVs report "on" before they accept commands; wait until the integration knows the
-        # inputs/apps, and a little more.
-        for _ in range(15):
-            if self._attr(entity, "source_list") or self._attr(entity, "app_id"):
-                break
-            await asyncio.sleep(1)
-        await asyncio.sleep(5)
+    async def set_volume(self, level: float) -> None:
+        if self._features() & VOLUME_SET:
+            await self._call("media_player", "volume_set", {"entity_id": self.entity, "volume_level": level})
 
-    async def _tv_volume(self, screen: dict[str, Any], entity: str) -> None:
-        volume = screen.get("volume")
-        if volume is None:
-            return
-        features = int(self._attr(entity, "supported_features") or 0)
-        if features & VOLUME_SET:
-            await self._call("media_player", "volume_set", {"entity_id": entity, "volume_level": max(0.0, min(1.0, float(volume) / 100))}, quiet=True)
-        if features & VOLUME_MUTE and self._attr(entity, "is_volume_muted"):
-            await self._call("media_player", "volume_mute", {"entity_id": entity, "is_volume_muted": False}, quiet=True)
+    async def set_muted(self, muted: bool) -> None:
+        if self._features() & VOLUME_MUTE:
+            await self._call("media_player", "volume_mute", {"entity_id": self.entity, "is_volume_muted": muted})
 
-    async def _tv_end(self, screen: dict[str, Any], entity: str, power_off: bool, force: bool) -> str:
-        """Close the browser, put input and volume back, and turn off (unless it was on before)."""
-        if boards := self.hass.data.get(DOMAIN, {}).get("boards"):
-            await boards.async_stop_showing(f"screen:{screen['id']}")
-        snap = self.snap.pop(screen["id"], None)
-        self._save_snap()
-        if not self._is_on(entity):
-            return tr(self.hass, "Avstängd")
-        kind = screen["type"]
-        if kind == "webos":
-            await self._call("webostv", "command", {"entity_id": entity, "command": "system.launcher/close", "payload": {"id": WEBOS_BROWSER}}, quiet=True)
-        elif kind == "android":
-            await self._android_close(entity, snap)
-        else:
-            remote = self._sibling(entity, "remote")
-            if remote:
-                await self._call("remote", "send_command", {"entity_id": remote, "command": ["KEY_EXIT"]}, quiet=True)
-
-        # Input: as before the routine (or the one chosen in the settings).
-        wanted = screen.get("off_source")
-        sources = list(self._attr(entity, "source_list") or [])
-        target: str | None = None
-        if wanted == "":
-            target = None  # "don't change"
-        elif wanted and wanted != "auto":
-            target = wanted
-        elif snap and snap.get("source") and not _is_browser(snap["source"]):
-            target = snap["source"]
-        elif kind == "webos":
-            target = _pick_source(sources, None)  # unknown: HDMI 1, so the TV starts there next time
-        if kind == "android" and wanted != "" and snap and snap.get("app_id") and not _is_browser(snap["app_id"]) and snap["app_id"] != snap.get("browser_app"):
-            # Android: go back to the app that was showing (the TV app returns to its last input).
-            if self._platform(entity) == "androidtv_remote":
-                await self._call("media_player", "play_media", {"entity_id": entity, "media_content_type": "app", "media_content_id": snap["app_id"]}, quiet=True)
-            elif snap.get("source"):
-                await self._call("media_player", "select_source", {"entity_id": entity, "source": snap["source"]}, quiet=True)
-            await asyncio.sleep(3)
-        elif target and (not sources or target in sources):
-            await self._call("media_player", "select_source", {"entity_id": entity, "source": target}, quiet=True)
-            await asyncio.sleep(3)  # let the TV switch before it turns off, so it remembers the input
-
-        # Volume and mute as before.
-        if snap and screen.get("volume") is not None:
-            features = int(self._attr(entity, "supported_features") or 0)
-            if features & VOLUME_SET and snap.get("volume") is not None:
-                await self._call("media_player", "volume_set", {"entity_id": entity, "volume_level": snap["volume"]}, quiet=True)
-            if features & VOLUME_MUTE and snap.get("muted"):
-                await self._call("media_player", "volume_mute", {"entity_id": entity, "is_volume_muted": True}, quiet=True)
-
-        # Off at the end only if it was off before the routine; the button "Turn off" always turns it off.
-        if force or (power_off and not (snap and snap.get("was_on"))):
-            await self._call("media_player", "turn_off", {"entity_id": entity})
-            return tr(self.hass, "Avstängd")
-        return tr(self.hass, "Återställd (tv:n var på innan)") if snap and snap.get("was_on") else tr(self.hass, "Återställd")
-
-    async def _webos_open(self, screen: dict[str, Any], entity: str, url: str) -> str:
-        # Open the TV's own web browser with the page. Tried a few times, because a TV that has
-        # just woken often ignores the first launch and stays on the last HDMI input ("No signal").
-        last_err: Exception | None = None
-        for attempt in range(4):
-            try:
-                await self._webos_launch(entity, url, legacy=attempt % 2 == 1)
-                last_err = None
-            except Exception as err:  # noqa: BLE001
-                last_err = err
-                _LOGGER.debug("webOS launch attempt %s failed: %s", attempt + 1, err)
-            await asyncio.sleep(6)
-            source = str((self.hass.states.get(entity).attributes.get("source") if self.hass.states.get(entity) else "") or "")
-            if last_err is None and not _is_input(source):
-                if screen.get("press_ok", True):
-                    self.hass.async_create_task(self._webos_press_ok(entity, screen["id"]))
-                return tr(self.hass, "Sidan öppnad: {url}", url=url) + (f" ({source})" if source else "")
-        if last_err is not None:
-            raise HomeAssistantError(tr(self.hass, "Tv:n öppnade inte webbläsaren: {err}", err=last_err))
-        raise HomeAssistantError(tr(self.hass, "Tv:n står kvar på {source}. Öppna webbläsaren på tv:n en gång för hand och försök igen.", source=source or "?"))
-
-    async def _webos_press_ok(self, entity: str, screen_id: str | None = None) -> None:
-        """Browsers only allow full screen after a button press: press OK on the "remote" once the
-        page has loaded. The page turns that key into full screen (hides the browser's bar).
-        If the page reports that no key arrived, try again, also with the input method's Enter."""
-        tries = [
-            ("webostv", "button", {"entity_id": entity, "button": "ENTER"}),
-            ("webostv", "command", {"entity_id": entity, "command": "com.webos.service.ime/sendEnterKey"}),
-            ("webostv", "button", {"entity_id": entity, "button": "ENTER"}),
-        ]
-        await asyncio.sleep(5)
-        for domain, service, data in tries:
-            before = time.time()
-            await self._call(domain, service, data, quiet=True)
-            if not screen_id:
-                return
-            # The page reports every ~20 s (and at once after a key); wait for a fresh report.
-            for _ in range(25):
-                await asyncio.sleep(1)
-                seen = self.seen.get(screen_id)
-                if seen and seen.get("at", 0) > before and (seen.get("fullscreen") or seen.get("fs_tried") not in ("0", "")):
-                    return
-            _LOGGER.debug("Bildschema: OK did not reach the page on %s (%s.%s)", entity, domain, service)
-
-    async def _webos_launch(self, entity: str, url: str, legacy: bool) -> None:
-        if legacy:
-            # Older webOS: "open" a URL lets the system pick the browser.
-            command, payload = "system.launcher/open", {"target": url}
-        else:
-            command, payload = "system.launcher/launch", {"id": WEBOS_BROWSER, "params": {"target": url}}
-        await self.hass.services.async_call(
-            "webostv", "command", {"entity_id": entity, "command": command, "payload": payload}, blocking=True
-        )
-
-    async def _android_open(self, screen: dict[str, Any], entity: str, url: str) -> str:
-        """Android TV / Google TV / Fire TV: open the address in the TV's web browser (an app
-        that opens web links must be installed, e.g. TV Bro, Chrome or Silk on Fire TV)."""
-        platform = self._platform(entity)
-        if platform == "androidtv":
-            await self._call("androidtv", "adb_command", {"entity_id": entity, "command": f"am start -a android.intent.action.VIEW -d {shlex.quote(url)}"})
-        elif platform == "androidtv_remote":
-            await self._call("media_player", "play_media", {"entity_id": entity, "media_content_type": "url", "media_content_id": url})
-        else:
-            raise HomeAssistantError(tr(self.hass, "Välj tv:n från integrationen Android Debug Bridge eller Android TV Remote"))
-        await asyncio.sleep(8)
-        app = self._attr(entity, "app_id")
-        if screen["id"] in self.snap and app and app != self.snap[screen["id"]].get("app_id"):
-            self.snap[screen["id"]]["browser_app"] = app  # to close it again afterwards
-            self._save_snap()
-        if screen.get("press_ok", True):
-            await asyncio.sleep(3)
-            if platform == "androidtv":
-                await self._call("androidtv", "adb_command", {"entity_id": entity, "command": "input keyevent 23"}, quiet=True)
-            elif remote := self._sibling(entity, "remote"):
-                await self._call("remote", "send_command", {"entity_id": remote, "command": ["DPAD_CENTER"]}, quiet=True)
-        return tr(self.hass, "Sidan öppnad: {url}", url=url) + (f" ({app})" if app else "")
-
-    async def _android_close(self, entity: str, snap: dict[str, Any] | None) -> None:
-        app = (snap or {}).get("browser_app")
-        if self._platform(entity) == "androidtv":
-            if app and re.fullmatch(r"[A-Za-z0-9_.]+", app):
-                await self._call("androidtv", "adb_command", {"entity_id": entity, "command": f"am force-stop {app}"}, quiet=True)
+    async def open_url(self, url: str, attempt: int) -> None:
+        if self.kind == "webos":
+            if attempt % 2 == 1:
+                # Older webOS: "open" a URL lets the system pick the browser.
+                command, payload = "system.launcher/open", {"target": url}
             else:
-                await self._call("androidtv", "adb_command", {"entity_id": entity, "command": "input keyevent 3"}, quiet=True)  # HOME
-        elif remote := self._sibling(entity, "remote"):
-            await self._call("remote", "send_command", {"entity_id": remote, "command": ["HOME"]}, quiet=True)
-
-    async def _samsung_open(self, screen: dict[str, Any], entity: str, url: str) -> str:
-        """Samsung (Tizen): Home Assistant can start the browser but not give it an address, so
-        the browser's start page has to be set to the display page once, on the TV."""
-        sources = list(self._attr(entity, "source_list") or [])
-        browser = next((x for x in sources if _is_browser(x)), None)
-        if browser:
-            await self._call("media_player", "select_source", {"entity_id": entity, "source": browser})
+                command, payload = "system.launcher/launch", {"id": WEBOS_BROWSER, "params": {"target": url}}
+            await self._call("webostv", "command", {"entity_id": self.entity, "command": command, "payload": payload})
+        elif self.kind == "android":
+            # Opens the address in the TV's web browser (an app that opens web links must be installed,
+            # e.g. TV Bro, Chrome or Silk on Fire TV).
+            platform = self._platform()
+            if platform == "androidtv":
+                await self._call("androidtv", "adb_command", {"entity_id": self.entity, "command": f"am start -a android.intent.action.VIEW -d {shlex.quote(url)}"})
+            elif platform == "androidtv_remote":
+                await self._call("media_player", "play_media", {"entity_id": self.entity, "media_content_type": "url", "media_content_id": url})
+            else:
+                raise error(tr(self.hass, "Välj tv:n från integrationen Android Debug Bridge eller Android TV Remote"))
         else:
-            await self._call("media_player", "play_media", {"entity_id": entity, "media_content_type": "app", "media_content_id": SAMSUNG_BROWSER})
-        if screen.get("press_ok", True) and (remote := self._sibling(entity, "remote")):
-            await asyncio.sleep(10)
-            await self._call("remote", "send_command", {"entity_id": remote, "command": ["KEY_ENTER"]}, quiet=True)
-        return tr(self.hass, "Webbläsaren öppnad (den visar sin startsida, som ska vara {url})", url=url)
+            # Samsung (Tizen): Home Assistant can start the browser but not give it an address, so
+            # the browser's start page has to be set to the display page once, on the TV.
+            browser = next((x for x in self._attr("source_list") or [] if _is_browser(x)), None)
+            if browser:
+                await self._call("media_player", "select_source", {"entity_id": self.entity, "source": browser})
+            else:
+                await self._call("media_player", "play_media", {"entity_id": self.entity, "media_content_type": "app", "media_content_id": SAMSUNG_BROWSER})
 
-    def _is_on(self, entity: str) -> bool:
-        state = self.hass.states.get(entity)
-        return bool(state and state.state not in ("off", "unavailable", "unknown", "standby"))
+    def can_press_ok(self) -> bool:
+        return self.kind != "samsung" or bool(self._sibling("remote"))
 
-    async def _pi(self, screen: dict[str, Any], action: str) -> str:
-        if action == "off" and (boards := self.hass.data.get(DOMAIN, {}).get("boards")):
-            await boards.async_stop_showing(f"screen:{screen['id']}")
-        if action == "on":
-            cmd = SHELL_ENV + (CEC_ON if screen.get("cec") else "") + (SCREEN_ON if screen.get("screen_power", True) else "")
-            cmd += _browser_cmd(self.display_url())
-        elif action == "off":
-            cmd = SHELL_ENV + CLOSE_BROWSER + (SCREEN_OFF if screen.get("screen_power", True) else "") + (CEC_OFF if screen.get("cec") else "") + "exit 0"
-        else:  # test the connection
-            cmd = 'echo "$(hostname) · $(command -v chromium-browser || command -v chromium || echo no-chromium)"'
-        result = await self._ssh(screen, cmd)
-        if action == "test":
-            return result
-        self.pi_on[screen["id"]] = action == "on"
-        self._changed()
-        return tr(self.hass, "Sidan öppnad: {url}", url=self.display_url()) if action == "on" else tr(self.hass, "Avstängd")
+    async def press_ok(self, attempt: int) -> None:
+        if self.kind == "webos":
+            if attempt == 1:
+                await self._call("webostv", "command", {"entity_id": self.entity, "command": "com.webos.service.ime/sendEnterKey"})
+            else:
+                await self._call("webostv", "button", {"entity_id": self.entity, "button": "ENTER"})
+        elif self.kind == "android":
+            if self._platform() == "androidtv":
+                await self._call("androidtv", "adb_command", {"entity_id": self.entity, "command": "input keyevent 23"})
+            elif remote := self._sibling("remote"):
+                await self._call("remote", "send_command", {"entity_id": remote, "command": ["DPAD_CENTER"]})
+        elif remote := self._sibling("remote"):
+            await self._call("remote", "send_command", {"entity_id": remote, "command": ["KEY_ENTER"]})
 
-    # ---------------------------------------------------------------- SSH
+    async def close_browser(self, snap: dict[str, Any] | None) -> None:
+        if self.kind == "webos":
+            await self._call("webostv", "command", {"entity_id": self.entity, "command": "system.launcher/close", "payload": {"id": WEBOS_BROWSER}})
+        elif self.kind == "android":
+            app = (snap or {}).get("browser_app")
+            if self._platform() == "androidtv":
+                if app and re.fullmatch(r"[A-Za-z0-9_.]+", app):
+                    await self._call("androidtv", "adb_command", {"entity_id": self.entity, "command": f"am force-stop {app}"})
+                else:
+                    await self._call("androidtv", "adb_command", {"entity_id": self.entity, "command": "input keyevent 3"})  # HOME
+            elif remote := self._sibling("remote"):
+                await self._call("remote", "send_command", {"entity_id": remote, "command": ["HOME"]})
+        elif remote := self._sibling("remote"):
+            await self._call("remote", "send_command", {"entity_id": remote, "command": ["KEY_EXIT"]})
+
+    async def return_to_app(self, snap: dict[str, Any]) -> None:
+        if self._platform() == "androidtv_remote":
+            await self._call("media_player", "play_media", {"entity_id": self.entity, "media_content_type": "app", "media_content_id": snap["app_id"]})
+        elif snap.get("source"):
+            await self._call("media_player", "select_source", {"entity_id": self.entity, "source": snap["source"]})
+
+    async def select_source(self, source: str) -> None:
+        await self._call("media_player", "select_source", {"entity_id": self.entity, "source": source})
+
+    async def turn_off(self) -> None:
+        await self._call("media_player", "turn_off", {"entity_id": self.entity})
+
+
+class ScreenControl(_CoreScreens):
+    """The core's screens, with the TVs reached through Home Assistant."""
+
+    SSH_KEY_COMMENT = "bildschema@homeassistant"
+
+    def __init__(self, hass: HomeAssistant, manager) -> None:
+        super().__init__(HaPlatform.of(hass), manager)
+        self.hass = hass
+
+    def _tv_link(self, screen: dict[str, Any], entity: str) -> TvLink:
+        return HaTv(self.hass, screen, entity)
+
     async def _asyncssh(self):
         await async_process_requirements(self.hass, f"{DOMAIN}.ssh", [ASYNCSSH])
         return await self.hass.async_add_executor_job(importlib.import_module, "asyncssh")
-
-    async def async_public_key(self) -> str:
-        """The integration's own SSH key (made on first use). Its public half goes in the Pi's authorized_keys."""
-        if self.public_key:
-            return self.public_key
-        ssh = await self._asyncssh()
-        path = Path(self.hass.config.path(SSH_KEY_FILE))
-
-        def load_or_make():
-            if path.exists():
-                key = ssh.import_private_key(path.read_bytes())
-            else:
-                key = ssh.generate_private_key("ssh-ed25519", comment="bildschema@homeassistant")
-                path.write_bytes(key.export_private_key())
-                path.chmod(0o600)
-            return key, key.export_public_key().decode().strip()
-
-        self._ssh_key, self.public_key = await self.hass.async_add_executor_job(load_or_make)
-        return self.public_key
-
-    async def _ssh(self, screen: dict[str, Any], command: str) -> str:
-        ssh = await self._asyncssh()
-        if not screen.get("host") or not screen.get("username"):
-            raise HomeAssistantError(tr(self.hass, "Fyll i adress och användarnamn"))
-        kwargs: dict[str, Any] = {
-            "host": screen["host"],
-            "port": int(screen.get("port") or 22),
-            "username": screen["username"],
-            "known_hosts": None,
-        }
-        if screen.get("auth") == "password":
-            kwargs["password"] = screen.get("password") or ""
-            kwargs["client_keys"] = None
-        else:
-            await self.async_public_key()
-            kwargs["client_keys"] = [self._ssh_key]
-            kwargs["agent_path"] = None
-
-        async def run() -> str:
-            async with ssh.connect(**kwargs) as conn:
-                res = await conn.run(command, check=False)
-                if res.exit_status not in (0, None):
-                    raise HomeAssistantError(f"{(res.stderr or res.stdout or '').strip() or 'exit ' + str(res.exit_status)}")
-                return (res.stdout or "").strip()
-
-        try:
-            return await asyncio.wait_for(run(), SSH_TIMEOUT)
-        except asyncio.TimeoutError as err:
-            raise HomeAssistantError(tr(self.hass, "Ingen kontakt med {host} via SSH", host=screen["host"])) from err
-        except HomeAssistantError:
-            raise
-        except Exception as err:  # noqa: BLE001 – asyncssh/OS errors, shown in the panel
-            raise HomeAssistantError(f"SSH: {err}") from err

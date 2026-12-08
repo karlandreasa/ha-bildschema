@@ -1,0 +1,155 @@
+== webos on: Sidan öppnad: http://192.168.1.5:8123/?k=nyckel&screen=lg (Webbläsare)
+   ('wol', 'aa:bb:cc:dd:ee:ff')
+   ('call', 'media_player', 'turn_on', {'entity_id': 'media_player.lg'})
+   sleep 5 x1
+   ('call', 'media_player', 'volume_set', {'entity_id': 'media_player.lg', 'volume_level': 0.2})
+   ('call', 'media_player', 'volume_mute', {'entity_id': 'media_player.lg', 'is_volume_muted': False})
+   ('call', 'webostv', 'command', {'entity_id': 'media_player.lg', 'command': 'system.launcher/launch', 'payload': {'id': 'com.webos.app.browser', 'params': {'target': 'http://192.168.1.5:8123/?k=nyckel&screen=lg'}}})
+   sleep 6 x1
+   ('call', 'webostv', 'command', {'entity_id': 'media_player.lg', 'command': 'system.launcher/open', 'payload': {'target': 'http://192.168.1.5:8123/?k=nyckel&screen=lg'}})
+   sleep 6 x1
+   ('--- in the background',)
+   sleep 5 x1
+   ('call', 'webostv', 'button', {'entity_id': 'media_player.lg', 'button': 'ENTER'})
+   sleep 1 x1
+   snap: {'was_on': False, 'source': 'HDMI 2', 'app_id': 'com.webos.app.hdmi2', 'volume': 0.4, 'muted': True}
+== webos test: Påslagen
+   snap: {'was_on': False, 'source': 'HDMI 2', 'app_id': 'com.webos.app.hdmi2', 'volume': 0.4, 'muted': True}
+== webos end: Avstängd
+   ('boards', 'stop', 'screen:lg')
+   ('call', 'webostv', 'command', {'entity_id': 'media_player.lg', 'command': 'system.launcher/close', 'payload': {'id': 'com.webos.app.browser'}})
+   ('call', 'media_player', 'select_source', {'entity_id': 'media_player.lg', 'source': 'HDMI 2'})
+   sleep 3 x1
+   ('call', 'media_player', 'volume_set', {'entity_id': 'media_player.lg', 'volume_level': 0.4})
+   ('call', 'media_player', 'volume_mute', {'entity_id': 'media_player.lg', 'is_volume_muted': True})
+   ('call', 'media_player', 'turn_off', {'entity_id': 'media_player.lg'})
+   snap: {}
+== webos on (was on, OK never seen): Sidan öppnad: http://192.168.1.5:8123/?k=nyckel&screen=lg (Webbläsare)
+   ('call', 'media_player', 'volume_set', {'entity_id': 'media_player.lg', 'volume_level': 0.2})
+   ('call', 'webostv', 'command', {'entity_id': 'media_player.lg', 'command': 'system.launcher/launch', 'payload': {'id': 'com.webos.app.browser', 'params': {'target': 'http://192.168.1.5:8123/?k=nyckel&screen=lg'}}})
+   sleep 6 x1
+   ('--- in the background',)
+   sleep 5 x1
+   ('call', 'webostv', 'button', {'entity_id': 'media_player.lg', 'button': 'ENTER'})
+   sleep 1 x25
+   ('call', 'webostv', 'command', {'entity_id': 'media_player.lg', 'command': 'com.webos.service.ime/sendEnterKey'})
+   sleep 1 x25
+   ('call', 'webostv', 'button', {'entity_id': 'media_player.lg', 'button': 'ENTER'})
+   sleep 1 x25
+   snap: {'was_on': True, 'source': 'Netflix', 'app_id': 'netflix', 'volume': 0.3, 'muted': False}
+== webos end (was on): Återställd (tv:n var på innan)
+   ('boards', 'stop', 'screen:lg')
+   ('call', 'webostv', 'command', {'entity_id': 'media_player.lg', 'command': 'system.launcher/close', 'payload': {'id': 'com.webos.app.browser'}})
+   ('call', 'media_player', 'select_source', {'entity_id': 'media_player.lg', 'source': 'Netflix'})
+   sleep 3 x1
+   ('call', 'media_player', 'volume_set', {'entity_id': 'media_player.lg', 'volume_level': 0.3})
+   snap: {}
+== webos off now: Avstängd
+   ('boards', 'stop', 'screen:lg')
+   ('call', 'webostv', 'command', {'entity_id': 'media_player.lg', 'command': 'system.launcher/close', 'payload': {'id': 'com.webos.app.browser'}})
+   ('call', 'media_player', 'select_source', {'entity_id': 'media_player.lg', 'source': 'HDMI 1'})
+   sleep 3 x1
+   ('call', 'media_player', 'turn_off', {'entity_id': 'media_player.lg'})
+   snap: {}
+== webos stays on HDMI: HomeAssistantError: Tv:n står kvar på HDMI 2. Öppna webbläsaren på tv:n en gång för hand och försök igen.
+   ('wol', 'aa:bb:cc:dd:ee:ff')
+   ('call', 'media_player', 'turn_on', {'entity_id': 'media_player.lg'})
+   sleep 5 x1
+   ('call', 'media_player', 'volume_set', {'entity_id': 'media_player.lg', 'volume_level': 0.2})
+   ('call', 'media_player', 'volume_mute', {'entity_id': 'media_player.lg', 'is_volume_muted': False})
+   ('call', 'webostv', 'command', {'entity_id': 'media_player.lg', 'command': 'system.launcher/launch', 'payload': {'id': 'com.webos.app.browser', 'params': {'target': 'http://192.168.1.5:8123/?k=nyckel&screen=lg'}}})
+   sleep 6 x1
+   ('call', 'webostv', 'command', {'entity_id': 'media_player.lg', 'command': 'system.launcher/open', 'payload': {'target': 'http://192.168.1.5:8123/?k=nyckel&screen=lg'}})
+   sleep 6 x1
+   ('call', 'webostv', 'command', {'entity_id': 'media_player.lg', 'command': 'system.launcher/launch', 'payload': {'id': 'com.webos.app.browser', 'params': {'target': 'http://192.168.1.5:8123/?k=nyckel&screen=lg'}}})
+   sleep 6 x1
+   ('call', 'webostv', 'command', {'entity_id': 'media_player.lg', 'command': 'system.launcher/open', 'payload': {'target': 'http://192.168.1.5:8123/?k=nyckel&screen=lg'}})
+   sleep 6 x1
+   snap: {'was_on': False, 'source': 'HDMI 2', 'app_id': 'com.webos.app.hdmi2', 'volume': 0.4, 'muted': True}
+== webos end after failure: Avstängd
+   ('boards', 'stop', 'screen:lg')
+   ('call', 'webostv', 'command', {'entity_id': 'media_player.lg', 'command': 'system.launcher/close', 'payload': {'id': 'com.webos.app.browser'}})
+   ('call', 'media_player', 'select_source', {'entity_id': 'media_player.lg', 'source': 'HDMI 1'})
+   sleep 3 x1
+   ('call', 'media_player', 'volume_set', {'entity_id': 'media_player.lg', 'volume_level': 0.4})
+   ('call', 'media_player', 'volume_mute', {'entity_id': 'media_player.lg', 'is_volume_muted': True})
+   ('call', 'media_player', 'turn_off', {'entity_id': 'media_player.lg'})
+   snap: {}
+== webos never wakes: HomeAssistantError: Tv:n startade inte. Slå på "Quick Start+" och "Slå på via Wi-Fi" i tv:ns inställningar, eller fyll i MAC-adressen.
+   ('call', 'media_player', 'turn_on', {'entity_id': 'media_player.dead'})
+   sleep 2 x30
+   snap: {}
+== no entity: HomeAssistantError: Välj tv:n först
+   snap: {}
+== android adb on: Sidan öppnad: http://192.168.1.5:8123/?k=nyckel&screen=shield (com.tvbro)
+   ('call', 'media_player', 'turn_on', {'entity_id': 'media_player.shield'})
+   sleep 5 x1
+   ('call', 'media_player', 'volume_set', {'entity_id': 'media_player.shield', 'volume_level': 0.3})
+   ('call', 'androidtv', 'adb_command', {'entity_id': 'media_player.shield', 'command': "am start -a android.intent.action.VIEW -d 'http://192.168.1.5:8123/?k=nyckel&screen=shield'"})
+   sleep 8 x1
+   sleep 3 x1
+   ('call', 'androidtv', 'adb_command', {'entity_id': 'media_player.shield', 'command': 'input keyevent 23'})
+   snap: {'was_on': False, 'source': 'YouTube', 'app_id': 'com.google.youtube', 'volume': 0.5, 'muted': None, 'browser_app': 'com.tvbro'}
+== android adb end: Avstängd
+   ('boards', 'stop', 'screen:shield')
+   ('call', 'androidtv', 'adb_command', {'entity_id': 'media_player.shield', 'command': 'am force-stop com.tvbro'})
+   ('call', 'media_player', 'select_source', {'entity_id': 'media_player.shield', 'source': 'YouTube'})
+   sleep 3 x1
+   ('call', 'media_player', 'volume_set', {'entity_id': 'media_player.shield', 'volume_level': 0.5})
+   ('call', 'media_player', 'turn_off', {'entity_id': 'media_player.shield'})
+   snap: {}
+== android remote on: Sidan öppnad: http://192.168.1.5:8123/?k=nyckel&screen=gtv (com.tvbro)
+   ('call', 'media_player', 'play_media', {'entity_id': 'media_player.gtv', 'media_content_type': 'url', 'media_content_id': 'http://192.168.1.5:8123/?k=nyckel&screen=gtv'})
+   sleep 8 x1
+   sleep 3 x1
+   ('call', 'remote', 'send_command', {'entity_id': 'remote.gtv', 'command': ['DPAD_CENTER']})
+   snap: {'was_on': True, 'source': None, 'app_id': 'com.google.android.apps.tv.launcherx', 'volume': None, 'muted': None, 'browser_app': 'com.tvbro'}
+== android remote end: Återställd (tv:n var på innan)
+   ('boards', 'stop', 'screen:gtv')
+   ('call', 'remote', 'send_command', {'entity_id': 'remote.gtv', 'command': ['HOME']})
+   ('call', 'media_player', 'play_media', {'entity_id': 'media_player.gtv', 'media_content_type': 'app', 'media_content_id': 'com.google.android.apps.tv.launcherx'})
+   sleep 3 x1
+   snap: {}
+== android wrong integration: HomeAssistantError: Välj tv:n från integrationen Android Debug Bridge eller Android TV Remote
+   snap: {'was_on': True, 'source': None, 'app_id': None, 'volume': None, 'muted': None}
+== samsung on: Webbläsaren öppnad (den visar sin startsida, som ska vara http://192.168.1.5:8123/?k=nyckel&screen=sam)
+   ('call', 'media_player', 'turn_on', {'entity_id': 'media_player.sam'})
+   sleep 5 x1
+   ('call', 'media_player', 'select_source', {'entity_id': 'media_player.sam', 'source': 'Internet'})
+   sleep 10 x1
+   ('call', 'remote', 'send_command', {'entity_id': 'remote.sam', 'command': ['KEY_ENTER']})
+   snap: {'was_on': False, 'source': 'TV', 'app_id': None, 'volume': None, 'muted': None}
+== samsung end: Avstängd
+   ('boards', 'stop', 'screen:sam')
+   ('call', 'remote', 'send_command', {'entity_id': 'remote.sam', 'command': ['KEY_EXIT']})
+   ('call', 'media_player', 'turn_off', {'entity_id': 'media_player.sam'})
+   snap: {}
+== samsung (no browser, no remote) on: Webbläsaren öppnad (den visar sin startsida, som ska vara http://192.168.1.5:8123/?k=nyckel&screen=sam2)
+   ('call', 'media_player', 'play_media', {'entity_id': 'media_player.sam2', 'media_content_type': 'app', 'media_content_id': 'org.tizen.browser'})
+   snap: {'was_on': True, 'source': None, 'app_id': None, 'volume': None, 'muted': None}
+== samsung end, input chosen: Återställd (tv:n var på innan)
+   ('boards', 'stop', 'screen:sam2')
+   ('call', 'media_player', 'select_source', {'entity_id': 'media_player.sam2', 'source': 'TV'})
+   sleep 3 x1
+   snap: {}
+== pi test: pi · /usr/bin/chromium
+   ('ssh-connect', {'host': 'pi.local', 'port': 22, 'username': 'pi', 'known_hosts': None, 'agent_path': None})
+   ('ssh', 'echo "$(hostname) · $(command -v chromium-browser || command -v chromium || echo no-chromium)"')
+   snap: {}
+== pi on: Sidan öppnad: http://192.168.1.5:8123/?k=nyckel
+   ('ssh-connect', {'host': 'pi.local', 'port': 22, 'username': 'pi', 'known_hosts': None, 'agent_path': None})
+   ('ssh', '-data-dir=$HOME/.bildschema""-chromium \'http://192.168.1.5:8123/?k=nyckel\' >/dev/null 2>&1 < /dev/null & sleep 2; exit 0')
+   snap: {}
+== pi end: Avstängd
+   ('boards', 'stop', 'screen:pi')
+   ('ssh-connect', {'host': 'pi.local', 'port': 22, 'username': 'pi', 'known_hosts': None, 'agent_path': None})
+   ('ssh', "ay_power 0) >/dev/null 2>&1; (echo 'standby 0' | cec-client -s -d 1 || cec-ctl --to 0 --standby) >/dev/null 2>&1; exit 0")
+   snap: {}
+== pi end (left on): Lämnad på
+   snap: {}
+== pi with password: pi · /usr/bin/chromium
+   ('ssh-connect', {'host': 'pi.local', 'port': 2222, 'username': 'pi', 'known_hosts': None, 'password': 'x'})
+   ('ssh', 'echo "$(hostname) · $(command -v chromium-browser || command -v chromium || echo no-chromium)"')
+   snap: {}
+== pi without host: HomeAssistantError: Fyll i adress och användarnamn
+   snap: {}

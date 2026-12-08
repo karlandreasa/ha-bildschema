@@ -51,13 +51,14 @@ Samsung, Raspberry Pi) slås på/återställs automatiskt, ljud spelas i högtal
 sökvägar, språk, notiser, kalender, media, ffmpeg, omstart), `clock.py` (`dt_util` – plattformen installerar
 sin tidsmodul; `callback`), `errors.py` (`raise error(text)` – i HA blir det HomeAssistantError),
 `manager.py`, `boards.py`, `server.py` (visningsserver), `backup.py`, `screens.py`/`sound.py`/`wakelight.py`
-(planeringen – när; själva styrningen är abstrakta metoder: `async_run`, `_deliver`, `_light*`),
+(planeringen – när; `screens.py` har även tv-stegen och Pi/SSH – samma i båda – och når tv:n via `TvLink` från
+`_tv_link`; ljud/ljus är abstrakta metoder: `_deliver`, `_light*`),
 `control.py` (visa/sluta visa tavla, skärm på/av), `users.py` (fjärrkontrollens konton: hashade lösenord, sessioner 90 dagar, spärr vid felförsök), `api.py` (**panelens alla kommandon**: `@command(namn, schema,
 admin=…)`, `run(p, caller, msg)`, `payload`, scheman; `Caller` = admin?, token, `sign(sökväg, tid)`), `const.py`, `i18n.py` (`tr(språk, …)`), `sound_cues.py`,
 `web/` (`bildschema-panel.js` – panelen, `display.html` – visningssidan, `bildschema-agenda-card.js` – kortet, `bildschema-remote.js` + `remote.html` – fjärrkontrollen (fliken i panelen resp. webbsidan `/fjarrkontroll`), ikoner),
 `sounds/` (inbyggda ljud). I integrationen: `platform_ha.py` (`HaPlatform.of(hass)`), och `manager.py`/`boards.py`/
 `server.py`/`screens.py`/`sound.py`/`wakelight.py` är underklasser som ger kärnans klasser HA som plattform
-(och behåller `.hass`); `screens.py` (tv/Pi via HA-tjänster och SSH), `sound.py` (`_deliver` via media_player/TTS +
+(och behåller `.hass`); `screens.py` (`HaTv` = tv:n via HA-tjänster; asyncssh installeras av HA), `sound.py` (`_deliver` via media_player/TTS +
 HTTP-vyer för ljud/uppladdning) och `wakelight.py` (`_light*` via lampor/scener) innehåller drivrutinerna; `backup.py` = bara HTTP-vyerna; `const.py` genväg, `i18n.py` omslag (`tr(hass, …)`).
 
 `standalone/` (fristående skalet): `bildschema_standalone/` – `app.py` (alla delar + servern: panel/inloggning på
@@ -139,7 +140,7 @@ Ordning (HA-versionen ska fungera efter varje steg):
    cliairplay för AirPlay 1+2: PCM via ffmpeg på stdin, `--cmdpipe` START/STOP, PIN-parkoppling via stdin),
    `__init__.py` (Devices: lagring `.storage/bildschema.devices`, parkopplingsflöden, kommandon `dev_*`). Enheterna
    syns för panelen som HA:s `media_player.*` + `hass.entities` (plattformsnamn som HA:s integrationer).
-   `control.py`: Screens/Sounds fristående – stegen följer HA:s `screens.py` (dubblerat, kan slås ihop senare);
+   `control.py`: Screens/Sounds fristående (tv-stegen ligger sedan 0.0.96 i kärnan, se nedan);
    Pi-kommandona ligger nu i kärnan `remote_cmds.py` (HA importerar dem). Bibliotek i venv `/opt/bildschema/venv`
    (`standalone/requirements.txt`, pip); cliairplay v0.5.9 från music-assistant/airplay-cli (sha256 i install.sh,
    setcap för PTP-portar). Säkerhetskopia: enheternas nycklar bara med lösenord (`SECRET_PARTS`).
@@ -194,6 +195,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    canvasen och `drawGlass` är borta.
    0.0.95: HA:s websocket tar högst 4 MB per meddelande – panelen skickar en förminskad bild över 3 MB som
    filuppladdning (`/api/bildschema/upload_image`) i stället, i båda versionerna.
+   0.0.96: tv-stegen (väcka, notera, volym, öppna, OK, återställa, stänga av) och Pi/SSH ligger i kärnan
+   (`core/screens.py`), med `TvLink` per plattform: HA `HaTv` (tjänster), fristående `DeviceTv` (drivrutinerna).
+   HA:s steg oförändrade – `dev/stubtests/ha_screens.py` jämför med `ha_screens.golden` (`--print`, `--save`).
+   Fristående följer nu HA:s steg exakt (webOS 4 försök, OK med kontroll att sidan fått tangenten).
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).

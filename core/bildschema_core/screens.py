@@ -1,18 +1,29 @@
-"""Screens: when they are turned on with the display page and put back – the planning. Talking to the
-screens themselves (TVs, Raspberry Pi) is done by the platform's subclass (`async_run`)."""
+"""Screens: when they are turned on with the display page and put back (the planning), and the steps for
+doing it – the same in Home Assistant and the standalone version:
+
+* Smart TVs (LG webOS, Android TV / Google TV / Fire TV, Samsung Tizen). Before switching, the TV's input
+  and volume are noted; when the routine is over the browser is closed and both are put back. A TV that was
+  already on is left on. How a single command reaches the TV is the platform's `TvLink` (`_tv_link`):
+  Home Assistant's services, or the libraries directly (standalone).
+* Raspberry Pi (or any Linux computer with Chromium): over SSH, optionally turning the TV on/off with HDMI-CEC.
+"""
 
 from __future__ import annotations
 
 import asyncio
+import importlib
 import logging
+import time
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import quote
 
 from .clock import callback, dt_util
-from .errors import error
+from .errors import BildschemaError, error
 from .i18n import tr
 from .platform import Platform
+from .remote_cmds import CEC_OFF, CEC_ON, CLOSE_BROWSER, SCREEN_OFF, SCREEN_ON, SHELL_ENV, _browser_cmd
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -21,6 +32,78 @@ PLAN_AHEAD = timedelta(seconds=90)
 TV_TYPES = ("webos", "android", "samsung")
 # Screens that are a computer showing the page itself: a Raspberry Pi over SSH, or this computer (standalone).
 PI_LIKE = ("pi", "local")
+TV_WAIT_SECONDS = 60
+SSH_KEY_FILE = ".storage/bildschema_ssh_key"
+SSH_TIMEOUT = 25
+INPUT_WORDS = ("hdmi", "av ", "component", "komponent", "antenn", "antenna", "live tv", "tv-")
+BROWSER_WORDS = ("browser", "webbläsare", "internet", "chrome", "silk", "firefox", "tv bro", "webview")
+WEBOS_WAKE_HINT = "Tv:n startade inte. Slå på \"Quick Start+\" och \"Slå på via Wi-Fi\" i tv:ns inställningar, eller fyll i MAC-adressen."
+
+
+def _is_input(source: str | None) -> bool:
+    """The TV shows an external input (HDMI, AV …), i.e. not an app such as the web browser."""
+    low = (source or "").lower()
+    return any(word in low for word in INPUT_WORDS)
+
+
+def _is_browser(source: str | None) -> bool:
+    low = (source or "").lower()
+    return any(word in low for word in BROWSER_WORDS)
+
+
+def _pick_source(sources: list[str], wanted: str | None) -> str | None:
+    """The chosen input, or HDMI 1 by default; "" means "don't change input"."""
+    if wanted == "":
+        return None
+    if wanted and wanted in sources:
+        return wanted
+    for source in sources:
+        if source.replace(" ", "").lower() in ("hdmi1", "hdmi-1"):
+            return source
+    return next((s for s in sources if "hdmi" in s.lower()), None)
+
+
+class TvLink:
+    """How the TV steps reach one TV. Made by the platform (`ScreenControl._tv_link`) for each step.
+    Methods that the TV can't do simply do nothing; errors are raised as they come."""
+
+    # Shown when the TV doesn't start (webOS has its own text).
+    wake_hint = "Tv:n startade inte. Kontrollera att den går att slå på från Home Assistant, eller fyll i MAC-adressen."
+
+    async def state(self) -> dict[str, Any]:
+        """{"on", "source", "sources", "app_id", "volume" (0–1), "muted"} – unknown ones None."""
+        raise NotImplementedError
+
+    async def wake(self) -> None:
+        """Wake-on-LAN and/or the TV's own "on"."""
+
+    async def set_volume(self, level: float) -> None:
+        """0–1, where the TV can be set exactly."""
+
+    async def set_muted(self, muted: bool) -> None:
+        """Where the TV can."""
+
+    async def open_url(self, url: str, attempt: int) -> None:
+        """Opens the page in the TV's browser (attempt: 0, 1 … – webOS tries again a few times)."""
+        raise NotImplementedError
+
+    def can_press_ok(self) -> bool:
+        return True
+
+    async def press_ok(self, attempt: int) -> None:
+        """The remote's OK (browsers only go full screen after a key)."""
+
+    async def close_browser(self, snap: dict[str, Any] | None) -> None:
+        """Closes the browser again."""
+
+    async def return_to_app(self, snap: dict[str, Any]) -> None:
+        """Android: back to the app that was showing before."""
+
+    async def select_source(self, source: str) -> None:
+        """Where the TV has inputs."""
+
+    async def turn_off(self) -> None:
+        raise NotImplementedError
 
 
 class ScreenControl:
@@ -33,8 +116,9 @@ class ScreenControl:
         self._fired: dict[str, datetime] = {}
         self._unsub: list[Callable[[], None]] = []
         self.last: dict[str, dict[str, Any]] = {}  # screen id -> {"at", "ok", "text"}
-        self.seen: dict[str, dict[str, Any]] = {}
-        self.public_key: str | None = None  # for Raspberry Pi screens over SSH (set by the platform)  # screen id -> what the page there last reported
+        self.seen: dict[str, dict[str, Any]] = {}  # screen id -> what the page there last reported
+        self._ssh_key = None
+        self.public_key: str | None = None  # for Raspberry Pi screens over SSH
         # How each TV was before Bildschema switched it (input, volume, on/off), until it is put back.
         # Kept on disk so a restart of HA in the middle of a routine still restores it.
         self._store = platform.store("bildschema.screen_state", 1)
@@ -235,11 +319,261 @@ class ScreenControl:
         # HTTPS only: the certificate is made for the DuckDNS name, so use that name when there is one.
         return f"https://{s.get('tls_domain') or host}:{s['https_port']}/{key}"
 
-    async def async_public_key(self) -> str:
-        """The public SSH key to put on Raspberry Pi screens. Provided by the platform."""
-        raise NotImplementedError
+    def _t(self, text: str, **kw: Any) -> str:
+        return tr(self.p.language, text, **kw)
 
     async def async_run(self, screen: dict[str, Any], action: str) -> str:
         """action: "on", "end" (routine over: put back, turn off if set), "off" (turn off now), "test".
-        Returns a short text for the panel. Provided by the platform."""
+        Returns a short text for the panel."""
+        if screen.get("type") in TV_TYPES:
+            return await self._tv(screen, action)
+        if screen.get("type") == "pi":
+            if action == "end":
+                action = "off" if screen.get("turn_off") else "skip"
+                if action == "skip":
+                    return self._t("Lämnad på")
+            return await self._pi(screen, action)
+        raise error("Unknown screen type")
+
+    # ---------------------------------------------------------------- smart TVs
+    def _tv_link(self, screen: dict[str, Any], entity: str) -> TvLink:
+        """How to reach this TV. Provided by the platform."""
         raise NotImplementedError
+
+    async def _quiet(self, coro: Any) -> Any:
+        """A step that may fail without stopping the rest (e.g. volume on a TV without it)."""
+        try:
+            return await coro
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Bildschema: TV step failed: %s", err)
+            return None
+
+    async def _tv(self, screen: dict[str, Any], action: str) -> str:
+        entity = screen.get("entity")
+        if not entity:
+            raise error(self._t("Välj tv:n först"))
+        if action in ("off", "end"):
+            return await self._tv_end(screen, entity, power_off=bool(screen.get("turn_off")), force=action == "off")
+        link = self._tv_link(screen, entity)
+        st = await link.state()
+        if action == "test":
+            return self._t("Påslagen") if st.get("on") else self._t("Avstängd")
+
+        was_on = bool(st.get("on"))
+        if not was_on:
+            await self._tv_wake(screen, link)
+        if screen["id"] not in self.snap:
+            # Note how the TV was, once per run (routines right after each other keep the first note).
+            st = await link.state()
+            self.snap[screen["id"]] = {
+                "was_on": was_on,
+                "source": st.get("source"),
+                "app_id": st.get("app_id"),
+                "volume": st.get("volume"),
+                "muted": st.get("muted"),
+                "at": dt_util.utcnow().isoformat(),
+            }
+            self._save_snap()
+        if screen.get("volume") is not None:
+            await self._quiet(link.set_volume(max(0.0, min(1.0, float(screen["volume"]) / 100))))
+            if (await link.state()).get("muted"):
+                await self._quiet(link.set_muted(False))
+
+        url = self.display_url(screen["id"])
+        kind = screen["type"]
+        if kind == "webos":
+            return await self._webos_open(screen, link, url)
+        await link.open_url(url, 0)
+        if kind == "android":
+            await asyncio.sleep(8)
+            app = (await link.state()).get("app_id")
+            if screen["id"] in self.snap and app and app != self.snap[screen["id"]].get("app_id"):
+                self.snap[screen["id"]]["browser_app"] = app  # to close it again afterwards
+                self._save_snap()
+            if screen.get("press_ok", True):
+                await asyncio.sleep(3)
+                await self._quiet(link.press_ok(0))
+            return self._t("Sidan öppnad: {url}", url=url) + (f" ({app})" if app else "")
+        # Samsung: the browser may show its start page, which then has to be the display page.
+        if screen.get("press_ok", True) and link.can_press_ok():
+            await asyncio.sleep(10)
+            await self._quiet(link.press_ok(0))
+        return self._t("Webbläsaren öppnad (den visar sin startsida, som ska vara {url})", url=url)
+
+    async def _tv_wake(self, screen: dict[str, Any], link: TvLink) -> None:
+        await link.wake()
+        for _ in range(TV_WAIT_SECONDS // 2):
+            if (await link.state()).get("on"):
+                break
+            await asyncio.sleep(2)
+        else:
+            raise error(self._t(WEBOS_WAKE_HINT if screen["type"] == "webos" else link.wake_hint))
+        # TVs report "on" before they accept commands; wait until the inputs/apps are known, and a little more.
+        for _ in range(15):
+            st = await link.state()
+            if st.get("sources") or st.get("app_id"):
+                break
+            await asyncio.sleep(1)
+        await asyncio.sleep(5)
+
+    async def _webos_open(self, screen: dict[str, Any], link: TvLink, url: str) -> str:
+        # Open the TV's own web browser with the page. Tried a few times, because a TV that has
+        # just woken often ignores the first launch and stays on the last HDMI input ("No signal").
+        last_err: Exception | None = None
+        source = ""
+        for attempt in range(4):
+            try:
+                await link.open_url(url, attempt)
+                last_err = None
+            except Exception as err:  # noqa: BLE001
+                last_err = err
+                _LOGGER.debug("webOS launch attempt %s failed: %s", attempt + 1, err)
+            await asyncio.sleep(6)
+            source = str((await link.state()).get("source") or "")
+            if last_err is None and not _is_input(source):
+                if screen.get("press_ok", True):
+                    self.p.create_task(self._webos_press_ok(link, screen["id"]))
+                return self._t("Sidan öppnad: {url}", url=url) + (f" ({source})" if source else "")
+        if last_err is not None:
+            raise error(self._t("Tv:n öppnade inte webbläsaren: {err}", err=last_err))
+        raise error(self._t("Tv:n står kvar på {source}. Öppna webbläsaren på tv:n en gång för hand och försök igen.", source=source or "?"))
+
+    async def _webos_press_ok(self, link: TvLink, screen_id: str) -> None:
+        """Browsers only allow full screen after a button press: press OK on the "remote" once the
+        page has loaded. The page turns that key into full screen (hides the browser's bar).
+        If the page reports that no key arrived, try again (also with the input method's Enter)."""
+        await asyncio.sleep(5)
+        for attempt in range(3):
+            before = time.time()
+            await self._quiet(link.press_ok(attempt))
+            # The page reports every ~20 s (and at once after a key); wait for a fresh report.
+            for _ in range(25):
+                await asyncio.sleep(1)
+                seen = self.seen.get(screen_id)
+                if seen and seen.get("at", 0) > before and (seen.get("fullscreen") or seen.get("fs_tried") not in ("0", "")):
+                    return
+            _LOGGER.debug("Bildschema: OK did not reach the page on screen %s (attempt %s)", screen_id, attempt + 1)
+
+    async def _tv_end(self, screen: dict[str, Any], entity: str, power_off: bool, force: bool) -> str:
+        """Close the browser, put input and volume back, and turn off (unless it was on before)."""
+        if boards := self.p.objects.get("boards"):
+            await boards.async_stop_showing(f"screen:{screen['id']}")
+        snap = self.snap.pop(screen["id"], None)
+        self._save_snap()
+        link = self._tv_link(screen, entity)
+        if not (await link.state()).get("on"):
+            return self._t("Avstängd")
+        kind = screen["type"]
+        await self._quiet(link.close_browser(snap))
+
+        # Input: as before the routine (or the one chosen in the settings).
+        wanted = screen.get("off_source")
+        sources = list((await link.state()).get("sources") or [])
+        target: str | None = None
+        if wanted == "":
+            target = None  # "don't change"
+        elif wanted and wanted != "auto":
+            target = wanted
+        elif snap and snap.get("source") and not _is_browser(snap["source"]):
+            target = snap["source"]
+        elif kind == "webos":
+            target = _pick_source(sources, None)  # unknown: HDMI 1, so the TV starts there next time
+        if kind == "android" and wanted != "" and snap and snap.get("app_id") and not _is_browser(snap["app_id"]) and snap["app_id"] != snap.get("browser_app"):
+            # Android: go back to the app that was showing (the TV app returns to its last input).
+            await self._quiet(link.return_to_app(snap))
+            await asyncio.sleep(3)
+        elif target and (not sources or target in sources):
+            await self._quiet(link.select_source(target))
+            await asyncio.sleep(3)  # let the TV switch before it turns off, so it remembers the input
+
+        # Volume and mute as before.
+        if snap and screen.get("volume") is not None:
+            if snap.get("volume") is not None:
+                await self._quiet(link.set_volume(snap["volume"]))
+            if snap.get("muted"):
+                await self._quiet(link.set_muted(True))
+
+        # Off at the end only if it was off before the routine; the button "Turn off" always turns it off.
+        if force or (power_off and not (snap and snap.get("was_on"))):
+            await link.turn_off()
+            return self._t("Avstängd")
+        return self._t("Återställd (tv:n var på innan)") if snap and snap.get("was_on") else self._t("Återställd")
+
+    # ---------------------------------------------------------------- Raspberry Pi over SSH
+    async def _pi(self, screen: dict[str, Any], action: str) -> str:
+        if action == "off" and (boards := self.p.objects.get("boards")):
+            await boards.async_stop_showing(f"screen:{screen['id']}")
+        if action == "on":
+            cmd = SHELL_ENV + (CEC_ON if screen.get("cec") else "") + (SCREEN_ON if screen.get("screen_power", True) else "")
+            cmd += _browser_cmd(self.display_url())
+        elif action == "off":
+            cmd = SHELL_ENV + CLOSE_BROWSER + (SCREEN_OFF if screen.get("screen_power", True) else "") + (CEC_OFF if screen.get("cec") else "") + "exit 0"
+        else:  # test the connection
+            cmd = 'echo "$(hostname) · $(command -v chromium-browser || command -v chromium || echo no-chromium)"'
+        result = await self._ssh(screen, cmd)
+        if action == "test":
+            return result
+        self.pi_on[screen["id"]] = action == "on"
+        self._changed()
+        return self._t("Sidan öppnad: {url}", url=self.display_url()) if action == "on" else self._t("Avstängd")
+
+    SSH_KEY_COMMENT = "bildschema"
+
+    async def _asyncssh(self):
+        """The asyncssh module (Home Assistant installs it first)."""
+        return await self.p.run(importlib.import_module, "asyncssh")
+
+    async def async_public_key(self) -> str:
+        """Bildschema's own SSH key (made on first use). Its public half goes in the Pi's authorized_keys."""
+        if self.public_key:
+            return self.public_key
+        ssh = await self._asyncssh()
+        path = Path(self.p.path(SSH_KEY_FILE))
+        comment = self.SSH_KEY_COMMENT
+
+        def load_or_make():
+            if path.exists():
+                key = ssh.import_private_key(path.read_bytes())
+            else:
+                key = ssh.generate_private_key("ssh-ed25519", comment=comment)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(key.export_private_key())
+                path.chmod(0o600)
+            return key, key.export_public_key().decode().strip()
+
+        self._ssh_key, self.public_key = await self.p.run(load_or_make)
+        return self.public_key
+
+    async def _ssh(self, screen: dict[str, Any], command: str) -> str:
+        ssh = await self._asyncssh()
+        if not screen.get("host") or not screen.get("username"):
+            raise error(self._t("Fyll i adress och användarnamn"))
+        kwargs: dict[str, Any] = {
+            "host": screen["host"],
+            "port": int(screen.get("port") or 22),
+            "username": screen["username"],
+            "known_hosts": None,
+        }
+        if screen.get("auth") == "password":
+            kwargs["password"] = screen.get("password") or ""
+            kwargs["client_keys"] = None
+        else:
+            await self.async_public_key()
+            kwargs["client_keys"] = [self._ssh_key]
+            kwargs["agent_path"] = None
+
+        async def run() -> str:
+            async with ssh.connect(**kwargs) as conn:
+                res = await conn.run(command, check=False)
+                if res.exit_status not in (0, None):
+                    raise error(f"{(res.stderr or res.stdout or '').strip() or 'exit ' + str(res.exit_status)}")
+                return (res.stdout or "").strip()
+
+        try:
+            return await asyncio.wait_for(run(), SSH_TIMEOUT)
+        except asyncio.TimeoutError as err:
+            raise error(self._t("Ingen kontakt med {host} via SSH", host=screen["host"])) from err
+        except BildschemaError:
+            raise
+        except Exception as err:  # noqa: BLE001 – asyncssh/OS errors, shown in the panel
+            raise error(f"SSH: {err}") from err
