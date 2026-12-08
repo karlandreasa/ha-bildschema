@@ -186,6 +186,9 @@ Ordning (HA-versionen ska fungera efter varje steg):
    `system` → `updating` (panelen visar "Uppdaterar …"). Knapparna Starta om/Stäng av datorn under Inställningar →
    Datorn: kommandot `power` → root-hjälpen `power reboot|poweroff` (systemd-run 3 s senare); efter omstart väntar
    panelen tills /ping slutat svara och svarar igen, och laddar om.
+   0.0.92: den lokala skärmen heter "HDMI ut" (gamla automatiska namnet byts) och läggs till bland förvalda skärmar
+   (`default_screens`, om det är en lista). Panelen: kalendern bredvid rutinen bara om rutinens kolumn rymmer sitt
+   innehåll (`_mergedFits` mäter efter ritning, annars tillbaka till egen flik tills fönstret blir bredare).
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).

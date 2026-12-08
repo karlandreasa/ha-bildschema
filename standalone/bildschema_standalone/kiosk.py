@@ -29,6 +29,7 @@ RUN_DIR = Path(os.environ.get("BILDSCHEMA_RUN_DIR", "/run/bildschema"))
 KIOSK_RUNTIME = Path(os.environ.get("BILDSCHEMA_KIOSK_RUNTIME", "/run/bildschema-kiosk"))
 STORE_KEY = "bildschema.kiosk"
 QR_SECONDS = 120  # the login QR code in the corner after the screen starts
+OLD_NAMES = ("Den här datorns skärm", "This computer's screen")
 LOCAL_AUDIO = "bildschema.local_audio"  # the cues the page would play, played by Bildschema itself
 OUTPUTS = ("hdmi", "analog")  # HDMI, or the 3.5 mm headphone socket
 CARDS = Path(os.environ.get("BILDSCHEMA_ASOUND_CARDS", "/proc/asound/cards"))
@@ -113,11 +114,27 @@ async def async_ensure_screen(p, manager, name: str) -> None:
     removed there, it stays removed)."""
     store = p.store(STORE_KEY)
     data = await store.async_load() or {}
-    if data.get("screen_added") or not await enabled():
-        return
     screens = manager.settings.setdefault("screens", [])
+    # The old automatic name (before 0.0.92) becomes "HDMI ut" too.
+    renamed = False
+    for sc in screens:
+        if sc.get("type") == "local" and sc.get("name") in OLD_NAMES:
+            sc["name"], renamed = name, True
+            default = manager.settings.get("default_screens")
+            if isinstance(default, list) and sc["id"] not in default:
+                default.append(sc["id"])  # (on by default, also where it was added before 0.0.92)
+    if data.get("screen_added") or not await enabled():
+        if renamed:
+            await manager.async_save()
+        return
     if not any(s.get("type") == "local" for s in screens):
-        screens.append(new_screen(name))
+        sc = new_screen(name)
+        screens.append(sc)
+        # On by default: also among the screens routines use when they haven't chosen their own (None = all).
+        if isinstance(manager.settings.get("default_screens"), list):
+            manager.settings["default_screens"].append(sc["id"])
+        await manager.async_save()
+    elif renamed:
         await manager.async_save()
     await store.async_save({**data, "screen_added": True})
 

@@ -134,7 +134,7 @@ async def system_set(p, caller, msg) -> dict[str, Any]:
     if (want := msg.get("kiosk")) and kiosk.available() and (want == "on") != await kiosk.enabled():
         await _helper(p, "kiosk", want, timeout=60)
         if want == "on" and (mgr := p.objects.get("manager")):
-            await kiosk.async_ensure_screen(p, mgr, tr(p.language, "Den här datorns skärm"))
+            await kiosk.async_ensure_screen(p, mgr, tr(p.language, "HDMI ut"))
     if (out := msg.get("audio_output")) and out != getattr(p, "audio_output", None):
         p.audio_output = out
         await _save(p, audio_output=out)

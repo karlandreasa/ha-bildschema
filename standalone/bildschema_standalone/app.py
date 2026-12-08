@@ -418,7 +418,7 @@ class App:
         boards.start()
         screens.start()
         status = manager.server_status
-        await kiosk.async_ensure_screen(p, manager, tr(p.language, "Den här datorns skärm"))
+        await kiosk.async_ensure_screen(p, manager, tr(p.language, "HDMI ut"))
         if await kiosk.running():
             screens.kiosk_started()  # (after an update: off again if nothing is to be shown)
         if status.get("running"):

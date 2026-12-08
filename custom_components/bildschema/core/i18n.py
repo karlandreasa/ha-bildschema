@@ -47,7 +47,7 @@ EN: dict[str, str] = {
     "HTTPS startade inte.": "HTTPS did not start.",
     "Välj tv:n först": "Choose the TV first",
     "Lämnad på": "Left on",
-    "Den här datorns skärm": "This computer's screen",
+    "HDMI ut": "HDMI out",
     "Administratören finns redan – logga in": "The administrator already exists – log in",
     "Kunde inte se efter uppdateringar: {err}": "Could not look for updates: {err}",
     "Den här datorns skärm kan bara styras när Bildschema är installerat med installationsskriptet": "This computer's screen can only be controlled when Bildschema is installed with the install script",
