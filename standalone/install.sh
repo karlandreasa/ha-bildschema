@@ -124,7 +124,7 @@ fi
 
 say "== Bildschema: installerar paket …" "== Bildschema: installing packages …"
 [ $UPDATE = 1 ] || [ $IMAGE = 1 ] && apt_update
-apt_run install python3 python3-venv python3-aiohttp python3-voluptuous python3-cryptography python3-dateutil ffmpeg qrencode \
+apt_run install python3 python3-venv python3-aiohttp python3-voluptuous python3-cryptography python3-dateutil python3-pil ffmpeg qrencode \
   curl ca-certificates sudo tzdata console-setup libcap2-bin \
   cage cog wlr-randr cec-utils v4l-utils
 [ $IMAGE = 1 ] && apt_run install unattended-upgrades

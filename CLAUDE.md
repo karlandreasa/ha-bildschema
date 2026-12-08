@@ -179,6 +179,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    16 MB (`upload_size.py`; stubben `_aiohttp` nekar nu också för stora kroppar). 0.0.89: bilder upp till 12 MB
    (`MAX_IMAGE_BYTES`), fristående 24 MB per anrop. Safari kan inte göra WebP:
    `shrink()` i panelen gör då JPEG om bilden saknar genomskinliga delar (annars PNG som förut).
+   0.0.90: python3-pil (Pillow) saknades i den fristående installationen – glaset (500), förminskning av foton och
+   GIF-stillbilder fungerade inte där. Nu med i install.sh (apt).
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
