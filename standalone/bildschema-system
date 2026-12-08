@@ -6,6 +6,7 @@
 #   bildschema-system kiosk on|off           Bildschema on the computer's own screen (instead of the login prompt on tty1)
 #   bildschema-system codefile reset         Bildschema OS: code.txt on the boot partition back to its empty lines
 #   bildschema-system update                 "bildschema update" in the background (it restarts the service)
+#   bildschema-system power reboot|poweroff  restarts or turns off the computer
 set -eu
 case "${1:-}" in
   timezone)
@@ -51,8 +52,18 @@ case "${1:-}" in
     esac
     ;;
   update)
+    # Already updating (pressed again, or the page was reloaded): nothing more to start.
+    if systemctl is-active --quiet bildschema-update.service; then echo running; exit 0; fi
+    systemctl stop bildschema-update.service >/dev/null 2>&1 || true
     systemctl reset-failed bildschema-update.service >/dev/null 2>&1 || true
     systemd-run --unit=bildschema-update --collect --quiet /usr/local/bin/bildschema update
+    ;;
+  power)
+    # A couple of seconds later, so the answer to the web page gets out first.
+    case "${2:-}" in
+      reboot|poweroff) systemd-run --on-active=3 --quiet /usr/bin/systemctl "$2" ;;
+      *) echo "usage: bildschema-system power reboot|poweroff"; exit 2 ;;
+    esac
     ;;
   codefile)
     [ "${2:-}" = reset ] || { echo "usage: bildschema-system codefile reset"; exit 2; }
@@ -61,6 +72,6 @@ case "${1:-}" in
     sync
     ;;
   *)
-    echo "usage: bildschema-system timezone <Area/City> | keyboard <layout> | tailscale-install | kiosk on|off | codefile reset | update"; exit 2
+    echo "usage: bildschema-system timezone <Area/City> | keyboard <layout> | tailscale-install | kiosk on|off | codefile reset | update | power reboot|poweroff"; exit 2
     ;;
 esac

@@ -99,7 +99,16 @@ async def system_info(p, caller, msg) -> dict[str, Any]:
     on = await kiosk.enabled()
     return {"language": p.language, "languages": LANGUAGES, "time_zone": p.time_zone, "time_zones": zones,
             "keyboard": await p.run(keyboard), "keyboards": kb, "kiosk": None if on is None else ("on" if on else "off"),
-            "audio_output": getattr(p, "audio_output", "hdmi"), "version": VERSION, "can_update": Path(HELPER).exists()}
+            "audio_output": getattr(p, "audio_output", "hdmi"), "version": VERSION, "can_update": Path(HELPER).exists(),
+            "updating": await _active("bildschema-update.service")}
+
+
+async def _active(unit: str) -> bool:
+    try:
+        proc = await asyncio.create_subprocess_exec("systemctl", "is-active", "--quiet", unit)
+        return await asyncio.wait_for(proc.wait(), 10) == 0
+    except (OSError, TimeoutError):
+        return False
 
 
 @api.command("bildschema/system_set", {
@@ -164,3 +173,10 @@ async def update_run(p, caller, msg) -> dict[str, Any]:
     """Starts "bildschema update" through the root helper (it runs on by itself while Bildschema restarts)."""
     await _helper(p, "update", timeout=30)
     return {"started": True}
+
+
+@api.command("bildschema/power", {vol.Required("action"): vol.In(["reboot", "poweroff"])})
+async def power(p, caller, msg) -> dict[str, Any]:
+    """Restarts or turns off the computer (through the root helper, a few seconds later)."""
+    await _helper(p, "power", msg["action"], timeout=30)
+    return {"ok": True}

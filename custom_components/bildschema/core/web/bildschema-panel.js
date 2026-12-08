@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.90";
+const VERSION = "0.0.91";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -348,6 +348,12 @@ const EN = {
   "Uppdatera nu": "Update now",
   "Du har den senaste versionen.": "You have the newest version.",
   "Sök efter uppdatering": "Look for updates",
+  "Starta om datorn": "Restart the computer",
+  "Stäng av datorn": "Turn off the computer",
+  "Starta om datorn? Bildschema är borta en eller ett par minuter.": "Restart the computer? Bildschema is away for a minute or two.",
+  "Stäng av datorn? Den startar inte igen förrän strömmen kopplas ur och in igen.": "Turn off the computer? It doesn't start again until the power is unplugged and plugged in again.",
+  "Datorn stängs av.": "The computer is turning off.",
+  "Datorn startar om …": "The computer is restarting …",
   "Visa Bildschema på datorns egen skärm (HDMI)": "Show Bildschema on the computer's own screen (HDMI)",
   "Sidan visas i helskärm på skärmen eller tv:n som sitter i datorn, och styrs under Skärmar som \"Den här datorns skärm\". När den startar visas en QR-kod till inloggningen i två minuter.": "The page is shown full screen on the screen or TV connected to the computer, and is controlled under Screens as \"This computer's screen\". When it starts, a QR code to the login page is shown for two minutes.",
   "Den här datorns skärm (HDMI)": "This computer's screen (HDMI)",
@@ -2384,6 +2390,7 @@ class BildschemaPanel extends HTMLElement {
 
   /** Standalone: Bildschema's version, and updating it from here (the same as "sudo bildschema update"). */
   _updateHtml(sy) {
+    if (sy.updating && !(this._upd || {}).running) setTimeout(() => this._updWait());  // (an update was started before this page opened)
     const u = this._upd || {};
     let line = "";
     if (u.running) line = `<span class="muted">${esc(T("Uppdaterar … sidan laddas om när det är klart (några minuter)."))}</span>`;
@@ -2392,7 +2399,10 @@ class BildschemaPanel extends HTMLElement {
     else if (u.newer) line = `<span>${esc(T("Version {0} finns.", u.latest))}</span> <button class="btn primary small" data-act="updrun">${esc(T("Uppdatera nu"))}</button>`;
     else if (u.latest) line = `<span class="muted">${esc(T("Du har den senaste versionen."))}</span>`;
     return `<div class="row" style="margin-top:12px;align-items:center;gap:10px;flex-wrap:wrap"><span>Bildschema ${esc(sy.version || VERSION)}</span>
-      ${u.running ? "" : `<button class="btn small" data-act="updcheck">${esc(T("Sök efter uppdatering"))}</button>`} ${line}</div>`;
+      ${u.running ? "" : `<button class="btn small" data-act="updcheck">${esc(T("Sök efter uppdatering"))}</button>`} ${line}</div>
+      <div class="row" style="margin-top:12px;gap:10px;flex-wrap:wrap">
+        <button class="btn small" data-act="power" data-power="reboot">${esc(T("Starta om datorn"))}</button>
+        <button class="btn small" data-act="power" data-power="poweroff">${esc(T("Stäng av datorn"))}</button></div>`;
   }
 
   async _systemLoad() {
@@ -2431,6 +2441,11 @@ class BildschemaPanel extends HTMLElement {
   /** Starts the update; Bildschema restarts during it, so the page asks again until the new version answers. */
   async _updRun() {
     try { await this._ws("update_run"); } catch (err) { this._upd = { error: errText(err) }; this._render(); return; }
+    this._updWait();
+  }
+
+  _updWait() {
+    if ((this._upd || {}).running) return;
     this._upd = { running: true }; this._render();
     const from = this._system?.version;
     const started = Date.now();
@@ -2442,6 +2457,27 @@ class BildschemaPanel extends HTMLElement {
       if (Date.now() - started < 30 * 60000) setTimeout(poll, 5000);
     };
     setTimeout(poll, 10000);
+  }
+
+  /** Restart or turn off the computer (standalone). After a restart the page waits for Bildschema and loads again. */
+  async _power(action) {
+    const q = action === "reboot" ? T("Starta om datorn? Bildschema är borta en eller ett par minuter.")
+      : T("Stäng av datorn? Den startar inte igen förrän strömmen kopplas ur och in igen.");
+    if (!confirm(q)) return;
+    try { await this._ws("power", { action }); } catch (err) { this._toast(errText(err), true); return; }
+    if (action !== "reboot") { this._toast(T("Datorn stängs av.")); return; }
+    this._toast(T("Datorn startar om …"));
+    // Waits until Bildschema has gone away and answers again (or a while has passed), then loads the page again.
+    const started = Date.now();
+    let away = false;
+    const poll = async () => {
+      let up = false;
+      try { up = (await fetch("/ping", { cache: "no-store" })).ok; } catch (_e) { up = false; }
+      if (!up) away = true;
+      else if (away || Date.now() - started > 120000) { location.reload(); return; }
+      if (Date.now() - started < 15 * 60000) setTimeout(poll, 4000);
+    };
+    setTimeout(poll, 5000);
   }
 
   _reopenSettings() {
@@ -2962,6 +2998,7 @@ class BildschemaPanel extends HTMLElement {
       case "delscreen": if (confirm(T("Ta bort skärmen?"))) { this._settings.screens.splice(i, 1); this._render(); } break;
       case "scr": this._screenAction(i, el.dataset.a); break;
       case "updcheck": this._updCheck(); break;
+      case "power": this._power(el.dataset.power); break;
       case "updrun": this._updRun(); break;
       case "copykey": this._copy(`mkdir -p ~/.ssh && echo '${this._data.ssh_public_key}' >> ~/.ssh/authorized_keys`); break;
       case "delsound":
