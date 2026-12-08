@@ -169,8 +169,7 @@ Ordning (HA-versionen ska fungera efter varje steg):
    dagordning utan bilder, inte ljudet) – misstänkt "glas"-oskärpan (canvas) eller minnet; väntar på test.
    0.0.86: "glaset" (den suddiga bakgrunden runt bilderna) görs av servern: `/glass/<bild>?f&w&ar&ex&ey&ew&eh&x&y&z&b`
    (`manager._make_glass` med Pillow – samma geometri som den gamla canvasen, PNG ~1/10 av rutan, minnescache 300),
-   visningssidan visar bara en bild (ingen canvas/blur-filter) – gäller alla skärmar, även i HA. Panelens förhandsvisning
-   har kvar sin canvas. Test `dev/stubtests/glass.py`; mock.py gör riktiga glas för "eat"/"dress".
+   visningssidan visar bara en bild (ingen canvas/blur-filter) – gäller alla skärmar, även i HA. Test `dev/stubtests/glass.py`; mock.py gör riktiga glas för "eat"/"dress".
    0.0.87: ingen muspekare på den lokala skärmen – install.sh gör ett osynligt pekartema
    (`/usr/local/share/bildschema/cursors/bildschema-blank`, + `default` eftersom cog läser temat "default"),
    kiosken sätter XCURSOR_PATH/XCURSOR_THEME (cage läser XCURSOR_THEME). Krav framåt: pekaren ska vara dold även med
@@ -191,6 +190,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    innehåll (`_mergedFits` mäter efter ritning, annars tillbaka till egen flik tills fönstret blir bredare).
    0.0.93: glaset – de utdragna kantraderna blandas mer ju längre från bilden: en mycket suddigare kopia (12 % av
    bredden) blandas in med en mask från 0 vid bildkanten till fullt en fjärdedels ruta bort (inga ränder vid smala bilder).
+   0.0.94: panelens förhandsvisningar använder samma glas (kommandot `glass` → data-URL, cache i panelen per ruta);
+   canvasen och `drawGlass` är borta.
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).

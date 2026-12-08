@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.93";
+const VERSION = "0.0.94";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -635,37 +635,6 @@ function previewInset(where, v) {
   return where === "big" ? "top:5%;left:5%;right:5%;bottom:15%;" : "top:6%;left:6%;right:6%;bottom:6%;";
 }
 
-/** Glass background: the picture where it is shown, its outermost pixels stretched out to the
-    edges of the box, drawn small (soft when scaled up). Same maths as on the display page. */
-function drawGlass(c, box, fg, img, v) {
-  const bw = box.clientWidth, bh = box.clientHeight, iw = img.naturalWidth, ih = img.naturalHeight;
-  if (!fg || !bw || !bh || !iw || !ih) return;
-  const S = 0.1, cw = Math.max(8, Math.round(bw * S)), ch = Math.max(8, Math.round(bh * S));
-  c.width = cw; c.height = ch;
-  const ex = fg.offsetLeft, ey = fg.offsetTop, ew = fg.offsetWidth, eh = fg.offsetHeight;
-  const k = Math.min(ew / iw, eh / ih);
-  let w = iw * k, h = ih * k;
-  const fx = (v.x ?? 50) / 100, fy = (v.y ?? 50) / 100, z = v.zoom || 1;
-  let left = ex + (ew - w) * fx, top = ey + (eh - h) * fy;
-  const ox = ex + ew * fx, oy = ey + eh * fy;
-  left = ox + (left - ox) * z; top = oy + (top - oy) * z; w *= z; h *= z;
-  const sx = cw / (bw * 1.06), sy = ch / (bh * 1.06);
-  const L = (left + bw * 0.03) * sx, T = (top + bh * 0.03) * sy, W = w * sx, H = h * sy, R = L + W, B = T + H;
-  const g = c.getContext("2d"), e = Math.max(1, Math.round(Math.min(iw, ih) * 0.015));
-  g.clearRect(0, 0, cw, ch);
-  const cov = Math.max(cw / iw, ch / ih);
-  g.globalAlpha = 0.5; g.drawImage(img, (cw - iw * cov) / 2, (ch - ih * cov) / 2, iw * cov, ih * cov); g.globalAlpha = 1;
-  g.drawImage(img, 0, 0, iw, ih, L, T, W, H);
-  if (L > 0) g.drawImage(img, 0, 0, e, ih, 0, T, L + 1, H);
-  if (R < cw) g.drawImage(img, iw - e, 0, e, ih, R - 1, T, cw - R + 1, H);
-  if (T > 0) g.drawImage(img, 0, 0, iw, e, L, 0, W, T + 1);
-  if (B < ch) g.drawImage(img, 0, ih - e, iw, e, L, B - 1, W, ch - B + 1);
-  if (L > 0 && T > 0) g.drawImage(img, 0, 0, e, e, 0, 0, L + 1, T + 1);
-  if (R < cw && T > 0) g.drawImage(img, iw - e, 0, e, e, R - 1, 0, cw - R + 1, T + 1);
-  if (L > 0 && B < ch) g.drawImage(img, 0, ih - e, e, e, 0, B - 1, L + 1, ch - B + 1);
-  if (R < cw && B < ch) g.drawImage(img, iw - e, ih - e, e, e, R - 1, B - 1, cw - R + 1, ch - B + 1);
-}
-
 /** New pictures start centred and filling the box (cropped, proportions kept). */
 const DEFAULT_VIEW = { fit: "cover", x: 50, y: 50, zoom: 1, lock_x: true };
 function setStepImage(step, id) {
@@ -846,9 +815,9 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .thumb.has { border-style: solid; }
 .thumb { position: relative; overflow: hidden; }
 .thumb .vimg { position: absolute; inset: 3px; background-position: center; background-size: contain; background-repeat: no-repeat; }
-.thumb .vglass { filter: blur(2px) saturate(1.1); }
+.thumb .vglass { }
 .thumb:hover .vimg.anim { background-image: var(--anim); }
-.pbox .vglass { filter: blur(3px) saturate(1.1); }
+.pbox .vglass { }
 .pbox span { z-index: 1; }
 /* Same proportions as the row on a 16:9 1080p screen: boxes 28 units high, 1.2 units apart, in 1877 units of width. */
 .preview { display: flex; gap: 4px; gap: 0.69cqw; margin-top: 8px; }
@@ -876,7 +845,8 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .vblock { display: flex; flex-direction: column; align-items: center; }
 .vprev { position: relative; overflow: hidden; border-radius: 10px; border: 2px solid var(--divider-color); background: #1c232b; cursor: crosshair; touch-action: none; max-width: 100%; }
 .vimg { position: absolute; pointer-events: none; }
-.vglass { position: absolute; left: -3%; top: -3%; width: 106%; height: 106%; filter: blur(5px) saturate(1.1); pointer-events: none; }
+/* The glass is made blurred by Bildschema (the same picture as on the display page): only shown here. */
+.vglass { position: absolute; left: -3%; top: -3%; width: 106%; height: 106%; background-size: 100% 100%; background-repeat: no-repeat; pointer-events: none; }
 .vdur { position: absolute; left: 0; right: 0; bottom: 0; height: 9%; min-height: 14px; display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 12px; color: #f3f5f7; background: rgba(28, 35, 43, 0.75); pointer-events: none; }
 .vdot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #fff; background: var(--primary-color); box-shadow: 0 0 0 1px #000; pointer-events: none; }
@@ -1432,7 +1402,7 @@ class BildschemaPanel extends HTMLElement {
       const h = this._mobile ? 150 : 220, w = Math.round(Math.min(room, h * ratios[where]));
       return `<div class="vblock"><div class="sublabel">${esc(T(label))}</div>
         <div class="vprev" data-vt="${where}" style="width:${w}px;height:${Math.round(w / ratios[where])}px">
-          ${this._data.settings.blur_bg !== false && v.fit !== "cover" && !img.transparent ? `<canvas class="vglass" data-src="${esc(srcFor(where))}"></canvas>` : ""}
+          ${this._data.settings.blur_bg !== false && v.fit !== "cover" && !img.transparent ? `<div class="vglass" data-img="${esc(img.id)}" data-frame="${where === "row" && moving ? Math.min(step.still || 0, img.frames - 1) : 0}"></div>` : ""}
           <div class="vimg" style="background-image:url('${esc(srcFor(where))}');${previewInset(where, v)}${viewCss(v)}"></div>
           <div class="vdur">${esc(dur(step.minutes))}</div>
           <div class="vdot" style="left:${v.x}%;top:${v.y}%"></div></div>
@@ -1478,36 +1448,47 @@ class BildschemaPanel extends HTMLElement {
         if (box) {
           const fg = box.querySelector(".vimg");
           if (fg) fg.style.backgroundImage = `url('${res.url}')`;
-          const c = box.querySelector("canvas.vglass");
-          if (c && c.dataset.src !== res.url) { c.dataset.src = res.url; this._paintGlass(); }
+          const c = box.querySelector(".vglass");
+          if (c && c.dataset.frame !== String(frame)) { c.dataset.frame = String(frame); this._paintGlass(); }
         }
       } catch (_e) { /* no preview */ }
     }, 120);
   }
 
-  /** Same glass background as the display page (picture edges drawn out to the box). */
+  /** The same glass as on the display page, made by Bildschema for exactly this box (its shape, where the picture
+   *  is in it, focus point, zoom) – kept here, so the same box asks only once. */
   _paintGlass() {
     const step = this._routine?.steps[this._viewModal];
-    this._glassImgs ||= {};
-    for (const c of this.shadowRoot.querySelectorAll("canvas.vglass")) {
-      const where = c.parentElement.dataset.vt;
+    this._glass ||= {};
+    const r2 = (n) => Math.round(n * 100) / 100;
+    for (const c of this.shadowRoot.querySelectorAll(".vglass")) {
+      const box = c.parentElement, fg = box.querySelector(".vimg");
+      const bw = box.clientWidth, bh = box.clientHeight;
+      if (!fg || !bw || !bh || !c.dataset.img) continue;
+      const where = box.dataset.vt;
       let v = {};
       if (where && step) v = step.view?.[where] || {};
       else try { v = JSON.parse(c.dataset.v || "{}"); } catch (_e) { v = {}; }
-      const fg = c.parentElement.querySelector(".vimg");
-      const src = c.dataset.src;
-      let img = this._glassImgs[src];
-      const draw = () => drawGlass(c, c.parentElement, fg, img, v);
-      if (img?.complete && img.naturalWidth) { draw(); continue; }
-      if (!img) { img = this._glassImgs[src] = new Image(); img.src = src; }
-      img.addEventListener("load", draw, { once: true });
+      const q = { ar: r2(bh / bw), ex: r2(fg.offsetLeft / bw), ey: r2(fg.offsetTop / bh), ew: r2(fg.offsetWidth / bw), eh: r2(fg.offsetHeight / bh),
+        x: Math.round(v.x ?? 50), y: Math.round(v.y ?? 50), z: r2(v.zoom || 1),
+        b: Math.round(Math.min(0.05, 5 / (bw * 1.06)) * 1000) / 1000, w: Math.max(16, Math.min(240, Math.round(bw / 80) * 8)) };
+      const key = `${c.dataset.img}:${c.dataset.frame || 0}:${JSON.stringify(q)}`;
+      c.dataset.key = key;
+      const show = (url) => { if (c.dataset.key === key && url) c.style.backgroundImage = `url('${url}')`; };
+      const hit = this._glass[key];
+      if (typeof hit === "string") { show(hit); continue; }
+      if (!hit) {
+        this._glass[key] = this._ws("glass", { image_id: c.dataset.img, frame: Number(c.dataset.frame || 0), p: q })
+          .then((res) => (this._glass[key] = res.url), () => { delete this._glass[key]; return ""; });
+      }
+      this._glass[key].then?.(show);
     }
   }
 
   /** Glass behind a picture on the routines page (thumbnails and the routine preview). */
   _glassFor(img, view) {
     if (!img || this._data.settings.blur_bg === false || img.transparent || view?.fit === "cover") return "";
-    return `<canvas class="vglass" data-src="${esc(img.still_url || img.url)}" data-v="${esc(JSON.stringify(view || {}))}"></canvas>`;
+    return `<div class="vglass" data-img="${esc(img.id)}" data-frame="0" data-v="${esc(JSON.stringify(view || {}))}"></div>`;
   }
 
   _viewObj(where) {

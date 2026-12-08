@@ -7,6 +7,7 @@ User-facing problems are raised with `errors.error(text)`.
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import timedelta
@@ -19,6 +20,7 @@ import voluptuous as vol
 from . import backup, control
 from .const import CUES, VERSION
 from .errors import BildschemaError, error
+from .i18n import tr
 from .platform import Platform
 
 # Addresses served by the platform's web server (Home Assistant's: signed links for the panel).
@@ -378,6 +380,22 @@ async def test_screen(p, caller, msg):
 async def import_media(p, caller, msg):
     image = await _mgr(p).async_import_media(msg["media_content_id"], msg["name"], caller.token)
     return {"image": image, **payload(p, caller)}
+
+
+GLASS_PARAMS = vol.Schema({vol.Required(k): vol.Coerce(float) for k in ("ar", "ex", "ey", "ew", "eh", "x", "y", "z", "b", "w")})
+
+
+@command("bildschema/glass", {vol.Required("image_id"): str, vol.Optional("frame", default=0): vol.Coerce(int), vol.Required("p"): GLASS_PARAMS})
+async def glass(p, caller, msg):
+    """The blurred "glass" behind a picture, the same as on the display page (for the panel's previews)."""
+    q = {k: float(v) for k, v in GLASS_PARAMS(msg["p"]).items()}
+    params = {"ar": min(4.0, max(0.25, q["ar"])), "ex": min(1.5, max(0.0, q["ex"])), "ey": min(1.5, max(0.0, q["ey"])),
+              "ew": min(1.5, max(0.01, q["ew"])), "eh": min(1.5, max(0.01, q["eh"])), "x": q["x"], "y": q["y"],
+              "z": min(4.0, max(0.5, q["z"])), "b": min(0.5, max(0.0, q["b"])), "w": int(min(240, max(16, q["w"])))}
+    data = await _mgr(p).async_glass(msg["image_id"], max(0, int(msg.get("frame") or 0)), params)
+    if data is None:
+        raise error(tr(p.language, "Bilden finns inte"))
+    return {"url": "data:image/png;base64," + base64.b64encode(data).decode()}
 
 
 @command("bildschema/frame", {vol.Required("image_id"): str, vol.Required("frame"): vol.Coerce(int)})
