@@ -189,6 +189,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    0.0.92: den lokala skärmen heter "HDMI ut" (gamla automatiska namnet byts) och läggs till bland förvalda skärmar
    (`default_screens`, om det är en lista). Panelen: kalendern bredvid rutinen bara om rutinens kolumn rymmer sitt
    innehåll (`_mergedFits` mäter efter ritning, annars tillbaka till egen flik tills fönstret blir bredare).
+   0.0.93: glaset – de utdragna kantraderna blandas mer ju längre från bilden: en mycket suddigare kopia (12 % av
+   bredden) blandas in med en mask från 0 vid bildkanten till fullt en fjärdedels ruta bort (inga ränder vid smala bilder).
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).

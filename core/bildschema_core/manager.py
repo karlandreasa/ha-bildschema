@@ -213,8 +213,17 @@ def _make_glass(src: Path, frame: int, p: dict[str, float]) -> bytes:
         put((0, ih - e, e, ih), 0, B - 1, L + 1, ch)
     if R < cw and B < ch:
         put((iw - e, ih - e, iw, ih), R - 1, B - 1, cw, ch)
-    out = out.filter(ImageFilter.GaussianBlur(max(0.6, p["b"] * cw)))
-    out = ImageEnhance.Color(out).enhance(1.1)
+    soft = out.filter(ImageFilter.GaussianBlur(max(0.6, p["b"] * cw)))
+    # The drawn-out edge rows mix more the further they are from the picture: a much more blurred copy is blended
+    # in, from nothing at the picture's edge to all of it a quarter of the box away (no streaks beside a narrow picture).
+    if L > 0 or T > 0 or R < cw or B < ch:
+        strong = out.filter(ImageFilter.GaussianBlur(max(2.0, cw * 0.12)))
+        ramp = max(1.0, cw * 0.25)
+        mask = Image.new("L", (cw, ch))
+        mask.putdata([min(255, int(255 * (max(L - x, 0, x - R) ** 2 + max(T - y, 0, y - B) ** 2) ** 0.5 / ramp))
+                      for y in range(ch) for x in range(cw)])
+        soft = Image.composite(strong, soft, mask)
+    out = ImageEnhance.Color(soft).enhance(1.1)
     buf = io.BytesIO()
     out.save(buf, "PNG", optimize=True)
     return buf.getvalue()
