@@ -149,6 +149,7 @@ async function start() {
       for (const k of Object.keys(hass.entities)) delete hass.entities[k];
       Object.assign(hass.states, cal.states, dev.states);
       Object.assign(hass.entities, dev.entities);
+      hass.statesLoaded = true;
     },
     reloadCalendars: () => hass.reloadStates(),
     reloadDevices: () => hass.reloadStates(),

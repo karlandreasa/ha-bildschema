@@ -308,6 +308,39 @@ async def save_settings(p, caller, msg):
     await p.objects["server"].async_apply()
 
 
+ENTITY_ID = vol.All(str, vol.Match(r"^(calendar|media_player|light|tts)\.[a-z0-9_]+$"))
+
+
+def replace_entities(value: Any, mapping: dict[str, str]) -> Any:
+    """`value` with the entities in `mapping` swapped (e.g. after a backup from another computer).
+    "" removes it: from a list, or the setting is emptied."""
+    if isinstance(value, dict):
+        return {k: replace_entities(v, mapping) for k, v in value.items()}
+    if isinstance(value, list):
+        out: list[Any] = []
+        for item in value:
+            if isinstance(item, str):
+                item = mapping.get(item, item)
+                if not item or (item in out and item in mapping.values()):
+                    continue  # removed, or already in the list (two old speakers became the same one)
+            else:
+                item = replace_entities(item, mapping)
+            out.append(item)
+        return out
+    if isinstance(value, str) and value in mapping:
+        return mapping[value] or None
+    return value
+
+
+@command("bildschema/replace_entities", {vol.Required("map"): {ENTITY_ID: vol.Any("", ENTITY_ID)}})
+async def replace_entities_cmd(p, caller, msg):
+    mapping = {old: new for old, new in msg["map"].items() if new == "" or old.split(".")[0] == new.split(".")[0]}
+    mgr = _mgr(p)
+    mgr.settings = replace_entities(mgr.settings, mapping)
+    await mgr.async_set_routines(replace_entities(mgr.routines, mapping))
+    await p.objects["server"].async_apply()
+
+
 @command("bildschema/new_key")
 async def new_key(p, caller, msg):
     mgr = _mgr(p)

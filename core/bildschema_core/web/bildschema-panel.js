@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.96";
+const VERSION = "0.0.97";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -10,6 +10,24 @@ const EN = {
   "Bildschema": "Visual schedule",
   "Rutiner": "Routines",
   "Kalender": "Calendar",
+  "Kalendern": "The calendar",
+  "Uppläsningstjänsten": "The text-to-speech service",
+  "Skärmen \"{0}\"": "The screen \"{0}\"",
+  "Dagordningen \"{0}\"": "The agenda \"{0}\"",
+  "Rutinen \"{0}\"": "The routine \"{0}\"",
+  "Rutinerna eller inställningarna använder {0} som inte finns här (kalendrar, tv-apparater, högtalare …).": "The routines or settings use {0} that aren't here (calendars, TVs, speakers …).",
+  "en sak": "one thing",
+  "{0} saker": "{0} things",
+  "Välj ersättare": "Choose replacements",
+  "Tv eller högtalare": "TV or speaker",
+  "Lampa": "Lamp",
+  "Uppläsningstjänst": "Text-to-speech service",
+  "– låt stå kvar –": "– leave as it is –",
+  "Saknas här": "Missing here",
+  "Rutinerna eller inställningarna använder kalendrar, tv-apparater eller högtalare som inte finns här – t.ex. efter en säkerhetskopia från en annan dator. Välj vad som ska användas i stället.": "The routines or settings use calendars, TVs or speakers that aren't here – e.g. after a backup from another computer. Choose what to use instead.",
+  "Byt": "Replace",
+  "Ta bort dem som är valda för \"Ta bort\" ur rutinerna och inställningarna?": "Remove the ones set to \"Remove\" from the routines and settings?",
+  "Bytt.": "Replaced.",
   "Visning": "Display",
   "Ny rutin": "New routine",
   "Inga rutiner ännu.": "No routines yet.",
@@ -1237,8 +1255,8 @@ class BildschemaPanel extends HTMLElement {
         <div class="actions"><button class="btn primary" data-act="retryload">${esc(T("Försök nu"))}</button></div></div>`;
     } else if (!this._data) body = `<div class="card muted">…</div>`;
     else if (this._settingsOpen) body = this._renderSettings();
-    else body = this._tab === "routines" ? (this._wide ? `<div class="merged"><div>${this._renderRoutines()}</div><div>${this._renderCalendar()}</div></div>` : this._renderRoutines())
-      : this._tab === "calendar" ? this._renderCalendar() : this._renderPreview();
+    else body = this._missingNote() + (this._tab === "routines" ? (this._wide ? `<div class="merged"><div>${this._renderRoutines()}</div><div>${this._renderCalendar()}</div></div>` : this._renderRoutines())
+      : this._tab === "calendar" ? this._renderCalendar() : this._renderPreview());
     // After an update the panel file is new at once, but HA runs the old code until it is restarted.
     if (this._data && this._data.version && this._data.version !== VERSION) {
       body = (newer(this._data.version, VERSION) > 0
@@ -2690,6 +2708,68 @@ class BildschemaPanel extends HTMLElement {
   }
 
   /** Settings open "on top" of the page you were on; the cog or ✕ takes you back there. */
+  // Calendars, TVs, speakers … that the settings and routines use but that aren't here (e.g. after a
+  // backup from another computer, or from Home Assistant to the standalone version and back).
+  _missingEntities() {
+    if (!this._admin || !this._data || !this._hass?.states || (this._standalone && !this._hass.statesLoaded)) return [];
+    const states = this._hass.states;
+    const domains = this._standalone ? ["calendar", "media_player"] : ["calendar", "media_player", "light", "tts"];
+    const re = new RegExp(`^(${domains.join("|")})\\.[a-z0-9_]+$`);
+    const found = new Map();
+    const walk = (v, where) => {
+      if (typeof v === "string") {
+        if (re.test(v) && !states[v]) { if (!found.has(v)) found.set(v, new Set()); found.get(v).add(where); }
+      } else if (Array.isArray(v)) v.forEach((x) => walk(x, where));
+      else if (v && typeof v === "object") Object.values(v).forEach((x) => walk(x, where));
+    };
+    const s = this._data.settings || {};
+    walk(s.calendar, T("Kalendern"));
+    if (!this._standalone) walk(s.tts_engine, T("Uppläsningstjänsten"));
+    (s.screens || []).forEach((sc) => walk(sc.entity, T("Skärmen \"{0}\"", sc.name || "?")));
+    (this._data.routines || []).forEach((r) => walk(r, T(r.agenda ? "Dagordningen \"{0}\"" : "Rutinen \"{0}\"", r.name || "?")));
+    return [...found].map(([id, where]) => ({ id, where: [...where] }));
+  }
+
+  _missingNote() {
+    const n = this._missingEntities().length;
+    if (!n) return "";
+    return `<div class="card"><div class="row"><span style="flex:1">⚠ ${esc(T("Rutinerna eller inställningarna använder {0} som inte finns här (kalendrar, tv-apparater, högtalare …).", n === 1 ? T("en sak") : T("{0} saker", n)))}</span>
+      <button class="btn" data-act="settings" data-scroll="missing">${esc(T("Välj ersättare"))}</button></div></div>`;
+  }
+
+  _missingHtml() {
+    const list = this._missingEntities();
+    if (!list.length) return "";
+    const kinds = { calendar: T("Kalender"), media_player: T("Tv eller högtalare"), light: T("Lampa"), tts: T("Uppläsningstjänst") };
+    const states = Object.values(this._hass.states);
+    const name = (x) => x.attributes.friendly_name || x.entity_id;
+    const rows = list.map(({ id, where }) => {
+      const domain = id.split(".")[0];
+      const choices = states.filter((x) => x.entity_id.startsWith(domain + ".")).sort((a, b) => name(a).localeCompare(name(b)));
+      return `<div class="row" style="flex-wrap:wrap;align-items:flex-start;margin:8px 0">
+        <div style="flex:1;min-width:200px"><b>${esc(kinds[domain])}</b> <code>${esc(id)}</code><div class="muted">${esc(where.join(", "))}</div></div>
+        <select data-remap="${esc(id)}" style="min-width:200px"><option value="-">${esc(T("– låt stå kvar –"))}</option>
+          ${choices.map((x) => `<option value="${esc(x.entity_id)}">${esc(name(x))}</option>`).join("")}
+          <option value="">${esc(T("Ta bort"))}</option></select></div>`;
+    }).join("");
+    return `<div class="card" id="missing"><h2>⚠ ${esc(T("Saknas här"))}</h2>
+      <p class="muted">${esc(T("Rutinerna eller inställningarna använder kalendrar, tv-apparater eller högtalare som inte finns här – t.ex. efter en säkerhetskopia från en annan dator. Välj vad som ska användas i stället."))}</p>
+      ${rows}
+      <div class="actions"><button class="btn primary" data-act="remap">${esc(T("Byt"))}</button></div></div>`;
+  }
+
+  async _remap() {
+    const map = {};
+    this.shadowRoot.querySelectorAll("select[data-remap]").forEach((el) => { if (el.value !== "-") map[el.dataset.remap] = el.value; });
+    if (!Object.keys(map).length) return;
+    if (Object.values(map).includes("") && !confirm(T("Ta bort dem som är valda för \"Ta bort\" ur rutinerna och inställningarna?"))) return;
+    this._do(async () => {
+      this._apply(await this._ws("replace_entities", { map }), false);
+      this._cal = null; this._render();
+      this._toast(T("Bytt."));
+    });
+  }
+
   _renderSettings() {
     return `<div class="sethead"><h2>⚙ ${esc(T("Inställningar"))}</h2><button class="btn" data-act="settings">✕ ${esc(T("Stäng"))}</button></div>` + this._renderSettingsBody();
   }
@@ -2700,7 +2780,7 @@ class BildschemaPanel extends HTMLElement {
     const ov = this._data.override;
     const ovName = ov ? this._data.routines.find((r) => r.id === ov.routine)?.name : null;
     const chk = (f, label) => `<label class="check"><input type="checkbox" data-s="${f}" ${s[f] ? "checked" : ""}>${esc(T(label))}</label>`;
-    return `
+    return `${this._missingHtml()}
       <div class="card"><h2>${esc(T("Helskärmssidan"))}</h2>
         <p class="muted">${esc(T("Sidan har en egen webbserver och kräver ingen inloggning i Home Assistant. Öppna adressen i webbläsaren på surfplattan, mobilen eller tv:n och tryck en gång för helskärm."))}</p>
         <p class="${srv.running ? "ok" : "err"}">${esc(srv.running ? T("Webbservern är igång.") : T("Webbservern är inte igång."))} ${srv.error ? esc(srv.error) : ""}</p>
@@ -2961,6 +3041,7 @@ class BildschemaPanel extends HTMLElement {
         this._do(async () => { this._apply(await this._ws("new_key"), false); this._render(); });
         break;
       case "savesettings": this._saveSettings(); break;
+      case "remap": this._remap(); break;
       case "preview": this._previewSound(el.dataset.scope, el.dataset.cue); break;
       case "stepsound": this._stepModal = i; this._render(); break;
       case "stepview": this._viewModal = i; this._render(); this._stillPreview(); this._paintGlass(); break;

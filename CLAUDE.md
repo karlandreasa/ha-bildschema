@@ -199,6 +199,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    (`core/screens.py`), med `TvLink` per plattform: HA `HaTv` (tjänster), fristående `DeviceTv` (drivrutinerna).
    HA:s steg oförändrade – `dev/stubtests/ha_screens.py` jämför med `ha_screens.golden` (`--print`, `--save`).
    Fristående följer nu HA:s steg exakt (webOS 4 försök, OK med kontroll att sidan fått tangenten).
+   0.0.97: "Saknas här" – kalendrar/tv/högtalare (+ lampor/TTS i HA) som rutiner eller inställningar använder men som
+   inte finns (t.ex. säkerhetskopia från HA till fristående): rad överst i panelen + kort först i Inställningar, välj
+   ersättare eller Ta bort → kommandot `replace_entities` (byter strängen överallt i inställningar och rutiner).
+   Fristående: bara när `hass.statesLoaded`.
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
@@ -252,6 +256,13 @@ B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid pus
 - Vid anslutning: "logga in på det här nätverket" (captive portal) → Bildschemas inloggning; efter inloggning den
   vanliga förstasidan – administratör: allt, användare: bara de sidor användare får se.
 - Den automatiska hotspoten stängs av när datorn får annat nät, eller när wifi ställs om under inställningarna.
+
+## Plan framåt: städa inställningarna (väntar – användaren tänker igenom det)
+- Förslag 0.0.96: grupper (Just nu, Visning, Skärmar och tavlor, Ljud, Kalendrar, Enheter, Användare, Säkerhetskopia,
+  Uppdateringar, Datorn, Avancerat), samma i HA och fristående. Beslutat: kategorierna börjar alltid hopfällda.
+- Uppdateringar (fristående): söks efter regelbundet och föreslås; man ska kunna välja att uppdateringen körs på
+  natten, när den inte krockar med schemalagd visning. Automatiska säkerhetsuppdateringar: svar "nej, enbart på
+  os/dator" – oklart om install.sh ska slå på dem, fråga innan.
 
 ## Plan framåt: uppläst text (TTS) i den fristående versionen (inte påbörjat)
 - Samma syntes som HA:s lokala: Piper (OHF-Voice/piper1-gpl, GPL-3.0 – körs som eget program, inte importerat).

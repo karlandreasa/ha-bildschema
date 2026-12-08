@@ -7,7 +7,7 @@ from bildschema_core import api, manager as M, boards as B, screens as S
 from bildschema_core.errors import BildschemaError
 M.time.time = lambda: NOW[0].timestamp()  # the test runs on its own clock
 
-EXPECTED = {"glass", "backup_info", "backup_undo", "agenda", "agenda_check", "agenda_close", "get", "save_routines", "save_settings",
+EXPECTED = {"glass", "replace_entities", "backup_info", "backup_undo", "agenda", "agenda_check", "agenda_close", "get", "save_routines", "save_settings",
             "new_key", "upload_image", "delete_image", "start_now", "stop_now", "delete_sound", "test_sound", "light_test",
             "test_screen", "import_media", "frame", "preview_state", "ssh_key", "tls_status", "tls_setup", "save_boards",
             "board_check", "board_reset", "media_folders", "preview_board", "boards", "board_show", "board_stop",
@@ -52,5 +52,23 @@ async def main():
     ag = await run(user, {"type": "bildschema/agenda_check", "key": a["key"], "step": a["steps"][0]["id"], "done": True})
     print("ticked:", [s["done"] for s in ag["agendas"][0]["steps"]])
     print("boards:", sorted(await run(admin, {"type": "bildschema/boards"})))
+
+    # Replacing calendars/TVs/speakers that are missing (a backup from another computer).
+    m.settings.update(calendar="calendar.old", screens=[{"id": "s", "type": "webos", "entity": "media_player.old_tv"}])
+    await m.async_set_routines([{"name": "Morgon", "sound": {"players": ["media_player.old_tv", "media_player.kok", "media_player.gone"]},
+                                 "steps": [{"title": "Vakna", "minutes": 5, "sound": {"players": ["media_player.gone"]},
+                                            "light": {"on": True, "lights": ["light.old"]}}]}])
+    await run(admin, {"type": "bildschema/replace_entities", "map": {"calendar.old": "calendar.new", "media_player.old_tv": "media_player.kok",
+                                                                    "media_player.gone": "", "light.old": "light.sovrum"}})
+    r = m.routines[0]
+    assert m.settings["calendar"] == "calendar.new" and m.settings["screens"][0]["entity"] == "media_player.kok", m.settings
+    assert r["sound"]["players"] == ["media_player.kok"] and r["steps"][0]["sound"]["players"] == [], r
+    assert r["steps"][0]["light"]["lights"] == ["light.sovrum"] and r["name"] == "Morgon"
+    try:
+        await run(admin, {"type": "bildschema/replace_entities", "map": {"calendar.new": "light.x"}})
+        assert m.settings["calendar"] == "calendar.new"  # another kind of thing is not swapped in
+    except BildschemaError:
+        pass
+    print("replaced:", m.settings["calendar"], r["sound"]["players"], r["steps"][0]["light"]["lights"])
 
 asyncio.run(main())
