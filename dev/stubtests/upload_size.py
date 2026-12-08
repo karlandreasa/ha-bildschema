@@ -1,5 +1,5 @@
 """A picture from the panel (sent as text in a command – Safari makes a big PNG/JPEG) must not be refused as
-"Content Too Large": the standalone server takes bodies up to 16 MB, the picture itself is limited to 4 MB."""
+"Content Too Large": the standalone server takes bodies up to 24 MB, the picture itself is limited to 12 MB."""
 import asyncio, base64, io, json, os, pathlib, random, socket, sys, tempfile, urllib.error, urllib.request
 from http.cookiejar import CookieJar
 

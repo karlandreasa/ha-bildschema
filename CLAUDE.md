@@ -176,7 +176,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    kiosken sätter XCURSOR_PATH/XCURSOR_THEME (cage läser XCURSOR_THEME).
    0.0.88: bilduppladdning från mobilen gav "Content Too Large" i den fristående versionen – panelens kommandon går
    som POST-text och aiohttp tar bara 1 MB. `DisplayServer.CLIENT_MAX_SIZE` (1 MB, HA:s visningsserver), fristående
-   16 MB (`upload_size.py`; stubben `_aiohttp` nekar nu också för stora kroppar). Safari kan inte göra WebP:
+   16 MB (`upload_size.py`; stubben `_aiohttp` nekar nu också för stora kroppar). 0.0.89: bilder upp till 12 MB
+   (`MAX_IMAGE_BYTES`), fristående 24 MB per anrop. Safari kan inte göra WebP:
    `shrink()` i panelen gör då JPEG om bilden saknar genomskinliga delar (annars PNG som förut).
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen

@@ -1,14 +1,14 @@
 """Constants for the Bildschema integration."""
 
 DOMAIN = "bildschema"
-VERSION = "0.0.88"
+VERSION = "0.0.89"
 
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1
 
 # Uploaded pictures are kept here (relative to the HA config folder).
 IMAGE_DIR = "bildschema_images"
-MAX_IMAGE_BYTES = 4 * 1024 * 1024
+MAX_IMAGE_BYTES = 12 * 1024 * 1024
 IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 
 # Uploaded sounds are kept here (not in /media, so they don't show up among your music); built-in sounds ship in the integration's "sounds" folder.
