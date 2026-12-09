@@ -66,5 +66,10 @@ async def main():
     print("shown from:", shown)
     assert shown == {"pi": "06:55", "tv": "07:00", None: "07:00"}, shown
     assert ("06:55", "pi", "on") in runs and ("06:58", "tv", "on") in runs, runs
+    # A screen with a theme of its own (the rest follow Appearance).
+    m.settings["theme"] = "light"
+    next(x for x in m.settings["screens"] if x["id"] == "pi")["theme"] = "texttv"
+    themes = [(await m.async_display_state(lambda i: i, screen_id=w))["theme"] for w in ("pi", "tv", None)]
+    assert themes == ["texttv", "light", "light"], themes
 
 asyncio.run(main())

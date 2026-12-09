@@ -862,7 +862,9 @@ class BildschemaManager:
             "next": {"name": nxt["routine"].get("name", ""), "start": _ms(nxt["start"])} if nxt else None,
             # The display computes local time from this, so old browsers without time zone support work too.
             "utc_offset": int((dt_util.now().utcoffset() or timedelta()).total_seconds()),
-            "theme": self.settings.get("theme", "dark"),
+            # A screen can have a theme of its own; otherwise the one under Appearance.
+            "theme": next((sc.get("theme") for sc in self.settings.get("screens") or [] if screen_id and sc.get("id") == screen_id and sc.get("theme")),
+                          None) or self.settings.get("theme", "dark"),
             "idle_black": bool(self.settings.get("idle_black", True)),
             "show_seconds": bool(self.settings.get("show_seconds", True)),
             "text_size": int(self.settings.get("text_size") or 1),

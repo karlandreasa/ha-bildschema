@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.102";
+const VERSION = "0.0.103";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -511,6 +511,10 @@ const EN = {
   "Färglampor börjar i rött och går via orange till samma vita ljus": "Colour lamps start red and go via orange to the same white light",
   "Efteråt släcks lamporna under": "Afterwards the lamps fade out over",
   "Ljus": "Light",
+  "80-tal: regnbågsrand": "80s: rainbow stripes",
+  "80-tal: text-tv": "80s: teletext",
+  "Tema på den här skärmen": "Theme on this screen",
+  "Som under Utseende": "As under Appearance",
   "Ändra tid": "Change the time",
   "Datum": "Date",
   "Flytta denna": "Move this one",
@@ -2850,7 +2854,7 @@ class BildschemaPanel extends HTMLElement {
         <p class="muted">${esc(T("AirPlay 2: använd Music Assistant (öppen källkod) eller Apple TV-integrationen för HomePod. Sonos fungerar direkt. Music Assistant hanterar även Chromecast, Snapcast och Squeezebox."))}</p>
       </div>
       <div class="card"><h2>${esc(T("Utseende"))}</h2>
-        <label class="field">${esc(T("Tema"))}<select data-s="theme"><option value="dark" ${s.theme === "dark" ? "selected" : ""}>${esc(T("Mörkt"))}</option><option value="light" ${s.theme === "light" ? "selected" : ""}>${esc(T("Ljust"))}</option></select></label>
+        <label class="field">${esc(T("Tema"))}<select data-s="theme">${THEMES.map(([v, name]) => `<option value="${v}" ${(s.theme || "dark") === v ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></label>
         ${chk("idle_black", "Svart skärm när ingen rutin visas")}
         ${chk("show_seconds", "Visa sekunder på klockan")}
         <div class="row" style="gap:16px;flex-wrap:wrap">${[["text_size", "Textstorlek på skärmarna"], ["text_size_embedded", "Textstorlek i DAKboard (inbäddade sidor)"]].map(([k, label]) =>
@@ -3766,6 +3770,7 @@ class BildschemaPanel extends HTMLElement {
           <button class="icon" data-act="delscreen" data-i="${i}" title="${esc(T("Ta bort"))}">✕</button></div>
         ${specific}
         <div class="row" style="margin:6px 0 10px">${esc(T("Starta"))} <input type="number" min="0" max="120" step="0.5" data-scr="${i}" data-k="minutes_before" value="${esc(sc.minutes_before ?? 2)}" style="width:80px"> ${esc(T("minuter före rutinen"))}</div>
+        <label class="field" style="max-width:320px">${esc(T("Tema på den här skärmen"))}<select data-scr="${i}" data-k="theme"><option value="">${esc(T("Som under Utseende"))}</option>${THEMES.map(([v, name]) => `<option value="${v}" ${sc.theme === v ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></label>
         ${c("turn_off", sc.type === "pi" || sc.type === "local" ? "Stäng av när rutinen är klar (efter visningstiden)" : "Stäng av när rutinen är klar (om tv:n var avstängd innan)")}
         <div class="actions">
           ${sc.type === "pi" ? `<button class="btn" data-act="scr" data-a="test" data-i="${i}">${esc(T("Testa anslutning"))}</button>` : ""}
@@ -3857,6 +3862,7 @@ class BildschemaPanel extends HTMLElement {
       t.closest(".volrow")?.querySelector("output")?.replaceChildren(String(sc.volume));
       return;
     } else if (k === "off_source") sc.off_source = t.value === "__auto" ? null : t.value;
+    else if (k === "theme") sc.theme = t.value || null;
     else if (t.type === "checkbox") sc[k] = t.checked;
     else sc[k] = t.value;
     if (rerender) this._render();
@@ -4523,6 +4529,7 @@ function sunbarCss(l) {
 }
 /** A step's wake-up light as the server takes it. */
 /** A classic loudspeaker with sound waves (follows the text colour). */
+const THEMES = [["dark", "Mörkt"], ["light", "Ljust"], ["rand", "80-tal: regnbågsrand"], ["texttv", "80-tal: text-tv"]];
 const TEXT_SIZES = ["Normal (som förut)", "Större", "Stor", "Störst"];
 function speakerSvg() {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.5 6a8 8 0 0 1 0 12"/></svg>`;

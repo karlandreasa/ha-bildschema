@@ -231,6 +231,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    de riktiga ljuden hämtas bara i förväg (XHR), spelas aldrig vid upplåsningen. Två cues samtidigt: den senare avbryter.
    Även: kalendercachen (`manager._events_at`) startar på -inf i stället för 0 – precis efter en omstart av datorn är
    `time.monotonic()` under en minut, och då hämtades inga händelser den första minuten (gav ett flaxande test).
+   0.0.103: teman för visningssidan: "rand" (80-tal: regnbågsrand – brunt, varma ränder, kursiv fet) och "texttv"
+   (80-tal: text-tv – svart, starka färger, Courier, versaler, blå titelrad), body-klasserna `t-rand`/`t-ttx`
+   (`applyTheme`). Tema per skärm: `screen["theme"]` (None = som under Utseende), `THEMES` i api.py/panelen.
+   Förslag B2 (senare 80-tal: turkos/lila/rosa/lime, varje moment sin färg) väntar på svar.
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).

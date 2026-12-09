@@ -162,6 +162,7 @@ ROUTINE = vol.Schema(
         vol.Optional("agenda", default=False): bool,
     }
 )
+THEMES = ["dark", "light", "rand", "texttv"]  # the display page's themes (rand/texttv: 80s)
 SCREEN = vol.Schema(
     {
         vol.Required("id"): str,
@@ -171,6 +172,7 @@ SCREEN = vol.Schema(
         vol.Optional("routines", default=[]): [str],
         vol.Optional("minutes_before", default=2): vol.All(vol.Coerce(float), vol.Range(min=0, max=120)),
         vol.Optional("turn_off", default=False): bool,
+        vol.Optional("theme"): vol.Any(None, vol.In(THEMES)),  # None = the one under Appearance
         vol.Optional("entity", default=""): vol.Any(None, str),
         vol.Optional("mac", default=""): vol.Any(None, str),
         vol.Optional("off_source"): vol.Any(None, str),
@@ -200,7 +202,7 @@ SETTINGS = vol.Schema(
         vol.Optional("cert_file"): str,
         vol.Optional("key_file"): str,
         vol.Optional("require_key"): bool,
-        vol.Optional("theme"): vol.In(["dark", "light"]),
+        vol.Optional("theme"): vol.In(THEMES),
         vol.Optional("show_seconds"): bool,
         vol.Optional("text_size"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
         vol.Optional("text_size_embedded"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
