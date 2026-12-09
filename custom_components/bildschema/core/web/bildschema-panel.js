@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.104";
+const VERSION = "0.0.105";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -511,6 +511,14 @@ const EN = {
   "Färglampor börjar i rött och går via orange till samma vita ljus": "Colour lamps start red and go via orange to the same white light",
   "Efteråt släcks lamporna under": "Afterwards the lamps fade out over",
   "Ljus": "Light",
+  "Dagordningar: visa bara listan (utan stora rutan för pågående moment)": "Agendas: show only the list (without the big box for the current step)",
+  "bara listan": "only the list",
+  "listan och stora rutan": "the list and the big box",
+  "som förvalet": "as the default",
+  "Visning": "Display",
+  "På skärmen": "On the screen",
+  "Visa bara listan": "Show only the list",
+  "Visa listan och stora rutan för pågående moment": "Show the list and the big box for the current step",
   "80-tal: regnbågsrand": "80s: rainbow stripes",
   "80-tal: text-tv": "80s: teletext",
   "90-tal: Windows 95": "90s: Windows 95",
@@ -843,7 +851,8 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
 .steps { display: flex; flex-direction: column; gap: 6px; }
-.step { display: grid; grid-template-columns: 56px 1fr 90px 132px auto; gap: 8px; align-items: center; }
+.step { display: grid; grid-template-columns: 56px minmax(120px, min(var(--tw, 100%), 100%)) 90px auto auto; justify-content: start; gap: 8px; align-items: center; }
+.ag .step, .step.ag { grid-template-columns: 56px minmax(120px, min(var(--tw, 100%), 100%)) 0 auto auto; }
 .sun { display: inline-flex; align-items: center; opacity: .5; } .sun.on { opacity: 1; } .sun input { margin: 0 0 0 4px; }
 .sun .icon { font-size: 18px; padding: 6px 4px; }
 .ltlist { max-height: 220px; overflow: auto; border: 1px solid var(--divider-color); border-radius: 8px; padding: 4px 10px; margin: 4px 0 12px; }
@@ -1391,13 +1400,13 @@ class BildschemaPanel extends HTMLElement {
           : T("Rutinen startar när en händelse i kalendern som heter <b>{0}</b> börjar.", esc(r.name))}</div>
         ${ag ? `<h2>${esc(T("Avbockning"))}</h2><div id="agcard" class="agcard"></div>` : ""}
         <h2>${esc(T("Moment"))}</h2>
-        <div class="step muted" style="font-size:12px"><span></span><span>${esc(T("Rubrik"))}</span><span>${ag ? "" : esc(T("Minuter"))}</span><span></span><span></span></div>
-        <div class="steps">${steps}</div>
+        <div class="step muted ${ag ? "ag" : ""}" style="font-size:12px;--tw:${titleWidth(r)}"><span></span><span>${esc(T("Rubrik"))}</span><span>${ag ? "" : esc(T("Minuter"))}</span><span></span><span></span></div>
+        <div class="steps ${ag ? "ag" : ""}" style="--tw:${titleWidth(r)}">${steps}</div>
         <div class="actions" style="margin-top:8px"><button class="btn" data-act="addstep">${esc(T("+ Lägg till moment"))}</button>
           ${ag ? "" : `<span class="muted" id="total">${esc(T("Totalt {0}", dur(this._total(r))))}</span>`}</div>
         <h2 style="margin-top:20px">${esc(T("Förhandsvisning"))}</h2>
         <div class="pwrap"><div class="preview" id="preview">${this._previewHtml(r)}</div></div>
-        ${ag ? "" : this._soundHtml(r)}
+        ${ag ? this._agendaViewHtml(r) : this._soundHtml(r)}
         ${this._routineScreensHtml(r)}
         ${ag || this._standalone ? "" : this._lightHtml(r)}
         <div class="actions">
@@ -2769,6 +2778,18 @@ class BildschemaPanel extends HTMLElement {
     return [...found].map(([id, where]) => ({ id, where: [...where] }));
   }
 
+  /** An agenda's "Display": only the list, or the list and the big box (or as under Appearance). */
+  _agendaViewHtml(r) {
+    const def = !!this._data.settings.agenda_list_only, v = r.list_only;
+    const label = (x) => T(x ? "bara listan" : "listan och stora rutan");
+    const summary = v == null ? `${T("som förvalet")}: ${label(def)}` : label(v);
+    const head = `<button class="collapse" data-act="toggleagview"><span class="chev">${this._agViewOpen ? "▾" : "▸"}</span> <b>${esc(T("Visning"))}</b> <span class="muted">${esc(summary)}</span></button>`;
+    if (!this._agViewOpen) return head;
+    const opt = (val, text) => `<option value="${val}" ${String(v ?? "") === val ? "selected" : ""}>${esc(text)}</option>`;
+    return `${head}<label class="field" style="max-width:420px;margin-top:6px">${esc(T("På skärmen"))}<select data-agview="1">
+      ${opt("", `${T("Som under Utseende")} (${label(def)})`)}${opt("true", T("Visa bara listan"))}${opt("false", T("Visa listan och stora rutan för pågående moment"))}</select></label>`;
+  }
+
   _missingNote() {
     const n = this._missingEntities().length;
     if (!n) return "";
@@ -2864,6 +2885,7 @@ class BildschemaPanel extends HTMLElement {
         <div class="row" style="gap:16px;flex-wrap:wrap">${[["text_size", "Textstorlek på skärmarna"], ["text_size_embedded", "Textstorlek i DAKboard (inbäddade sidor)"]].map(([k, label]) =>
           `<label class="field">${esc(T(label))}<select data-s="${k}">${TEXT_SIZES.map((name, i) => `<option value="${i + 1}" ${Number(s[k] || 1) === i + 1 ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></label>`).join("")}</div>
         ${chk("dim_done", "Tona ner avklarade moment")}
+        ${chk("agenda_list_only", "Dagordningar: visa bara listan (utan stora rutan för pågående moment)")}
         ${chk("blur_bg", "Suddig bakgrund av bilden runt bilderna (\"glas\")")}
         ${chk("animate_row", "Rörliga bilder rör sig även i raden (annars bara i den stora rutan)")}
         ${chk("show_total", "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")")}
@@ -2977,6 +2999,7 @@ class BildschemaPanel extends HTMLElement {
       }
       case "backupundo": this._backupRestore(null, true); break;
       case "togglescreens": this._screensOpen = !this._screensOpen; this._render(); break;
+      case "toggleagview": this._agViewOpen = !this._agViewOpen; this._render(); break;
       case "reloadpage": location.reload(); break;
       case "settings":
         this._settingsOpen = !this._settingsOpen;
@@ -3174,7 +3197,11 @@ class BildschemaPanel extends HTMLElement {
       if (h) h.innerHTML = T("Rutinen startar när en händelse i kalendern som heter <b>{0}</b> börjar.", esc(r.name));
       const item = this.shadowRoot.querySelector(`.item[data-id="${r.id}"]`);
       if (item?.firstChild) item.firstChild.textContent = r.name || "…";
-    } else if (f === "title") r.steps[Number(t.dataset.i)].title = t.value;
+    } else if (f === "title") {
+      r.steps[Number(t.dataset.i)].title = t.value;
+      const w = titleWidth(r);  // the column follows the longest title as you type
+      this.shadowRoot.querySelectorAll(".steps, .step.muted").forEach((el) => el.style.setProperty("--tw", w));
+    }
     else if (f === "minutes") r.steps[Number(t.dataset.i)].minutes = t.value === "" ? 0 : Number(t.value);
     if (!this._dirty) {
       this._dirty = true;
@@ -3214,6 +3241,7 @@ class BildschemaPanel extends HTMLElement {
       return;
     }
     if (t.dataset.rs !== undefined) { this._routineScreens(t); return; }
+    if (t.dataset.agview) { this._routine.list_only = t.value === "" ? null : t.value === "true"; this._dirty = true; this._render(); return; }
     if (t.dataset.sbon !== undefined || t.dataset.sbmin !== undefined) {
       const r = this._routine, id = t.dataset.sbon ?? t.dataset.sbmin, sb = { ...(r.show_before || {}) };
       if (t.dataset.sbon !== undefined) {
@@ -3899,6 +3927,7 @@ class BildschemaPanel extends HTMLElement {
         } : null,
       })),
       screens: Array.isArray(r.screens) ? r.screens : null,
+      ...(r.agenda ? { list_only: r.list_only ?? null } : {}),
       light: r.light && (r.light.on || r.light.lights?.length || r.light.dim?.on) ? cleanRoutineLight(r.light) : null,
       sound: r.sound ? {
         players: r.sound.players || [], browser: !!r.sound.browser, volume: r.sound.volume ?? null,
@@ -3985,7 +4014,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _settingsPayload(s) {
-    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, linger_minutes: Number(s.linger_minutes) || 0,
+    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, agenda_list_only: !!s.agenda_list_only, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
   }
 
@@ -4536,6 +4565,10 @@ function sunbarCss(l) {
 const THEMES = [["dark", "Mörkt"], ["light", "Ljust"], ["rand", "80-tal: regnbågsrand"], ["texttv", "80-tal: text-tv"],
   ["win95", "90-tal: Windows 95"], ["win98", "90-tal: Windows 98 mörk"], ["pastel", "90-tal: pastellklotter"], ["pasteldark", "90-tal: pastellklotter mörkt"]];
 const TEXT_SIZES = ["Normal (som förut)", "Större", "Stor", "Störst"];
+/** The steps' title column: as wide as the longest title (at least room for "Rubrik"), so short names leave no gap. */
+function titleWidth(r) {
+  return `${Math.max(10, ...(r?.steps || []).map((x) => (x.title || "").length)) + 3}ch`;
+}
 function speakerSvg() {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.5 6a8 8 0 0 1 0 12"/></svg>`;
 }

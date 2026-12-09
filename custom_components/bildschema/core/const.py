@@ -1,7 +1,7 @@
 """Constants for the Bildschema integration."""
 
 DOMAIN = "bildschema"
-VERSION = "0.0.104"
+VERSION = "0.0.105"
 
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1
@@ -69,6 +69,7 @@ DEFAULT_SETTINGS = {
     "key": "",
     "theme": "dark",
     "show_seconds": True,
+    "agenda_list_only": False,  # agendas: only the list on the display (each agenda can choose otherwise)
     "text_size": 1,  # 1–4: 100/115/130/150 % (text on the display page; pictures keep their size)
     "text_size_embedded": 1,  # the same for pages embedded in e.g. DAKboard
     "show_total": False,

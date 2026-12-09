@@ -239,6 +239,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    skugga på aktuellt moment, zick-zack/~~~ som ::before/::after; variabler --p*). "Utan bakgrund" (bg=transparent,
    DAKboard) gäller alla teman: `body.clear` gör sidan och #app genomskinliga och tar bort dekorationerna.
    Obs: `.col.done .bar i` (0,3,1) slår temaregler som `body.t-x .bar i` – sätt den egna regeln för done också.
+   0.0.105: dagordningar "bara listan" (utan stora rutan): förval `agenda_list_only` under Utseende, per dagordning
+   `routine["list_only"]` (None = förvalet) i avdelningen "Visning"; visningssidan `body.listonly` (rutorna 4:5,
+   centrerade). Panelen: rubrikfältet vid momenten är bara så brett som den längsta rubriken (`titleWidth`, CSS `--tw`),
+   kolumnerna efter krymper (dagordningar utan minutkolumn).
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).

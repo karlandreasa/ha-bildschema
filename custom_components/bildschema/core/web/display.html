@@ -69,6 +69,14 @@
   body.agenda #row { -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
   body.agenda .col { margin: 0; padding: 0 0.6rem; -webkit-box-sizing: border-box; box-sizing: border-box; }
   body.agenda .col.gone { display: none; }
+  /* An agenda showing only its list: no big box, the row fills the screen */
+  body.listonly #now { display: none; }
+  body.listonly #row { -webkit-box-flex: 1; -webkit-flex: 1 1 0px; -ms-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; margin-bottom: 0;
+    -webkit-box-align: center; -webkit-align-items: center; align-items: center; }
+  body.listonly .col { max-height: 100%; }
+  body.listonly .col .box { height: auto; min-height: 0; -webkit-box-flex: 0; -webkit-flex: 0 1 auto; -ms-flex: 0 1 auto; flex: 0 1 auto;
+    aspect-ratio: 4 / 5; max-height: 100%; }
+  body.listonly .timer { -webkit-box-flex: 0; -webkit-flex: 0 0 auto; -ms-flex: 0 0 auto; flex: 0 0 auto; }
   body.agenda .box .dur, body.agenda .timer .bar, body.agenda .timer .elapsed, body.agenda .big .bar { display: none; }
   .box { position: relative; height: 24rem; border-radius: 1.2rem; background: #1c232b; border: 2px solid #2c3640; overflow: hidden; }
   .box .img { position: absolute; left: 6%; top: 6%; right: 6%; bottom: 6%; background-position: center; background-repeat: no-repeat; -webkit-background-size: contain; background-size: contain; }
@@ -722,6 +730,7 @@
     if (clockEl._c !== c) { clockEl._c = c; clockEl.innerHTML = c; }
     var r = state && state.routine;
     setClass(document.body, "agenda", !!(r && r.agenda));
+    setClass(document.body, "listonly", !!(r && r.agenda && r.list_only));
     var bs = state && !r && state.board && state.board.list && state.board.list.length ? state.board : null;
     setClass(document.body, "boarding", !!bs);
     if (bs) {

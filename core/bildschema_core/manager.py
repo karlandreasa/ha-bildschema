@@ -809,6 +809,8 @@ class BildschemaManager:
                         for s in routine.get("steps", [])
                     ],
                     "cues": None,
+                    # Only the list, without the big box for the current step: the agenda's own choice, else the default.
+                    "list_only": bool(routine["list_only"] if routine.get("list_only") is not None else self.settings.get("agenda_list_only")),
                 }
             return {
                 "id": routine["id"],

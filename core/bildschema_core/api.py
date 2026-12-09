@@ -160,6 +160,7 @@ ROUTINE = vol.Schema(
         vol.Optional("light"): vol.Any(None, ROUTINE_LIGHT),
         vol.Optional("keep_light"): bool,  # before 0.0.100 (ignored)
         vol.Optional("agenda", default=False): bool,
+        vol.Optional("list_only"): vol.Any(None, bool),  # agendas: only the list (None = as under Appearance)
     }
 )
 THEMES = ["dark", "light", "rand", "texttv", "win95", "win98", "pastel", "pasteldark"]  # the display page's themes (80s, 90s)
@@ -204,6 +205,7 @@ SETTINGS = vol.Schema(
         vol.Optional("require_key"): bool,
         vol.Optional("theme"): vol.In(THEMES),
         vol.Optional("show_seconds"): bool,
+        vol.Optional("agenda_list_only"): bool,
         vol.Optional("text_size"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
         vol.Optional("text_size_embedded"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
         vol.Optional("show_total"): bool,
