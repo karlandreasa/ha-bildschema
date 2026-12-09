@@ -56,19 +56,19 @@ async def main():
     # Replacing calendars/TVs/speakers that are missing (a backup from another computer).
     m.settings.update(calendar="calendar.old", screens=[{"id": "s", "type": "webos", "entity": "media_player.old_tv"}])
     await m.async_set_routines([{"name": "Morgon", "sound": {"players": ["media_player.old_tv", "media_player.kok", "media_player.gone"]},
-                                 "steps": [{"title": "Vakna", "minutes": 5, "sound": {"players": ["media_player.gone"]},
-                                            "light": {"on": True, "lights": ["light.old"]}}]}])
+                                 "light": {"on": True, "lights": ["light.old"], "dim": {"on": True, "lights": ["light.old"]}},
+                                 "steps": [{"title": "Vakna", "minutes": 5, "sound": {"players": ["media_player.gone"]}}]}])
     await run(admin, {"type": "bildschema/replace_entities", "map": {"calendar.old": "calendar.new", "media_player.old_tv": "media_player.kok",
                                                                     "media_player.gone": "", "light.old": "light.sovrum"}})
     r = m.routines[0]
     assert m.settings["calendar"] == "calendar.new" and m.settings["screens"][0]["entity"] == "media_player.kok", m.settings
     assert r["sound"]["players"] == ["media_player.kok"] and r["steps"][0]["sound"]["players"] == [], r
-    assert r["steps"][0]["light"]["lights"] == ["light.sovrum"] and r["name"] == "Morgon"
+    assert r["light"]["lights"] == ["light.sovrum"] == r["light"]["dim"]["lights"] and r["name"] == "Morgon"
     try:
         await run(admin, {"type": "bildschema/replace_entities", "map": {"calendar.new": "light.x"}})
         assert m.settings["calendar"] == "calendar.new"  # another kind of thing is not swapped in
     except BildschemaError:
         pass
-    print("replaced:", m.settings["calendar"], r["sound"]["players"], r["steps"][0]["light"]["lights"])
+    print("replaced:", m.settings["calendar"], r["sound"]["players"], r["light"]["lights"])
 
 asyncio.run(main())

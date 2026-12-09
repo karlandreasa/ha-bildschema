@@ -102,21 +102,32 @@ VIEW = vol.Schema(
         vol.Optional("lock_x", default=False): bool,
     }
 )
-LIGHT = vol.Schema(
+LIGHT_FIELDS = {
+    vol.Optional("on", default=False): bool,
+    vol.Optional("lights", default=[]): [vol.All(str, vol.Match(r"^light\.[a-z0-9_]+$"))],
+    vol.Optional("duration", default=30): vol.All(vol.Coerce(float), vol.Range(min=0, max=180)),
+    vol.Optional("offset", default=0): vol.All(vol.Coerce(float), vol.Range(min=-120, max=120)),
+    vol.Optional("bri_from", default=0): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+    vol.Optional("bri_to", default=100): vol.All(vol.Coerce(float), vol.Range(min=1, max=100)),
+    vol.Optional("k_from"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=1000, max=10000))),
+    vol.Optional("k_to", default=3000): vol.All(vol.Coerce(int), vol.Range(min=1000, max=10000)),
+    vol.Optional("color", default=True): bool,
+    vol.Optional("fade", default=2): vol.All(vol.Coerce(float), vol.Range(min=0, max=60)),
+}
+LIGHT = vol.Schema(LIGHT_FIELDS, extra=vol.REMOVE_EXTRA)
+DIM = vol.Schema(
     {
         vol.Optional("on", default=False): bool,
         vol.Optional("lights", default=[]): [vol.All(str, vol.Match(r"^light\.[a-z0-9_]+$"))],
-        vol.Optional("duration", default=30): vol.All(vol.Coerce(float), vol.Range(min=0, max=180)),
-        vol.Optional("offset", default=0): vol.All(vol.Coerce(float), vol.Range(min=-120, max=120)),
-        vol.Optional("bri_from", default=0): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
-        vol.Optional("bri_to", default=100): vol.All(vol.Coerce(float), vol.Range(min=1, max=100)),
-        vol.Optional("k_from"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=1000, max=10000))),
-        vol.Optional("k_to", default=3000): vol.All(vol.Coerce(int), vol.Range(min=1000, max=10000)),
-        vol.Optional("color", default=True): bool,
-        vol.Optional("fade", default=2): vol.All(vol.Coerce(float), vol.Range(min=0, max=60)),
+        vol.Optional("step"): vol.Any(None, str),
+        vol.Optional("bri", default=30): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+        vol.Optional("minutes", default=1): vol.All(vol.Coerce(float), vol.Range(min=0, max=60)),
     },
     extra=vol.REMOVE_EXTRA,
 )
+# The routine's "Light": wake-up light before it starts (+ turn off afterwards, if chosen) and a dimming at a step.
+ROUTINE_LIGHT = vol.Schema({**LIGHT_FIELDS, vol.Optional("off", default=False): bool, vol.Optional("dim"): vol.Any(None, DIM)},
+                           extra=vol.REMOVE_EXTRA)
 STEP = vol.Schema(
     {
         vol.Optional("id"): vol.Any(None, str),
@@ -146,7 +157,8 @@ ROUTINE = vol.Schema(
         vol.Optional("screens"): vol.Any(None, [str]),
         # Shown on a screen this many minutes before it starts (screen id -> minutes); not listed = not before.
         vol.Optional("show_before"): vol.Any(None, {str: vol.All(vol.Coerce(float), vol.Range(min=0.5, max=120))}),
-        vol.Optional("keep_light", default=False): bool,
+        vol.Optional("light"): vol.Any(None, ROUTINE_LIGHT),
+        vol.Optional("keep_light"): bool,  # before 0.0.100 (ignored)
         vol.Optional("agenda", default=False): bool,
     }
 )

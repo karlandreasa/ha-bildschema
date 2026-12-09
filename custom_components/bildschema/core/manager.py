@@ -256,6 +256,16 @@ def agenda_key(routine_id: str, start: datetime) -> str:
     return f"{routine_id}|{int(start.timestamp())}"
 
 
+def _drop_step_light(routine: dict[str, Any]) -> bool:
+    """Before 0.0.100 the wake-up light was set per step (+ "keep the morning light on"); now it is the routine's
+    "Light". The old settings are not carried over (the user chose to set it up again)."""
+    changed = "keep_light" in routine
+    routine.pop("keep_light", None)
+    for step in routine.get("steps") or []:
+        changed = step.pop("light", None) is not None or changed
+    return changed
+
+
 def run_key(inst: dict[str, Any]) -> str:
     """A scheduled run of a routine (to remember that it was stopped)."""
     return agenda_key(inst["routine"]["id"], inst["start"])
@@ -320,6 +330,8 @@ class BildschemaManager:
         await self.p.run(self.sound_dir.mkdir, 0o755, True, True)
         # Older versions chose routines per screen; now each routine chooses its screens.
         changed = False
+        for routine in self.routines:
+            changed = _drop_step_light(routine) or changed
         screens = self.settings.get("screens") or []
         if any(sc.get("routines") for sc in screens):
             for routine in self.routines:
@@ -398,6 +410,7 @@ class BildschemaManager:
     async def async_set_routines(self, routines: list[dict[str, Any]]) -> None:
         for routine in routines:
             routine["id"] = routine.get("id") or _new_id()
+            _drop_step_light(routine)
             for step in routine.get("steps", []):
                 step["id"] = step.get("id") or _new_id()
         self.routines = routines

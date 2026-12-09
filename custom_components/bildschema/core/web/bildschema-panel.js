@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.99";
+const VERSION = "0.0.100";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -280,6 +280,7 @@ const EN = {
   "Allt som rutinen": "All as the routine",
   "Ljud för det här momentet": "Sound for this step",
   "Uppladdat: {0}": "Uploaded: {0}",
+  "Ladda upp": "Upload",
   "Ladda upp ljudklipp": "Upload sound clips",
   "Även på natten": "At night too",
   "Slå på skärmen": "Turn the screen on",
@@ -509,6 +510,17 @@ const EN = {
   "varmast": "warmest",
   "Färglampor börjar i rött och går via orange till samma vita ljus": "Colour lamps start red and go via orange to the same white light",
   "Efteråt släcks lamporna under": "Afterwards the lamps fade out over",
+  "Ljus": "Light",
+  "väckningsljus": "wake-up light",
+  "dimning": "dimming",
+  "Soluppgången pågår under": "The sunrise lasts",
+  "minuter före rutinens start (minus = efter)": "minutes before the routine starts (minus = after)",
+  "Släck lamporna efter under": "Turn the lamps off afterwards, fading over",
+  "Lampor med bara vitt går från varmaste vitt; lampor utan färg ändrar bara ljusstyrkan. Utan \"Släck lamporna\" lyser de kvar när rutinen är klar; med den släcks de när rutinen slutar eller stoppas. Släcker någon lampan under tiden får den vara släckt.": "White-only lamps go from their warmest white; lamps without colour only change brightness. Without \"Turn the lamps off\" they stay on when the routine is done; with it they go off when the routine ends or is stopped. If someone turns a lamp off meanwhile, it stays off.",
+  "När momentet börjar": "When the step begins",
+  "ljusstyrka under": "brightness over",
+  "Bara lampor som är tända då dimmas; släckta lampor tänds inte. 0 % = släck.": "Only lamps that are on then are dimmed; lamps that are off are not turned on. 0 % = off.",
+  "Dimma ner lampor vid ett moment": "Dim lamps at a step",
   "minuter": "minutes",
   "Lampor med bara vitt går från varmaste vitt; lampor utan färg ändrar bara ljusstyrkan. Flera moment i rad med väckningsljus: ljuset lyser vidare. Det släcks när ett moment utan väckningsljus börjar, eller när rutinen slutar eller stoppas – om inte \"Behåll morgonljuset tänt\" är ikryssat under rutinen. Släcker någon lampan under tiden får den vara släckt.": "White-only lamps go from their warmest white; lamps without colour only change brightness. Several steps in a row with wake-up light: the light stays on. It fades out when a step without wake-up light begins, or when the routine ends or is stopped – unless \"Keep the morning light on\" is ticked under the routine. If someone turns a lamp off meanwhile, it stays off.",
   "Prova (30 s)": "Try it (30 s)",
@@ -971,7 +983,8 @@ label.inl { display: flex; align-items: center; gap: 6px; font-size: 14px; }
 :host([narrow]) .grid2 { grid-template-columns: 1fr; }
 .url.small { font-size: 12px; }
 label.check.inl2 { margin: 0 12px 6px 0; }
-.spk { font-size: 20px; opacity: .55; } .spk.on { opacity: 1; }
+.spk { opacity: .5; display: inline-flex; } .spk.on { opacity: 1; color: var(--primary-color); }
+.spk svg { width: 20px; height: 20px; display: block; }
 .cues { display: flex; flex-direction: column; gap: 10px; }
 .cue { padding: 8px 10px; border: 1px solid var(--divider-color); border-radius: 10px; }
 .cuelabel { font-size: 14px; font-weight: 500; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -1091,7 +1104,7 @@ class BildschemaPanel extends HTMLElement {
     if (lang !== LANG) { LANG = lang; if (!first) this._render(); }
     const menu = this.shadowRoot.querySelector("ha-menu-button");
     if (menu) menu.hass = hass;
-    if (this._ltPicker) this._ltPicker.hass = hass;
+    for (const el of Object.values(this._ltPickers || {})) el.hass = hass;
     if (this._agCard) this._agCard.hass = hass;
     // Fetch again when HA's connection is back (e.g. after the tab was in the background).
     if (hass.connection && hass.connection !== this._conn) {
@@ -1279,14 +1292,14 @@ class BildschemaPanel extends HTMLElement {
       <main class="${this._wide && this._tab === "routines" && !this._settingsOpen ? "wide" : ""}">${body}
         <footer class="muted">Bildschema ${VERSION} · <a href="https://servand.se" target="_blank" rel="noreferrer">SERVAND.se</a></footer>
       </main>
-      ${this._picker ? this._renderPicker() : ""}${this._stepModal != null && this._tab === "routines" ? this._renderStepSound() : ""}${this._lightModal != null && this._tab === "routines" ? this._renderLight() : ""}${this._viewModal != null && this._tab === "routines" ? this._renderView() : ""}${this._calVisible() ? this._renderCalModal() : ""}`;
+      ${this._picker ? this._renderPicker() : ""}${this._stepModal != null && this._tab === "routines" ? this._renderStepSound() : ""}${this._viewModal != null && this._tab === "routines" ? this._renderView() : ""}${this._calVisible() ? this._renderCalModal() : ""}`;
     const menu = root.querySelector("ha-menu-button");
     if (menu) { menu.hass = this._hass; menu.narrow = this._narrow; }
     if ((this._tab === "preview" || this._boardOpen()) && !this._settingsOpen) requestAnimationFrame(() => this._pvLayout());
     if (this._tab === "routines" && !this._settingsOpen) requestAnimationFrame(() => this._paintGlass());
     this._afterCal(wkScroll);
     this._refocus(keep);
-    if (this._lightModal != null) this._mountLightPicker();
+    if (this._lightOpen && this._tab === "routines") this._mountLightPickers();
     this._mountRemote();
     this._mountAgendaCard();
     if (this._wide) requestAnimationFrame(() => this._mergedFits());
@@ -1340,8 +1353,8 @@ class BildschemaPanel extends HTMLElement {
           ${ag ? "<span></span>" : `<input data-f="minutes" data-i="${i}" type="number" min="0.5" step="0.5" value="${esc(s.minutes)}" title="${esc(T("Minuter"))}">`}
           <div class="row" style="flex-wrap:nowrap;gap:2px">
             <button class="icon crop ${ownView(s) ? "on" : ""}" data-act="stepview" data-i="${i}" title="${esc(T("Bildutsnitt"))}" ${img ? "" : "disabled"}>⛶</button>
-            ${ag ? "" : `<button class="icon spk ${this._hasOwnSound(s) ? "on" : ""}" data-act="stepsound" data-i="${i}" title="${esc(T("Ljud för det här momentet"))}">${this._hasOwnSound(s) ? "🔊" : "🔈"}</button>
-            ${this._standalone ? "" : `<span class="sun ${s.light?.on ? "on" : ""}"><input type="checkbox" data-lton="${i}" ${s.light?.on ? "checked" : ""} title="${esc(T("Väckningsljus: lamporna tänds långsamt så att de lyser fullt när momentet börjar"))}"><button class="icon" data-act="steplight" data-i="${i}" title="${esc(T("Väckningsljus"))}">🌅</button></span>`}`}</div>
+            ${ag ? "" : `<button class="icon spk ${this._hasOwnSound(s) ? "on" : ""}" data-act="stepsound" data-i="${i}" title="${esc(T("Ljud för det här momentet"))}">${speakerSvg()}</button>
+            `}</div>
           <div class="row" style="flex-wrap:nowrap">
             <button class="icon" data-act="up" data-i="${i}" title="${esc(T("Flytta upp"))}" ${i === 0 ? "disabled" : ""}>▲</button>
             <button class="icon" data-act="down" data-i="${i}" title="${esc(T("Flytta ner"))}" ${i === r.steps.length - 1 ? "disabled" : ""}>▼</button>
@@ -1365,7 +1378,7 @@ class BildschemaPanel extends HTMLElement {
         <div class="pwrap"><div class="preview" id="preview">${this._previewHtml(r)}</div></div>
         ${ag ? "" : this._soundHtml(r)}
         ${this._routineScreensHtml(r)}
-        ${!ag && !this._standalone && r.steps.some((x) => x.light?.on) ? `<label class="check" style="margin-top:10px"><input type="checkbox" data-kl="1" ${r.keep_light ? "checked" : ""}>🌅 ${esc(T("Behåll morgonljuset tänt efter att rutinen är klar"))}</label>` : ""}
+        ${ag || this._standalone ? "" : this._lightHtml(r)}
         <div class="actions">
           <button class="btn primary" data-act="save" ${this._dirty ? "" : "disabled"}>${esc(T("Spara"))}</button>
           <button class="btn" data-act="revert" ${this._dirty ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
@@ -3062,12 +3075,11 @@ class BildschemaPanel extends HTMLElement {
       case "closeview": this._viewModal = null; this._render(); break;
       case "viewreset": { const st = r.steps[this._viewModal]; st.view = { ...(st.view || {}), [el.dataset.vt]: { ...DEFAULT_VIEW } }; this._dirty = true; this._render(); this._stillPreview(); this._paintGlass(); break; }
       case "closestep": this._stepModal = null; this._render(); break;
-      case "steplight": this._lightModal = i; this._stepLight(r.steps[i]); this._loadPicker(); this._render(); break;
-      case "closelight": this._lightModal = null; this._render(); break;
+      case "togglelight": this._lightOpen = !this._lightOpen; if (this._lightOpen) this._loadPicker(); this._render(); break;
       case "lighttest": {
-        const st = r.steps[this._lightModal];
-        if (!st?.light?.lights?.length) { this._toast(T("Välj minst en lampa."), true); break; }
-        this._ws("light_test", { light: cleanLight(st.light) }).then(() => this._toast(T("Soluppgång på 30 sekunder, sedan återställs lamporna.")), (err) => this._toast(errText(err), true));
+        const l = r.light;
+        if (!l?.lights?.length) { this._toast(T("Välj minst en lampa."), true); break; }
+        this._ws("light_test", { light: cleanLight(l) }).then(() => this._toast(T("Soluppgång på 30 sekunder, sedan återställs lamporna.")), (err) => this._toast(errText(err), true));
         break;
       }
       case "resetstep": { const st = r.steps[this._stepModal]; if (st) { st.sound = null; this._dirty = true; } this._render(); break; }
@@ -3128,7 +3140,7 @@ class BildschemaPanel extends HTMLElement {
     if (t.hasAttribute?.("data-devcode")) { this._devCode = t.value; return; }
     if (t.dataset.cd && this._dForm) { this._dForm[t.dataset.cd] = t.value; if (t.dataset.cd === "preset") this._render(); return; }
     if (t.dataset.sys) { this._systemSet(t.dataset.sys, t.type === "checkbox" ? (t.checked ? "on" : "off") : t.value); return; }
-    if (t.dataset.ltfilter) { this._ltFilter = t.value; this._render(); return; }
+    if (t.dataset.ltfilter) { this._ltFilter = { ...(this._ltFilter || {}), [t.dataset.ltfilter]: t.value }; this._render(); return; }
     const r = this._routine;
     if (t.dataset.scope && ((t.dataset.cue && ["text", "seconds"].includes(t.dataset.k)) || t.dataset.snd === "volume")) { this._soundChange(t, false); return; }
     if (!f || !r || f === "upload" || f === "calendar") return;
@@ -3187,14 +3199,7 @@ class BildschemaPanel extends HTMLElement {
       r.show_before = Object.keys(sb).length ? sb : null;
       this._dirty = true; this._render(); return;
     }
-    if (t.dataset.lton !== undefined) {
-      const st = this._routine.steps[Number(t.dataset.lton)], l = this._stepLight(st);
-      l.on = t.checked; this._dirty = true;
-      // First time: choose the lamps and the rest in the window.
-      if (t.checked && !l.lights.length) { this._lightModal = Number(t.dataset.lton); this._loadPicker(); }
-      this._render(); return;
-    }
-    if (t.dataset.kl !== undefined) { this._routine.keep_light = t.checked; this._dirty = true; this._render(); return; }
+    if (t.dataset.dim) { this._dimChange(t); return; }
     if (t.dataset.lt) { this._lightChange(t, t.type === "checkbox"); return; }
     if (t.dataset.view && t.dataset.k === "lock_x") {
       const v = this._viewObj(t.dataset.view);
@@ -3303,7 +3308,7 @@ class BildschemaPanel extends HTMLElement {
     if (c.mode === "sound") {
       detail = `<select ${a} data-k="sound">${soundOpts}</select>
         <button class="icon" data-act="preview" ${a} title="${esc(T("Lyssna här"))}">▶</button>
-        <label class="icon" title="${esc(T("Ladda upp ett eget ljudklipp"))}" style="cursor:pointer">⤒<input type="file" accept="audio/*,video/*" ${a} data-k="upload" style="display:none"></label>`;
+        <label class="btn small" title="${esc(T("Ladda upp ett eget ljudklipp"))}">${esc(T("Ladda upp"))}<input type="file" accept="audio/*,video/*" ${a} data-k="upload" style="display:none"></label>`;
     }
     if (c.mode === "tts") detail = `<input ${a} data-k="text" value="${esc(c.text)}" style="flex:1;min-width:200px">`;
     const modes = (inherit ? [["inherit", "Som rutinen"]] : []).concat([["off", "Av"], ["sound", "Ljud"], ["tts", "Uppläsning"]]);
@@ -3404,50 +3409,71 @@ class BildschemaPanel extends HTMLElement {
     this._render();
   }
 
-  /** A step's wake-up light; new ones copy the lamps and settings of another step in the routine. */
-  _stepLight(step) {
-    if (!step.light) {
-      const other = this._routine.steps.find((x) => x !== step && x.light?.lights?.length);
-      step.light = other ? { ...clone(other.light), on: false } : { on: false, lights: [], duration: 30, offset: 0, bri_from: 0, bri_to: 100, k_from: null, k_to: 3000, color: true, fade: 2 };
-    }
-    return step.light;
+  /** The routine's light settings (made on first use). */
+  _rLight(r = this._routine) {
+    if (!r.light) r.light = { on: false, lights: [], duration: 30, offset: 0, bri_from: 0, bri_to: 100, k_from: null, k_to: 3000, color: true, off: false, fade: 2 };
+    if (!r.light.dim) r.light.dim = { on: false, lights: [], step: r.steps[0]?.id || null, bri: 30, minutes: 1 };
+    return r.light;
   }
 
-  _renderLight() {
-    const r = this._routine, i = this._lightModal, step = r?.steps[i];
-    if (!step) return "";
-    const l = this._stepLight(step);
+  _lightPick(which, l) {
     const lights = Object.values(this._hass.states).filter((x) => x.entity_id.startsWith("light."))
       .map((x) => [x.entity_id, x.attributes.friendly_name || x.entity_id]).sort((a, b) => a[1].localeCompare(b[1]));
-    const prev = r.steps[i - 1]?.light?.on;
-    const num = (k, min, max, step = 1) => `<input type="number" data-lt="${k}" min="${min}" max="${max}" step="${step}" value="${esc(l[k] ?? "")}">`;
+    const attr = which === "dim" ? 'data-dim="light"' : 'data-lt="light"', filter = this._ltFilter?.[which] || "";
+    if (this._pickerOk) return `<div id="ltpick-${which}" class="ltpick"></div>`;
+    return `<input class="ltfilter" data-ltfilter="${which}" placeholder="${esc(T("Sök lampa …"))}" value="${esc(filter)}">
+      <div class="ltlist">${lights.length ? lights.filter(([id, name]) => l.lights.includes(id) || !filter || `${id} ${name}`.toLowerCase().includes(filter.toLowerCase())).map(([id, name]) => `<label class="check" style="margin:4px 0"><input type="checkbox" ${attr} value="${esc(id)}" ${l.lights.includes(id) ? "checked" : ""}>${esc(name)}</label>`).join("") : `<p class="muted">${esc(T("Inga lampor hittades i Home Assistant."))}</p>`}</div>`;
+  }
+
+  _lightHtml(r) {
+    const l = r.light || {}, d = l.dim || {};
+    const parts = [...(l.on && l.lights?.length ? [T("väckningsljus")] : []), ...(d.on && d.lights?.length ? [T("dimning")] : [])];
+    const head = `<button class="collapse" data-act="togglelight"><span class="chev">${this._lightOpen ? "▾" : "▸"}</span> <b>${esc(T("Ljus"))}</b> <span class="muted">${esc(parts.join(", ") || T("av"))}</span></button>`;
+    if (!this._lightOpen) return head;
+    const L = this._rLight(r), D = L.dim;
+    const num = (k, min, max, step = 1) => `<input type="number" data-lt="${k}" min="${min}" max="${max}" step="${step}" value="${esc(L[k] ?? "")}">`;
     const kGrad = `linear-gradient(90deg, ${[2000, 2700, 3500, 4500, 5500, 6500].map((k) => kelvinCss(k)).join(", ")})`;
     const slider = (k, label, min, max, stp, cls, style = "") => `<div class="lslider">
-        <div class="lshead"><span>${esc(T(label))}</span><b id="ltv-${k}">${esc(lightLabel(k, l[k]))}</b></div>
-        <input type="range" class="lrange ${cls}" data-lt="${k}" min="${min}" max="${max}" step="${stp}" value="${esc(k === "k_from" ? (l.k_from ?? min) : (l[k] ?? 0))}" style="${style}"></div>`;
-    return `<div class="modal" data-act="closelight"><div class="card" data-stop="1" style="width:min(620px,100%)">
-      <h2>🌅 ${esc(T("Väckningsljus för \"{0}\"", step.title || T("moment {0}", i + 1)))}</h2>
-      <label class="check"><input type="checkbox" data-lt="on" ${l.on ? "checked" : ""}>${esc(T("Väckningsljus på det här momentet"))}</label>
-      ${prev ? `<p class="muted">${esc(T("Momentet före har också väckningsljus: lampan lyser vidare, inställningarna nedan gäller bara när ett väckningsljus börjar här."))}</p>` : ""}
-      <div class="sublabel">${esc(T("Lampor"))}</div>
-      ${this._pickerOk ? `<div id="ltpick" class="ltpick"></div>` : `<input class="ltfilter" data-ltfilter="1" placeholder="${esc(T("Sök lampa …"))}" value="${esc(this._ltFilter || "")}">
-      <div class="ltlist">${lights.length ? lights.filter(([id, name]) => l.lights.includes(id) || !this._ltFilter || `${id} ${name}`.toLowerCase().includes(this._ltFilter.toLowerCase())).map(([id, name]) => `<label class="check" style="margin:4px 0"><input type="checkbox" data-lt="light" value="${esc(id)}" ${l.lights.includes(id) ? "checked" : ""}>${esc(name)}</label>`).join("") : `<p class="muted">${esc(T("Inga lampor hittades i Home Assistant."))}</p>`}</div>`}
+        <div class="lshead"><span>${esc(T(label))}</span><b id="ltv-${k}">${esc(lightLabel(k, L[k]))}</b></div>
+        <input type="range" class="lrange ${cls}" data-lt="${k}" min="${min}" max="${max}" step="${stp}" value="${esc(k === "k_from" ? (L.k_from ?? min) : (L[k] ?? 0))}" style="${style}"></div>`;
+    const wake = !L.on ? "" : `<div style="margin-left:26px">
+      <div class="sublabel">${esc(T("Lampor"))}</div>${this._lightPick("wake", L)}
       <div class="sublabel">${esc(T("Så här ser soluppgången ut"))}</div>
-      <div class="sunbar" id="sunbar" style="${sunbarCss(l)}"></div>
+      <div class="sunbar" id="sunbar" style="${sunbarCss(L)}"></div>
       <div class="lgrid">
         ${slider("bri_from", "Ljusstyrka i början", 0, 100, 1, "bri")}
         ${slider("bri_to", "Ljusstyrka till slut", 1, 100, 1, "bri")}
         ${slider("k_from", "Vitt i början", 2000, 6500, 100, "kel", `background:${kGrad}`)}
         ${slider("k_to", "Vitt till slut", 2000, 6500, 100, "kel", `background:${kGrad}`)}
       </div>
-      <label class="check"><input type="checkbox" data-lt="color" ${l.color !== false ? "checked" : ""}>${esc(T("Färglampor börjar i rött och går via orange till samma vita ljus"))}</label>
-      <div class="ltrow">${esc(T("Tänds"))} ${num("duration", 0, 180)} ${esc(T("minuter innan det är fullt ljus"))}</div>
-      <div class="ltrow">${esc(T("Fullt ljus"))} ${num("offset", -120, 120)} ${esc(T("minuter före momentets start (minus = efter)"))}</div>
-      <div class="ltrow">${esc(T("Efteråt släcks lamporna under"))} ${num("fade", 0, 60, 0.5)} ${esc(T("minuter"))}</div>
-      <p class="muted">${esc(T("Lampor med bara vitt går från varmaste vitt; lampor utan färg ändrar bara ljusstyrkan. Flera moment i rad med väckningsljus: ljuset lyser vidare. Det släcks när ett moment utan väckningsljus börjar, eller när rutinen slutar eller stoppas – om inte \"Behåll morgonljuset tänt\" är ikryssat under rutinen. Släcker någon lampan under tiden får den vara släckt."))}</p>
-      <div class="actions"><button class="btn primary" data-act="closelight">${esc(T("Klar"))}</button>
-        <button class="btn" data-act="lighttest">▶ ${esc(T("Prova (30 s)"))}</button></div>
-    </div></div>`;
+      <label class="check"><input type="checkbox" data-lt="color" ${L.color !== false ? "checked" : ""}>${esc(T("Färglampor börjar i rött och går via orange till samma vita ljus"))}</label>
+      <div class="ltrow">${esc(T("Soluppgången pågår under"))} ${num("duration", 0, 180)} ${esc(T("minuter"))}</div>
+      <div class="ltrow">${esc(T("Fullt ljus"))} ${num("offset", -120, 120)} ${esc(T("minuter före rutinens start (minus = efter)"))}</div>
+      <label class="check ltrow"><input type="checkbox" data-lt="off" ${L.off ? "checked" : ""}>${esc(T("Släck lamporna efter under"))} ${num("fade", 0, 60, 0.5)} ${esc(T("minuter"))}</label>
+      <p class="muted">${esc(T("Lampor med bara vitt går från varmaste vitt; lampor utan färg ändrar bara ljusstyrkan. Utan \"Släck lamporna\" lyser de kvar när rutinen är klar; med den släcks de när rutinen slutar eller stoppas. Släcker någon lampan under tiden får den vara släckt."))}</p>
+      <div class="actions"><button class="btn" data-act="lighttest">▶ ${esc(T("Prova (30 s)"))}</button></div></div>`;
+    const steps = r.steps.map((st, i) => `<option value="${esc(st.id || "")}" ${st.id === D.step ? "selected" : ""}>${esc(`${i + 1}. ${st.title || T("moment {0}", i + 1)}`)}</option>`).join("");
+    const dim = !D.on ? "" : `<div style="margin-left:26px">
+      <div class="sublabel">${esc(T("Lampor"))}</div>${this._lightPick("dim", D)}
+      <div class="ltrow">${esc(T("När momentet börjar"))} <select data-dim="step">${steps}</select></div>
+      <div class="ltrow">${esc(T("till"))} <input type="number" data-dim="bri" min="0" max="100" value="${esc(D.bri)}"> % ${esc(T("ljusstyrka under"))} <input type="number" data-dim="minutes" min="0" max="60" step="0.5" value="${esc(D.minutes)}"> ${esc(T("minuter"))}</div>
+      <p class="muted">${esc(T("Bara lampor som är tända då dimmas; släckta lampor tänds inte. 0 % = släck."))}</p></div>`;
+    return `${head}
+      <label class="check" style="margin-top:6px"><input type="checkbox" data-lt="on" ${L.on ? "checked" : ""}>🌅 ${esc(T("Väckningsljus"))}</label>${wake}
+      <label class="check"><input type="checkbox" data-dim="on" ${D.on ? "checked" : ""}>${esc(T("Dimma ner lampor vid ett moment"))}</label>${dim}`;
+  }
+
+  _dimChange(t) {
+    const D = this._rLight().dim, k = t.dataset.dim;
+    if (k === "on") D.on = t.checked;
+    else if (k === "light") {
+      const set = new Set(D.lights);
+      t.checked ? set.add(t.value) : set.delete(t.value);
+      D.lights = [...set];
+    } else if (k === "step") D.step = t.value;
+    else if (t.value !== "") D[k] = Math.min(k === "bri" ? 100 : 60, Math.max(0, Number(t.value)));
+    this._dirty = true;
+    this._render();
   }
 
   /** The remote control (agendas and checklists to tick off) – the same element as on the web page. */
@@ -3497,41 +3523,43 @@ class BildschemaPanel extends HTMLElement {
       }
       await Promise.race([customElements.whenDefined("ha-selector"), new Promise((_r, no) => setTimeout(no, 4000))]);
       this._pickerOk = true;
-      if (this._lightModal != null) this._render();
+      if (this._lightOpen) this._render();
     } catch (_e) { /* the plain list is used */ }
   }
 
-  _mountLightPicker() {
-    const box = this.shadowRoot.getElementById("ltpick");
-    const step = this._routine?.steps[this._lightModal];
-    if (!box || !step) return;
-    let el = this._ltPicker;
-    if (!el) {
-      el = this._ltPicker = document.createElement("ha-selector");
-      el.selector = { entity: { multiple: true, filter: { domain: "light" } } };
-      el.addEventListener("value-changed", (ev) => {
-        const st = this._routine?.steps[this._lightModal];
-        if (!st) return;
-        this._stepLight(st).lights = (ev.detail?.value || []).filter((x) => typeof x === "string" && x.startsWith("light."));
-        el.value = this._stepLight(st).lights;
-        this._dirty = true;
-        for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
-      });
+  _mountLightPickers() {
+    if (!this._routine || !this._pickerOk) return;
+    this._ltPickers = this._ltPickers || {};
+    for (const which of ["wake", "dim"]) {
+      const box = this.shadowRoot.getElementById(`ltpick-${which}`);
+      if (!box) continue;
+      const target = () => (which === "dim" ? this._rLight().dim : this._rLight());
+      let el = this._ltPickers[which];
+      if (!el) {
+        el = this._ltPickers[which] = document.createElement("ha-selector");
+        el.selector = { entity: { multiple: true, filter: { domain: "light" } } };
+        el.addEventListener("value-changed", (ev) => {
+          if (!this._routine) return;
+          target().lights = (ev.detail?.value || []).filter((x) => typeof x === "string" && x.startsWith("light."));
+          el.value = target().lights;
+          this._dirty = true;
+          for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
+        });
+      }
+      el.hass = this._hass;
+      el.value = [...target().lights];
+      box.appendChild(el);  // the same element is moved into each redraw, so an open list stays open
     }
-    el.hass = this._hass;
-    el.value = [...this._stepLight(step).lights];
-    box.appendChild(el);  // the same element is moved into each redraw, so an open list stays open
   }
 
   _lightChange(t, rerender) {
-    const step = this._routine?.steps[this._lightModal];
-    if (!step) return;
-    const l = this._stepLight(step), k = t.dataset.lt;
+    if (!this._routine) return;
+    const l = this._rLight(), k = t.dataset.lt;
     if (k === "light") {
       const set = new Set(l.lights);
       t.checked ? set.add(t.value) : set.delete(t.value);
       l.lights = [...set];
-    } else if (k === "on" || k === "color") l[k] = t.checked;
+    } else if (k === "on" || k === "color" || k === "off") l[k] = t.checked;
     else if (k === "k_from") l.k_from = Number(t.value) <= 2000 ? null : Number(t.value);  // far left = the lamp's warmest
     else if (t.value !== "") l[k] = Number(t.value);
     // The sliders show their value and the sunrise strip follows, without redrawing the window.
@@ -3843,10 +3871,9 @@ class BildschemaPanel extends HTMLElement {
             return [k, { mode: c.mode || "inherit", sound: c.sound || null, text: c.text || "", seconds: Number(c.seconds) || 10 }];
           })),
         } : null,
-        light: s.light && (s.light.on || s.light.lights?.length) ? cleanLight(s.light) : null,
       })),
       screens: Array.isArray(r.screens) ? r.screens : null,
-      keep_light: !!r.keep_light,
+      light: r.light && (r.light.on || r.light.lights?.length || r.light.dim?.on) ? cleanRoutineLight(r.light) : null,
       sound: r.sound ? {
         players: r.sound.players || [], browser: !!r.sound.browser, volume: r.sound.volume ?? null,
         cues: Object.fromEntries(CUE_KINDS.map((k) => {
@@ -4437,6 +4464,16 @@ function sunbarCss(l) {
   return `background: linear-gradient(90deg, ${stops.join(", ")})`;
 }
 /** A step's wake-up light as the server takes it. */
+/** A classic loudspeaker with sound waves (follows the text colour). */
+function speakerSvg() {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.5 6a8 8 0 0 1 0 12"/></svg>`;
+}
+function cleanRoutineLight(l) {
+  const d = l.dim || {};
+  return { ...cleanLight(l), off: !!l.off, dim: d.on || d.lights?.length ? {
+    on: !!d.on, lights: (d.lights || []).filter((x) => /^light\.[a-z0-9_]+$/.test(x)), step: d.step || null,
+    bri: Math.min(100, Math.max(0, Number(d.bri) || 0)), minutes: Math.min(60, Math.max(0, Number(d.minutes) || 0)) } : null };
+}
 function cleanLight(l) {
   const n = (v, d, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(Number(v)) && v !== "" && v != null ? Number(v) : d));
   return { on: !!l.on, lights: (l.lights || []).filter((x) => /^light\.[a-z0-9_]+$/.test(x)), duration: n(l.duration, 30, 0, 180), offset: n(l.offset, 0, -120, 120),

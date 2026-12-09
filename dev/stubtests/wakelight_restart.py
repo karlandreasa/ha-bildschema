@@ -41,8 +41,10 @@ class H:
     data={}; config=types.SimpleNamespace(language="sv", path=lambda *p: "/tmp/" + "/".join(p))
     states=type("S",(),{"get":lambda s,e: states.get(e)})(); services=Svc()
     def async_create_task(s,c): return asyncio.ensure_future(c)
-L={"on":True,"lights":["light.a","light.b"],"duration":2,"offset":0,"fade":1}
-r={"id":"r","steps":[{"minutes":3},{"minutes":3,"light":L},{"minutes":2}]}
+# Full light 3 minutes after the start (offset -3), turned off (fade 1 min) when the routine ends at 8 min.
+L={"on":True,"lights":["light.a","light.b"],"duration":2,"offset":-3,"off":True,"fade":1,
+   "dim":{"on":True,"lights":["light.a","light.b"],"step":"s3","bri":20,"minutes":0.5}}
+r={"id":"r","light":L,"steps":[{"id":"s1","minutes":3},{"id":"s2","minutes":3},{"id":"s3","minutes":2}]}
 class M:
     async def _async_display_events(s): return []
     def _instances(s,e): return [{"routine":r,"start":T0}]
@@ -75,4 +77,22 @@ async def main():
     await run(wl, 400)
     print("after 2nd restart (held, a off by hand):", calls[n:])
     print("record", DISK["bildschema.wakelight"]["sunrises"])
+    # A fresh run: dimmed at step 3, turned off when the routine ends.
+    DISK.clear(); calls.clear(); NOW[0]=T0
+    for e in states: states[e].set("off")
+    wl=W.WakeLight(H(),M()); await wl.async_load()
+    await run(wl, 700)
+    dims=[c for c in calls if c[3]==20]
+    print("dimmed at step 3 (360 s):", dims)
+    assert len(dims)==2 and all(360<=c[0]<380 for c in dims), dims
+    offs=[c for c in calls if c[1]=="turn_off"]
+    print("off after the routine (480 s):", offs)
+    assert offs and all(c[0]>=480 for c in offs), offs
+    # Not ticked "turn off afterwards": the lamps stay on.
+    L["off"]=False; L["dim"]["on"]=False; DISK.clear(); calls.clear(); NOW[0]=T0
+    for e in states: states[e].set("off")
+    wl=W.WakeLight(H(),M()); await wl.async_load()
+    await run(wl, 700)
+    assert calls and not [c for c in calls if c[1]=="turn_off"], calls
+    print("kept on:", states["light.a"].state, states["light.b"].state)
 asyncio.run(main())

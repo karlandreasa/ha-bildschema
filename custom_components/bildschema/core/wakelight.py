@@ -1,9 +1,9 @@
-"""Wake-up light: lamps brighten slowly (red/warm → bright white) so they are fully lit when a step begins.
+"""Light in a routine (the routine's "Light" section):
 
-A step with "wake-up light" ticked starts a "sunrise": it begins `duration` minutes before the light should
-be full (the step's start, moved by `offset` minutes). Several ticked steps in a row are one sunrise: the
-light stays on through them. At the first step after them that isn't ticked (or when the routine ends,
-is stopped or removed) the light fades down and turns off – unless the routine keeps the morning light on.
+* Wake-up light: lamps brighten slowly (red/warm → bright white) during `duration` minutes, so they are fully
+  lit `offset` minutes before the routine starts (minus = after). When the routine ends (or is stopped or
+  removed) they stay on – or, if "turn off afterwards" is ticked, fade out over `fade` minutes.
+* Dimming: chosen lamps that are on are dimmed to `bri` % over `minutes` minutes when a chosen step begins.
 
 Worked out from the same schedule as the display and the sound cues, so it runs without any display open.
 """
@@ -25,39 +25,45 @@ PLAN_EVERY = timedelta(seconds=20)
 COLOR_MODES = {"hs", "xy", "rgb", "rgbw", "rgbww"}
 RED = (255, 0, 0)
 DEFAULTS = {"lights": [], "duration": 30, "offset": 0, "bri_from": 0, "bri_to": 100, "k_from": None, "k_to": 3000,
-            "color": True, "fade": 2}
+            "color": True, "off": False, "fade": 2}
 
 
-def cfg(step: dict[str, Any]) -> dict[str, Any] | None:
-    """The step's wake-up light (with defaults filled in), or None if it isn't ticked / has no lamps."""
-    light = step.get("light") or {}
+def cfg(routine: dict[str, Any]) -> dict[str, Any] | None:
+    """The routine's wake-up light (with defaults filled in), or None if it isn't ticked / has no lamps."""
+    light = routine.get("light") or {}
     if not light.get("on") or not light.get("lights"):
         return None
-    out = {**DEFAULTS, **{k: v for k, v in light.items() if v is not None or k == "k_from"}}
+    out = {**DEFAULTS, **{k: v for k, v in light.items() if (v is not None or k == "k_from") and k != "dim"}}
     out["duration"] = max(0.0, float(out["duration"]))
     out["fade"] = max(0.0, float(out["fade"]))
     return out
 
 
+def _end(routine: dict[str, Any], start: datetime) -> datetime:
+    return start + timedelta(minutes=sum(float(s.get("minutes") or 0) for s in routine.get("steps") or []))
+
+
 def chains(routine: dict[str, Any], start: datetime) -> list[dict[str, Any]]:
-    """The sunrises of one run of a routine: consecutive ticked steps form one."""
-    out: list[dict[str, Any]] = []
+    """The sunrise of one run of a routine (none or one)."""
+    c = cfg(routine)
+    if not c:
+        return []
+    full = start - timedelta(minutes=float(c["offset"] or 0))
+    return [{"index": 0, "cfg": c, "full": full, "begin": full - timedelta(minutes=c["duration"]), "end": _end(routine, start)}]
+
+
+def dimming(routine: dict[str, Any], start: datetime) -> dict[str, Any] | None:
+    """When and how the routine's lamps are dimmed in one run: {"at", "lights", "bri", "minutes"}, or None."""
+    dim = (routine.get("light") or {}).get("dim") or {}
+    if not dim.get("on") or not dim.get("lights"):
+        return None
     t = start
-    cur = None
-    for i, step in enumerate(routine.get("steps") or []):
-        c = cfg(step)
-        if c and cur is None:
-            full = t - timedelta(minutes=float(c["offset"] or 0))
-            cur = {"index": i, "cfg": c, "full": full, "begin": full - timedelta(minutes=c["duration"])}
-        elif not c and cur is not None:
-            cur["end"] = t
-            out.append(cur)
-            cur = None
+    for step in routine.get("steps") or []:
+        if step.get("id") == dim.get("step"):
+            return {"at": t, "lights": list(dim["lights"]), "bri": max(0.0, min(100.0, float(dim.get("bri") or 0))),
+                    "minutes": max(0.0, float(dim.get("minutes") or 0))}
         t += timedelta(minutes=float(step.get("minutes") or 0))
-    if cur is not None:
-        cur["end"] = t
-        out.append(cur)
-    return out
+    return None
 
 
 def kelvin_to_rgb(k: float) -> tuple[int, int, int]:
@@ -120,9 +126,15 @@ class WakeLight:
             routine = inst["routine"]
             if routine.get("agenda"):
                 continue  # agendas have no times: no sounds, no wake-up light
+            dim = dimming(routine, inst["start"])
+            if dim:
+                key = f"{routine['id']}|{inst['start'].timestamp():.0f}|dim"
+                wanted[key] = dim
+                if key not in self._tasks and key not in self._rec and dim["at"] - PLAN_EVERY <= now < dim["at"] + timedelta(minutes=max(1.0, dim["minutes"])):
+                    self._run(key, self._dim(key, dim))
             for ch in chains(routine, inst["start"]):
                 key = f"{routine['id']}|{inst['start'].timestamp():.0f}|{ch['index']}"
-                ch["keep"] = bool(routine.get("keep_light"))
+                ch["keep"] = not ch["cfg"]["off"]
                 ch["key"] = key
                 wanted[key] = ch
                 if key in self._tasks:
@@ -134,7 +146,11 @@ class WakeLight:
                 # A record that isn't finished: Home Assistant restarted in the middle – carry on.
                 if ch["begin"] - PLAN_EVERY <= now < ch["end"]:
                     self._run(key, self._sunrise(ch))
-        # Sunrises that are over, or whose routine was stopped / changed / removed: fade down.
+        # A dimming still to come whose routine was stopped / changed / removed: not done.
+        for key, task in list(self._tasks.items()):
+            if key.endswith("|dim") and key not in wanted and not task.done():
+                task.cancel()
+        # Sunrises that are over, or whose routine was stopped / changed / removed: fade down (if chosen).
         for key, rec in list(self._rec.items()):
             if not rec.get("lit"):
                 continue
@@ -263,6 +279,21 @@ class WakeLight:
             await asyncio.sleep(max(0.5, min(tick, (ch["full"] - now).total_seconds())))
         rec["finished"] = True
         save()
+
+    async def _dim(self, key: str, dim: dict[str, Any]) -> None:
+        """At the chosen step: lamps that are on go down to the chosen brightness (off ones are left off)."""
+        wait = (dim["at"] - dt_util.utcnow()).total_seconds()
+        if wait > 0:
+            await asyncio.sleep(wait)
+        self._rec[key] = {"at": time.time(), "finished": True}
+        self._save()
+        for entity in dim["lights"]:
+            if not self._is_on(entity):
+                continue
+            if dim["bri"] <= 0:
+                await self._fade([entity], dim["minutes"])
+            else:
+                await self._set(entity, {"brightness_pct": max(1, round(dim["bri"]))}, dim["minutes"] * 60)
 
     async def _fade(self, lamps: list[str], minutes: float) -> None:
         """Down to off over the fade time (lamps someone has turned off are left alone)."""

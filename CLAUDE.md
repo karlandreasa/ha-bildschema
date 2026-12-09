@@ -212,6 +212,12 @@ Ordning (HA-versionen ska fungera efter varje steg):
    {skärm-id: minuter}; visningssidan med `screen=` visar en kommande rutin bara så länge före, annars som utan rutin;
    skärmen väcks senast då (`screens.show_before`). Den gemensamma `lead_minutes` är borttagen (ignoreras, schemat tar
    emot den från äldre paneler); sidor utan skärm visar aldrig i förväg. Test `dev/stubtests/show_before.py`.
+   0.0.100: Ljus per rutin (bara HA): avdelningen "Ljus" under Ljud/Skärmar (hopfälld) ersätter väckningsljuset per
+   moment och "Behåll morgonljuset tänt". `routine["light"]` = väckningsljus (fullt ljus `offset` min före rutinens
+   start, minus = efter; soluppgången `duration` min) + `off` (släck när rutinen slutar/stoppas under `fade` min,
+   av som förval = lyser kvar) + `dim` {on, lights, step (moment-id), bri %, minutes}: tända lampor dimmas när
+   momentet börjar (0 % = släck). Gamla inställningar per moment tas bort vid start (användaren valde att börja om).
+   Momentets ljudknapp = högtalare med ljudvågor (SVG), "Ladda upp" som text. Test `wakelight_restart.py`.
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
@@ -281,4 +287,4 @@ B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid pus
   visa röstens licens och visa/tillåt bara röster vars licens tillåter kommersiellt bruk (maskinen säljs).
 
 ## Öppna frågor / väntar
-- Varning när väckningsljus tänds igen senare i samma rutin – användaren vill vänta med det.
+- Inga just nu (varningen om väckningsljus som tänds igen i samma rutin föll bort med 0.0.100).
