@@ -364,9 +364,9 @@ async def start_now(p, caller, msg):
     await _mgr(p).async_start_now(msg["routine_id"])
 
 
-@command("bildschema/stop_now")
+@command("bildschema/stop_now", {vol.Optional("routine_id"): str})
 async def stop_now(p, caller, msg):
-    await _mgr(p).async_stop_now()
+    await _mgr(p).async_stop_now(msg.get("routine_id"))
     p.create_task(p.objects["screens"].async_after_stop())
 
 

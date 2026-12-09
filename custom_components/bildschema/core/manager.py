@@ -255,6 +255,11 @@ def agenda_key(routine_id: str, start: datetime) -> str:
     return f"{routine_id}|{int(start.timestamp())}"
 
 
+def run_key(inst: dict[str, Any]) -> str:
+    """A scheduled run of a routine (to remember that it was stopped)."""
+    return agenda_key(inst["routine"]["id"], inst["start"])
+
+
 def _key_time(key: str) -> float:
     try:
         return float(key.rsplit("|", 1)[1])
@@ -276,6 +281,7 @@ class BildschemaManager:
         self.images: list[dict[str, Any]] = []
         self.settings: dict[str, Any] = dict(DEFAULT_SETTINGS)
         self.override: dict[str, Any] | None = None  # {"routine": id, "start": epoch seconds}
+        self.skipped: list[str] = []
         self.image_dir = Path(platform.path(IMAGE_DIR))
         self.sounds: list[dict[str, Any]] = []
         self.sound_dir = Path(platform.path(SOUND_DIR))
@@ -303,6 +309,7 @@ class BildschemaManager:
         if stored.get("https") and "https_port" not in stored:
             self.settings.update(http=False, https_port=self.settings["port"])
         self.override = data.get("override")
+        self.skipped = list(data.get("skipped") or [])  # scheduled runs stopped by hand ("routine id|start")
         agenda = await self._agenda_store.async_load() or {}
         self.agenda_done = agenda.get("done", {})
         self.agenda_closed = agenda.get("closed", [])
@@ -328,7 +335,8 @@ class BildschemaManager:
                 changed = True
         if changed:
             await self._store.async_save(
-                {"routines": self.routines, "images": self.images, "sounds": self.sounds, "settings": self.settings, "override": self.override}
+                {"routines": self.routines, "images": self.images, "sounds": self.sounds, "settings": self.settings, "override": self.override,
+                 "skipped": self.skipped}
             )
 
     async def async_save(self) -> None:
@@ -339,6 +347,7 @@ class BildschemaManager:
                 "sounds": self.sounds,
                 "settings": self.settings,
                 "override": self.override,
+                "skipped": self.skipped,
             }
         )
         self._events_at = 0  # routines/calendar may have changed: refresh matches
@@ -358,6 +367,12 @@ class BildschemaManager:
             "settings": dict(self.settings),
             "override": self.override,
             "server": dict(self.server_status),
+            # Runs now and today (from the last calendar read), so the panel can offer "stop".
+            "runs": [
+                {"routine": i["routine"]["id"], "start": _ms(i["start"]), "end": _ms(i["end"]), "manual": i["manual"]}
+                for i in self._instances(self._events)
+                if i["end"] > dt_util.utcnow() and i["start"] < dt_util.utcnow() + timedelta(days=1)
+            ],
         }
 
     # ------------------------------------------------------------------ routines
@@ -670,7 +685,8 @@ class BildschemaManager:
                 inst["key"] = agenda_key(inst["routine"]["id"], inst["start"])
             else:
                 inst["end"] = inst["start"] + timedelta(minutes=self.total_minutes(inst["routine"]))
-        return [i for i in out if i["end"] > i["start"] and i.get("key") not in self.agenda_closed]
+        return [i for i in out if i["end"] > i["start"] and i.get("key") not in self.agenda_closed
+                and (i["manual"] or run_key(i) not in self.skipped)]
 
     # ------------------------------------------------------------------ agendas
     def _agenda_save(self) -> None:
@@ -852,6 +868,20 @@ class BildschemaManager:
         self.override = {"routine": routine_id, "start": time.time()}
         await self.async_save()
 
-    async def async_stop_now(self) -> None:
-        self.override = None
+    async def async_stop_now(self, routine_id: str | None = None) -> None:
+        """Stop what runs now: a routine started by hand, and the routine's (or every) run from the calendar
+        – this time only; the calendar is not changed."""
+        if self.override and routine_id in (None, self.override.get("routine")):
+            self.override = None
+        now = dt_util.utcnow()
+        for inst in self._instances(await self._async_display_events()):
+            if inst["manual"] or (routine_id and inst["routine"]["id"] != routine_id) or not inst["start"] <= now < inst["end"]:
+                continue
+            if inst["routine"].get("agenda"):
+                self.agenda_closed.append(inst["key"])
+                self._agenda_save()
+            else:
+                self.skipped.append(run_key(inst))
+        cutoff = time.time() - 2 * 86400
+        self.skipped = [k for k in self.skipped if _key_time(k) > cutoff]
         await self.async_save()

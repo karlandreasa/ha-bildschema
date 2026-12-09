@@ -881,6 +881,7 @@
       var a = audioCache[cue.url];
       if (!a) { a = new Audio(cue.url); a.preload = "auto"; audioCache[cue.url] = a; }
       try { a.currentTime = 0; } catch (e) { /* not loaded yet */ }
+      a.muted = false;
       var p = a.play();
       if (p && p["catch"]) p["catch"](function () { needUnlock = true; hint(L.unlock, true); });
     } catch (e) { /* no audio support */ }
@@ -914,12 +915,15 @@
     if (!needUnlock && unlocked) return;
     unlocked = true; needUnlock = false;
     try {
+      // Each sound is "played" silently once now, so it may play later. Muted and paused at once: some
+      // browsers (TVs, iPhones) ignore volume 0, and the OK press on a TV would otherwise sound every cue.
       for (var u in audioCache) {
         var a = audioCache[u], vol = a.volume;
-        a.volume = 0;
+        a.muted = true; a.volume = 0;
         var p = a.play();
+        try { a.pause(); } catch (e) { /* ignore */ }
         (function (a, vol) {
-          var reset = function () { try { a.pause(); a.currentTime = 0; } catch (e) {} a.volume = vol; };
+          var reset = function () { try { a.pause(); a.currentTime = 0; } catch (e) {} a.muted = false; a.volume = vol; };
           if (p && p.then) p.then(reset, reset); else reset();
         })(a, vol);
       }

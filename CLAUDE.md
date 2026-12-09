@@ -203,6 +203,11 @@ Ordning (HA-versionen ska fungera efter varje steg):
    inte finns (t.ex. säkerhetskopia från HA till fristående): rad överst i panelen + kort först i Inställningar, välj
    ersättare eller Ta bort → kommandot `replace_entities` (byter strängen överallt i inställningar och rutiner).
    Fristående: bara när `hass.statesLoaded`.
+   0.0.98: helskärmssidan låste upp ljuden vid första tangent/tryck genom att spela alla med volym 0 – tv:ns OK-tryck
+   (ca 1 min före start när skärmen väcks i förväg) hördes som pling/dubbelpling (tv:ns webbläsare struntar i volym).
+   Nu `muted` + paus direkt. "Stoppa den här gången" för en rutin som går enligt kalendern (rutinens knappar + Just nu):
+   `stop_now {routine_id}` → `manager.skipped` ("rutin-id|start", sparas, rensas efter 2 dygn; dagordningar stängs),
+   `export()["runs"]` = körningar nu/i dag. Test `dev/stubtests/stop_scheduled.py`.
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).

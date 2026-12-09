@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.97";
+const VERSION = "0.0.98";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -318,6 +318,8 @@ const EN = {
   "visar {0}": "showing {0}",
   "Visas nu på {0}": "Showing now on {0}",
   "Sluta visa": "Stop showing",
+  "Stoppa den här gången": "Stop this time",
+  "Pågår enligt kalendern: <b>{0}</b>": "Running from the calendar: <b>{0}</b>",
   "Visas tills du slutar visa den, skärmen stängs av eller en rutin börjar där. En skärm som är avstängd slås på.": "Shown until you stop it, the screen is turned off or a routine starts there. A screen that is off is turned on.",
   "Visas nu.": "Showing now.",
   "Visas inte längre.": "No longer shown.",
@@ -1345,6 +1347,7 @@ class BildschemaPanel extends HTMLElement {
           </div></div>`;
       }).join("");
       const running = this._data.override?.routine === r.id;
+      const scheduled = this._runsNow().some((x) => !x.manual && x.routine === r.id);
       editor = `<div class="card">
         <label class="field">${esc(T("Namn"))}<input data-f="name" value="${esc(r.name)}"></label>
         <div class="muted" id="hintname" style="margin:-4px 0 14px">${ag
@@ -1365,7 +1368,7 @@ class BildschemaPanel extends HTMLElement {
           <button class="btn primary" data-act="save" ${this._dirty ? "" : "disabled"}>${esc(T("Spara"))}</button>
           <button class="btn" data-act="revert" ${this._dirty ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
           <button class="btn" data-act="startnow">${esc(running ? "▶ " : "")}${esc(T(running ? "Starta om på skärmen" : "Visa på skärmen nu"))}</button>
-          ${running ? `<button class="btn" data-act="stopnow">■ ${esc(T("Sluta visa"))}</button>` : ""}
+          ${running || scheduled ? `<button class="btn" data-act="stopnow" data-rid="${esc(r.id)}">■ ${esc(T(running ? "Sluta visa" : "Stoppa den här gången"))}</button>` : ""}
           <span style="flex:1"></span>
           <button class="btn danger" data-act="delroutine">${esc(T(ag ? "Ta bort dagordning" : "Ta bort rutin"))}</button>
         </div>
@@ -2774,6 +2777,12 @@ class BildschemaPanel extends HTMLElement {
     return `<div class="sethead"><h2>⚙ ${esc(T("Inställningar"))}</h2><button class="btn" data-act="settings">✕ ${esc(T("Stäng"))}</button></div>` + this._renderSettingsBody();
   }
 
+  /** Runs going on now (from the routines' calendar events, or started by hand). */
+  _runsNow() {
+    const now = Date.now();
+    return (this._data?.runs || []).filter((x) => x.start <= now && now < x.end);
+  }
+
   _renderSettingsBody() {
     const s = this._settings, srv = this._data.server || {};
     const url = this._displayUrl();
@@ -2795,8 +2804,10 @@ class BildschemaPanel extends HTMLElement {
           ${esc(T("DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https – se HTTPS för DAKboard nedan."))}</p>
       </div>
       <div class="card"><h2>${esc(T("Just nu"))}</h2>
-        ${ov ? `<div class="row"><span>${T("Startad för hand: <b>{0}</b>", esc(ovName || "?"))}</span><button class="btn" data-act="stopnow">${esc(T("Stoppa"))}</button></div>`
+        ${ov ? `<div class="row"><span>${T("Startad för hand: <b>{0}</b>", esc(ovName || "?"))}</span><button class="btn" data-act="stopnow" data-rid="${esc(ov.routine)}">${esc(T("Stoppa"))}</button></div>`
              : `<p class="muted" style="margin:0">${esc(T("Ingen rutin är startad för hand. Kalendern styr."))}</p>`}
+        ${this._runsNow().filter((x) => !x.manual).map((x) => `<div class="row" style="margin-top:8px"><span>${T("Pågår enligt kalendern: <b>{0}</b>", esc(this._data.routines.find((y) => y.id === x.routine)?.name || "?"))}</span>
+          <button class="btn" data-act="stopnow" data-rid="${esc(x.routine)}">${esc(T("Stoppa den här gången"))}</button></div>`).join("")}
       </div>
       <div class="card"><h2>${esc(T("Ljud"))}</h2>
         ${this._standalone ? "" : `<label class="field">${esc(T("Uppläsningstjänst (TTS) för högtalare"))}<select data-s="tts_engine">
@@ -2972,7 +2983,9 @@ class BildschemaPanel extends HTMLElement {
         if (!this._routine) this._sel = this._routines[0]?.id ?? null; this._render(); break;
       case "save": this._saveRoutines(); break;
       case "startnow": this._startNow(); break;
-      case "stopnow": this._do(async () => { this._apply(await this._ws("stop_now"), false); this._render(); }); break;
+      case "stopnow": this._do(async () => {
+        this._apply(await this._ws("stop_now", el.dataset.rid ? { routine_id: el.dataset.rid } : {}), false); this._render();
+      }); break;
       case "pick": this._picker = { step: i }; this._render(); break;
       case "mediabrowse":
         if (this._picker.media) { this._picker.media = null; this._render(); break; }
