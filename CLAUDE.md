@@ -234,7 +234,11 @@ Ordning (HA-versionen ska fungera efter varje steg):
    0.0.103: teman för visningssidan: "rand" (80-tal: regnbågsrand – brunt, varma ränder, kursiv fet) och "texttv"
    (80-tal: text-tv – svart, starka färger, Courier, versaler, blå titelrad), body-klasserna `t-rand`/`t-ttx`
    (`applyTheme`). Tema per skärm: `screen["theme"]` (None = som under Utseende), `THEMES` i api.py/panelen.
-   Förslag B2 (senare 80-tal: turkos/lila/rosa/lime, varje moment sin färg) väntar på svar.
+   0.0.104: fyra 90-talsteman: "win95"/"win98" (grått fönster med upphöjda/nedsänkta kanter, blå titelrad = rubriken;
+   CSS-variabler --wf/--wt1/--wt2/--wcur/--wdesk) och "pastel"/"pasteldark" (pastellklotter: rundade hörn åt två håll,
+   skugga på aktuellt moment, zick-zack/~~~ som ::before/::after; variabler --p*). "Utan bakgrund" (bg=transparent,
+   DAKboard) gäller alla teman: `body.clear` gör sidan och #app genomskinliga och tar bort dekorationerna.
+   Obs: `.col.done .bar i` (0,3,1) slår temaregler som `body.t-x .bar i` – sätt den egna regeln för done också.
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).

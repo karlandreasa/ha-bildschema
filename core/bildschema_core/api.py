@@ -162,7 +162,7 @@ ROUTINE = vol.Schema(
         vol.Optional("agenda", default=False): bool,
     }
 )
-THEMES = ["dark", "light", "rand", "texttv"]  # the display page's themes (rand/texttv: 80s)
+THEMES = ["dark", "light", "rand", "texttv", "win95", "win98", "pastel", "pasteldark"]  # the display page's themes (80s, 90s)
 SCREEN = vol.Schema(
     {
         vol.Required("id"): str,

@@ -268,7 +268,6 @@
   body.t-ttx .bar { background: #222; }
   body.t-ttx .bar i { background: #00FF00; }
   body.t-ttx .col.done .bar i { background: #00A000; }
-  body.t-ttx .col.done .box { opacity: 0.5; }
   body.t-ttx .big .box { border: 0.5rem solid #FFFF00; background: #000; }
   body.t-ttx .big .name { color: #FFFF00; }
   body.t-ttx .big .badge { color: #FF00FF; }
@@ -281,6 +280,74 @@
   body.t-ttx .cl .cb { border-color: #00FF00; }
   body.t-ttx .cl .it.done .cb { background: #00FF00; border-color: #00FF00; color: #000; }
   body.t-ttx .cl .all { color: #00FF00; }
+  /* ---------------- 90s: Windows 95 / 98 (grey window, raised and sunken edges, blue title bar) */
+  body.t-w95 { --wf: #C0C0C0; --wt1: #000080; --wt2: #1084D0; --wcur: #fff; --wdesk: #008080; }
+  body.t-w98 { --wf: #D4D0C8; --wt1: #0A246A; --wt2: #A6CAF0; --wcur: #FFFFE1; --wdesk: #0A246A; }
+  body.t-w95, body.t-w98 { background: var(--wdesk); color: #000; font-family: Tahoma, "MS Sans Serif", Verdana, Geneva, sans-serif; }
+  body.t-w95 #app, body.t-w98 #app { background: var(--wf); border: 0.4rem solid; border-color: #fff #404040 #404040 #fff; }
+  body.t-w95 header, body.t-w98 header { background: linear-gradient(90deg, var(--wt1), var(--wt2)); color: #fff; padding: 0.6rem 1rem 0.8rem; }
+  body.t-w95 #clock .sec, body.t-w98 #clock .sec, body.t-w95 #title, body.t-w98 #title { color: #fff; }
+  body.t-w95 #title, body.t-w98 #title { font-weight: 700; }
+  body.t-w95 .box, body.t-w98 .box, body.t-w95 .big .box, body.t-w98 .big .box { background: #fff; border-radius: 0; border: 0.35rem solid; border-color: #404040 #fff #fff #404040; -webkit-box-shadow: none; box-shadow: none; }
+  body.t-w95 .col.current .box, body.t-w98 .col.current .box { background: var(--wcur); border-color: #404040 #fff #fff #404040; outline: 0.25rem dotted #000; outline-offset: -0.9rem; }
+  body.t-w95 .timer, body.t-w98 .timer { background: var(--wf); border-radius: 0; border: 0.3rem solid; border-color: #fff #404040 #404040 #fff; }
+  body.t-w95 .timer .elapsed, body.t-w98 .timer .elapsed, body.t-w95 .col.current .timer .elapsed, body.t-w98 .col.current .timer .elapsed,
+  body.t-w95 .box .noimg, body.t-w98 .box .noimg, body.t-w95 .big .box .noimg, body.t-w98 .big .box .noimg { color: #000; }
+  body.t-w95 .box .dur, body.t-w98 .box .dur { background: var(--wf); color: #000; }
+  body.t-w95 .bar, body.t-w98 .bar, body.t-w95 .big .bar, body.t-w98 .big .bar { background: #fff; border-radius: 0 !important; border: 0.3rem solid; border-color: #404040 #fff #fff #404040; }
+  body.t-w95 .bar i, body.t-w98 .bar i { border-radius: 0 !important; background: repeating-linear-gradient(90deg, var(--wt1) 0, var(--wt1) 1.4rem, #fff 1.4rem, #fff 1.8rem); }
+  body.t-w95 .col.done .bar i, body.t-w98 .col.done .bar i { opacity: 0.6; background: repeating-linear-gradient(90deg, var(--wt1) 0, var(--wt1) 1.4rem, #fff 1.4rem, #fff 1.8rem); }
+  body.t-w95 .big .badge, body.t-w98 .big .badge { color: var(--wt1); }
+  body.t-w95 .hs .r, body.t-w98 .hs .r, body.t-w95 .cl .it, body.t-w98 .cl .it { background: var(--wf); border-radius: 0; border: 0.15em solid; border-color: #fff #404040 #404040 #fff; }
+  body.t-w95 .hs .r.p1, body.t-w98 .hs .r.p1 { background: var(--wcur); }
+  body.t-w95 .hs .rk, body.t-w98 .hs .rk, body.t-w95 .bd h1 .cnt, body.t-w98 .bd h1 .cnt { color: var(--wt1); }
+  body.t-w95 .cl .cb, body.t-w98 .cl .cb { background: #fff; border-radius: 0; border-color: #404040; }
+  body.t-w95 .cl .it.done .cb, body.t-w98 .cl .it.done .cb { background: #fff; border-color: #404040; color: #000; }
+  body.t-w95 .cl .all, body.t-w98 .cl .all { color: var(--wt1); }
+  body.t-w95.photos #app, body.t-w98.photos #app, body.t-w95.webfull #app, body.t-w98.webfull #app { border: 0; }
+  body.t-w95.photos header, body.t-w98.photos header { background: none; padding: 0; }
+
+  /* ---------------- 90s: pastel scribbles (light and dark) */
+  body.t-pa { --pbg: #E8F6F3; --pfg: #2B2140; --pcard: #fff; --pline: #2B2140; --pcur: #FFF4C9; --pshadow: #7A5CC7; --pacc: #7A5CC7; --pbar: #cfe9e3; --pfill: #FF7F6E; --pz: #FF7F6E; --pw: #7A5CC7; }
+  body.t-pad { --pbg: #16131F; --pfg: #F4F0FF; --pcard: #241E33; --pline: #5EF2D6; --pcur: #2E2540; --pshadow: #B18CFF; --pacc: #FFE66D; --pbar: #2E2540; --pfill: #FF8FA3; --pz: #FF8FA3; --pw: #5EF2D6; }
+  body.t-pa, body.t-pad { background: var(--pbg); color: var(--pfg); font-family: "Trebuchet MS", Verdana, "DejaVu Sans", sans-serif; }
+  body.t-pa::before, body.t-pad::before { content: ""; position: fixed; left: 2rem; top: 2rem; width: 12rem; height: 3rem;
+    background: repeating-linear-gradient(45deg, var(--pz) 0, var(--pz) 1rem, transparent 1rem, transparent 2rem); }
+  body.t-pa::after, body.t-pad::after { content: "~~~"; position: fixed; right: 3rem; top: 0.5rem; font-size: 9rem; font-weight: 900; line-height: 1;
+    color: var(--pw); letter-spacing: -1.5rem; -webkit-transform: rotate(12deg); transform: rotate(12deg); }
+  body.t-pa.idle.black::before, body.t-pa.idle.black::after, body.t-pad.idle.black::before, body.t-pad.idle.black::after,
+  body.t-pa.photos::before, body.t-pa.photos::after, body.t-pad.photos::before, body.t-pad.photos::after,
+  body.t-pa.webfull::before, body.t-pa.webfull::after, body.t-pad.webfull::before, body.t-pad.webfull::after { display: none; }
+  body.t-pa #clock, body.t-pad #clock { font-weight: 900; }
+  body.t-pad #clock { color: var(--pacc); }
+  body.t-pa #clock .sec, body.t-pad #clock .sec, body.t-pa #title, body.t-pad #title { color: var(--pacc); font-weight: 700; }
+  body.t-pad #title { color: var(--pw); }
+  body.t-pa .box, body.t-pad .box { background: var(--pcard); border: 0.35rem solid var(--pline); border-radius: 2.4rem 0.6rem 2.4rem 0.6rem; }
+  body.t-pad .col:nth-child(4n+2) .box { border-color: #FF8FA3; } body.t-pad .col:nth-child(4n+3) .box { border-color: #B18CFF; }
+  body.t-pad .col:nth-child(4n+4) .box { border-color: #FFE66D; }
+  body.t-pa .col.current .box, body.t-pad .col.current .box { background: var(--pcur); border-color: var(--pline); -webkit-box-shadow: 0.8rem 0.8rem 0 var(--pshadow); box-shadow: 0.8rem 0.8rem 0 var(--pshadow); }
+  body.t-pa .timer, body.t-pad .timer { background: transparent; border: 0; padding-left: 0.2rem; padding-right: 0.2rem; }
+  body.t-pa .timer .elapsed, body.t-pad .timer .elapsed, body.t-pa .box .noimg, body.t-pad .box .noimg { color: var(--pfg); opacity: 0.75; }
+  body.t-pa .col.current .timer .elapsed, body.t-pad .col.current .timer .elapsed { color: var(--pacc); opacity: 1; }
+  body.t-pa .box .dur, body.t-pad .box .dur { background: var(--pcard); color: var(--pfg); opacity: 0.9; }
+  body.t-pa .bar, body.t-pad .bar { background: var(--pbar); }
+  body.t-pa .bar i, body.t-pad .bar i, body.t-pa .col.done .bar i, body.t-pad .col.done .bar i { background: var(--pfill); }
+  body.t-pa .col.done .bar i, body.t-pad .col.done .bar i { opacity: 0.6; }
+  body.t-pa .big .box, body.t-pad .big .box { background: var(--pcard); border-color: var(--pline); -webkit-box-shadow: 1.2rem 1.2rem 0 var(--pshadow); box-shadow: 1.2rem 1.2rem 0 var(--pshadow); }
+  body.t-pa .big .box .noimg, body.t-pad .big .box .noimg { color: var(--pfg); }
+  body.t-pa .big .left, body.t-pad .big .left, body.t-pa .big .badge, body.t-pad .big .badge { color: var(--pacc); }
+  body.t-pa .big.pending .box, body.t-pa .big.finished .box, body.t-pad .big.pending .box, body.t-pad .big.finished .box { -webkit-box-shadow: none; box-shadow: none; }
+  body.t-pa .hs .r, body.t-pad .hs .r, body.t-pa .cl .it, body.t-pad .cl .it { background: var(--pcard); border: 0.12em solid var(--pline); border-radius: 0.9em 0.25em 0.9em 0.25em; }
+  body.t-pa .hs .r.p1, body.t-pad .hs .r.p1 { background: var(--pcur); -webkit-box-shadow: 0.2em 0.2em 0 var(--pshadow); box-shadow: 0.2em 0.2em 0 var(--pshadow); }
+  body.t-pa .hs .rk, body.t-pad .hs .rk, body.t-pa .bd h1 .cnt, body.t-pad .bd h1 .cnt, body.t-pa .cl .all, body.t-pad .cl .all { color: var(--pacc); }
+  body.t-pa .cl .cb, body.t-pad .cl .cb { border-color: var(--pline); }
+  body.t-pa .cl .it.done .cb, body.t-pad .cl .it.done .cb { background: var(--pfill); border-color: var(--pfill); }
+
+  /* ---------------- "no background" (embedding, e.g. in DAKboard): the page itself is see-through in every theme;
+     the boxes keep their look, the decorations go */
+  body.clear { background: transparent !important; }
+  body.clear #app { background: transparent !important; border-color: transparent !important; }
+  body.clear::before, body.clear::after { display: none !important; }
 </style>
 </head>
 <body class="idle">
@@ -345,8 +412,8 @@
   }
   // Set when Bildschema opened the page on one of its screens (a TV that may also be a speaker).
   var SCREEN = (/[?&]screen=([^&#]+)/.exec(location.search) || [])[1] || "";
-  /** The theme: dark (no class), light, and two from the 80s – rainbow stripes and teletext. */
-  var THEME_CLASSES = { light: "light", rand: "t-rand", texttv: "t-ttx" };
+  /** The theme: dark (no class), light, two from the 80s (rainbow stripes, teletext) and four from the 90s. */
+  var THEME_CLASSES = { light: "light", rand: "t-rand", texttv: "t-ttx", win95: "t-w95", win98: "t-w98", pastel: "t-pa", pasteldark: "t-pad" };
   function applyTheme(t) { for (var k in THEME_CLASSES) setClass(document.body, THEME_CLASSES[k], t === k); }
   var IN_FRAME = (function () { try { return window.top !== window.self; } catch (e) { return true; } })();
   /** Text size (the setting "Text size": four steps, one for screens and one for pages embedded in e.g.

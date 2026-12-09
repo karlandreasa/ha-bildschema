@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.103";
+const VERSION = "0.0.104";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -513,6 +513,10 @@ const EN = {
   "Ljus": "Light",
   "80-tal: regnbågsrand": "80s: rainbow stripes",
   "80-tal: text-tv": "80s: teletext",
+  "90-tal: Windows 95": "90s: Windows 95",
+  "90-tal: Windows 98 mörk": "90s: Windows 98 dark",
+  "90-tal: pastellklotter": "90s: pastel scribbles",
+  "90-tal: pastellklotter mörkt": "90s: pastel scribbles, dark",
   "Tema på den här skärmen": "Theme on this screen",
   "Som under Utseende": "As under Appearance",
   "Ändra tid": "Change the time",
@@ -4529,7 +4533,8 @@ function sunbarCss(l) {
 }
 /** A step's wake-up light as the server takes it. */
 /** A classic loudspeaker with sound waves (follows the text colour). */
-const THEMES = [["dark", "Mörkt"], ["light", "Ljust"], ["rand", "80-tal: regnbågsrand"], ["texttv", "80-tal: text-tv"]];
+const THEMES = [["dark", "Mörkt"], ["light", "Ljust"], ["rand", "80-tal: regnbågsrand"], ["texttv", "80-tal: text-tv"],
+  ["win95", "90-tal: Windows 95"], ["win98", "90-tal: Windows 98 mörk"], ["pastel", "90-tal: pastellklotter"], ["pasteldark", "90-tal: pastellklotter mörkt"]];
 const TEXT_SIZES = ["Normal (som förut)", "Större", "Stor", "Störst"];
 function speakerSvg() {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.5 6a8 8 0 0 1 0 12"/></svg>`;
