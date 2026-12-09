@@ -881,7 +881,26 @@
   }
 
   /* ---------------------------------------------------------- sound in the browser */
-  var audioCache = {}, firedCues = {}, soundSig = null, needUnlock = false;
+  var firedCues = {}, soundSig = null, needUnlock = false, fetched = {};
+  // One audio element plays every cue (it changes file). It is unlocked with a short silent clip, so the
+  // real sounds are never started ahead of time – some TV browsers play them in full however muted.
+  var player = null;
+  function audioEl() {
+    if (!player) { try { player = new Audio(); player.preload = "auto"; } catch (e) { player = null; } }
+    return player;
+  }
+  function silentWav() {
+    function le(v, n) { var s = ""; for (var i = 0; i < n; i++) { s += String.fromCharCode(v & 255); v = v >>> 8; } return s; }
+    var n = 800, b = "RIFF" + le(36 + n, 4) + "WAVEfmt " + le(16, 4) + le(1, 2) + le(1, 2) + le(8000, 4) + le(8000, 4) + le(1, 2) + le(8, 2) + "data" + le(n, 4);
+    for (var i = 0; i < n; i++) b += "\x80";  // 0.1 s of silence (8-bit, 8 kHz)
+    return "data:audio/wav;base64," + btoa(b);
+  }
+  /** Fetches a sound file ahead (into the browser's cache) without playing anything. */
+  function prefetch(url) {
+    if (!url || fetched[url]) return;
+    fetched[url] = 1;
+    try { var x = new XMLHttpRequest(); x.open("GET", url, true); x.send(); } catch (e) { /* fine */ }
+  }
 
   function playCue(cue) {
     if (PREVIEW) return;
@@ -893,10 +912,9 @@
         window.speechSynthesis.speak(u);
         return;
       }
-      var a = audioCache[cue.url];
-      if (!a) { a = new Audio(cue.url); a.preload = "auto"; audioCache[cue.url] = a; }
-      try { a.currentTime = 0; } catch (e) { /* not loaded yet */ }
-      a.muted = false;
+      var a = audioEl();
+      if (!a) return;
+      a.src = cue.url;
       var p = a.play();
       if (p && p["catch"]) p["catch"](function () { needUnlock = true; hint(L.unlock, true); });
     } catch (e) { /* no audio support */ }
@@ -914,7 +932,7 @@
       soundSig = key0;
       for (i = 0; i < list.length; i++) {
         if (r.start + list[i].at <= now - 3000) firedCues[key0 + list[i].key] = 1;
-        if (list[i].url && !audioCache[list[i].url]) { audioCache[list[i].url] = new Audio(list[i].url); audioCache[list[i].url].preload = "auto"; }
+        prefetch(list[i].url);
       }
     }
     for (i = 0; i < list.length; i++) {
@@ -930,18 +948,9 @@
     if (!needUnlock && unlocked) return;
     unlocked = true; needUnlock = false;
     try {
-      // Each sound is "played" silently once now, so it may play later. Muted and paused at once: some
-      // browsers (TVs, iPhones) ignore volume 0, and the OK press on a TV would otherwise sound every cue.
-      for (var u in audioCache) {
-        var a = audioCache[u], vol = a.volume;
-        a.muted = true; a.volume = 0;
-        var p = a.play();
-        try { a.pause(); } catch (e) { /* ignore */ }
-        (function (a, vol) {
-          var reset = function () { try { a.pause(); a.currentTime = 0; } catch (e) {} a.muted = false; a.volume = vol; };
-          if (p && p.then) p.then(reset, reset); else reset();
-        })(a, vol);
-      }
+      // The one audio element plays a short silent clip now (allowed after a tap/key), so it may play later.
+      var a = audioEl();
+      if (a) { a.src = silentWav(); var p = a.play(); if (p && p["catch"]) p["catch"](function () { /* tried */ }); }
       if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
         var s = new SpeechSynthesisUtterance(" "); s.volume = 0; window.speechSynthesis.speak(s);
       }

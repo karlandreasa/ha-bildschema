@@ -57,7 +57,7 @@ async def main():
     rid = m.routines[0]["id"]
     for minute in range(0, 35):
         NOW[0] = dt.datetime(2026, 12, 5, 6, 50, tzinfo=dt.timezone.utc) + dt.timedelta(minutes=minute)
-        m._events_at = 0
+        m._events_at = float("-inf")
         if minute == 13:  # 07:03
             await m._async_display_events()
             assert [r["manual"] for r in m.export()["runs"]][:1] == [False], m.export()["runs"]

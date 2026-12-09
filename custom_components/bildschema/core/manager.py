@@ -299,7 +299,7 @@ class BildschemaManager:
         self.builtin_dir = Path(__file__).parent / "sounds"
         self._calendar_failing_since: float | None = None
         self._events: list[dict[str, Any]] = []
-        self._events_at = 0.0
+        self._events_at = float("-inf")  # (not 0: monotonic time can be under a minute just after boot)
         self._events_error: str | None = None
         self.server_status: dict[str, Any] = {"running": False, "error": None, "url": None, "https": {"running": False, "error": None}}
         self._listeners: list[Callable[[], None]] = []
@@ -363,7 +363,7 @@ class BildschemaManager:
                 "skipped": self.skipped,
             }
         )
-        self._events_at = 0  # routines/calendar may have changed: refresh matches
+        self._events_at = float("-inf")  # routines/calendar may have changed: refresh matches
         for listener in list(self._listeners):
             listener()
 

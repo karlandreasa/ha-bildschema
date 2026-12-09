@@ -55,7 +55,7 @@ async def main():
     shown = {}
     for minute in range(0, 35):
         NOW[0] = dt.datetime(2026, 12, 5, 6, 50, tzinfo=dt.timezone.utc) + dt.timedelta(minutes=minute)
-        m._events_at = 0
+        m._events_at = float("-inf")
         await sc._plan(); await so._plan()
         await fire_due(P)
         for where in ("tv", "pi", None):

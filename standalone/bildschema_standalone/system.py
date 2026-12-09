@@ -126,7 +126,7 @@ async def system_set(p, caller, msg) -> dict[str, Any]:
         dt.set_default_time_zone(tz)
         mgr = p.objects.get("manager")
         if mgr:
-            mgr._events_at = 0  # noqa: SLF001 – everything planned by the clock is planned again
+            mgr._events_at = float("-inf")  # noqa: SLF001 – everything planned by the clock is planned again
             for listener in list(mgr._listeners):  # noqa: SLF001
                 listener()
     if (kb := msg.get("keyboard")) and kb != await p.run(keyboard):

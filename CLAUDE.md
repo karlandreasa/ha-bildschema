@@ -226,6 +226,11 @@ Ordning (HA-versionen ska fungera efter varje steg):
    denna / denna och kommande, inte för COUNT-serier) = skapa ny + ta bort gammal (HA:s Google kan inte uppdatera).
    Fristående Google skapar utan påminnelser (`reminders.useDefault=false`); i HA en text om Googles
    standardaviseringar i "Lägg in i kalendern" (HA kan inte välja bort dem).
+   0.0.102: 0.0.98:s knep (muted + paus) räckte inte – LG-tv:n spelade hela ljudet vid OK-trycket. Nu ett enda
+   ljudelement på visningssidan som låses upp med ett tyst klipp (0,1 s WAV som data-URL) och byter fil vid varje cue;
+   de riktiga ljuden hämtas bara i förväg (XHR), spelas aldrig vid upplåsningen. Två cues samtidigt: den senare avbryter.
+   Även: kalendercachen (`manager._events_at`) startar på -inf i stället för 0 – precis efter en omstart av datorn är
+   `time.monotonic()` under en minut, och då hämtades inga händelser den första minuten (gav ett flaxande test).
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
