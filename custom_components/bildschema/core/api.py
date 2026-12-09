@@ -202,6 +202,8 @@ SETTINGS = vol.Schema(
         vol.Optional("require_key"): bool,
         vol.Optional("theme"): vol.In(["dark", "light"]),
         vol.Optional("show_seconds"): bool,
+        vol.Optional("text_size"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
+        vol.Optional("text_size_embedded"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
         vol.Optional("show_total"): bool,
         vol.Optional("dim_done"): bool,
         vol.Optional("animate_row"): bool,

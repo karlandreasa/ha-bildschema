@@ -218,6 +218,14 @@ Ordning (HA-versionen ska fungera efter varje steg):
    av som förval = lyser kvar) + `dim` {on, lights, step (moment-id), bri %, minutes}: tända lampor dimmas när
    momentet börjar (0 % = släck). Gamla inställningar per moment tas bort vid start (användaren valde att börja om).
    Momentets ljudknapp = högtalare med ljudvågor (SVG), "Ladda upp" som text. Test `wakelight_restart.py`.
+   0.0.101: tv:n hoppade ur helskärm vid byte rutin/tavla – nu skickas inget till tv:n om sidan redan är öppen där och
+   rapporterat senaste minuten (`screens.page_alive`, "Visar redan sidan"), och på tv/Bildschemas skärmar lämnar ett
+   klick aldrig helskärm (tv-webbläsare kan göra OK till klick). Textstorlek 1–4 (100/115/130/150 %, bara text, inte
+   bilder; tavlor oförändrade – de fyller redan skärmen): `text_size` (skärmar) och `text_size_embedded` (inbäddade,
+   t.ex. DAKboard), CSS-variabeln `--ts` i visningssidan. Kalender: "Ändra tid" (datum + starttid; återkommande:
+   denna / denna och kommande, inte för COUNT-serier) = skapa ny + ta bort gammal (HA:s Google kan inte uppdatera).
+   Fristående Google skapar utan påminnelser (`reminders.useDefault=false`); i HA en text om Googles
+   standardaviseringar i "Lägg in i kalendern" (HA kan inte välja bort dem).
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).

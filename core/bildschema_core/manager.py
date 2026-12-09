@@ -865,6 +865,8 @@ class BildschemaManager:
             "theme": self.settings.get("theme", "dark"),
             "idle_black": bool(self.settings.get("idle_black", True)),
             "show_seconds": bool(self.settings.get("show_seconds", True)),
+            "text_size": int(self.settings.get("text_size") or 1),
+            "text_size_embedded": int(self.settings.get("text_size_embedded") or 1),
             "show_total": bool(self.settings.get("show_total", False)),
             "dim_done": bool(self.settings.get("dim_done", True)),
             "animate_row": bool(self.settings.get("animate_row", True)),

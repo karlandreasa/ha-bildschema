@@ -353,7 +353,9 @@ class Calendars:
         zone = self.p.time_zone
         body: dict[str, Any] = {"summary": event.get("summary", ""),
                                 "start": {"dateTime": start.isoformat(), "timeZone": zone},
-                                "end": {"dateTime": end.isoformat(), "timeZone": zone}}
+                                "end": {"dateTime": end.isoformat(), "timeZone": zone},
+                                # No notifications: Google would otherwise add the calendar's default ones (e.g. 10 min before).
+                                "reminders": {"useDefault": False, "overrides": []}}
         if event.get("description"):
             body["description"] = event["description"]
         if event.get("rrule"):

@@ -53,6 +53,7 @@ EN: dict[str, str] = {
     "Den här datorns skärm kan bara styras när Bildschema är installerat med installationsskriptet": "This computer's screen can only be controlled when Bildschema is installed with the install script",
     "Visa på datorns egen skärm är avstängt (Inställningar → Datorn)": "Showing on the computer's own screen is turned off (Settings → The computer)",
     "Påslagen": "On",
+    "Visar redan sidan": "Already showing the page",
     "Tv:n startade inte. Kontrollera att den går att slå på från Home Assistant, eller fyll i MAC-adressen.": "The TV did not start. Check that it can be turned on from Home Assistant, or fill in the MAC address.",
     "Återställd (tv:n var på innan)": "Put back (the TV was on before)",
     "Återställd": "Put back",

@@ -33,6 +33,7 @@ TV_TYPES = ("webos", "android", "samsung")
 # Screens that are a computer showing the page itself: a Raspberry Pi over SSH, or this computer (standalone).
 PI_LIKE = ("pi", "local")
 TV_WAIT_SECONDS = 60
+PAGE_ALIVE_SECONDS = 60  # the page reports at least every ~20 s
 SSH_KEY_FILE = ".storage/bildschema_ssh_key"
 SSH_TIMEOUT = 25
 INPUT_WORDS = ("hdmi", "av ", "component", "komponent", "antenn", "antenna", "live tv", "tv-")
@@ -157,6 +158,11 @@ class ScreenControl:
     def _save_snap(self) -> None:
         self._store.async_delay_save(lambda: {"snap": self.snap}, 1)
         self._changed()
+
+    def page_alive(self, screen_id: str) -> bool:
+        """Bildschema opened the page on this screen and the page has reported in the last minute."""
+        seen = self.seen.get(screen_id)
+        return screen_id in self.snap and bool(seen) and time.time() - seen.get("at", 0) < PAGE_ALIVE_SECONDS
 
     def showing_on(self, entity: str) -> dict[str, Any] | None:
         """The screen (a TV) that shows the display page right now, if this media player is that TV."""
@@ -367,6 +373,10 @@ class ScreenControl:
             return self._t("Påslagen") if st.get("on") else self._t("Avstängd")
 
         was_on = bool(st.get("on"))
+        if was_on and self.page_alive(screen["id"]):
+            # The page is already open there (e.g. one routine or board after another): leave it be. Opening it
+            # again would reload it, and the OK press could take it out of full screen.
+            return self._t("Visar redan sidan")
         if not was_on:
             await self._tv_wake(screen, link)
         if screen["id"] not in self.snap:

@@ -238,6 +238,11 @@ async def main():
     assert t.startswith("Sidan öppnad") and "Webbläsare" in t, t
     assert sc.snap["lg"]["source"] == "HDMI 2" and sc.snap["lg"]["was_on"] is False
     assert await step("webos test", lg, "test") == "Påslagen"
+    # Something else is shown right after (TV still on, page reporting): nothing is sent to the TV.
+    sc.seen["lg"] = {"at": CLOCK[0], "fullscreen": True}
+    t = await step("webos on again (page open)", lg, "on")
+    assert t == "Visar redan sidan", t
+    sc.seen.pop("lg")
     t = await step("webos end", lg, "end")
     assert t == "Avstängd" and hass._states["media_player.lg"].state == "off", t
     assert "lg" not in sc.snap

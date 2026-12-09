@@ -15,6 +15,8 @@
    snap: {'was_on': False, 'source': 'HDMI 2', 'app_id': 'com.webos.app.hdmi2', 'volume': 0.4, 'muted': True}
 == webos test: Påslagen
    snap: {'was_on': False, 'source': 'HDMI 2', 'app_id': 'com.webos.app.hdmi2', 'volume': 0.4, 'muted': True}
+== webos on again (page open): Visar redan sidan
+   snap: {'was_on': False, 'source': 'HDMI 2', 'app_id': 'com.webos.app.hdmi2', 'volume': 0.4, 'muted': True}
 == webos end: Avstängd
    ('boards', 'stop', 'screen:lg')
    ('call', 'webostv', 'command', {'entity_id': 'media_player.lg', 'command': 'system.launcher/close', 'payload': {'id': 'com.webos.app.browser'}})

@@ -1,7 +1,7 @@
 """Constants for the Bildschema integration."""
 
 DOMAIN = "bildschema"
-VERSION = "0.0.100"
+VERSION = "0.0.101"
 
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1
@@ -69,6 +69,8 @@ DEFAULT_SETTINGS = {
     "key": "",
     "theme": "dark",
     "show_seconds": True,
+    "text_size": 1,  # 1–4: 100/115/130/150 % (text on the display page; pictures keep their size)
+    "text_size_embedded": 1,  # the same for pages embedded in e.g. DAKboard
     "show_total": False,
     "dim_done": True,
     "animate_row": True,

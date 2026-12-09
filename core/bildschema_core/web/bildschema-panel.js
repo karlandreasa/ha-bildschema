@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.100";
+const VERSION = "0.0.101";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -511,6 +511,19 @@ const EN = {
   "Färglampor börjar i rött och går via orange till samma vita ljus": "Colour lamps start red and go via orange to the same white light",
   "Efteråt släcks lamporna under": "Afterwards the lamps fade out over",
   "Ljus": "Light",
+  "Ändra tid": "Change the time",
+  "Datum": "Date",
+  "Flytta denna": "Move this one",
+  "Flytta denna och kommande": "Move this and following",
+  "Flytta": "Move",
+  "Flyttad.": "Moved.",
+  "Google lägger till kalenderns standardaviseringar (t.ex. 10 minuter innan) på nya händelser – Home Assistant kan inte välja bort dem. Vill du inte ha några: öppna Google Kalender → Inställningar → välj kalendern under \"Inställningar för mina kalendrar\" → ta bort aviseringarna under \"Händelseaviseringar\".": "Google adds the calendar's default notifications (e.g. 10 minutes before) to new events – Home Assistant can't leave them out. If you don't want any: open Google Calendar → Settings → choose the calendar under \"Settings for my calendars\" → remove the notifications under \"Event notifications\".",
+  "Textstorlek på skärmarna": "Text size on the screens",
+  "Textstorlek i DAKboard (inbäddade sidor)": "Text size in DAKboard (embedded pages)",
+  "Normal (som förut)": "Normal (as before)",
+  "Större": "Larger",
+  "Stor": "Large",
+  "Störst": "Largest",
   "väckningsljus": "wake-up light",
   "dimning": "dimming",
   "Soluppgången pågår under": "The sunrise lasts",
@@ -2840,6 +2853,8 @@ class BildschemaPanel extends HTMLElement {
         <label class="field">${esc(T("Tema"))}<select data-s="theme"><option value="dark" ${s.theme === "dark" ? "selected" : ""}>${esc(T("Mörkt"))}</option><option value="light" ${s.theme === "light" ? "selected" : ""}>${esc(T("Ljust"))}</option></select></label>
         ${chk("idle_black", "Svart skärm när ingen rutin visas")}
         ${chk("show_seconds", "Visa sekunder på klockan")}
+        <div class="row" style="gap:16px;flex-wrap:wrap">${[["text_size", "Textstorlek på skärmarna"], ["text_size_embedded", "Textstorlek i DAKboard (inbäddade sidor)"]].map(([k, label]) =>
+          `<label class="field">${esc(T(label))}<select data-s="${k}">${TEXT_SIZES.map((name, i) => `<option value="${i + 1}" ${Number(s[k] || 1) === i + 1 ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></label>`).join("")}</div>
         ${chk("dim_done", "Tona ner avklarade moment")}
         ${chk("blur_bg", "Suddig bakgrund av bilden runt bilderna (\"glas\")")}
         ${chk("animate_row", "Rörliga bilder rör sig även i raden (annars bara i den stora rutan)")}
@@ -3053,6 +3068,7 @@ class BildschemaPanel extends HTMLElement {
       case "closecal": this._draft = null; this._openEv = null; this._render(); break;
       case "createev": this._createEvent(); break;
       case "delev": this._deleteEvent(el.dataset.range); break;
+      case "moveev": this._moveEvent(el.dataset.range); break;
       case "copy":
         this._copy(this._displayUrl(el.dataset.page || ""));
         break;
@@ -3959,7 +3975,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _settingsPayload(s) {
-    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, linger_minutes: Number(s.linger_minutes) || 0,
+    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
   }
 
@@ -4244,6 +4260,7 @@ class BildschemaPanel extends HTMLElement {
           <div class="muted" style="padding-top:14px" id="ddur">(${esc(dur(this._itemMinutes(r)))})</div>
         </div>
         ${this._repeatHtml(s)}
+        ${!this._standalone && this._hass.entities?.[this._calEntity()]?.platform === "google" ? `<p class="muted" style="font-size:13px">${esc(T("Google lägger till kalenderns standardaviseringar (t.ex. 10 minuter innan) på nya händelser – Home Assistant kan inte välja bort dem. Vill du inte ha några: öppna Google Kalender → Inställningar → välj kalendern under \"Inställningar för mina kalendrar\" → ta bort aviseringarna under \"Händelseaviseringar\"."))}</p>` : ""}
         <div class="actions"><button class="btn primary" data-act="createev">${esc(T("Lägg in"))}</button><button class="btn" data-act="closecal">${esc(T("Avbryt"))}</button></div>
       </div></div>`;
     }
@@ -4260,6 +4277,7 @@ class BildschemaPanel extends HTMLElement {
           ? `<span class="badge ok">✓ ${esc(e.routine.name)} · ${esc(dur(this._total(e.routine)))}</span>` : `<span class="badge no">${esc(T("ingen rutin heter så"))}</span>`}</p>
         ${e.raw.rrule ? `<p class="muted">↻ ${esc(describeRrule(e.raw.rrule))}</p>` : ""}
         ${diff}
+        ${canDel && !e.allDay ? this._moveHtml(e) : ""}
         <div class="actions">
           ${canDel ? (e.recurring
             ? `<button class="btn danger" data-act="delev" data-range="">${esc(T("Ta bort denna"))}</button><button class="btn danger" data-act="delev" data-range="THISANDFUTURE">${esc(T("Ta bort denna och kommande"))}</button>`
@@ -4268,6 +4286,46 @@ class BildschemaPanel extends HTMLElement {
       </div></div>`;
     }
     return "";
+  }
+
+  /** Change the time of an event (Home Assistant's Google integration can't change one: it is created at the new
+      time and the old one removed – the same in both versions). */
+  _moveHtml(e) {
+    const iso = `${e.s.getFullYear()}-${pad2(e.s.getMonth() + 1)}-${pad2(e.s.getDate())}`;
+    const counted = /(^|;)COUNT=/.test(String(e.raw.rrule || ""));
+    return `<div class="sublabel">${esc(T("Ändra tid"))}</div>
+      <div class="row" style="align-items:flex-end">
+        <label class="field">${esc(T("Datum"))}<input type="date" data-mv="date" value="${iso}"></label>
+        <label class="field">${esc(T("Starttid"))}<input type="time" data-mv="time" value="${hm(e.s)}" step="300"></label>
+      </div>
+      <div class="actions" style="margin-top:0">${e.recurring
+        ? `<button class="btn" data-act="moveev" data-range="">${esc(T("Flytta denna"))}</button>${counted ? "" : `<button class="btn" data-act="moveev" data-range="THISANDFUTURE">${esc(T("Flytta denna och kommande"))}</button>`}`
+        : `<button class="btn" data-act="moveev" data-range="">${esc(T("Flytta"))}</button>`}</div>`;
+  }
+
+  async _moveEvent(range) {
+    const e = this._openEv;
+    if (!e?.raw.uid) return;
+    const date = this.shadowRoot.querySelector('[data-mv="date"]')?.value, time = this.shadowRoot.querySelector('[data-mv="time"]')?.value;
+    if (!date || !time) return;
+    const start = new Date(`${date}T${time}`), length = Math.max(60000, e.calEnd - e.s);
+    if (Number.isNaN(start.getTime())) return;
+    const event = { summary: e.raw.summary || e.summary, dtstart: isoLocal(start), dtend: isoLocal(new Date(start.getTime() + length)) };
+    if (e.raw.description) event.description = e.raw.description;
+    if (e.raw.location) event.location = e.raw.location;
+    if (range === "THISANDFUTURE" && e.raw.rrule) event.rrule = String(e.raw.rrule).replace(/^RRULE:/, "");
+    const del = { type: "calendar/event/delete", entity_id: this._calEntity(), uid: e.raw.uid };
+    if (e.raw.recurrence_id) del.recurrence_id = e.raw.recurrence_id;
+    if (range) del.recurrence_range = range;
+    this._do(async () => {
+      // First the new one, then the old one goes: if something fails, nothing is lost.
+      await this._hass.callWS({ type: "calendar/event/create", entity_id: this._calEntity(), event });
+      await this._hass.callWS(del);
+      this._openEv = null;
+      this._toast(T("Flyttad."));
+      this._cal = null; this._calLoaded = null;
+      this._render();
+    });
   }
 
   _repeatHtml(start) {
@@ -4465,6 +4523,7 @@ function sunbarCss(l) {
 }
 /** A step's wake-up light as the server takes it. */
 /** A classic loudspeaker with sound waves (follows the text colour). */
+const TEXT_SIZES = ["Normal (som förut)", "Större", "Stor", "Störst"];
 function speakerSvg() {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18.5 6a8 8 0 0 1 0 12"/></svg>`;
 }

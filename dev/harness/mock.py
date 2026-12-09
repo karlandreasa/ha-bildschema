@@ -1,4 +1,4 @@
-import json, sys, time, http.server, pathlib
+import json, os, sys, time, http.server, pathlib
 REPO = pathlib.Path(__file__).resolve().parents[2]
 HTML_PATH = REPO / "core/bildschema_core/web/display.html"
 BOOTID = ["b1"]
@@ -70,5 +70,5 @@ class H(http.server.BaseHTTPRequestHandler):
             done = {"agenda": set(), "agenda2": {"Klä på dig","Borsta tänderna"}, "agendaall": {t for t,_,_ in steps}}[MODE]
             r = {"id":"a1","name":"Lördag","agenda":True,"start":now-3600000,"end":now+3600000,"manual":False,
                  "steps":[{"id":i,"title":t,"minutes":1,"done":t in done,"image":(f"image/{i}" if i!="walk" else None),"still":None,"transparent":(i in ("wake","teeth","coat")),"view":None} for t,i,m in steps],"cues":None}
-        self.send(json.dumps({"now":now,"time_zone":"Europe/Stockholm","routine":r,"next":{"name":"Kvällsrutin","start":now+3*3600000},"theme":"dark","show_seconds":True,"show_total":False,"dim_done":False,"blur_bg":True,"error":None,"utc_offset":3600,"version":"t","boot":BOOTID[0],"board":board,"rev":None}), "application/json")
+        self.send(json.dumps({"now":now,"time_zone":"Europe/Stockholm","routine":r,"next":{"name":"Kvällsrutin","start":now+3*3600000},"theme":"dark","show_seconds":True,"text_size":int(os.environ.get("TS","1")),"show_total":False,"dim_done":False,"blur_bg":True,"error":None,"utc_offset":3600,"version":"t","boot":BOOTID[0],"board":board,"rev":None}), "application/json")
 http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[2])), H).serve_forever()
