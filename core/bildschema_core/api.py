@@ -144,6 +144,8 @@ ROUTINE = vol.Schema(
         vol.Optional("steps", default=[]): [STEP],
         vol.Optional("sound"): vol.Any(None, SOUND),
         vol.Optional("screens"): vol.Any(None, [str]),
+        # Shown on a screen this many minutes before it starts (screen id -> minutes); not listed = not before.
+        vol.Optional("show_before"): vol.Any(None, {str: vol.All(vol.Coerce(float), vol.Range(min=0.5, max=120))}),
         vol.Optional("keep_light", default=False): bool,
         vol.Optional("agenda", default=False): bool,
     }

@@ -40,6 +40,12 @@ BROWSER_WORDS = ("browser", "webbläsare", "internet", "chrome", "silk", "firefo
 WEBOS_WAKE_HINT = "Tv:n startade inte. Slå på \"Quick Start+\" och \"Slå på via Wi-Fi\" i tv:ns inställningar, eller fyll i MAC-adressen."
 
 
+def show_before(routine: dict[str, Any], screen_id: str | None) -> timedelta:
+    """How long before its start a routine is shown on a screen (the routine's setting per screen; none = not)."""
+    minutes = (routine.get("show_before") or {}).get(screen_id or "") or 0
+    return timedelta(minutes=float(minutes))
+
+
 def _is_input(source: str | None) -> bool:
     """The TV shows an external input (HDMI, AV …), i.e. not an app such as the web browser."""
     low = (source or "").lower()
@@ -213,8 +219,9 @@ class ScreenControl:
                 if not self._wants(screen, inst["routine"]):
                     continue
                 run = f"{screen['id']}|{inst['routine']['id']}|{inst['start'].timestamp():.0f}"
-                # On: from "minutes before" until the routine ends (so a manual start wakes it at once).
-                on_at = inst["start"] - before
+                # On: from "minutes before" until the routine ends (so a manual start wakes it at once) – earlier
+                # if the routine is shown on this screen before it starts.
+                on_at = inst["start"] - max(before, show_before(inst["routine"], screen["id"]))
                 if on_at <= now + PLAN_AHEAD and now < inst["end"]:
                     self._schedule(f"{run}|on", max(on_at, now), screen["id"], "on")
                 # At the end: TVs are always put back (input, volume, browser closed); turning off is a setting.
@@ -289,7 +296,7 @@ class ScreenControl:
             if start - before <= now < end - timedelta(seconds=30):
                 return True
         for inst in self.manager._instances(self.manager._events):  # noqa: SLF001
-            if self._wants(screen, inst["routine"]) and inst["start"] - before <= now < inst["end"]:
+            if self._wants(screen, inst["routine"]) and inst["start"] - before - show_before(inst["routine"], screen["id"]) <= now < inst["end"]:
                 return True
         return False
 

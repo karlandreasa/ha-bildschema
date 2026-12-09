@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.98";
+const VERSION = "0.0.99";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -92,7 +92,6 @@ const EN = {
   "Suddig bakgrund av bilden runt bilderna (\"glas\")": "Blurred background of the picture around the pictures (\"glass\")",
   "Rörliga bilder rör sig även i raden (annars bara i den stora rutan)": "Moving pictures also move in the row (otherwise only in the big box)",
   "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")": "Show the step's total time at the bottom (e.g. \"/ 20:00\")",
-  "Visa rutinen så här många minuter före start": "Show the routine this many minutes before it starts",
   "Visa rutinen så här många minuter efter att den är klar": "Show the routine this many minutes after it is done",
   "Spara inställningar": "Save settings",
   "Osparade ändringar": "Unsaved changes",
@@ -196,6 +195,9 @@ const EN = {
   "Aktiv": "Active",
   "Starta": "Start",
   "minuter före rutinen": "minutes before the routine",
+  "Visa rutinen innan start": "Show the routine before it starts",
+  "minuter före": "minutes before",
+  "\"Visa rutinen innan start\": skärmen visar rutinen med nedräkning så länge före start (och startas tidigt nog för det). Annars visar den som när ingen rutin pågår fram till start.": "\"Show the routine before it starts\": the screen shows the routine with a countdown that long before it starts (and is turned on early enough). Otherwise it shows what it shows without a routine until the start.",
   "Stäng av när rutinen är klar (efter visningstiden)": "Turn off when the routine is done (after the display time)",
   "Testa anslutning": "Test connection",
   "Slå på och visa sidan": "Turn on and show the page",
@@ -2829,7 +2831,6 @@ class BildschemaPanel extends HTMLElement {
         ${chk("blur_bg", "Suddig bakgrund av bilden runt bilderna (\"glas\")")}
         ${chk("animate_row", "Rörliga bilder rör sig även i raden (annars bara i den stora rutan)")}
         ${chk("show_total", "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")")}
-        <label class="field">${esc(T("Visa rutinen så här många minuter före start"))}<input type="number" min="0" data-s="lead_minutes" value="${esc(s.lead_minutes)}"></label>
         <label class="field">${esc(T("Visa rutinen så här många minuter efter att den är klar"))}<input type="number" min="0" data-s="linger_minutes" value="${esc(s.linger_minutes)}"></label>
       </div>
       ${this._devicesHtml()}
@@ -3177,6 +3178,15 @@ class BildschemaPanel extends HTMLElement {
       return;
     }
     if (t.dataset.rs !== undefined) { this._routineScreens(t); return; }
+    if (t.dataset.sbon !== undefined || t.dataset.sbmin !== undefined) {
+      const r = this._routine, id = t.dataset.sbon ?? t.dataset.sbmin, sb = { ...(r.show_before || {}) };
+      if (t.dataset.sbon !== undefined) {
+        if (t.checked) sb[id] = Number((this._data.settings.screens || []).find((x) => x.id === id)?.minutes_before) || 2;
+        else delete sb[id];
+      } else sb[id] = Math.min(120, Math.max(0.5, Number(t.value) || 0.5));
+      r.show_before = Object.keys(sb).length ? sb : null;
+      this._dirty = true; this._render(); return;
+    }
     if (t.dataset.lton !== undefined) {
       const st = this._routine.steps[Number(t.dataset.lton)], l = this._stepLight(st);
       l.on = t.checked; this._dirty = true;
@@ -3368,7 +3378,14 @@ class BildschemaPanel extends HTMLElement {
     if (!screens.length) return head + `<p class="muted">${esc(T("Inga skärmar är inställda. Lägg till en LG-tv eller Raspberry Pi under Inställningar (⚙)."))}</p>`;
     return head + `<p class="muted" style="margin-top:4px">${esc(T("Skärmarna som slås på och visar sidan när rutinen snart börjar."))}</p>
       <label class="check"><input type="checkbox" data-rs="default" ${own ? "" : "checked"}>${esc(T("Som förvalet i inställningarna"))}</label>
-      <div class="row" style="margin-left:26px">${screens.map((x) => `<label class="check inl2" style="${own ? "" : "opacity:.55"}"><input type="checkbox" data-rs="${esc(x.id)}" ${ids.includes(x.id) ? "checked" : ""} ${own ? "" : "disabled"}>${esc(x.name || x.type)}</label>`).join("")}</div>`;
+      <div style="margin-left:26px">${screens.map((x) => {
+        const on = ids.includes(x.id), before = (r.show_before || {})[x.id];
+        return `<div class="row" style="gap:14px;margin:2px 0;min-height:36px">
+          <label class="check inl2" style="min-width:160px;${own ? "" : "opacity:.55"}"><input type="checkbox" data-rs="${esc(x.id)}" ${on ? "checked" : ""} ${own ? "" : "disabled"}>${esc(x.name || x.type)}</label>
+          ${on ? `<label class="check inl2"><input type="checkbox" data-sbon="${esc(x.id)}" ${before ? "checked" : ""}>${esc(T("Visa rutinen innan start"))}</label>
+            ${before ? `<span><input type="number" min="0.5" max="120" step="0.5" data-sbmin="${esc(x.id)}" value="${esc(before)}" style="width:72px"> ${esc(T("minuter före"))}</span>` : ""}` : ""}</div>`;
+      }).join("")}</div>
+      <p class="muted">${esc(T("\"Visa rutinen innan start\": skärmen visar rutinen med nedräkning så länge före start (och startas tidigt nog för det). Annars visar den som när ingen rutin pågår fram till start."))}</p>`;
   }
 
   _routineScreens(t) {
@@ -3915,7 +3932,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _settingsPayload(s) {
-    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, lead_minutes: Number(s.lead_minutes) || 0, linger_minutes: Number(s.linger_minutes) || 0,
+    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
   }
 

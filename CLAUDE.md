@@ -208,6 +208,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    Nu `muted` + paus direkt. "Stoppa den här gången" för en rutin som går enligt kalendern (rutinens knappar + Just nu):
    `stop_now {routine_id}` → `manager.skipped` ("rutin-id|start", sparas, rensas efter 2 dygn; dagordningar stängs),
    `export()["runs"]` = körningar nu/i dag. Test `dev/stubtests/stop_scheduled.py`.
+   0.0.99: "Visa rutinen innan start" per rutin och skärm (rutinens Skärmar, förval av): `routine["show_before"]` =
+   {skärm-id: minuter}; visningssidan med `screen=` visar en kommande rutin bara så länge före, annars som utan rutin;
+   skärmen väcks senast då (`screens.show_before`). Den gemensamma `lead_minutes` är borttagen (ignoreras, schemat tar
+   emot den från äldre paneler); sidor utan skärm visar aldrig i förväg. Test `dev/stubtests/show_before.py`.
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).

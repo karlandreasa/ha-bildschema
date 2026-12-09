@@ -37,6 +37,7 @@ from .const import (
     STORAGE_VERSION,
 )
 from .i18n import tr
+from .screens import show_before
 from .sound_cues import cue_times, fill
 
 _LOGGER = logging.getLogger(__name__)
@@ -702,10 +703,9 @@ class BildschemaManager:
         """Agendas running now (or starting within the lead time), for ticking off."""
         events = await self._async_display_events()
         now = dt_util.utcnow()
-        lead = timedelta(minutes=float(self.settings.get("lead_minutes") or 0))
         out = []
         for inst in self._instances(events):
-            if not inst["routine"].get("agenda") or not (inst["start"] - lead <= now < inst["end"]):
+            if not inst["routine"].get("agenda") or not (inst["start"] <= now < inst["end"]):
                 continue
             out.append({"key": inst["key"], "routine": inst["routine"], "start": inst["start"], "end": inst["end"],
                         "manual": inst["manual"], "done": list(self.agenda_done.get(inst["key"], []))})
@@ -743,7 +743,6 @@ class BildschemaManager:
         is shown as if it had started that many seconds ago (for the panel's preview only)."""
         events = await self._async_display_events()
         now = dt_util.utcnow()
-        lead = timedelta(minutes=float(self.settings.get("lead_minutes") or 0))
         linger = timedelta(minutes=float(self.settings.get("linger_minutes") or 0))
         instances = self._instances(events)
 
@@ -754,7 +753,8 @@ class BildschemaManager:
             instances = [i for i in instances if not i["manual"]]
 
         running = [i for i in instances if i["start"] <= now < i["end"]]
-        upcoming = sorted((i for i in instances if now < i["start"] <= now + lead), key=lambda i: i["start"])
+        # Shown before it starts (with a countdown) only on the screens the routine says, as long as it says.
+        upcoming = sorted((i for i in instances if now < i["start"] <= now + show_before(i["routine"], screen_id)), key=lambda i: i["start"])
         finished = sorted((i for i in instances if i["end"] <= now < i["end"] + linger), key=lambda i: i["end"])
         current = None
         if running:
