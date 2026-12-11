@@ -339,6 +339,13 @@
   }
 
   /** The half-eaten cinnamon bun on the sand (drawn once, into the still background). side: where the bite is. */
+  function makeBun(g, lamp) {
+    var sp = document.createElement("canvas"), px = Math.ceil(g.r * 1.7), py = Math.ceil(g.r * 1.2);
+    sp.width = px * 2; sp.height = py * 2;
+    paintBun(sp.getContext("2d"), { x: px, y: py, r: g.r, side: g.side }, lamp);
+    return { img: sp, x: Math.round(g.x - px), y: Math.round(g.y - py) };
+  }
+
   function paintBun(ctx, g, lamp) {
     var r = g.r, o = document.createElement("canvas"), pad = Math.ceil(r * 1.2);
     o.width = o.height = pad * 2;
@@ -495,6 +502,21 @@
       plants.push({ x: (i + 0.2 + r() * 0.6) / np, kind: Math.floor(r() * 4), h: 0.3 + r() * 0.35, n: 4 + Math.floor(r() * 5),
         hue: 95 + r() * 40, ph: r() * TAU, front: r() < 0.25, seed: Math.floor(r() * 1e9) });
     }
+    // "New place" for one thing (the panel's button per thing: b.moves[type] counts the presses): a random spot
+    // along the bottom, as far as it gets from the others (the rest of the layout stays).
+    var mv = b.moves || {}, all = items.slice(), lo = b.pump === "right" ? 0.1 : 0.16, hi = b.pump === "right" ? 0.84 : 0.9;
+    if (bun) all.push({ type: "bun", ref: bun });
+    for (i = 0; i < all.length; i++) {
+      var it = all[i], n = mv[it.type] || 0;
+      if (!n) continue;
+      var mr = rng((b.seed || 1) * 7 + hash(it.type) + n * 7919), bx = null, bd = -1;
+      for (var tr = 0; tr < 40 && bd < 0.16; tr++) {
+        var cx = lo + mr() * (hi - lo), md = 9;
+        for (var o2 = 0; o2 < all.length; o2++) if (o2 !== i) md = Math.min(md, Math.abs((all[o2].ref || all[o2]).x - cx));
+        if (md > bd) { bd = md; bx = cx; }
+      }
+      (it.ref || it).x = bx;
+    }
     // Some of them tall (up to 70 % of the tank), and kelp – with their own random numbers, so nothing else moves.
     for (i = 0; i < plants.length; i++) if (plants[i].seed % 3 === 0) plants[i].h = 0.55 + (plants[i].seed % 1000) / 1000 * 0.15;
     var kr = rng((b.seed || 1) + 13), nk = b.plants === "few" ? 1 : b.plants === "many" ? 3 : 2;
@@ -543,8 +565,6 @@
       ctx.fillRect(x, y, Math.max(1, H * 0.003), Math.max(1, H * 0.003));
     }
     for (i = 0; i < L.stones.length; i++) paintStone(ctx, L.stones[i], W, H, L, lamp);
-    var bg = bunGeom(L, W, H);
-    if (bg) paintBun(ctx, bg, lamp);
     // The pump: an internal filter on the side glass – a long box with suction cups, slots at the bottom, the motor
     // head at the top with a nozzle that blows water and air bubbles out sideways, and the air tube to the surface.
     if (b.pump !== "off") paintFilter(ctx, W, H, b.pump === "right" ? -1 : 1, lamp, txt);
@@ -884,7 +904,7 @@
   Tank.prototype.now = function () { return this.opts.now ? this.opts.now() : Date.now(); };
 
   Tank.prototype.update = function (b) {
-    var lay = JSON.stringify([b.pump_text, b.pump_label, b.seed, b.pump, b.cap, b.shoe, b.castle, b.bun, b.corals, b.stones, b.plants, b.water, b.lamp, b.algae]);
+    var lay = JSON.stringify([b.pump_text, b.pump_label, b.seed, b.pump, b.cap, b.shoe, b.castle, b.bun, b.moves, b.corals, b.stones, b.plants, b.water, b.lamp, b.algae]);
     this.b = b;
     this.id = b.id;
     if (lay !== this.layKey) { this.layKey = lay; this.L = layout(b); this.size = null; }
@@ -934,8 +954,22 @@
     paintStill(this.still, this.b, this.L, this.lamp, filterText(this.b, this.now(), this.opts.lang));
     var W = this.cv.width, H = this.cv.height, L = this.L;
     this.bunG = bunGeom(L, W, H);
+    this.bunS = this.bunG ? makeBun(this.bunG, this.lamp) : null;  // in front of the plants at the back
     this.caves = [];
     for (var i = 0; i < L.items.length; i++) { var cg = caveGeom(L.items[i], W, H, L); makeDecor(cg, this.still, this.lamp); this.caves.push(cg); }
+    // Plants in front of the things on the bottom: never in front of the cap, the shoe or the bun; in front of the
+    // castle only at its sides (not its middle). Such a plant is drawn behind instead.
+    this.plantFront = [];
+    for (i = 0; i < L.plants.length; i++) {
+      var pp = L.plants[i], pxx = pp.x * W, ok = !!pp.front, m = H * 0.04;
+      for (var c2 = 0; ok && c2 < this.caves.length; c2++) {
+        var cv2 = this.caves[c2], x0 = cv2.ix, x1 = cv2.ix + cv2.img.width;
+        if (cv2.it.type === "castle") { if (Math.abs(pxx - (x0 + x1) / 2) < (x1 - x0) * 0.3) ok = false; }
+        else if (pxx > x0 - m && pxx < x1 + m) ok = false;
+      }
+      if (ok && this.bunS && pxx > this.bunS.x - m && pxx < this.bunS.x + this.bunS.img.width + m) ok = false;
+      this.plantFront.push(ok);
+    }
     if (this.algaeOn !== this.b.algae) {  // a light film to begin with, in patches
       this.algaeOn = this.b.algae;
       var a = this.algae.getContext("2d"), r = rng(hash(this.b.id)), am = ALGAE[this.b.algae || "normal"];
@@ -1341,7 +1375,8 @@
     ctx.drawImage(this.still, 0, 0);
     if (b.pump !== "off") paintFilterText(ctx, W, H, b, now, lamp, this.opts.lang);
     var t = now, plantGrow = growth(now - (b.planted || now), b.grow_weeks == null ? 3 : b.grow_weeks);
-    for (i = 0; i < L.plants.length; i++) if (!L.plants[i].front) paintPlant(ctx, L.plants[i], W, H, L, t, plantGrow, lamp);
+    for (i = 0; i < L.plants.length; i++) if (!this.plantFront[i]) paintPlant(ctx, L.plants[i], W, H, L, t, plantGrow, lamp);
+    if (this.bunS) ctx.drawImage(this.bunS.img, this.bunS.x, this.bunS.y);
     // Food.
     ctx.fillStyle = lamp ? "#c8763a" : "#5a3a22";
     for (i = 0; i < this.food.length; i++) ctx.fillRect(this.food[i].x * W - H * 0.004, this.food[i].y * H - H * 0.003, H * 0.008, H * 0.006);
@@ -1398,7 +1433,7 @@
     }
     ctx.strokeStyle = lamp ? "rgba(255,255,255,0.75)" : "rgba(200,220,230,0.35)"; ctx.lineWidth = Math.max(1, H * 0.0025);
     for (i = 0; i < this.dbub.length; i++) { var db = this.dbub[i]; ctx.beginPath(); ctx.arc(db.x, db.y, db.r, 0, TAU); ctx.stroke(); }
-    for (i = 0; i < L.plants.length; i++) if (L.plants[i].front) paintPlant(ctx, L.plants[i], W, H, L, t, plantGrow, lamp);
+    for (i = 0; i < L.plants.length; i++) if (this.plantFront[i]) paintPlant(ctx, L.plants[i], W, H, L, t, plantGrow, lamp);
     // Bubbles.
     ctx.strokeStyle = lamp ? "rgba(255,255,255,0.7)" : "rgba(200,220,230,0.35)";
     ctx.lineWidth = Math.max(1, H * 0.0025);

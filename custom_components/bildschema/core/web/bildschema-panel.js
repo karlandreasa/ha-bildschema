@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.145";
+const VERSION = "0.0.146";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -638,6 +638,7 @@ const EN = {
   "Gymnastiksko": "Trainer",
   "Sandslott": "Sand castle",
   "Kanelbulle": "Cinnamon bun",
+  "Ny plats:": "New place:",
   "Dykare (och haj)": "Diver (and shark)",
   "Kräfta": "Crayfish",
   "Koraller": "Corals",
@@ -2072,6 +2073,8 @@ class BildschemaPanel extends HTMLElement {
           <span style="flex:1"></span><button class="btn" data-act="bdaqnew" data-b="${i}">🎲 ${esc(T("Slumpa nytt akvarium"))}</button></div>
         <div class="sublabel" style="margin-top:14px">${esc(T("Akvariet"))}</div>
         <div class="row" style="flex-wrap:wrap;gap:4px 14px">${chk("cap", "Keps")}${chk("shoe", "Gymnastiksko")}${chk("castle", "Sandslott")}${chk("bun", "Kanelbulle")}${chk("diver", "Dykare (och haj)")}${chk("corals", "Koraller")}${chk("stones", "Stenar")}</div>
+        ${[["castle", "Sandslott"], ["cap", "Keps"], ["shoe", "Gymnastiksko"], ["bun", "Kanelbulle"]].some(([k]) => b[k] !== false) ? `<div class="row" style="flex-wrap:wrap;gap:4px 8px;align-items:center"><span class="muted">${esc(T("Ny plats:"))}</span>
+          ${[["castle", "Sandslott"], ["cap", "Keps"], ["shoe", "Gymnastiksko"], ["bun", "Kanelbulle"]].filter(([k]) => b[k] !== false).map(([k, n]) => `<button class="btn" data-act="bdaqmove" data-b="${i}" data-item="${k}">🎲 ${esc(T(n))}</button>`).join("")}</div>` : ""}
         <div class="grid2">
           ${sel("plants", "Växter", [["few", "Få"], ["normal", "Normalt"], ["many", "Många"]])}
           ${sel("pump", "Filter (pump)", [["left", "Vänster"], ["right", "Höger"], ["off", "Ingen"]])}
@@ -2347,6 +2350,7 @@ class BildschemaPanel extends HTMLElement {
         this._aqDo(b, "remove", { id: f.id }); return;
       }
       case "bdfishrandom": { const f = b.fish[r]; Object.assign(f, randomFishLooks()); this._render(); this._aqDo(b, "update", f); return; }
+      case "bdaqmove": this._aqDo(b, "move", null, el.dataset.item); return;
       case "bdaqnew":
         if (!confirm(T("Nytt utseende på akvariet (växter, stenar, keps, sko, slott)? Fiskarna är kvar."))) return;
         this._aqDo(b, "new_tank", null); return;
@@ -2439,11 +2443,11 @@ class BildschemaPanel extends HTMLElement {
   }
 
   /** The aquarium's fish and layout are saved right away (board_aquarium); unsaved settings stay unsaved. */
-  _aqDo(b, action, fish) {
-    const go = () => this._ws("board_aquarium", { board: b.id, action, fish: fish ? { id: fish.id, kind: fish.kind, pattern: Number(fish.pattern), c1: fish.c1, c2: fish.c2,
+  _aqDo(b, action, fish, item) {
+    const go = () => this._ws("board_aquarium", { board: b.id, action, item: item || null, fish: fish ? { id: fish.id, kind: fish.kind, pattern: Number(fish.pattern), c1: fish.c1, c2: fish.c2,
       c3: fish.c3, name: fish.name || "", size: Number(fish.size) || 1, count: Number(fish.count) || 1 } : null }).then((res) => {
       const sb = res.boards.find((x) => x.id === b.id);
-      if (sb) Object.assign(b, { fish: sb.fish, seed: sb.seed, planted: sb.planted });
+      if (sb) Object.assign(b, { fish: sb.fish, seed: sb.seed, planted: sb.planted, moves: sb.moves });
       this._render(); this._pvSend();
     }, (err) => this._toast(errText(err), true));
     // A new aquarium board must exist on the server first.

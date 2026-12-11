@@ -652,13 +652,13 @@ FISH = vol.Schema({
 }, extra=vol.REMOVE_EXTRA)
 
 
-@command("bildschema/board_aquarium", {vol.Required("board"): str, vol.Required("action"): vol.In(["add", "update", "remove", "new_tank"]),
-                                       vol.Optional("fish"): vol.Any(None, FISH)})
+@command("bildschema/board_aquarium", {vol.Required("board"): str, vol.Required("action"): vol.In(["add", "update", "remove", "new_tank", "move"]),
+                                       vol.Optional("fish"): vol.Any(None, FISH), vol.Optional("item"): vol.Any(None, vol.In(["castle", "cap", "shoe", "bun"]))})
 async def board_aquarium(p, caller, msg):
     """The aquarium: add a fish (random looks for what is not given), change or remove one, or a new layout
     (the fish stay). Saved right away."""
     b = _boards(p)
-    await b.async_aquarium(msg["board"], msg["action"], msg.get("fish"))
+    await b.async_aquarium(msg["board"], msg["action"], msg.get("fish"), msg.get("item"))
     return b.export()
 
 

@@ -85,6 +85,8 @@ class H(http.server.BaseHTTPRequestHandler):
                 for i in range(int(os.environ.get("EXTRA", "0"))): tank["fish"].append(aqm.new_fish(taken=tank["fish"]))
                 tank["fish"][0]["count"] = int(os.environ.get("COUNT", "1"))
                 if os.environ.get("PTXT"): tank["pump_text"] = "custom"; tank["pump_label"] = os.environ["PTXT"]
+                if os.environ.get("SEED"): tank["seed"] = int(os.environ["SEED"])
+                if os.environ.get("MOVES"): tank["moves"] = json.loads(os.environ["MOVES"])
                 if os.environ.get("CRAY"): tank["fish"].append(aqm.new_fish("crayfish", taken=tank["fish"], c1="#8a3a22", c2="#5e2414", c3="#c2683f", name="Kräftan", born=now - 30 * 864e5))
                 if os.environ.get("DISCUS"): tank["fish"].append(aqm.new_fish("discus", taken=tank["fish"], c1="#e04080", c2="#ffd000", c3="#ff90b0", pattern=4, born=now - 30 * 864e5))
                 if os.environ.get("DROP"): tank["fish"][-1]["arrive"] = now + 5000

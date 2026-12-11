@@ -14,6 +14,7 @@ from typing import Any
 FISH_KINDS = ("tetra", "angel", "guppy", "discus", "sword")  # the five fish species
 KINDS = FISH_KINDS + ("eel", "catfish", "crayfish")
 PATTERNS = 8  # 0 plain, 1 stripes, 2 long stripe, 3 dots, 4 spots, 5 gradient, 6 tiger stripes, 7 edged fins
+MOVABLE = ("castle", "cap", "shoe", "bun")  # things that can get a new place of their own ("moves")
 ARRIVE_DELAY = 20  # seconds after the aquarium starts being shown
 NAMES = ("Bubbla", "Fena", "Glimt", "Pärla", "Sigge", "Selma", "Totte", "Kiki", "Måns", "Bosse", "Stina", "Zigge",
          "Snabben", "Silver", "Kanel", "Prick", "Randi", "Tofsen", "Vimsen", "Skutt", "Glitter", "Nisse", "Lova",
@@ -173,6 +174,6 @@ def arrive_pending(b: dict[str, Any]) -> bool:
 def board_json(b: dict[str, Any]) -> dict[str, Any]:
     """What the display page needs (no times that change by themselves: the page works out ages from "born")."""
     out = {k: b.get(k, v) for k, v in DEFAULTS.items()}
-    out.update(seed=int(b.get("seed") or 1), planted=int(b.get("planted") or 0),
+    out.update(seed=int(b.get("seed") or 1), planted=int(b.get("planted") or 0), moves={k: int(v) for k, v in (b.get("moves") or {}).items() if k in MOVABLE},
                fish=[{k: f.get(k) for k in ("id", "kind", "pattern", "c1", "c2", "c3", "size", "born", "arrive", "count")} for f in b.get("fish") or []])
     return out

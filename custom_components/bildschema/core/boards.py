@@ -241,7 +241,7 @@ class BoardManager:
                 # The fish, the layout and when the plants were planted are the server's (changed with
                 # board_aquarium and by "Full pott!"); the panel sends the settings.
                 was = old.get(b["id"]) or aquarium.new_tank()
-                for k in ("seed", "fish", "planted", "last_week"):
+                for k in ("seed", "fish", "planted", "last_week", "moves"):
                     b[k] = was.get(k)
                 aquarium.clean_settings(b)
             self._folders.pop(b["id"], None)
@@ -277,7 +277,7 @@ class BoardManager:
             if b["type"] == "aquarium":
                 aquarium.reward(b, dt_util.now(), b["id"] in shown)
 
-    async def async_aquarium(self, board_id: str, action: str, fish: dict[str, Any] | None = None) -> None:
+    async def async_aquarium(self, board_id: str, action: str, fish: dict[str, Any] | None = None, item: str | None = None) -> None:
         b = self.board(board_id)
         if b["type"] != "aquarium":
             raise error(tr(self.p.language, "Tavlan finns inte"))
@@ -296,6 +296,10 @@ class BoardManager:
             b["fish"] = [f for f in school if f["id"] != (fish or {}).get("id")]
         elif action == "new_tank":
             b["seed"] = aquarium.new_tank()["seed"]  # a new layout; the fish and the plants' age stay
+            b["moves"] = {}
+        elif action == "move" and item in aquarium.MOVABLE:
+            moves = b["moves"] = dict(b.get("moves") or {})  # a new place for one thing (counted; the display page picks the spot)
+            moves[item] = int(moves.get(item) or 0) + 1
         await self.async_save()
 
     async def async_check(self, board_id: str, item_id: str | None, done: bool | None) -> dict[str, Any]:

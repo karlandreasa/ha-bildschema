@@ -44,8 +44,17 @@ async def main():
     assert red["count"] == 5 and aquarium.board_json(aq)["fish"][-1]["count"] == 5
     await run({"type": "bildschema/board_aquarium", "board": aq["id"], "action": "remove", "fish": {"id": red["id"]}})
     assert all(f["id"] != red["id"] for f in aq["fish"])
+    # A new place for one thing (0.0.146): counted per thing, kept when the panel saves, gone with a new tank.
+    await run({"type": "bildschema/board_aquarium", "board": aq["id"], "action": "move", "item": "bun"})
+    await run({"type": "bildschema/board_aquarium", "board": aq["id"], "action": "move", "item": "bun"})
+    await run({"type": "bildschema/board_aquarium", "board": aq["id"], "action": "move", "item": "castle"})
+    aq = next(x for x in b.boards if x["id"] == aq["id"])
+    assert aq["moves"] == {"bun": 2, "castle": 1} and aquarium.board_json(aq)["moves"] == {"bun": 2, "castle": 1}
+    await b.async_set([{**x, "moves": None} if x["id"] == aq["id"] else x for x in b.boards], {}, {})
+    aq = next(x for x in b.boards if x["id"] == aq["id"])
+    assert aq["moves"] == {"bun": 2, "castle": 1}, aq.get("moves")
     await run({"type": "bildschema/board_aquarium", "board": aq["id"], "action": "new_tank"})
-    assert aq["seed"] != seed and len(aq["fish"]) == n + 1
+    assert aq["seed"] != seed and len(aq["fish"]) == n + 1 and aq["moves"] == {}
     try:
         await run({"type": "bildschema/board_aquarium", "board": pg["id"], "action": "add"}); raise AssertionError
     except BildschemaError:
