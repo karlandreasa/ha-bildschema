@@ -57,6 +57,7 @@ class H(http.server.BaseHTTPRequestHandler):
             kind = MODE.split("-")[1]
             b = None if kind[0] in "nw" else {"hs":{"id":"b1","type":"highscore","title":"Läsning","unit":"sidor","rows":[{"name":"Elsa","score":312},{"name":"Ville","score":290},{"name":"Pappa","score":120},{"name":"Mamma","score":88}]},
                  "cl":{"id":"b2","type":"checklist","title":"När vi kommer hem","items":[{"id":"i1","text":"Häng av jackan","done":True,"image":None},{"id":"i2","text":"Skorna i hallen","done":False,"image":"image/coat"},{"id":"i3","text":"Packa upp matlådan","done":False,"image":None},{"id":"i4","text":"Tvätta händerna","done":False,"image":None}]},
+                 "pg":{"id":"b4","type":"progress","title":"Läxor","rows":[{"id":"m","name":"Matte","parts":5,"filled":3,"trophies":2},{"id":"s","name":"Svenska","parts":3,"filled":3,"trophies":1},{"id":"e","name":"Engelska glosor","parts":4,"filled":0,"trophies":0},{"id":"o","name":"SO – Åland och Öresund","parts":8,"filled":6,"trophies":0}]},
                  "ph":{"id":"b3","type":"photos","title":"","seconds":5,"kenburns":True,"photos":["image/dress","image/eat"]}}.get(kind)
             board = {"rotate":30,"list":[b]}
         if MODE.startswith("board-n"):

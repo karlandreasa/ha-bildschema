@@ -1,4 +1,5 @@
-/* Bildschema – the remote control ("Fjärrkontroll"): tick off the agendas that are on and the checklists.
+/* Bildschema – the remote control ("Fjärrkontroll"): tick off the agendas that are on and the checklists,
+ * and fill in the progress boards (e.g. homework) part by part.
  * Used in the panel's tab and on the remote control web page. Give it `call` (async msg -> result) and `lang`. */
 
 (() => {
@@ -11,6 +12,9 @@
     starts: "Börjar {0}",
     agendas: "Dagordning",
     checklists: "Checklistor",
+    progress: "Läxor",
+    less: "En del mindre",
+    more: "En del till",
     error: "Något gick fel: {0}",
     count: "{0} av {1}",
   };
@@ -21,6 +25,9 @@
     starts: "Starts {0}",
     agendas: "Agenda",
     checklists: "Checklists",
+    progress: "Homework",
+    less: "One part less",
+    more: "One part more",
     error: "Something went wrong: {0}",
     count: "{0} of {1}",
   };
@@ -88,6 +95,10 @@
       } else if (d.a === "item") {
         const b = this._data.checklists.find((x) => x.id === d.board), it = b?.items.find((x) => x.id === d.id);
         if (it) this._send({ type: "bildschema/remote_check", board: b.id, item: it.id, done: !it.done }, () => { it.done = !it.done; });
+      } else if (d.a === "pg") {
+        const b = (this._data.progress || []).find((x) => x.id === d.board), r = b?.rows.find((x) => x.id === d.id), delta = Number(d.d);
+        if (r) this._send({ type: "bildschema/remote_progress", board: b.id, row: r.id, delta },
+          () => { r.filled = Math.max(0, Math.min(r.parts, r.filled + delta)); });
       }
     }
 
@@ -116,7 +127,14 @@
               <span class="box">${i.done ? "✓" : ""}</span>${i.image ? `<img src="${esc(i.image)}" alt="">` : ""}<span class="tx">${esc(i.text)}</span></button>`).join("")}</div>
           </section>`;
         }).join("");
-        body = agendas + lists || `<p class="muted empty">${esc(t.empty)}</p>`;
+        const progress = (d.progress || []).filter((b) => b.rows.length).map((b) => `<section><h2>${esc(b.title || t.progress)}</h2>
+            ${b.rows.map((r) => `<div class="pgr">
+              <div class="pgh"><span class="pgn">${esc(r.name)}</span>${r.trophies ? `<span class="pgt">🏆${r.trophies > 1 ? ` x${r.trophies}` : ""}</span>` : ""}</div>
+              <div class="pgl"><button class="pm" data-a="pg" data-board="${esc(b.id)}" data-id="${esc(r.id)}" data-d="-1" title="${esc(t.less)}" ${r.filled ? "" : "disabled"}>−</button>
+                <span class="pgb ${r.filled >= r.parts ? "full" : ""}">${Array.from({ length: r.parts }, (_, k) => `<i class="${k < r.filled ? "f" : ""}"></i>`).join("")}</span>
+                <button class="pm" data-a="pg" data-board="${esc(b.id)}" data-id="${esc(r.id)}" data-d="1" title="${esc(t.more)}" ${r.filled < r.parts ? "" : "disabled"}>+</button></div>
+            </div>`).join("")}</section>`).join("");
+        body = agendas + lists + progress || `<p class="muted empty">${esc(t.empty)}</p>`;
       }
       this.shadowRoot.innerHTML = `<style>
         :host { display: block; color: var(--primary-text-color, #1c1c1c); }
@@ -147,6 +165,20 @@
           justify-content: center; font-weight: 800; color: #fff; }
         .item.done .box { background: #2e7d32; border-color: #2e7d32; }
         .item.done .tx { text-decoration: line-through; opacity: .55; }
+        .pgr { margin: 0 0 14px; }
+        .pgh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; font-size: 17px; font-weight: 600; }
+        .pgn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+        .pgt { flex: 0 0 auto; }
+        .pgl { display: flex; align-items: center; gap: 10px; }
+        .pgb { flex: 1; display: flex; height: 26px; border-radius: 8px; overflow: hidden; border: 2px solid var(--divider-color, #ccc);
+          background: var(--secondary-background-color, #eee); }
+        .pgb i { flex: 1 1 0; border-left: 2px solid var(--divider-color, #ccc); }
+        .pgb i:first-child { border-left: 0; }
+        .pgb i.f { background: #2e7d32; }
+        .pgb.full i.f { background: #f9a825; }
+        .pm { flex: 0 0 48px; height: 44px; border-radius: 10px; font-size: 24px; font-weight: 700; line-height: 1;
+          border: 2px solid var(--divider-color, #ddd); background: var(--card-background-color, #fff); }
+        .pm:disabled { opacity: .35; cursor: default; }
       </style>
       ${this._error ? `<p class="err">${esc(f(t.error, this._error))}</p>` : ""}${body}`;
     }

@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.106";
+const VERSION = "0.0.107";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -571,6 +571,19 @@ const EN = {
   "Poäng kan också ges från automationer: tjänsten bildschema.add_points med tavlans namn, namnet och antal poäng.": "Points can also be given from automations: the bildschema.add_points service with the board's name, the name and the points.",
   "T.ex. Häng av jackan": "E.g. Hang up your coat",
   "Punkt": "Item",
+  "Läxor": "Homework",
+  "aldrig": "never",
+  "Ämne, t.ex. Matte": "Subject, e.g. Maths",
+  "Ämne": "Subject",
+  "Delar": "Parts",
+  "Ifyllt {0} av {1}": "{0} of {1} filled in",
+  "kl": "at",
+  "Nollställ nu": "Reset now",
+  "Pokaler: {0}": "Trophies: {0}",
+  "Ta bort ämnet {0} (även dess pokaler)?": "Remove the subject {0} (and its trophies)?",
+  "Töm {0} nu? Ingen pokal ges.": "Empty {0} now? No trophy is given.",
+  "raden": "the row",
+  "Delarna fylls i och tas bort med + och − i Fjärrkontrollen. På vald veckodag och tid töms raden – var den full får ämnet en pokal (🏆, sedan x2, x3 …). Nollställ nu ger ingen pokal.": "Parts are filled in and removed with + and − in the Remote control. On the chosen weekday and time the row is emptied – if it was full, the subject gets a trophy (🏆, then x2, x3 …). Reset now gives no trophy.",
   "Bocka ur alla nu": "Untick all now",
   "Nollställs": "Resets",
   "varje dag kl": "every day at",
@@ -834,6 +847,8 @@ main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 .shownow .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success-color, #2e7d32); display: inline-block; }
 .help { margin: 0 0 10px; padding-left: 1.2em; } .help li { margin: 6px 0; }
 .newboard { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.pgrow { padding: 10px 0 4px; border-bottom: 1px solid var(--divider-color, #e0e0e0); }
+.pgrow .row { gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
 .newboard .btn { justify-content: flex-start; }
 .btn { display: inline-block; text-decoration: none; line-height: 1.3; user-select: none; font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--divider-color); cursor: pointer;
   background: var(--card-background-color); color: var(--primary-text-color); }
@@ -1427,7 +1442,7 @@ class BildschemaPanel extends HTMLElement {
       <div class="card list"><div class="sublabel lh">${esc(T("Rutiner"))}</div>${list}<div class="actions"><button class="btn" data-act="newroutine">+ ${esc(T("Ny rutin"))}</button></div>
         <div class="sublabel lh" style="margin-top:18px">${esc(T("Dagordningar"))}</div>${agendas}<div class="actions"><button class="btn" data-act="newagenda">+ ${esc(T("Ny dagordning"))}</button></div>
         <div class="sublabel lh" style="margin-top:18px">${esc(T("Tavlor"))}</div>${boards}
-        <div class="newboard">${["highscore", "checklist", "photos", "web"].map((t) => `<button class="btn small" data-act="bdnew" data-type="${t}" title="${esc(T("Ny tavla: {0}", T(BOARD_NAMES[t])))}">+ ${icon[t]} ${esc(T(BOARD_NAMES[t]))}</button>`).join("")}</div></div>
+        <div class="newboard">${["highscore", "checklist", "progress", "photos", "web"].map((t) => `<button class="btn small" data-act="bdnew" data-type="${t}" title="${esc(T("Ny tavla: {0}", T(BOARD_NAMES[t])))}">+ ${icon[t]} ${esc(T(BOARD_NAMES[t]))}</button>`).join("")}</div></div>
       <div>${editor}</div></div>`;
   }
 
@@ -1797,6 +1812,30 @@ class BildschemaPanel extends HTMLElement {
             <option value="manual" ${b.reset === "manual" ? "selected" : ""}>${esc(T("bara för hand"))}</option></select></label>
           ${b.reset !== "manual" ? `<input type="time" data-bd="reset_time" data-b="${i}" value="${esc(b.reset_time || "03:00")}">` : ""}</div>
         <p class="muted">${esc(T("Bocka av genom att trycka på skärmen (pekskärmar), här, eller från automationer med tjänsten bildschema.check_item."))}</p>`;
+    } else if (b.type === "progress") {
+      const rows = (b.rows ||= []);
+      const loc = LANG === "sv" ? "sv-SE" : "en-GB";  // 2024-01-01 was a Monday
+      const days = [T("aldrig"), ...[0, 1, 2, 3, 4, 5, 6].map((d) => new Date(2024, 0, 1 + d).toLocaleDateString(loc, { weekday: "long" }))];
+      body = `${rows.map((r, k) => {
+          const parts = Math.max(1, Number(r.parts) || 1), filled = Math.min(parts, Number(r.filled) || 0);
+          return `<div class="pgrow">
+            <div class="row bdrow"><input data-bd="pname" data-b="${i}" data-r="${k}" value="${esc(r.name || "")}" placeholder="${esc(T("Ämne, t.ex. Matte"))}" style="flex:1">
+              <button class="icon" data-act="bdmove" data-b="${i}" data-r="${k}" data-d="-1" ${k === 0 ? "disabled" : ""}>↑</button>
+              <button class="icon" data-act="bdmove" data-b="${i}" data-r="${k}" data-d="1" ${k === rows.length - 1 ? "disabled" : ""}>↓</button>
+              <button class="icon" data-act="bddelrow" data-b="${i}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>
+            <div class="row bdrow">
+              <label class="inl">${esc(T("Delar"))} <input type="number" min="1" max="50" data-bd="pparts" data-b="${i}" data-r="${k}" value="${esc(parts)}" style="width:4.5em"></label>
+              <span class="muted">${esc(T("Ifyllt {0} av {1}", filled, parts))}</span>
+              <label class="inl">${esc(T("Nollställs"))} <select data-bd="pday" data-b="${i}" data-r="${k}">
+                ${days.map((l, d) => `<option value="${d - 1}" ${(r.reset_day ?? -1) === d - 1 ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+              ${r.reset_day != null ? `<label class="inl">${esc(T("kl"))} <input type="time" data-bd="ptime" data-b="${i}" data-r="${k}" value="${esc(r.reset_time || "03:00")}"></label>` : ""}
+              <button class="btn small" data-act="bdpg" data-op="reset" data-b="${i}" data-r="${k}" ${(r.name || "").trim() && filled ? "" : "disabled"}>${esc(T("Nollställ nu"))}</button></div>
+            <div class="row bdrow"><span>🏆 ${esc(T("Pokaler: {0}", Number(r.trophies) || 0))}</span>
+              <button class="btn small" data-act="bdpg" data-op="trophy_remove" data-b="${i}" data-r="${k}" ${(r.name || "").trim() && r.trophies ? "" : "disabled"}>−</button>
+              <button class="btn small" data-act="bdpg" data-op="trophy_add" data-b="${i}" data-r="${k}" ${(r.name || "").trim() ? "" : "disabled"}>+</button></div></div>`;
+        }).join("")}
+        <div class="actions"><button class="btn" data-act="bdaddrow" data-b="${i}">+ ${esc(T("Ämne"))}</button></div>
+        <p class="muted">${esc(T("Delarna fylls i och tas bort med + och − i Fjärrkontrollen. På vald veckodag och tid töms raden – var den full får ämnet en pokal (🏆, sedan x2, x3 …). Nollställ nu ger ingen pokal."))}</p>`;
     } else if (b.type === "web") {
       const mixed = /^http:/i.test(b.url || "") && this._data.settings.https;
       body = `${fld("url", "Webbadress", 'type="url" inputmode="url" placeholder="https://…" autocapitalize="off" spellcheck="false"')}
@@ -1906,6 +1945,10 @@ class BildschemaPanel extends HTMLElement {
         const si = (sb.items || []).find((x) => x.id === it.id);
         if (si && !!si.done !== !!it.done) { it.done = !!si.done; changed = true; }
       }
+      if (b.type === "progress") for (const r of sb.rows || []) {
+        const mine = (b.rows || []).find((x) => x.id === r.id);
+        if (mine && (Number(mine.filled) !== r.filled || Number(mine.trophies) !== r.trophies)) { mine.filled = r.filled; mine.trophies = r.trophies; changed = true; }
+      }
       if (b.type === "highscore") for (const r of sb.rows || []) {
         const mine = (b.rows || []).find((x) => x.id === r.id);
         if (!mine) { (b.rows ||= []).push(clone(r)); changed = true; }
@@ -1961,7 +2004,10 @@ class BildschemaPanel extends HTMLElement {
     }
     const b = bd.boards[Number(t.dataset.b)], k = t.dataset.bd, r = Number(t.dataset.r);
     if (!b) return;
-    if (k === "rname") b.rows[r].name = t.value;
+    if (k === "rname" || k === "pname") b.rows[r].name = t.value;
+    else if (k === "pparts") { const v = Math.round(Number(t.value)); if (!(v >= 1 && v <= 50)) return; b.rows[r].parts = v; b.rows[r].filled = Math.min(v, Number(b.rows[r].filled) || 0); }
+    else if (k === "pday") { b.rows[r].reset_day = Number(t.value) < 0 ? null : Number(t.value); this._bdChanged(true); this._render(); return; }
+    else if (k === "ptime") b.rows[r].reset_time = t.value || "03:00";
     else if (k === "rscore") { if (t.value === "" || Number.isNaN(Number(t.value))) return; b.rows[r].score = Number(t.value); }
     else if (k === "itext") b.items[r].text = t.value;
     else if (k === "idone") {
@@ -1999,6 +2045,7 @@ class BildschemaPanel extends HTMLElement {
         if (type === "checklist") Object.assign(nb, { items: [{ id: uid(), text: "", done: false }], reset: "daily", reset_time: "03:00" });
         if (type === "photos") Object.assign(nb, { images: [], folder: null, seconds: 12, kenburns: true, shuffle: false, subfolders: true });
         if (type === "web") Object.assign(nb, { url: "", zoom: 100, reload: 0, clock: false });
+        if (type === "progress") Object.assign(nb, { title: T("Läxor"), rows: [{ id: uid(), name: "", parts: 5, filled: 0, trophies: 0, reset_day: null, reset_time: "03:00" }] });
         bd.boards.push(nb); this._bdSel = nb.id; this._kind = "board";
         this._bdChanged(true); this._bdStart();
         requestAnimationFrame(() => this.shadowRoot.querySelector('[data-bd="title"]')?.focus());
@@ -2010,13 +2057,33 @@ class BildschemaPanel extends HTMLElement {
         for (const p of Object.values(bd.places)) p.boards = (p.boards || []).filter((id) => id !== b.id);
         this._bdChanged(true); return;
       case "bdaddrow":
+        if (b.type === "progress") {
+          b.rows.push({ id: uid(), name: "", parts: 5, filled: 0, trophies: 0, reset_day: null, reset_time: "03:00" });
+          this._bdChanged(true);
+          requestAnimationFrame(() => { const all = this.shadowRoot.querySelectorAll('[data-bd="pname"]'); all[all.length - 1]?.focus(); });
+          return;
+        }
         if (b.type === "highscore") b.rows.push({ id: uid(), name: "", score: 0 });
         else b.items.push({ id: uid(), text: "", done: false });
         this._bdChanged(true);
         requestAnimationFrame(() => { const all = this.shadowRoot.querySelectorAll(`[data-bd="${b.type === "highscore" ? "rname" : "itext"}"]`); all[all.length - 1]?.focus(); });
         return;
-      case "bddelrow": (b.type === "highscore" ? b.rows : b.items).splice(r, 1); this._bdChanged(true); return;
-      case "bdmove": { const d = Number(el.dataset.d), a = b.items; [a[r], a[r + d]] = [a[r + d], a[r]]; this._bdChanged(true); return; }
+      case "bddelrow":
+        if (b.type === "progress" && (b.rows[r].name || "").trim() && !confirm(T("Ta bort ämnet {0} (även dess pokaler)?", b.rows[r].name))) return;
+        (b.type === "checklist" ? b.items : b.rows).splice(r, 1); this._bdChanged(true); return;
+      case "bdpg": {
+        // Server-side (what is filled in and the trophies): save the board first so a new row exists there.
+        const row = b.rows[r], op = el.dataset.op;
+        if (op === "reset" && !confirm(T("Töm {0} nu? Ingen pokal ges.", row.name || T("raden")))) return;
+        const go = () => this._ws("board_progress", { board: b.id, row: row.id, action: op }).then((res) => {
+          const sr = (res.boards.find((x) => x.id === b.id)?.rows || []).find((x) => x.id === row.id);
+          if (sr) Object.assign(row, { filled: sr.filled, trophies: sr.trophies });
+          this._render(); this._pvSend();
+        }, (err) => this._toast(errText(err), true));
+        if (this._bdDirty) { clearTimeout(this._bdTimer); Promise.resolve(this._bdSave()).then(go); } else go();
+        return;
+      }
+      case "bdmove": { const d = Number(el.dataset.d), a = b.type === "progress" ? b.rows : b.items; [a[r], a[r + d]] = [a[r + d], a[r]]; this._bdChanged(true); return; }
       case "bdclear": {
         const inp = el.parentNode.querySelector("input");
         if (inp) { inp.value = ""; inp.focus(); }
@@ -4531,8 +4598,8 @@ const sameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() 
 const XCOLORS = ["#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#d81b60", "#795548", "#039be5", "#7cb342"];
 // The calendar beside the routine editor only when both fit (list + editor ~1000 px, calendar ~700 px).
 const WIDE_PX = 1760;
-const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", photos: "Fotovisare", web: "Webbsida" };
-const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", photos: "🖼️", web: "🌐" };
+const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", progress: "Läxor", photos: "Fotovisare", web: "Webbsida" };
+const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐" };
 /** The colour of a white of k kelvin (approximate), as CSS. */
 function kelvinRgb(k) {
   const t = Math.max(1000, Math.min(40000, k)) / 100;
@@ -4593,6 +4660,9 @@ function cleanBoard(b) {
     items: (b.items || []).filter((x) => (x.text || "").trim()).map((x) => ({ id: x.id, text: x.text.trim(), image: x.image || null })) });
   if (b.type === "photos") Object.assign(out, { images: b.images || [], folder: b.folder || null, subfolders: b.subfolders !== false,
     seconds: Math.max(4, Number(b.seconds) || 12), kenburns: b.kenburns !== false, shuffle: !!b.shuffle });
+  if (b.type === "progress") Object.assign(out, {
+    rows: (b.rows || []).filter((r) => (r.name || "").trim()).map((r) => ({ id: r.id, name: r.name.trim(), parts: Math.min(50, Math.max(1, Number(r.parts) || 1)),
+      reset_day: r.reset_day == null ? null : Number(r.reset_day), reset_time: r.reset_time || "03:00" })) });
   if (b.type === "web") Object.assign(out, { url: (b.url || "").trim() || null, zoom: Math.min(400, Math.max(25, Number(b.zoom) || 100)),
     reload: Math.min(1440, Math.max(0, Number(b.reload) || 0)), clock: !!b.clock });
   return out;

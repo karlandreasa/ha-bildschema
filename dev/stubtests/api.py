@@ -7,14 +7,14 @@ from bildschema_core import api, manager as M, boards as B, screens as S
 from bildschema_core.errors import BildschemaError
 M.time.time = lambda: NOW[0].timestamp()  # the test runs on its own clock
 
-EXPECTED = {"glass", "replace_entities", "backup_info", "backup_undo", "agenda", "agenda_check", "agenda_close", "get", "save_routines", "save_settings",
+EXPECTED = {"glass", "replace_entities", "board_progress", "remote_progress", "backup_info", "backup_undo", "agenda", "agenda_check", "agenda_close", "get", "save_routines", "save_settings",
             "new_key", "upload_image", "delete_image", "start_now", "stop_now", "delete_sound", "test_sound", "light_test",
             "test_screen", "import_media", "frame", "preview_state", "ssh_key", "tls_status", "tls_setup", "save_boards",
             "board_check", "board_reset", "media_folders", "preview_board", "boards", "board_show", "board_stop",
             "remote", "remote_check", "users", "user_save", "user_delete"}
 names = {t.split("/", 1)[1] for t in api.COMMANDS}
 assert names == EXPECTED, (names ^ EXPECTED)
-assert {t for t, c in api.COMMANDS.items() if not c.admin} == {"bildschema/agenda", "bildschema/agenda_check", "bildschema/agenda_close", "bildschema/remote", "bildschema/remote_check"}
+assert {t for t, c in api.COMMANDS.items() if not c.admin} == {"bildschema/agenda", "bildschema/agenda_check", "bildschema/agenda_close", "bildschema/remote", "bildschema/remote_check", "bildschema/remote_progress"}
 
 
 class Screens(S.ScreenControl):

@@ -33,15 +33,19 @@ HM = vol.Match(r"^\d{1,2}:\d{2}$")
 BOARD = vol.Schema(
     {
         vol.Optional("id"): vol.Any(None, str),
-        vol.Required("type"): vol.In(["highscore", "checklist", "photos", "web"]),
+        vol.Required("type"): vol.In(["highscore", "checklist", "photos", "web", "progress"]),
         vol.Optional("title", default=""): vol.All(str, vol.Length(max=120)),
         # high score
         vol.Optional("unit"): vol.All(str, vol.Length(max=30)),
         vol.Optional("order"): vol.In(["desc", "asc"]),
         vol.Optional("sep"): vol.In([".", ",", " ", "\u202f", ""]),
         vol.Optional("top"): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
+        # high score: name + score; progress: name + parts (+ weekday 0 = Monday and time of the reset, or none)
         vol.Optional("rows"): [vol.Schema({vol.Optional("id"): vol.Any(None, str), vol.Required("name"): vol.All(str, vol.Length(max=60)),
-                                            vol.Optional("score", default=0): vol.Coerce(float)}, extra=vol.REMOVE_EXTRA)],
+                                            vol.Optional("score", default=0): vol.Coerce(float),
+                                            vol.Optional("parts"): vol.All(vol.Coerce(int), vol.Range(min=1, max=50)),
+                                            vol.Optional("reset_day"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0, max=6))),
+                                            vol.Optional("reset_time"): HM}, extra=vol.REMOVE_EXTRA)],
         # checklist
         vol.Optional("items"): [vol.Schema({vol.Optional("id"): vol.Any(None, str), vol.Required("text"): vol.All(str, vol.Length(max=200)),
                                              vol.Optional("image"): vol.Any(None, str)}, extra=vol.REMOVE_EXTRA)],
@@ -530,6 +534,18 @@ async def board_reset(p, caller, msg):
     return _boards(p).export()
 
 
+@command("bildschema/board_progress", {vol.Required("board"): str, vol.Required("row"): str,
+                                       vol.Required("action"): vol.In(["reset", "trophy_add", "trophy_remove"])})
+async def board_progress(p, caller, msg):
+    """A progress row: empty it by hand, or add/remove a trophy."""
+    b = _boards(p)
+    if msg["action"] == "reset":
+        await b.async_progress_reset(msg["board"], msg["row"])
+    else:
+        await b.async_trophies(msg["board"], msg["row"], 1 if msg["action"] == "trophy_add" else -1)
+    return b.export()
+
+
 @command("bildschema/media_folders")
 async def media_folders(p, caller, msg):
     return {"folders": await _boards(p).async_media_folders()}
@@ -632,11 +648,23 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
                   "image": caller.sign(f"{IMAGE_API}/{it['image']}", timedelta(hours=2)) if it.get("image") and mgr.image_path(it["image"]) else None}
                  for it in b.get("items", [])]
         checklists.append({"id": b["id"], "title": b.get("title", ""), "items": items})
-    return {"agendas": await _agenda_list(p, caller), "checklists": checklists}
+    progress = [{"id": b["id"], "title": b.get("title", ""),
+                 "rows": [{"id": r["id"], "name": r.get("name", ""), "parts": max(1, int(r.get("parts") or 1)), "filled": int(r.get("filled") or 0),
+                           "trophies": int(r.get("trophies") or 0)} for r in b.get("rows") or []]}
+                for b in (p.objects["boards"].boards if p.objects.get("boards") else []) if b.get("type") == "progress"]
+    return {"agendas": await _agenda_list(p, caller), "checklists": checklists, "progress": progress}
 
 
 @command("bildschema/remote", admin=False)
 async def remote(p, caller, msg):
+    return await remote_data(p, caller)
+
+
+@command("bildschema/remote_progress", {vol.Required("board"): str, vol.Required("row"): str, vol.Required("delta"): vol.In([-1, 1])},
+         admin=False)
+async def remote_progress(p, caller, msg):
+    """One part more or less on a progress row (e.g. a homework subject)."""
+    await _boards(p).async_progress(msg["board"], msg["row"], msg["delta"])
     return await remote_data(p, caller)
 
 

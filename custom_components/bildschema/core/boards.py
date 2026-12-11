@@ -26,7 +26,7 @@ from .i18n import tr
 
 _LOGGER = logging.getLogger(__name__)
 
-TYPES = ("highscore", "checklist", "photos", "web")
+TYPES = ("highscore", "checklist", "photos", "web", "progress")
 VIEWS = ("full", "timeline", "now")
 PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 PHOTO_MAX = 1920
@@ -192,6 +192,19 @@ class BoardManager:
             elif b["type"] == "highscore":
                 for row in b.get("rows", []):
                     row["id"] = row.get("id") or _new_id()
+            elif b["type"] == "progress":
+                # How far each row has come, its trophies and last reset are the server's (they change from the
+                # remote control and at the weekly reset); the panel sends names, parts and reset day/time.
+                prev = {r["id"]: r for r in (old.get(b["id"], {}).get("rows") or []) if r.get("id")}
+                for row in b.get("rows", []):
+                    row["id"] = row.get("id") or _new_id()
+                    was = prev.get(row["id"], {})
+                    row["parts"] = max(1, int(row.get("parts") or 1))
+                    row["filled"] = min(row["parts"], int(was.get("filled") or 0))
+                    row["trophies"] = int(was.get("trophies") or 0)
+                    # A new reset day or time starts afresh (nothing is reset or awarded right away).
+                    same = (was.get("reset_day"), was.get("reset_time")) == (row.get("reset_day"), row.get("reset_time"))
+                    row["last_reset"] = was.get("last_reset") if same else None
             self._folders.pop(b["id"], None)
         self.boards = boards
         ids = {b["id"] for b in boards}
@@ -218,10 +231,62 @@ class BoardManager:
         b["last_reset"] = dt_util.now().date().isoformat()
         await self.async_save()
 
+    # ------------------------------------------------------------------ progress (e.g. homework: one row per subject)
+    def _progress_row(self, board_id: str, row_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
+        b = self.board(board_id)
+        row = next((r for r in b.get("rows") or [] if r.get("id") == row_id), None)
+        if b["type"] != "progress" or row is None:
+            raise error(tr(self.p.language, "Raden finns inte"))
+        return b, row
+
+    async def async_progress(self, board_id: str, row_id: str, delta: int) -> None:
+        """One part more (or less) filled in."""
+        _b, row = self._progress_row(board_id, row_id)
+        parts = max(1, int(row.get("parts") or 1))
+        row["filled"] = max(0, min(parts, int(row.get("filled") or 0) + delta))
+        await self.async_save()
+
+    async def async_progress_reset(self, board_id: str, row_id: str) -> None:
+        """Empty the row by hand (no trophy – trophies come only with the weekly reset)."""
+        _b, row = self._progress_row(board_id, row_id)
+        row["filled"] = 0
+        await self.async_save()
+
+    async def async_trophies(self, board_id: str, row_id: str, delta: int) -> None:
+        _b, row = self._progress_row(board_id, row_id)
+        row["trophies"] = max(0, int(row.get("trophies") or 0) + delta)
+        await self.async_save()
+
+    @staticmethod
+    def _progress_due(row: dict[str, Any], now: datetime) -> datetime | None:
+        """The latest reset time (on the row's weekday) that has passed, or None without a weekday."""
+        day = row.get("reset_day")
+        if day is None:
+            return None
+        at = _hm(row.get("reset_time"), "03:00")
+        due = datetime.combine(now.date() - timedelta(days=(now.weekday() - int(day)) % 7), at, tzinfo=now.tzinfo)
+        return due if due <= now else due - timedelta(days=7)
+
     async def _tick(self, _now=None) -> None:
-        """Every minute: daily resets of checklists, and a nudge to the displays when a schedule starts or ends."""
+        """Every minute: daily resets of checklists, weekly resets of progress rows (a full row earns a trophy),
+        and a nudge to the displays when a schedule starts or ends."""
         now = dt_util.now()
         changed = False
+        for b in self.boards:
+            if b["type"] != "progress":
+                continue
+            for row in b.get("rows") or []:
+                due = self._progress_due(row, now)
+                if due is None:
+                    continue
+                last = row.get("last_reset")
+                if last is None or datetime.fromisoformat(last) < due:
+                    if last is not None:
+                        if int(row.get("filled") or 0) >= max(1, int(row.get("parts") or 1)):
+                            row["trophies"] = int(row.get("trophies") or 0) + 1
+                        row["filled"] = 0
+                    row["last_reset"] = due.isoformat()
+                    changed = True
         for b in self.boards:
             if b["type"] != "checklist" or b.get("reset", "daily") != "daily":
                 continue
@@ -418,6 +483,9 @@ class BoardManager:
                     for i in b.get("items") or []
                 ],
             }
+        if b["type"] == "progress":
+            return {**base, "rows": [{"id": r.get("id"), "name": r.get("name", ""), "parts": max(1, int(r.get("parts") or 1)),
+                                      "filled": int(r.get("filled") or 0), "trophies": int(r.get("trophies") or 0)} for r in b.get("rows") or []]}
         if b["type"] == "web":
             return {**base, "url": b.get("url") or "", "zoom": int(b.get("zoom") or 100), "reload": int(b.get("reload") or 0), "clock": bool(b.get("clock"))}
         photos = [image_url(i) for i in b.get("images") or [] if self.manager.image_path(i)]

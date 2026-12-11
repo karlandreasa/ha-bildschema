@@ -8,7 +8,9 @@ USERS = {"elsa": ("hemlig", {"name": "Elsa", "role": "user", "admin_url": None})
 SESSIONS = {}
 DATA = {"agendas": [{"key": "a|1", "id": "a", "name": "Lördag", "start": "2026-12-05T08:00:00+01:00", "end": None, "manual": True,
                      "steps": [{"id": "s1", "title": "Städa", "image": None, "done": False}, {"id": "s2", "title": "Handla", "image": None, "done": False}]}],
-        "checklists": [{"id": "c", "title": "Hem", "items": [{"id": "i1", "text": "Jacka", "done": False, "image": None}]}]}
+        "checklists": [{"id": "c", "title": "Hem", "items": [{"id": "i1", "text": "Jacka", "done": False, "image": None}]}],
+        "progress": [{"id": "p", "title": "Läxor", "rows": [{"id": "m", "name": "Matte", "parts": 5, "filled": 2, "trophies": 2},
+                                                            {"id": "s", "name": "Svenska", "parts": 3, "filled": 3, "trophies": 0}]}]}
 
 
 class H(http.server.BaseHTTPRequestHandler):
@@ -52,6 +54,9 @@ class H(http.server.BaseHTTPRequestHandler):
             if t == "bildschema/agenda_check":
                 next(s for s in DATA["agendas"][0]["steps"] if s["id"] == body["step"])["done"] = body["done"]
                 return self.send(200, json.dumps({"agendas": DATA["agendas"]}))
+            if t == "bildschema/remote_progress":
+                r = next(r for r in DATA["progress"][0]["rows"] if r["id"] == body["row"])
+                r["filled"] = max(0, min(r["parts"], r["filled"] + body["delta"]))
             if t == "bildschema/remote_check":
                 next(i for i in DATA["checklists"][0]["items"] if i["id"] == body["item"])["done"] = body["done"]
             return self.send(200, json.dumps(DATA))

@@ -248,6 +248,13 @@ Ordning (HA-versionen ska fungera efter varje steg):
    (`screens.page_report` → `_fs_press`; högst 1/min, 3 gånger per halvtimme, bara när tv:n visar webbläsaren).
    Momentnamnen: luft överst så prickarna/ringen på Å Ä Ö inte klipps (text-tv: radhöjd 1,25).
 
+   0.0.107: tavlan "Läxor" (typ `progress`): rader {id, name, parts 1–50, filled, reset_day (None|0–6, mån=0),
+   reset_time "03:00", last_reset, trophies}; filled/trophies/last_reset är serverns (behålls vid `save_boards`, ny
+   veckodag/tid = börjar om utan att nollställa). `_tick`: på veckodagen+tiden töms raden, full rad → pokal (🏆, x2 …).
+   +/− bara i Fjärrkontrollen (`remote_progress`, admin=False, `remote_data()["progress"]`); panelen: `board_progress`
+   reset (ingen pokal) / trophy_add / trophy_remove. Visningssidan `.bd.pg` (namn vänster, pokal höger, stapel med
+   delar under). Test `dev/stubtests/progress_board.py`. Dagordning "bara listan" = exakt som adressen med
+   `view=timeline` (sidan byter `view` och body-klassen `v-timeline` när `list_only` är satt; egna listonly-regler borta).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
