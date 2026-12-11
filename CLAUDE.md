@@ -371,6 +371,9 @@ Ordning (HA-versionen ska fungera efter varje steg):
    0.0.135: akvariet – vid matning kommer ålen ut ur sitt gömställe, och varannan gång simmar den upp i en båge och
    nappar en bit på vägen ner (läget `snap`). Inställningar "Ålen och malen": `eel_speed`/`catfish_speed`
    (slow|normal|fast) och `algae` (off|little|normal|much – algfilmen som malen putsar).
+   0.0.136: pumpens text centreras mellan pumpens vänsterkant och den första springan till höger om texten
+   (`textLayout` – samma beräkning bestämmer vilka springor som börjar under texten), och fetstilen är fetare
+   ("Arial Black" + en kontur i samma färg).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

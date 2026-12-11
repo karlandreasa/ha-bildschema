@@ -271,7 +271,7 @@
 
   function sandY(L, x, W, H) { return H * (0.87 + 0.012 * Math.sin(x / W * TAU * 1.3 + L.s1) + 0.008 * Math.sin(x / W * TAU * 3.1 + L.s2)); }
 
-  function paintStill(cv, b, L, lamp) {
+  function paintStill(cv, b, L, lamp, txt) {
     var ctx = cv.getContext("2d"), W = cv.width, H = cv.height, i, r, x;
     var hue = b.water == null ? 195 : b.water;
     var g = ctx.createLinearGradient(0, 0, 0, H);
@@ -312,7 +312,7 @@
     for (i = 0; i < L.stones.length; i++) paintStone(ctx, L.stones[i], W, H, L, lamp);
     // The pump: an internal filter on the side glass – a long box with suction cups, slots at the bottom, the motor
     // head at the top with a nozzle that blows water and air bubbles out sideways, and the air tube to the surface.
-    if (b.pump !== "off") paintFilter(ctx, W, H, b.pump === "right" ? -1 : 1, lamp);
+    if (b.pump !== "off") paintFilter(ctx, W, H, b.pump === "right" ? -1 : 1, lamp, txt);
   }
 
   /** The filter's parts (from the top): a round outlet like a little hat on the black lid, the big green filter,
@@ -325,7 +325,7 @@
       tx: x + w * 0.1, ty: top + lid + filt + w * 0.06, th: w * 0.2 };  // where the text goes
   }
 
-  function paintFilter(ctx, W, H, side, lamp) {
+  function paintFilter(ctx, W, H, side, lamp, txt) {
     var g = filterGeom(W, H, side), x = g.x, w = g.w, top = g.top, i;
     var k0 = lamp ? "#3a3f44" : "#15181a", k1 = lamp ? "#141618" : "#070809", slot = lamp ? "#08090a" : "#030303";
     var gr0 = lamp ? "#5cb85c" : "#1d3f20", gr1 = lamp ? "#2b7a34" : "#10260f";
@@ -340,10 +340,10 @@
     // The intake part, almost as tall as the filter, with slots all the way up except where the text is.
     var iy = top + g.lid + g.filt;
     rr(x, iy, w, g.intake, w * 0.04); ctx.fillStyle = lgrad(ctx, x, 0, x + w, 0, k0, k1); ctx.fill();
-    var n = 7, sw = w * 0.07, gap = (w * 0.84 - n * sw) / (n - 1);
+    var n = 7, sw = w * 0.07, gap = (w * 0.84 - n * sw) / (n - 1), txtRight = txt ? textLayout(ctx, g, txt).right : null;
     ctx.fillStyle = slot;
     for (i = 0; i < n; i++) {
-      var sx = x + w * 0.08 + i * (sw + gap), under = sx < g.tx + g.th * 2.9;  // under the text: start below it
+      var sx = x + w * 0.08 + i * (sw + gap), under = txtRight !== null && sx < txtRight;  // under the text: start below it
       var sy = under ? g.ty + g.th * 1.15 : iy + w * 0.06;
       ctx.fillRect(sx, sy, sw, iy + g.intake - w * 0.07 - sy);
     }
@@ -375,22 +375,38 @@
     return d.getDate() + mon[d.getMonth()];
   }
 
+  /** How the red text sits: its font (bold if it fits), squeeze, width, and which slots it covers. The text is
+      centred between the filter's left edge and the first slot to the right of it. */
+  function textLayout(ctx, g, txt) {
+    var max = g.w * 0.82, bold = "900 " + Math.round(g.th) + "px \"Arial Black\", \"Arial\", Helvetica, sans-serif";
+    ctx.save();
+    if ("letterSpacing" in ctx) ctx.letterSpacing = -Math.round(g.th * 0.06) + "px";
+    ctx.font = bold;
+    var tw = ctx.measureText(txt).width, isBold = tw <= max;
+    if (!isBold) { ctx.font = "400 " + Math.round(g.th) + "px Arial, Helvetica, sans-serif"; tw = ctx.measureText(txt).width; }
+    var font = ctx.font;
+    ctx.restore();
+    var sq = tw > max ? max / tw : 1, width = tw * sq + g.th * 0.2;  // (+ the slant)
+    // The slots: the first one that starts right of the text is the text's right border.
+    var n = 7, sw = g.w * 0.07, gap = (g.w * 0.84 - n * sw) / (n - 1), right = g.x + g.w, i;
+    for (i = 0; i < n; i++) { var sx = g.x + g.w * 0.08 + i * (sw + gap); if (sx > g.x + g.w * 0.08 + width) { right = sx; break; } }
+    return { font: font, bold: isBold, sq: sq, width: width, right: right, left: g.x + (right - g.x - width) / 2 };
+  }
+
   function paintFilterText(ctx, W, H, b, now, lamp, lang) {
     var txt = filterText(b, now, lang);
     if (!txt) return;
-    var g = filterGeom(W, H, b.pump === "right" ? -1 : 1);
+    var g = filterGeom(W, H, b.pump === "right" ? -1 : 1), t = textLayout(ctx, g, txt);
     ctx.save();
-    ctx.translate(g.tx, g.ty);
+    ctx.translate(t.left + g.th * 0.1, g.ty);
     ctx.transform(1, 0, -0.18, 1, 0, 0);
+    if (t.sq < 1) ctx.scale(t.sq, 1);  // a long text is squeezed, never larger than the place
     ctx.textBaseline = "top";
     if ("letterSpacing" in ctx) ctx.letterSpacing = -Math.round(g.th * 0.06) + "px";
-    var max = g.w * 0.82;
-    ctx.font = "900 " + Math.round(g.th) + "px Arial, Helvetica, sans-serif";  // bold if it fits, otherwise not
-    var tw = ctx.measureText(txt).width;
-    if (tw > max) { ctx.font = "400 " + Math.round(g.th) + "px Arial, Helvetica, sans-serif"; tw = ctx.measureText(txt).width; }
-    if (tw > max) ctx.scale(max / tw, 1);  // a long text is squeezed, never larger than the place
-    ctx.fillStyle = lamp ? "#e0262b" : "#6e1416";
+    ctx.font = t.font;
+    ctx.fillStyle = ctx.strokeStyle = lamp ? "#e0262b" : "#6e1416";
     ctx.fillText(txt, 0, 0);
+    if (t.bold) { ctx.lineWidth = g.th * 0.07; ctx.lineJoin = "round"; ctx.strokeText(txt, 0, 0); }  // a little bolder still
     ctx.restore();
   }
 
@@ -629,7 +645,7 @@
   Tank.prototype.now = function () { return this.opts.now ? this.opts.now() : Date.now(); };
 
   Tank.prototype.update = function (b) {
-    var lay = JSON.stringify([b.seed, b.pump, b.cap, b.shoe, b.castle, b.corals, b.stones, b.plants, b.water, b.lamp, b.algae]);
+    var lay = JSON.stringify([b.pump_text, b.pump_label, b.seed, b.pump, b.cap, b.shoe, b.castle, b.corals, b.stones, b.plants, b.water, b.lamp, b.algae]);
     this.b = b;
     this.id = b.id;
     if (lay !== this.layKey) { this.layKey = lay; this.L = layout(b); this.size = null; }
@@ -676,7 +692,7 @@
     this.size = key;
     this.cv.width = Math.round(w * k); this.cv.height = Math.round(h * k);
     this.still.width = this.cv.width; this.still.height = this.cv.height;
-    paintStill(this.still, this.b, this.L, this.lamp);
+    paintStill(this.still, this.b, this.L, this.lamp, filterText(this.b, this.now(), this.opts.lang));
     var W = this.cv.width, H = this.cv.height, L = this.L;
     this.caves = [];
     for (var i = 0; i < L.items.length; i++) { var cg = caveGeom(L.items[i], W, H, L); makeDecor(cg, this.still, this.lamp); this.caves.push(cg); }
