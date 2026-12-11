@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.131";
+const VERSION = "0.0.132";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -1184,18 +1184,9 @@ code { font-size: 13px; padding: 1px 4px; border-radius: 4px; background: color-
 footer { text-align: center; padding: 8px 0 24px; }
 /* calendar beside the editor on very wide screens */
 main.wide { max-width: none; }
-.merged { display: grid; grid-template-columns: minmax(490px, 1fr) minmax(600px, 1.1fr); gap: 16px; align-items: start; }
+.merged { display: grid; grid-template-columns: minmax(745px, 1fr) minmax(400px, 1.1fr); gap: 16px; align-items: start; }
 .merged > div { min-width: 0; }
-/* beside the calendar the list of routines and boards sits above the editor, as rows of buttons */
-.merged .cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .merged .dhrow, .merged .adrow, .merged .wkbody, .merged .wkhead { min-width: 0; grid-template-columns: 44px repeat(7, minmax(0, 1fr)); }
-.merged .list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 10px 12px; }
-.merged .list .sublabel.lh { flex-basis: 100%; margin: 6px 0 0 4px !important; }
-.merged .list .sublabel.lh:first-child { margin-top: 0 !important; }
-.merged .list button.item { display: inline-flex; align-items: baseline; gap: 6px; width: auto; padding: 6px 10px; }
-.merged .list button.item small { display: inline; }
-.merged .list .actions { margin: 0; display: inline-flex; }
-.merged .list .newboard { flex-direction: row; flex-wrap: wrap; margin: 2px 0 0; flex-basis: 100%; }
 .merged .calcard { position: sticky; top: 8px; }
 .merged .wk { max-height: calc(100vh - 260px); }
 .cev.x { background: color-mix(in srgb, var(--c) 20%, var(--card-background-color)); border-left-color: var(--c); }
@@ -5069,7 +5060,7 @@ const sameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() 
 /** Colours of the extra calendars, in the order they were turned on. */
 const XCOLORS = ["#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#d81b60", "#795548", "#039be5", "#7cb342"];
 // The calendar beside the routine editor only when both fit (list + editor ~1000 px, calendar ~700 px).
-const WIDE_PX = 1140;
+const WIDE_PX = 1190;
 const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", progress: "Läxor", photos: "Fotovisare", web: "Webbsida", split: "Delad skärm", aquarium: "Akvarium" };
 const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫", aquarium: "🐠" };
 const FISH_KINDS = [["tetra", "Stimfisk"], ["angel", "Skalär"], ["guppy", "Guppy"], ["discus", "Diskus"], ["sword", "Svärdbärare"], ["eel", "Ål"], ["catfish", "Mal"]];

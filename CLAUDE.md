@@ -359,6 +359,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    laddning, ändrade färger rörs inte) och med en stor sugmun som "tuggar" (formen ändras, `lk.chew`) – den tuggar sig
    fram på marken och på rutan (rör sig i ryck). Skon/kepsen/slottet: insidan ritas varje bild över det som är bakom
    (`paintInside`) – förut syntes växter bakom genom hålet.
+   0.0.132: listan över rutiner/tavlor ligger kvar till vänster även när kalendern står bredvid (0.0.125:s lista ovanför
+   var inte önskad). I stället: kolumnerna minmax(745px) (lista + redigerare) + minmax(400px) (kalendern), `WIDE_PX` 1190.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
