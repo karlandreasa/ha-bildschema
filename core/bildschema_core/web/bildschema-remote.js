@@ -140,12 +140,12 @@
       const t = this._t, on = new Set(m.on || []), icon = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫" };
       const group = (title, list) => !list.length ? "" : `<div class="mg">${esc(title)}</div>${list.map((x) =>
         `<button class="mi ${on.has(x.ref) ? "on" : ""}" data-a="show" data-ref="${esc(x.ref)}">${x.type ? `${icon[x.type] || ""} ` : ""}${esc(x.name || "–")}</button>`).join("")}`;
-      return `<button class="menubtn" data-a="menu">☰ ${esc(t.show)}</button>
+      return `<div class="menuwrap"><button class="menubtn" data-a="menu">☰ ${esc(t.show)}</button>
         <div class="scrim ${this._drawer ? "open" : ""}" data-a="menu"></div>
         <nav class="drawer ${this._drawer ? "open" : ""}">
           ${group(t.routines, m.routines)}${group(t.agendasM, m.agendas)}${group(t.boards, m.boards)}${group(t.splits, m.splits)}
           ${m.busy ? `<button class="mi close" data-a="closeall">${esc(t.closeAll)}</button>` : ""}
-        </nav>`;
+        </nav></div>`;
     }
 
     _time(iso) {
@@ -227,6 +227,17 @@
         .mi { text-align: left; padding: 10px 12px; border-radius: 10px; font-size: 16px; border: 2px solid var(--divider-color, #ddd);
           background: var(--card-background-color, #fff); }
         .mi.on { border-color: var(--primary-color, #03a9f4); font-weight: 700; }
+        .menuwrap { position: relative; display: flex; justify-content: flex-end; margin: 0 0 14px; }
+        .menuwrap .menubtn { margin: 0; }
+        /* Large screens (landscape): a box under the button instead of a menu from the side; it scrolls if needed. */
+        @media (min-width: 700px) and (orientation: landscape) {
+          .scrim, .scrim.open { background: transparent; }
+          .drawer { position: absolute; top: calc(100% + 6px); bottom: auto; right: 0; width: 320px; max-height: 70vh; border-radius: 14px;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, .25); transform: translateY(-6px); opacity: 0; pointer-events: none;
+            transition: opacity .15s, transform .15s; }
+          .drawer.open { transform: none; opacity: 1; pointer-events: auto; }
+          .drawer .mi.close { margin-top: 8px; }
+        }
         .mi.close { margin-top: auto; background: #c62828; color: #fff; border-color: #c62828; font-weight: 700; }
         h2 .pot { font-size: 15px; margin-left: 6px; white-space: nowrap; }
         .pgh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; font-size: 17px; font-weight: 600; }

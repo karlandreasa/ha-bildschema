@@ -295,6 +295,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    pågående rutin/bildordning eller en tavla som visas).
    0.0.116: Storleken i en egen hopfälld avdelning "Storlek" (rutiner, bildordningar, tavlor; `_sizeOpen`), fyra
    skjutreglage med tre lägen (50/75/100 %; äldre värden avrundas till närmaste i panelen, `snapScale`).
+   0.0.117: Fjärrkontrollens meny: på stora liggande skärmar (≥ 700 px) en ruta under Visa-knappen (max 70 % av
+   höjden, rullar), på mobil/stående menyn från höger som förut; knappen längst till höger.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
