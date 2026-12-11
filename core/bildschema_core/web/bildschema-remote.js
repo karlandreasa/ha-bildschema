@@ -44,6 +44,8 @@
     recDrop: "Kasta",
     recSaved: "Sparat.",
     recNoMic: "Mikrofonen kunde inte användas: {0}",
+    recPick: "🎙 Spela in eller välj ljudfil",
+    recHint: "Mikrofonen kan bara användas direkt i sidan när den öppnas med https. Här väljer du en inspelningsapp eller en ljudfil (t.ex. från Röstmemon).",
   };
   const EN = {
     empty: "Nothing to tick off right now.",
@@ -84,6 +86,8 @@
     recDrop: "Discard",
     recSaved: "Saved.",
     recNoMic: "The microphone could not be used: {0}",
+    recPick: "🎙 Record or choose a sound file",
+    recHint: "The microphone can only be used right in the page when it is opened with https. Here you pick a recorder app or a sound file (e.g. from Voice Memos).",
   };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const f = (t, ...a) => a.reduce((s, v, i) => s.replace(`{${i}}`, v), t);
@@ -289,7 +293,7 @@
       const canPlay = this._snd && speakers.some((x) => rcv.has(x.id));
       const rec = this._rec, anyRcv = speakers.some((x) => rcv.has(x.id));
       const recHtml = !rec ? (canRecord() ? `<button class="mi recb" data-a="rec">${esc(t.rec)}</button>`
-          : `<label class="mi recb">${esc(t.rec)}<input type="file" accept="audio/*" capture data-recfile style="display:none"></label>`)
+          : `<label class="mi recb">${esc(t.recPick)}<input type="file" accept="audio/*" data-recfile style="display:none"></label><p class="muted rechint">${esc(t.recHint)}</p>`)
         : rec.state === "rec" ? `<button class="mi recb on" data-a="recstop">${esc(t.recStop)} · ${esc(f(t.recOn, `${Math.floor((Date.now() - rec.started) / 1000)} s`))}</button>`
         : `<div class="recbox"><audio controls src="${esc(rec.url)}"></audio>
             <input class="recname" data-recname placeholder="${esc(t.recName)}" value="${esc(rec.name)}">
@@ -412,6 +416,7 @@
         .mi.play { margin-top: 10px; background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); border-color: transparent; font-weight: 700; }
         .mi.play:disabled, .mi:disabled { opacity: .4; }
         .mi.recb { cursor: pointer; } .mi.recb.on { border-color: #c62828; color: #c62828; font-weight: 700; }
+        .rechint { font-size: 13px; margin: 2px 2px 4px; }
         .recbox { display: flex; flex-direction: column; gap: 6px; }
         .recbox audio { width: 100%; }
         .recname { font: inherit; font-size: 16px; padding: 9px 10px; border-radius: 10px; border: 2px solid var(--divider-color, #ddd);

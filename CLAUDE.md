@@ -332,6 +332,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    "Inspelning N" (`manager.recording_name`). `remote_record {data base64 ≤ 2,5 MB, ext, name, save, players}` (i
    REMOTE_ADMIN); bara spelad = tillfälligt ljud `rec-<id>` (`manager._temp_sounds`, inte listat/säkerhetskopierat,
    tas bort efter en timme och vid start). Sparade ljud tas bort under Inställningar → Ljud som förut. Test `remote_record.py`.
+   0.0.127: filväljaren för inspelning utan https har inte `capture` längre (öppnade kameran på Android) – telefonen
+   erbjuder då inspelningsappar eller ljudfiler; en rad förklarar att mikrofonen i sidan kräver https.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
