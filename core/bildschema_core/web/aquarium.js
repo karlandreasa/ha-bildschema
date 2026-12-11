@@ -447,9 +447,8 @@
     // The jaws: the lower one swings down from the corner of the mouth; dark inside, rows of white teeth.
     var cx = S * 0.29, cy = S * 0.045, a = 0.15 + jaw * 0.7, ux = S * 0.485, uy = S * 0.022, ll = S * 0.17;
     var lx = cx + Math.cos(a) * ll, ly = cy + Math.sin(a) * ll;
-    ctx.fillStyle = "#3a1016";
+    ctx.fillStyle = paintShark.inside || "#55636f";  // the inside of the mouth (no red, no black)
     ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ux, uy); ctx.lineTo(lx + S * 0.01, ly); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#7a2630"; ctx.beginPath(); ctx.moveTo(cx + S * 0.03, cy + S * 0.01); ctx.lineTo(lx - S * 0.02, ly - S * 0.012); ctx.lineTo(ux - S * 0.05, uy + S * 0.02); ctx.closePath(); ctx.fill();
     ctx.fillStyle = "#fff";
     var tooth = function (x0, y0, x1, y1, n, nx, ny) {  // a row of teeth from (x0, y0) to (x1, y1), pointing (nx, ny)
       for (var j = 0; j < n; j++) {
@@ -458,10 +457,17 @@
       }
     };
     tooth(cx + S * 0.01, cy - S * 0.002, ux - S * 0.005, uy, 9, Math.sin(a * 0.5), Math.cos(a * 0.5));
+    // The chin joins the lower jaw softly (no hinge showing).
+    var jbx = cx + Math.cos(a) * S * 0.06 - Math.sin(a) * S * 0.02, jby = cy + Math.sin(a) * S * 0.06 + Math.cos(a) * S * 0.02;
+    ctx.fillStyle = "#5f707e";
+    ctx.beginPath(); ctx.moveTo(cx - S * 0.05, cy + S * 0.01); ctx.lineTo(cx + S * 0.02, cy);
+    ctx.lineTo(cx + Math.cos(a) * S * 0.07, cy + Math.sin(a) * S * 0.07); ctx.lineTo(jbx, jby);
+    ctx.quadraticCurveTo(cx - S * 0.01, cy + S * 0.035, cx - S * 0.05, cy + S * 0.02); ctx.closePath(); ctx.fill();
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
-    ctx.fillStyle = bot;  // the lower jaw
-    ctx.beginPath(); ctx.moveTo(S * 0.005, 0); ctx.lineTo(ll + S * 0.012, 0); ctx.quadraticCurveTo(ll + S * 0.01, S * 0.03, ll * 0.7, S * 0.04); ctx.quadraticCurveTo(ll * 0.3, S * 0.045, S * 0.005, S * 0.02); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#fff"; tooth(S * 0.01, 0, ll, 0, 8, 0, -1);
+    ctx.fillStyle = "#5f707e";  // the lower jaw: thin, the shark's own colour
+    ctx.beginPath(); ctx.moveTo(S * 0.045, 0); ctx.lineTo(ll + S * 0.012, 0); ctx.quadraticCurveTo(ll + S * 0.01, S * 0.018, ll * 0.7, S * 0.024);
+    ctx.quadraticCurveTo(ll * 0.35, S * 0.028, S * 0.06, S * 0.02); ctx.quadraticCurveTo(S * 0.03, S * 0.014, S * 0.045, 0); ctx.closePath(); ctx.fill();  // rounded at the back
+    ctx.fillStyle = "#fff"; tooth(S * 0.05, 0, ll, 0, 7, 0, -1);
     ctx.restore();
   }
 
@@ -1056,7 +1062,7 @@
     if (shark == null) shark = Math.random() < 0.5;
     var d = { dir: dir, S: U * 0.33, y: H * (0.25 + Math.random() * 0.3), mult: shark ? 2 + Math.random() * 2 : 1, shark: shark ? { S: U * 0.5, y: 0 } : null, kick: 0, t0: now };
     d.x = dir > 0 ? -d.S * 0.6 : W + d.S * 0.6;
-    d.gap = d.S * 0.55 + (shark ? d.shark.S * 0.5 + U * 0.06 : 0);
+    d.gap = d.S * 0.58 + (shark ? d.shark.S * 0.5 + W * 0.04 : 0);  // the shark's snout a little behind the tips of the fins
     if (d.shark) d.shark.y = d.y;
     this.diver = d;
     return d;
@@ -1074,7 +1080,7 @@
     d.y += Math.sin(now / 900) * H * 0.01 * dt;
     if (d.shark) {  // always a little behind, following the diver's depth with a lag; the jaws snapping
       var sh = d.shark;
-      sh.x = d.x - d.dir * d.gap * (1 + 0.08 * Math.sin(now / 500)); sh.y += (d.y - sh.y) * Math.min(1, dt * 2);
+      sh.x = d.x - d.dir * (d.gap + W * 0.015 * (1 + Math.sin(now / 500))); sh.y += (d.y - sh.y) * Math.min(1, dt * 2);
       sh.jaw = 0.65 + 0.35 * Math.sin(now / 220);
     }
     if (Math.random() < dt * 3) this.dbub.push({ x: d.x + d.dir * d.S * 0.31, y: d.y - d.S * 0.02, r: d.S * (0.008 + Math.random() * 0.012), ph: Math.random() * TAU });
