@@ -409,6 +409,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    0.0.147: föremål med öppning ritas ett i taget bakifrån och fram – insidan, föremålet, fiskarna i det (klippta till
    hålet) – så ett föremål framför täcker det bakom, öppningen också. Ordningen: större sorter längre bak
    (`caveGeom` → `base`; nya sorter behöver bara sin storlek där).
+   0.0.148: "Script error." utan fil och rad (inte från Bildschemas egna skript – troligen tv:ns webbläsare) räknas
+   inte längre som fel som laddar om visningssidan; sparas som "~…" i `bsLastError`, panelen förklarar det.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

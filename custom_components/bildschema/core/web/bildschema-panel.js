@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.147";
+const VERSION = "0.0.148";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -586,6 +586,7 @@ const EN = {
   "Storlek (%)": "Size (%)",
   "Antal": "Number",
   "Senaste fel på sidan": "Last error on the page",
+  "– utan detaljer, alltså inte i Bildschemas egna filer (troligen tv:ns webbläsare); sidan laddas inte om för det": "– without details, so not in Bildschema's own files (probably the tv's browser); the page is not reloaded for it",
   "Kroppens färg": "Body colour",
   "Mönstrets färg": "Pattern colour",
   "Fenornas färg": "Fin colour",
@@ -4453,7 +4454,7 @@ class BildschemaPanel extends HTMLElement {
     const fsText = d.fullscreen ? T("helskärm ✓") : bar ? T("inte helskärm – webbläsarens list tar ca {0} px", bar) : T("fyller skärmen");
     const tried = { "0": T("OK har inte tagits emot av sidan"), "1": T("helskärm begärd"), "2": T("webbläsaren nekade helskärm"), "3": T("webbläsaren saknar helskärm") }[d.fs_tried] || "";
     const sound = d.sound ? T("ljud på") : d.sound_blocked ? T("ljud blockerat tills OK/tryck") : T("ljud: inget spelat än");
-    return `<p class="muted" style="margin-bottom:0">${esc(T("Sidan på skärmen just nu"))}: ${esc(`${ww}×${wh} ${T("av")} ${sw}×${sh}`)} · ${esc(fsText)}${tried && !d.fullscreen ? ` (${esc(tried)})` : ""} · ${esc(sound)}${d.key ? ` · ${esc(T("senaste knapp: {0}", d.key))}` : ""}</p>${d.error ? `<p class="muted" style="margin:2px 0 0">${esc(T("Senaste fel på sidan"))}: <code>${esc(d.error)}</code></p>` : ""}`;
+    return `<p class="muted" style="margin-bottom:0">${esc(T("Sidan på skärmen just nu"))}: ${esc(`${ww}×${wh} ${T("av")} ${sw}×${sh}`)} · ${esc(fsText)}${tried && !d.fullscreen ? ` (${esc(tried)})` : ""} · ${esc(sound)}${d.key ? ` · ${esc(T("senaste knapp: {0}", d.key))}` : ""}</p>${d.error ? `<p class="muted" style="margin:2px 0 0">${esc(T("Senaste fel på sidan"))}: <code>${esc(d.error.replace(/^~/, ""))}</code>${d.error[0] === "~" ? ` ${esc(T("– utan detaljer, alltså inte i Bildschemas egna filer (troligen tv:ns webbläsare); sidan laddas inte om för det"))}` : ""}</p>` : ""}`;
   }
 
   async _loadKey() {

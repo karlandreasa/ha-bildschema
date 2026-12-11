@@ -1407,6 +1407,9 @@
   })();
   if (window.addEventListener) window.addEventListener("orientationchange", function () { setTimeout(layout, 250); });
   window.onerror = function (msg, src, line) {  // the next successful poll reloads the page
+    // Without file and line ("Script error."), the error is not in Bildschema's own scripts (those always give
+    // both) but e.g. in something the tv's browser runs itself: shown in the panel, but no reload for it.
+    if (!src && !line) { window.bsLastError = "~" + String(msg || "?").slice(0, 120); return; }
     jsErrors++;
     window.bsLastError = String(msg || "?").slice(0, 120) + " (" + String(src || "").split("/").pop().split("?")[0] + ":" + (line || "?") + ")";
   };
