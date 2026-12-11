@@ -650,7 +650,7 @@
     // A phone in landscape is at most ~430 px high; anything larger counts as a big screen.
     setClass(document.body, "large", Math.min(w, h) >= 500);
     if (big.el) {
-      var bw = VIEW === "now" ? w - 4 * unit : Math.min(w * 0.7, unit * 90);
+      var bw = view === "now" ? w - 4 * unit : Math.min(w * 0.7, unit * 90);
       big.el.style.width = bw + "px";
       big.el.style.marginLeft = (-bw / 2) + "px";
     }
@@ -690,7 +690,7 @@
     var f = unit;
     for (var i = 0; i < cols.length; i++) if (cols[i].el.offsetWidth) f = Math.min(f, cols[i].el.offsetWidth * 0.055);
     f = Math.max(f, unit * 0.45);
-    if (VIEW === "now") f = unit;  // no row shown: the big box's title follows the window
+    if (view === "now") f = unit;  // no row shown: the big box's title follows the window
     textUnit = f;
     for (var j = 0; j < cols.length; j++) cols[j].el.style.fontSize = f * TS + "px";
     if (big.el) {
@@ -805,11 +805,14 @@
     if (clockEl._c !== c) { clockEl._c = c; clockEl.innerHTML = c; }
     var r = state && state.routine;
     setClass(document.body, "agenda", !!(r && r.agenda));
-    // An agenda showing only its list looks exactly like the address with view=timeline.
-    var lo = VIEW === "full" && !!(r && r.agenda && r.list_only);
-    if (lo !== (view === "timeline")) {
-      view = lo ? "timeline" : VIEW;
-      setClass(document.body, "v-timeline", lo);
+    // A routine showing only its list (all steps) or only the current step looks exactly like the address with
+    // view=timeline / view=now.
+    var rd = VIEW === "full" && r ? (r.display || (r.agenda && r.list_only ? "list" : "both")) : "both";
+    var want = rd === "list" ? "timeline" : rd === "now" ? "now" : VIEW;
+    if (want !== view) {
+      view = want;
+      setClass(document.body, "v-timeline", want === "timeline");
+      setClass(document.body, "v-now", want === "now");
       setTimeout(layout, 0);
     }
     var bs = state && !r && state.board && state.board.list && state.board.list.length ? state.board : null;

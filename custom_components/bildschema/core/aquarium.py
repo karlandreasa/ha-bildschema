@@ -12,7 +12,7 @@ import uuid
 from typing import Any
 
 FISH_KINDS = ("tetra", "angel", "guppy", "discus", "sword")  # the five fish species
-KINDS = FISH_KINDS + ("eel", "catfish")
+KINDS = FISH_KINDS + ("eel", "catfish", "crayfish")
 PATTERNS = 8  # 0 plain, 1 stripes, 2 long stripe, 3 dots, 4 spots, 5 gradient, 6 tiger stripes, 7 edged fins
 ARRIVE_DELAY = 20  # seconds after the aquarium starts being shown
 NAMES = ("Bubbla", "Fena", "Glimt", "Pärla", "Sigge", "Selma", "Totte", "Kiki", "Måns", "Bosse", "Stina", "Zigge",
@@ -25,6 +25,7 @@ DEFAULTS = {
     "pump_text": "date",  # the red text on the filter: "none" | "date" (11DEC) | "clock" | "custom"
     "pump_label": "",     # (custom: up to 6 characters)
     "cap": True, "shoe": True, "castle": True, "corals": True, "stones": True,
+    "bun": True,         # a half-eaten cinnamon bun on the bottom that the fish nibble at
     "plants": "normal",  # "few" | "normal" | "many"
     "water": 195,        # hue of the water
     "lamp": True,        # the light on (off: darker colours, simpler drawing – less work for the computer)
@@ -137,7 +138,7 @@ def clean_settings(b: dict[str, Any]) -> None:
                   ("catfish_speed", ("slow", "normal", "fast")), ("algae", ("off", "little", "normal", "much"))):
         if b[k] not in ok:
             b[k] = DEFAULTS[k]
-    for k in ("cap", "shoe", "castle", "corals", "stones", "lamp"):
+    for k in ("cap", "shoe", "castle", "corals", "stones", "bun", "lamp"):
         b[k] = b[k] is not False
 
 

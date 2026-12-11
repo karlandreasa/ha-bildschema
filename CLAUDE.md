@@ -387,6 +387,13 @@ Ordning (HA-versionen ska fungera efter varje steg):
    med i rapporten (`d=` fält 8 → `screens.seen[…]["error"]`) och visas i panelen under skärmen ("Senaste fel på
    sidan"). Malen/ålen simmar inte baklänges: vänder när de rör sig åt andra hållet även långsamt, och på rutan pekar
    malen dit den kryper (`gang`, svänger mjukt).
+   0.0.140: Visning för alla rutiner (med och utan tid): `routine["display"]` = "both" (förval) | "list" (alla moment,
+   övre delen = som `view=timeline`) | "now" (bara pågående moment, nedre delen = som `view=now`); `manager.routine_display`
+   läser äldre `list_only`/`agenda_list_only` (kryssrutan under Utseende borta). Test `dev/stubtests/routine_display.py`.
+   Akvariet: fiskarna dubbelt så stora (inte ålen), malen 5/3; munnar (öppnas när de äter/nafsar, ibland av sig själva;
+   diskus: rund mun, `KINDS.mouth`); halväten kanelbulle (`bun`, av/på, egen slump i `layout` så inget annat flyttas),
+   fiskar nafsar på den ibland (läget `nibble`, en åt gången); kräfta (`crayfish`, `crawl`): kryper, hoppar bakåt,
+   gräver ner sig (sanden yr – `puffs`, sedan en sandhög med ett spröt), kommer upp igen. Mock: CRAY=1, DISCUS=1, DISP=.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

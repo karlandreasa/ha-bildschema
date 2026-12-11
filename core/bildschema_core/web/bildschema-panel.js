@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.139";
+const VERSION = "0.0.140";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -518,6 +518,10 @@ const EN = {
   "Visning": "Display",
   "På skärmen": "On the screen",
   "Visa bara listan": "Show only the list",
+  "Visa båda": "Show both",
+  "Visa båda (standard)": "Show both (default)",
+  "Visa alla moment (övre delen)": "Show all steps (upper part)",
+  "Visa enbart pågående moment (nedre delen)": "Show only the current step (lower part)",
   "Visa listan och stora rutan för pågående moment": "Show the list and the big box for the current step",
   "80-tal: regnbågsrand": "80s: rainbow stripes",
   "80-tal: text-tv": "80s: teletext",
@@ -633,6 +637,8 @@ const EN = {
   "Keps": "Cap",
   "Gymnastiksko": "Trainer",
   "Sandslott": "Sand castle",
+  "Kanelbulle": "Cinnamon bun",
+  "Kräfta": "Crayfish",
   "Koraller": "Corals",
   "Stenar": "Stones",
   "Varje vecka med 👑 Full pott! på en Läxor-tavla kommer en ny fisk av en ny sort (högst en i veckan). Den släpps i 20 sekunder efter att akvariet börjat visas. Fiskar och växter börjar små och växer. Ingen fisk dör.": "Every week with 👑 Full house! on a homework board a new fish of a new kind comes (at most one a week). It is dropped in 20 seconds after the aquarium starts being shown. Fish and plants start small and grow. No fish dies.",
@@ -1584,7 +1590,8 @@ class BildschemaPanel extends HTMLElement {
           ${ag ? "" : `<span class="muted" id="total">${esc(T("Totalt {0}", dur(this._total(r))))}</span>`}</div>
         <h2 style="margin-top:20px">${esc(T("Förhandsvisning"))}</h2>
         <div class="pwrap"><div class="preview" id="preview">${this._previewHtml(r)}</div></div>
-        ${ag ? this._agendaViewHtml(r) + this._eventSoundHtml(r, ["start", "done"], { start: "När den börjar", done: "När allt är avbockat" }) : this._soundHtml(r)}
+        ${this._routineViewHtml(r)}
+        ${ag ? this._eventSoundHtml(r, ["start", "done"], { start: "När den börjar", done: "När allt är avbockat" }) : this._soundHtml(r)}
         ${this._routineScreensHtml(r)}
         ${ag || this._standalone ? "" : this._lightHtml(r)}
         ${scaleRows(r, "", this._sizeOpen)}
@@ -2063,7 +2070,7 @@ class BildschemaPanel extends HTMLElement {
         <div class="actions" style="margin-top:6px"><button class="btn" data-act="bdfishadd" data-b="${i}">${esc(T("+ Lägg till fisk"))}</button>
           <span style="flex:1"></span><button class="btn" data-act="bdaqnew" data-b="${i}">🎲 ${esc(T("Slumpa nytt akvarium"))}</button></div>
         <div class="sublabel" style="margin-top:14px">${esc(T("Akvariet"))}</div>
-        <div class="row" style="flex-wrap:wrap;gap:4px 14px">${chk("cap", "Keps")}${chk("shoe", "Gymnastiksko")}${chk("castle", "Sandslott")}${chk("corals", "Koraller")}${chk("stones", "Stenar")}</div>
+        <div class="row" style="flex-wrap:wrap;gap:4px 14px">${chk("cap", "Keps")}${chk("shoe", "Gymnastiksko")}${chk("castle", "Sandslott")}${chk("bun", "Kanelbulle")}${chk("corals", "Koraller")}${chk("stones", "Stenar")}</div>
         <div class="grid2">
           ${sel("plants", "Växter", [["few", "Få"], ["normal", "Normalt"], ["many", "Många"]])}
           ${sel("pump", "Filter (pump)", [["left", "Vänster"], ["right", "Höger"], ["off", "Ingen"]])}
@@ -2303,7 +2310,7 @@ class BildschemaPanel extends HTMLElement {
       b.items[r].done = t.checked;
       this._ws("board_check", { board: b.id, item: b.items[r].id, done: t.checked }).then(() => this._pvSend(), (err) => this._toast(errText(err), true));
       return;
-    } else if (["subfolders", "kenburns", "shuffle", "clock", "cap", "shoe", "castle", "corals", "stones", "lamp"].includes(k)) b[k] = t.checked;
+    } else if (["subfolders", "kenburns", "shuffle", "clock", "cap", "shoe", "castle", "bun", "corals", "stones", "lamp"].includes(k)) b[k] = t.checked;
     else if (["feed", "grow_weeks", "max_visible", "water"].includes(k)) { if (t.value === "" || Number.isNaN(Number(t.value))) return; b[k] = Number(t.value); }
     else if (k === "top" || k === "seconds" || k === "zoom" || k === "ratio") b[k] = Number(t.value) || undefined;
     else if (k === "reload") b[k] = Math.max(0, Number(t.value) || 0);
@@ -3222,18 +3229,25 @@ class BildschemaPanel extends HTMLElement {
     return [...found].map(([id, where]) => ({ id, where: [...where] }));
   }
 
-  /** An agenda's "Display": only the list, or the list and the big box (or as under Appearance). */
-  _agendaViewHtml(r) {
-    const def = !!this._data.settings.agenda_list_only, v = r.list_only;
-    const label = (x) => T(x ? "bara listan" : "listan och stora rutan");
-    const summary = v == null ? `${T("som förvalet")}: ${label(def)}` : label(v);
-    const head = `<button class="collapse" data-act="toggleagview"><span class="chev">${this._agViewOpen ? "▾" : "▸"}</span> <b>${esc(T("Visning"))}</b> <span class="muted">${esc(summary)}</span></button>`;
+  /** What the display page shows of a routine: "both" (default), "list" (all steps) or "now" (the current step).
+   *  Before 0.0.140 only untimed routines could choose "only the list" (`list_only`, null = the default under Appearance). */
+  _routineDisplay(r) {
+    if (["both", "list", "now"].includes(r.display)) return r.display;
+    const lo = r.list_only ?? this._data.settings.agenda_list_only;
+    return r.agenda && lo ? "list" : "both";
+  }
+
+  /** A routine's "Display": both parts, all steps or only the current step (+ for untimed: touch, remote accounts). */
+  _routineViewHtml(r) {
+    const v = this._routineDisplay(r);
+    const names = { both: "Visa båda", list: "Visa alla moment (övre delen)", now: "Visa enbart pågående moment (nedre delen)" };
+    const head = `<button class="collapse" data-act="toggleagview"><span class="chev">${this._agViewOpen ? "▾" : "▸"}</span> <b>${esc(T("Visning"))}</b> <span class="muted">${esc(T(names[v]))}</span></button>`;
     if (!this._agViewOpen) return head;
-    const opt = (val, text) => `<option value="${val}" ${String(v ?? "") === val ? "selected" : ""}>${esc(text)}</option>`;
+    const opt = (val, text) => `<option value="${val}" ${v === val ? "selected" : ""}>${esc(text)}</option>`;
     return `${head}<label class="field" style="max-width:420px;margin-top:6px">${esc(T("På skärmen"))}<select data-agview="1">
-      ${opt("", `${T("Som under Utseende")} (${label(def)})`)}${opt("true", T("Visa bara listan"))}${opt("false", T("Visa listan och stora rutan för pågående moment"))}</select></label>
-      <label class="check"><input type="checkbox" data-agtouch="1" ${r.touch ? "checked" : ""}>${esc(T("Bocka av genom att trycka på skärmen (pekskärm)"))} <span class="muted">${esc(T("– aldrig på tv-apparater"))}</span></label>
-      ${this._remoteUsersHtml(r.remote_users, 'data-agru="1"')}`;
+      ${opt("both", T("Visa båda (standard)"))}${opt("list", T(names.list))}${opt("now", T(names.now))}</select></label>
+      ${r.agenda ? `<label class="check"><input type="checkbox" data-agtouch="1" ${r.touch ? "checked" : ""}>${esc(T("Bocka av genom att trycka på skärmen (pekskärm)"))} <span class="muted">${esc(T("– aldrig på tv-apparater"))}</span></label>
+      ${this._remoteUsersHtml(r.remote_users, 'data-agru="1"')}` : ""}`;
   }
 
   /** Which accounts may tick off / fill in from the remote control (null = everyone, from before 0.0.108). */
@@ -3362,7 +3376,6 @@ class BildschemaPanel extends HTMLElement {
           }).join("")}</tr>`).join("")}</table>
         <p class="muted" style="margin:4px 0 10px">${esc(T("Tavlor fyller redan skärmen: större text där gör att listan rullar sakta om den inte får plats. Fotovisare och webbsidor har egna inställningar."))}</p>
         ${chk("dim_done", "Tona ner avklarade moment")}
-        ${chk("agenda_list_only", "Rutiner utan tid: visa bara listan (utan stora rutan för pågående moment)")}
         ${chk("blur_bg", "Suddig bakgrund av bilden runt bilderna (\"glas\")")}
         ${chk("animate_row", "Rörliga bilder rör sig även i raden (annars bara i den stora rutan)")}
         ${chk("show_total", "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")")}
@@ -3731,7 +3744,7 @@ class BildschemaPanel extends HTMLElement {
     if (t.dataset.rs !== undefined) { this._routineScreens(t); return; }
     if (t.dataset.agtouch) { this._routine.touch = t.checked; this._dirty = true; this._render(); return; }
     if (t.dataset.agru) { this._routine.remote_users = this._remoteUsersFrom(this._routine.remote_users, t); this._dirty = true; this._render(); return; }
-    if (t.dataset.agview) { this._routine.list_only = t.value === "" ? null : t.value === "true"; this._dirty = true; this._render(); return; }
+    if (t.dataset.agview) { this._routine.display = t.value; this._routine.list_only = null; this._dirty = true; this._render(); return; }
     if (t.dataset.sbon !== undefined || t.dataset.sbmin !== undefined) {
       const r = this._routine, id = t.dataset.sbon ?? t.dataset.sbmin, sb = { ...(r.show_before || {}) };
       if (t.dataset.sbon !== undefined) {
@@ -4491,7 +4504,8 @@ class BildschemaPanel extends HTMLElement {
         } : null,
       })),
       screens: Array.isArray(r.screens) ? r.screens : null,
-      ...(r.agenda ? { list_only: r.list_only ?? null, touch: !!r.touch, remote_users: r.remote_users ?? null } : {}),
+      display: this._routineDisplay(r),
+      ...(r.agenda ? { list_only: null, touch: !!r.touch, remote_users: r.remote_users ?? null } : {}),
       scale: cleanScale(r.scale), scale_split: cleanScale(r.scale_split),
       light: r.light && (r.light.on || r.light.lights?.length || r.light.dim?.on) ? cleanRoutineLight(r.light) : null,
       sound: r.sound ? {
@@ -5099,11 +5113,11 @@ const XCOLORS = ["#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#d81b60", "#795548
 const WIDE_PX = 1190;
 const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", progress: "Läxor", photos: "Fotovisare", web: "Webbsida", split: "Delad skärm", aquarium: "Akvarium" };
 const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫", aquarium: "🐠" };
-const FISH_KINDS = [["tetra", "Stimfisk"], ["angel", "Skalär"], ["guppy", "Guppy"], ["discus", "Diskus"], ["sword", "Svärdbärare"], ["eel", "Ål"], ["catfish", "Mal"]];
+const FISH_KINDS = [["tetra", "Stimfisk"], ["angel", "Skalär"], ["guppy", "Guppy"], ["discus", "Diskus"], ["sword", "Svärdbärare"], ["eel", "Ål"], ["catfish", "Mal"], ["crayfish", "Kräfta"]];
 const FISH_PALETTE = ["#e53935", "#ff7043", "#ffa726", "#ffd54f", "#fff176", "#9ccc65", "#43a047", "#1b5e20", "#26a69a", "#4fc3f7", "#1e88e5", "#283593",
   "#7e57c2", "#ab47bc", "#ec407a", "#f8bbd0", "#a1887f", "#6d4c41", "#4a3322", "#241810", "#000000", "#616161", "#bdbdbd", "#ffffff"];
 const FISH_PATTERNS = ["Enfärgad", "Ränder", "Längsrand", "Prickar", "Fläckar", "Toning", "Tigerränder", "Kantade fenor"];
-const AQ_DEFAULTS = { feed: 20, chase: "some", pump: "left", pump_text: "date", pump_label: "", cap: true, shoe: true, castle: true, corals: true, stones: true, plants: "normal", water: 195, lamp: true, grow_weeks: 3, max_visible: 12, quality: "auto", eel_speed: "normal", catfish_speed: "normal", algae: "normal" };
+const AQ_DEFAULTS = { feed: 20, chase: "some", pump: "left", pump_text: "date", pump_label: "", cap: true, shoe: true, castle: true, bun: true, corals: true, stones: true, plants: "normal", water: 195, lamp: true, grow_weeks: 3, max_visible: 12, quality: "auto", eel_speed: "normal", catfish_speed: "normal", algae: "normal" };
 /** Random looks for a fish (like the server's): body, pattern and fins that go together. */
 function randomFishLooks() {
   const hex = (h, s, l) => { h = ((h % 1) + 1) % 1; const f = (n) => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); }; return `#${f(0)}${f(8)}${f(4)}`; };

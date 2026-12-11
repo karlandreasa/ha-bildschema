@@ -14,13 +14,15 @@
   // len: length (share of the tank's height); h: height of the body (share of its length); peak: where it is tallest;
   // speed: cruising speed (tank heights per second); wave: how much the body bends; top/bottom: shape above/below
   var KINDS = {
-    tetra:   { len: 0.075, h: 0.2,  peak: 0.32, speed: 0.11, wave: 0.07, tail: "fork", school: true },
-    angel:   { len: 0.085, h: 0.62, peak: 0.36, speed: 0.05, wave: 0.05, tail: "lyre", fins: "angel" },
-    guppy:   { len: 0.06,  h: 0.24, peak: 0.3,  speed: 0.12, wave: 0.08, tail: "fan" },
-    discus:  { len: 0.1,   h: 0.82, peak: 0.45, speed: 0.045, wave: 0.04, tail: "round", fins: "fringe" },
-    sword:   { len: 0.09,  h: 0.27, peak: 0.33, speed: 0.1, wave: 0.07, tail: "sword" },
+    tetra:   { len: 0.15, h: 0.2,  peak: 0.32, speed: 0.11, wave: 0.07, tail: "fork", school: true },
+    angel:   { len: 0.17, h: 0.62, peak: 0.36, speed: 0.05, wave: 0.05, tail: "lyre", fins: "angel" },
+    guppy:   { len: 0.12,  h: 0.24, peak: 0.3,  speed: 0.12, wave: 0.08, tail: "fan" },
+    discus:  { len: 0.2,   h: 0.82, peak: 0.45, speed: 0.045, wave: 0.04, tail: "round", fins: "fringe", mouth: "round" },
+    sword:   { len: 0.18,  h: 0.27, peak: 0.33, speed: 0.1, wave: 0.07, tail: "sword" },
     eel:     { len: 0.3,   h: 0.055, peak: 0.08, speed: 0.2, wave: 0.22, tail: "none", fins: "eel", bottom: true, hides: true, segs: 22 },
-    catfish: { len: 0.07,  h: 0.2,  peak: 0.25, speed: 0.035, wave: 0.05, tail: "fork", bottom: true, top: 1.15, under: 0.55, whiskers: true }
+    catfish: { len: 0.117, h: 0.2,  peak: 0.25, speed: 0.035, wave: 0.05, tail: "fork", bottom: true, top: 1.15, under: 0.55, whiskers: true },
+    // The crayfish crawls on the bottom (drawn by paintCrayfish), hops backwards now and then and digs itself down.
+    crayfish: { len: 0.11, h: 0.3, peak: 0.3, speed: 0.035, wave: 0, tail: "none", bottom: true, crawl: true }
   };
 
   /* ---------------------------------------------------------- small helpers */
@@ -188,6 +190,27 @@
       ctx.fillStyle = sh;
       ctx.fill();
     }
+    // The mouth at the tip of the nose: closed it is a short line, open a dark wedge with lips around it.
+    if (!k.whiskers) {
+      var mo = lk.mouth || 0, nx = s.x[0], ny = s.y[0] + s.h[1] * 0.12, md = L * (k.fins === "eel" ? 0.04 : 0.11), mh = L * (k.fins === "eel" ? 0.018 : 0.06) * mo;
+      ctx.strokeStyle = lk.dark; ctx.lineWidth = Math.max(0.8, L * 0.012); ctx.lineCap = "round";
+      var ms = lk.mouthStyle || k.mouth;
+      if (ms === "round" || ms === "lips") {
+        // Pursed lips just under the forehead: a ring that opens to an "o" (round) or a small lip pad (lips).
+        var cx = nx - L * 0.022, cy = ny + L * 0.01, rx = L * 0.022, ry = L * (0.009 + 0.026 * mo);
+        if (ms === "lips" || (mo >= 0.15 && mo < 0.75)) { cx = nx - L * 0.012; rx = L * 0.016; }
+        ctx.fillStyle = lk.light; ctx.beginPath(); ctx.ellipse(cx, cy, rx + L * 0.01, ry + L * 0.01, 0, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = "rgba(25,10,10,0.9)";
+        if (mo < 0.15) { ctx.strokeStyle = "rgba(25,10,10,0.9)"; ctx.lineWidth = Math.max(0.8, L * 0.008); ctx.beginPath(); ctx.moveTo(cx - rx, cy); ctx.lineTo(cx + rx * 0.9, cy); ctx.stroke(); }
+        else { ctx.beginPath(); ctx.ellipse(cx, cy, rx * 0.75, ry * 0.8, 0, 0, 6.2832); ctx.fill(); }
+      } else if (mo < 0.15) { ctx.beginPath(); ctx.moveTo(nx - L * 0.004, ny); ctx.lineTo(nx - md, ny + L * 0.006); ctx.stroke(); }
+      else {
+        ctx.fillStyle = "rgba(25,10,10,0.9)";
+        ctx.beginPath(); ctx.moveTo(nx + L * 0.006, ny - mh); ctx.lineTo(nx - md, ny); ctx.lineTo(nx + L * 0.006, ny + mh); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = lk.light; ctx.lineWidth = Math.max(0.8, L * 0.014);
+        ctx.beginPath(); ctx.moveTo(nx + L * 0.006, ny - mh); ctx.lineTo(nx - md, ny); ctx.lineTo(nx + L * 0.006, ny + mh); ctx.stroke();
+      }
+    }
     // A pectoral fin that flaps, the eye, whiskers.
     var p = Math.round(n * 0.25);
     ctx.fillStyle = lk.fin;
@@ -249,6 +272,111 @@
     for (i = -1; i <= 1; i += 2) { ctx.beginPath(); ctx.moveTo(mx + mr * 0.7, i * mr * 0.7); ctx.quadraticCurveTo(mx + mr * 1.3, i * mr * 1.1, mx + mr * 1.4, i * mr * (1.6 + flap * 0.1)); ctx.stroke(); }
   }
 
+  /* ---------------------------------------------------------- the crayfish */
+  /** The crayfish facing right; the origin is the ground under its body, S its length. step: the legs and antennae,
+      curl: the tail folded under (0 … 1, the hop backwards), open: the claws. */
+  function paintCrayfish(ctx, lk, S, step, curl, open) {
+    var C1 = lk.body, C2 = lk.dark, C3 = css(mix(lk.c1, [255, 255, 255], 0.25)), i, j;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = C2; ctx.lineWidth = S * 0.025;
+    for (i = 0; i < 4; i++) {  // four pairs of legs, behind
+      var lx = S * (0.12 - i * 0.09), kk = Math.sin(step + i * 1.3) * S * 0.03;
+      ctx.beginPath(); ctx.moveTo(lx, -S * 0.12); ctx.lineTo(lx + S * 0.05 + kk, -S * 0.05); ctx.lineTo(lx + S * 0.07 + kk, 0); ctx.stroke();
+    }
+    // The tail: six segments (curling under when it hops) and the fan.
+    var tx = -S * 0.08, ty = -S * 0.15, a = Math.PI - 0.12, segs = [];
+    for (i = 0; i < 6; i++) { var len = S * 0.07, w = S * (0.1 - i * 0.009); a += curl * 0.28 - 0.05; segs.push([tx, ty, a, len, w]); tx += Math.cos(a) * len; ty += Math.sin(a) * len; }
+    for (i = segs.length - 1; i >= 0; i--) {
+      var g = segs[i];
+      ctx.save(); ctx.translate(g[0], g[1]); ctx.rotate(-g[2] + Math.PI);
+      ctx.fillStyle = lgrad(ctx, 0, -g[4], 0, g[4] * 0.4, C3, C1);
+      ctx.beginPath(); ctx.moveTo(0, -g[4] * 0.9); ctx.lineTo(-g[3] * 1.1, -g[4] * 0.8); ctx.lineTo(-g[3] * 1.1, g[4] * 0.3); ctx.lineTo(0, g[4] * 0.35); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = C2; ctx.lineWidth = Math.max(1, S * 0.008); ctx.beginPath(); ctx.moveTo(0, -g[4] * 0.9); ctx.lineTo(0, g[4] * 0.35); ctx.stroke();
+      ctx.restore();
+    }
+    var e = segs[5];
+    ctx.save(); ctx.translate(e[0] + Math.cos(e[2]) * e[3] * 1.1, e[1] + Math.sin(e[2]) * e[3] * 1.1); ctx.rotate(-e[2] + Math.PI);
+    ctx.fillStyle = C1;
+    for (j = -2; j <= 2; j++) { ctx.beginPath(); ctx.moveTo(0, -S * 0.02); ctx.lineTo(-S * 0.12, -S * 0.05 + j * S * 0.035); ctx.lineTo(-S * 0.1, j * S * 0.04 + S * 0.02); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    // The shell over the front of the body, the eye and the long antennae.
+    ctx.fillStyle = lgrad(ctx, 0, -S * 0.28, 0, -S * 0.06, C3, C1);
+    ctx.beginPath(); ctx.moveTo(-S * 0.1, -S * 0.24); ctx.quadraticCurveTo(S * 0.12, -S * 0.32, S * 0.3, -S * 0.2); ctx.lineTo(S * 0.38, -S * 0.17); ctx.lineTo(S * 0.3, -S * 0.12);
+    ctx.quadraticCurveTo(S * 0.1, -S * 0.05, -S * 0.1, -S * 0.07); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = C2; ctx.lineWidth = Math.max(1, S * 0.008);
+    ctx.beginPath(); ctx.moveTo(S * 0.08, -S * 0.29); ctx.quadraticCurveTo(S * 0.12, -S * 0.18, S * 0.08, -S * 0.08); ctx.stroke();
+    ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(S * 0.3, -S * 0.23, S * 0.022, 0, TAU); ctx.fill();
+    ctx.strokeStyle = C2; ctx.lineWidth = Math.max(1, S * 0.01);
+    for (i = 0; i < 2; i++) {
+      ctx.beginPath(); ctx.moveTo(S * 0.36, -S * 0.19);
+      ctx.bezierCurveTo(S * 0.6, -S * (0.4 + i * 0.1), S * 0.8, -S * (0.25 + i * 0.15) + Math.sin(step * 0.7 + i) * S * 0.03, S * 1.0, -S * (0.45 + i * 0.1) + Math.sin(step * 0.5 + i * 2) * S * 0.04);
+      ctx.stroke();
+    }
+    // The two big claws, forward.
+    for (i = 0; i < 2; i++) {
+      ctx.save(); ctx.translate(S * 0.26, -S * 0.11 + (i ? S * 0.05 : 0)); ctx.scale(1.5, 1.5); if (i) ctx.globalAlpha *= 0.85;
+      ctx.strokeStyle = C1; ctx.lineWidth = S * 0.04;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(S * 0.12, S * 0.03); ctx.lineTo(S * 0.2, -S * 0.04); ctx.stroke();
+      ctx.translate(S * 0.2, -S * 0.04); ctx.fillStyle = lgrad(ctx, 0, -S * 0.06, 0, S * 0.06, C3, C1);
+      ctx.beginPath(); ctx.moveTo(0, -S * 0.03); ctx.quadraticCurveTo(S * 0.12, -S * 0.08, S * 0.24, -S * 0.04 - open * S * 0.05); ctx.quadraticCurveTo(S * 0.12, -S * 0.005, S * 0.02, S * 0.01); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(S * 0.02, S * 0.02); ctx.quadraticCurveTo(S * 0.13, S * 0.05, S * 0.22, S * 0.01 + open * S * 0.04); ctx.quadraticCurveTo(S * 0.12, 0, S * 0.02, -S * 0.005); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  /** The sand over a crayfish that has dug itself down: a mound (grow 0 … 1) with an antenna sticking out. */
+  function paintMound(ctx, lk, S, grow, t, lamp) {
+    if (grow <= 0) return;
+    var w = S * 0.6, h = S * 0.22 * grow;
+    ctx.fillStyle = lgrad(ctx, 0, -h, 0, S * 0.03, lamp ? "#e2cc98" : "#454031", lamp ? "#c4a874" : "#2c281e");
+    ctx.beginPath(); ctx.moveTo(-w, S * 0.03); ctx.bezierCurveTo(-w * 0.75, -h * 1.25, w * 0.75, -h * 1.3, w, S * 0.03); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0," + (lamp ? 0.12 : 0.2) + ")";
+    for (var i = 0; i < 14; i++) ctx.fillRect(-w * 0.7 + ((i * 37) % 14) / 14 * w * 1.4, -h * 0.8 + ((i * 53) % 9) / 9 * h * 0.8, Math.max(1, S * 0.012), Math.max(1, S * 0.012));
+    if (grow < 0.6) return;
+    ctx.strokeStyle = lk.dark; ctx.lineWidth = Math.max(1, S * 0.012); ctx.lineCap = "round";
+    var wig = Math.sin(t / 900) * S * 0.04;
+    ctx.beginPath(); ctx.moveTo(w * 0.45, -h * 0.7); ctx.bezierCurveTo(w * 0.7, -h * 1.8, w * 0.95, -h * 1.6 + wig, w * 1.2, -h * 2.4 + wig); ctx.stroke();
+  }
+
+  /** The half-eaten cinnamon bun on the sand (drawn once, into the still background). side: where the bite is. */
+  function paintBun(ctx, g, lamp) {
+    var r = g.r, o = document.createElement("canvas"), pad = Math.ceil(r * 1.2);
+    o.width = o.height = pad * 2;
+    var y = o.getContext("2d"), i;
+    y.translate(pad, pad); y.scale(g.side, 1);
+    var body = function () { y.beginPath(); y.ellipse(0, 0, r, r * 0.62, 0, 0, TAU); };
+    var bg = y.createRadialGradient(-r * 0.2, -r * 0.26, r * 0.1, 0, 0, r);
+    bg.addColorStop(0, "#e7a967"); bg.addColorStop(1, "#a8622c");
+    body(); y.fillStyle = bg; y.fill();
+    y.save(); body(); y.clip();
+    y.strokeStyle = "#6b3410"; y.lineWidth = r * 0.074; y.lineCap = "round"; y.beginPath();
+    for (var t = 0; t < 5.2 * Math.PI; t += 0.1) { var rr = r * (0.063 + t * 0.056), px = Math.cos(t) * rr, py = Math.sin(t) * rr * 0.62; if (t) y.lineTo(px, py); else y.moveTo(px, py); }
+    y.stroke();
+    y.fillStyle = "#fbf7ee";
+    var sug = [[-0.42, -0.21], [-0.1, -0.37], [0.21, -0.32], [-0.58, 0.05], [-0.32, 0.26], [0, 0.1], [0.16, 0.32], [-0.16, -0.05]];
+    for (i = 0; i < sug.length; i++) { y.beginPath(); y.arc(sug[i][0] * r, sug[i][1] * r, r * 0.053, 0, TAU); y.fill(); }
+    y.restore();
+    // The bite: scallops cut away, with the lighter inside along their edge.
+    var bites = [[0.76, -0.15, 0.36], [0.61, 0.25, 0.3], [0.97, 0.19, 0.27], [0.44, -0.42, 0.23]];
+    y.fillStyle = "#f3d3a0";
+    for (i = 0; i < bites.length; i++) { y.beginPath(); y.arc(bites[i][0] * r, bites[i][1] * r, (bites[i][2] + 0.06) * r, 0, TAU); y.fill(); }
+    y.globalCompositeOperation = "destination-out";
+    for (i = 0; i < bites.length; i++) { y.beginPath(); y.arc(bites[i][0] * r, bites[i][1] * r, bites[i][2] * r, 0, TAU); y.fill(); }
+    y.globalCompositeOperation = "destination-in"; body(); y.fill();
+    if (!lamp) { y.globalCompositeOperation = "source-atop"; y.fillStyle = "rgba(10,14,30,0.7)"; y.fillRect(-pad, -pad, pad * 2, pad * 2); }
+    ctx.drawImage(o, g.x - pad, g.y - pad);
+    ctx.fillStyle = lamp ? "#c98a4b" : "#3c2c1c";  // crumbs
+    var cr = [[1.15, 0.5], [1.3, 0.55], [1.03, 0.6], [1.45, 0.45]];
+    for (i = 0; i < cr.length; i++) { ctx.beginPath(); ctx.arc(g.x + g.side * cr[i][0] * r, g.y + cr[i][1] * r, r * 0.04, 0, TAU); ctx.fill(); }
+  }
+
+  /** Where the bun lies (pixels): centre, size, the bitten side and the spot the fish nibble at. */
+  function bunGeom(L, W, H) {
+    if (!L.bun) return null;
+    var x = L.bun.x * W, r = H * 0.09 * L.bun.s, y = sandY(L, x, W, H) - r * 0.45, side = L.bun.x > 0.6 ? -1 : 1;
+    return { x: x, y: y, r: r, side: side, bx: x + side * r * 0.62, by: y - r * 0.02 };
+  }
+
   /* ---------------------------------------------------------- the still parts */
   function layout(b) {
     var r = rng(b.seed || 1), items = [], i;
@@ -258,6 +386,7 @@
     if (b.castle) items.push({ type: "castle", x: pick() + (r() - 0.5) * 0.04, s: 0.9 + r() * 0.25, hue: 40, seed: Math.floor(r() * 1e9) });
     if (b.cap) items.push({ type: "cap", x: pick() + (r() - 0.5) * 0.04, s: 0.9 + r() * 0.2, hue: [215, 0, 140, 30, 270][Math.floor(r() * 5)] });
     if (b.shoe) items.push({ type: "shoe", x: pick() + (r() - 0.5) * 0.04, s: 0.9 + r() * 0.2, hue: [4, 215, 150, 45, 300][Math.floor(r() * 5)] });
+    var br = rng((b.seed || 1) + 11), bun = b.bun !== false && slots.length ? { x: slots[Math.floor(br() * slots.length)] + (br() - 0.5) * 0.04, s: 0.9 + br() * 0.2 } : null;
     var corals = [], stones = [], plants = [];
     if (b.corals) for (i = 0; i < 3; i++) corals.push({ x: 0.08 + r() * 0.84, s: 0.6 + r() * 0.6, kind: i % 3, hue: [330, 15, 280, 45, 0][Math.floor(r() * 5)], seed: Math.floor(r() * 1e9) });
     if (b.stones) for (i = 0; i < 5; i++) stones.push({ x: 0.05 + r() * 0.9, s: 0.4 + r() * 0.8, seed: Math.floor(r() * 1e9), tone: r() });
@@ -266,7 +395,7 @@
       plants.push({ x: (i + 0.2 + r() * 0.6) / np, kind: Math.floor(r() * 4), h: 0.3 + r() * 0.35, n: 4 + Math.floor(r() * 5),
         hue: 95 + r() * 40, ph: r() * TAU, front: r() < 0.25, seed: Math.floor(r() * 1e9) });
     }
-    return { items: items, corals: corals, stones: stones, plants: plants, pumpX: pumpX, s1: r() * TAU, s2: r() * TAU };
+    return { items: items, bun: bun, corals: corals, stones: stones, plants: plants, pumpX: pumpX, s1: r() * TAU, s2: r() * TAU };
   }
 
   function sandY(L, x, W, H) { return H * (0.87 + 0.012 * Math.sin(x / W * TAU * 1.3 + L.s1) + 0.008 * Math.sin(x / W * TAU * 3.1 + L.s2)); }
@@ -310,6 +439,8 @@
       ctx.fillRect(x, y, Math.max(1, H * 0.003), Math.max(1, H * 0.003));
     }
     for (i = 0; i < L.stones.length; i++) paintStone(ctx, L.stones[i], W, H, L, lamp);
+    var bg = bunGeom(L, W, H);
+    if (bg) paintBun(ctx, bg, lamp);
     // The pump: an internal filter on the side glass – a long box with suction cups, slots at the bottom, the motor
     // head at the top with a nozzle that blows water and air bubbles out sideways, and the air tube to the surface.
     if (b.pump !== "off") paintFilter(ctx, W, H, b.pump === "right" ? -1 : 1, lamp, txt);
@@ -630,6 +761,7 @@
     this.fish = {};
     this.food = [];
     this.bubbles = [];
+    this.puffs = [];  // sand whirled up by the crayfish
     this.last = 0;
     this.nextFeed = 0;
     this.nextChase = 0;
@@ -645,7 +777,7 @@
   Tank.prototype.now = function () { return this.opts.now ? this.opts.now() : Date.now(); };
 
   Tank.prototype.update = function (b) {
-    var lay = JSON.stringify([b.pump_text, b.pump_label, b.seed, b.pump, b.cap, b.shoe, b.castle, b.corals, b.stones, b.plants, b.water, b.lamp, b.algae]);
+    var lay = JSON.stringify([b.pump_text, b.pump_label, b.seed, b.pump, b.cap, b.shoe, b.castle, b.bun, b.corals, b.stones, b.plants, b.water, b.lamp, b.algae]);
     this.b = b;
     this.id = b.id;
     if (lay !== this.layKey) { this.layKey = lay; this.L = layout(b); this.size = null; }
@@ -694,6 +826,7 @@
     this.still.width = this.cv.width; this.still.height = this.cv.height;
     paintStill(this.still, this.b, this.L, this.lamp, filterText(this.b, this.now(), this.opts.lang));
     var W = this.cv.width, H = this.cv.height, L = this.L;
+    this.bunG = bunGeom(L, W, H);
     this.caves = [];
     for (var i = 0; i < L.items.length; i++) { var cg = caveGeom(L.items[i], W, H, L); makeDecor(cg, this.still, this.lamp); this.caves.push(cg); }
     if (this.algaeOn !== this.b.algae) {  // a light film to begin with, in patches
@@ -763,7 +896,7 @@
 
   Tank.prototype._leave = function (s, now) {
     var cave = this._cave(s);
-    s.mode = "leave"; s.awaySince = now; s.caveSince = now;
+    s.mode = "leave"; s.awaySince = now; s.caveSince = now; s.sink = 0; s.mound = 0; s.nibAt = 0;
     if (cave) { s.cave = cave; s.tx = cave.hx / this.cv.width; s.ty = cave.hy / this.cv.height; }
     else { s.cave = null; s.tx = s.x < 0.5 ? -0.15 : 1.15; s.ty = s.y; }
   };
@@ -779,9 +912,60 @@
     return this.caves[Math.floor(Math.random() * this.caves.length)];
   };
 
+  /** Sand whirled up at (x, y) (shares of the tank), n grains for an animal of length S (pixels). */
+  Tank.prototype._puff = function (x, y, n, S) {
+    var H = this.cv.height || 1;
+    for (var i = 0; i < n && this.puffs.length < 260; i++) {
+      this.puffs.push({ x: x + (Math.random() - 0.5) * 0.02, y: y - Math.random() * 0.01, vx: (Math.random() - 0.5) * 0.09, vy: -(0.03 + Math.random() * 0.09),
+        r: S / H * (0.02 + Math.random() * 0.05), born: this.now(), life: 2500 + Math.random() * 2000 });
+    }
+  };
+
+  /** The crayfish's own moves: a hop backwards, digging itself down, lying buried (a mound), coming up again.
+      Returns true while one of them is going on (no ordinary steering then). */
+  Tank.prototype._crayfish = function (s, now, dt, W, sand) {
+    var g = sand(clamp(s.x, 0, 1)) - 0.004, t;
+    if (s.mode === "hop") {
+      t = (now - s.hopT) / 800;
+      if (t >= 1) { s.mode = "wander"; s.until = 0; s.curl = 0; s.y = g; this._puff(s.x, g + 0.004, 10, s.L); return true; }
+      s.x = s.hx0 + (s.hx1 - s.hx0) * (1 - (1 - t) * (1 - t));
+      s.y = sand(clamp(s.x, 0, 1)) - 0.004 - Math.sin(Math.PI * t) * 0.07;
+      s.curl = Math.sin(Math.PI * Math.min(1, t * 1.6)); s.vx = s.vy = 0; s.speed = 0;
+      return true;
+    }
+    if (s.mode === "dig") {
+      t = (now - s.digT) / 2500;
+      if (Math.random() < dt * 25) this._puff(s.x + (Math.random() - 0.5) * s.L / W * 0.8, g + 0.004, 2, s.L);
+      s.ph += dt * 12; s.sink = clamp(t, 0, 1); s.mound = clamp((t - 0.4) / 0.6, 0, 1) * 0.6; s.speed = 0;
+      if (t >= 1) { s.mode = "buried"; s.until = now + 20000 + Math.random() * 40000; s.mound0 = now; }
+      return true;
+    }
+    if (s.mode === "buried") {  // the sand settles into a mound over it; an antenna sticks out
+      s.sink = 1; s.mound = Math.min(1, 0.6 + (now - s.mound0) / 2500 * 0.4);
+      if (now > s.until) { s.mode = "emerge"; s.digT = now; }
+      return true;
+    }
+    if (s.mode === "emerge") {
+      t = (now - s.digT) / 1500;
+      if (Math.random() < dt * 20) this._puff(s.x + (Math.random() - 0.5) * s.L / W * 0.8, g + 0.004, 2, s.L);
+      s.sink = 1 - clamp(t, 0, 1); s.mound = 1 - clamp(t * 1.5, 0, 1);
+      if (t >= 1) { s.mode = "wander"; s.until = 0; s.sink = 0; s.mound = 0; }
+      return true;
+    }
+    return false;
+  };
+
   Tank.prototype._step = function (dt, now) {
     var W = this.cv.width, H = this.cv.height, U = this._unit(), L = this.L, b = this.b, i, j, s, list = this._visible(now);
     var sand = function (x) { return sandY(L, x * W, W, H) / H; };
+    if (this.nibbler && (this.nibbler.mode !== "nibble" || this.fish[this.nibbler.f.id] !== this.nibbler)) this.nibbler = null;
+    // The sand the crayfish whirls up: it drifts, sinks and settles.
+    for (i = this.puffs.length - 1; i >= 0; i--) {
+      var pf = this.puffs[i];
+      pf.x += pf.vx * dt; pf.y += pf.vy * dt; pf.vx *= Math.max(0, 1 - 1.5 * dt); pf.vy = pf.vy * Math.max(0, 1 - 1.2 * dt) + 0.05 * dt;
+      if (pf.y > sand(clamp(pf.x, 0, 1))) { pf.y = sand(clamp(pf.x, 0, 1)); pf.vy = 0; }
+      if (now - pf.born > pf.life) this.puffs.splice(i, 1);
+    }
     // Food now and then, from the surface; it sinks and lies on the bottom a while.
     if (b.feed > 0) {
       if (!this.nextFeed) this.nextFeed = now + 20000 + Math.random() * b.feed * 30000;
@@ -845,6 +1029,7 @@
       // Just dropped in: from the surface, with a splash.
       if (s.f.arrive && typeof s.f.arrive === "number" && now - s.f.arrive < 6000 && !s.dropped) { s.dropped = true; s.x = 0.3 + Math.random() * 0.4; s.y = -0.02; s.vy = 0.25; s.vx = 0; this.splash = { x: s.x, t: now }; }
       if (s.mode === "away") continue;
+      if (k.crawl && this._crayfish(s, now, dt, W, sand)) continue;
       if ((s.mode === "chase" || s.mode === "flee") && now > s.until) s.mode = "wander";
       if (s.mode === "snap") {
         // Up in an arc towards the falling food, then down again; whatever piece comes within reach is eaten.
@@ -880,16 +1065,32 @@
         if (now > s.until || (Math.abs(s.tx - s.x) * W < Lf && Math.abs(s.ty - s.y) * H < Lf)) {
           s.until = now + 4000 + Math.random() * 7000;
           if (k.bottom) {
-            // The eel goes into the cap or the shoe now and then; the catfish now and then cleans the glass.
-            if (k.hides && this.caves.length && Math.random() < 0.35) { s.mode = "visit"; s.cave = this._cave(s); s.until = now + 60000; s.caveSince = now; }
+            // The eel goes into the cap or the shoe now and then; the catfish now and then cleans the glass;
+            // the crayfish now and then digs itself down or hops backwards.
+            var rr = Math.random();
+            if (k.crawl && rr < 0.15) { s.mode = "dig"; s.digT = now; }
+            else if (k.crawl && rr < 0.3) { s.mode = "hop"; s.hopT = now; s.hx0 = s.x; s.hx1 = clamp(s.x - s.face * (0.06 + Math.random() * 0.06), 0.05, 0.95); this._puff(s.x, sand(clamp(s.x, 0, 1)), 8, Lf); }
+            else if (k.hides && this.caves.length && Math.random() < 0.35) { s.mode = "visit"; s.cave = this._cave(s); s.until = now + 60000; s.caveSince = now; }
             else if (s.f.kind === "catfish" && Math.random() < 0.06) { s.mode = "glass"; s.until = now + 30000 + Math.random() * 30000; s.gx = s.x; s.gy = 0.3 + Math.random() * 0.4; s.zoom = 0; s.pgx = s.pgy = null; s.gang = s.face < 0 ? Math.PI : 0; }
             s.tx = 0.05 + Math.random() * 0.9; s.ty = sand(s.tx) - 0.04;
+          } else if (this.bunG && !this.nibbler && Math.random() < 0.12) {
+            s.mode = "nibble"; this.nibbler = s; s.until = now + 25000; s.nibAt = 0;  // a bite of the cinnamon bun
           } else {
             s.tx = 0.06 + Math.random() * 0.88; s.ty = 0.1 + Math.random() * 0.62;
           }
         }
         tx = s.tx; ty = s.ty;
       }
+      if (s.mode === "nibble") {
+        // At the bitten side of the bun, facing it, nibbling for a few seconds.
+        var bn = this.bunG;
+        if (!bn || now > s.until) { s.mode = "wander"; s.until = 0; s.nibAt = 0; this.nibbler = null; }
+        else {
+          tx = (bn.bx + bn.side * Lf * 0.42) / W; ty = bn.by / H;
+          if (!s.nibAt && Math.abs(tx - s.x) * W < Lf * 0.3 && Math.abs(ty - s.y) * H < Lf * 0.3) { s.nibAt = now; s.until = now + 4000 + Math.random() * 5000; }
+          if (s.nibAt) { speed *= 0.25; s.dir = -bn.side; }
+        }
+      } else s.nibAt = 0;
       if (s.mode === "visit" || s.mode === "leave") {
         var cv = s.cave;
         // Not there within 20 s (something in the way): give up – or, leaving, swim out of sight instead.
@@ -940,13 +1141,13 @@
       }
       // Steering: towards the target, apart from the others, schooling fish keep together.
       var dx = (tx - s.x) * W, dy = (ty - s.y) * H, dist = Math.sqrt(dx * dx + dy * dy) || 1, v = speed * U;
-      if (s.mode === "wander" && dist < Lf * 3) v *= dist / (Lf * 3) + 0.15;
+      if ((s.mode === "wander" || s.mode === "nibble") && dist < Lf * 3) v *= dist / (Lf * 3) + 0.15;
       var wx = dx / dist * v, wy = dy / dist * v * 0.7;
       if (!s.inCave && s.mode !== "leave") {
         var cx = 0, cy = 0, ax2 = 0, ay2 = 0, nn = 0;
         for (j = 0; j < list.length; j++) {
           var o = list[j];
-          if (o === s || o.inCave || o.mode === "away" || o.mode === "glass") continue;
+          if (o === s || o.inCave || o.mode === "away" || o.mode === "glass" || o.sink > 0.5) continue;
           var ox = (s.x - o.x) * W, oy = (s.y - o.y) * H, od = Math.sqrt(ox * ox + oy * oy) || 1;
           if (od < (Lf + (o.L || Lf)) * 0.6) { wx += ox / od * v * 0.6; wy += oy / od * v * 0.6; }
           if (k.school && o.k.school && od < U * 0.25) { cx += o.x; cy += o.y; ax2 += o.vx; ay2 += o.vy; nn++; }
@@ -957,18 +1158,25 @@
       s.vx += (wx - s.vx) * turn; s.vy += (wy - s.vy) * turn;
       if (s.vy > 0.18 * U && s.dropped && now - s.f.arrive < 6000) s.vy *= 0.98;  // sinking in after the splash
       s.x += s.vx * dt / W; s.y += s.vy * dt / H;
+      if (s.nibAt) { s.x += (tx - s.x) * Math.min(1, dt * 2); s.y += (ty - s.y) * Math.min(1, dt * 2); s.vx = s.vy = 0; }  // nose to the bite, level
       // Stay in the water: below the surface, above the sand (bottom fish close to it).
-      var bottom = sand(clamp(s.x, 0, 1)) - (k.bottom ? 0.03 : 0.06) - (s.inCave ? -0.1 : 0);
+      var bottom = sand(clamp(s.x, 0, 1)) - (k.crawl ? 0.004 : k.bottom ? 0.03 : 0.06) - (s.inCave ? -0.1 : 0);
+      if (s.mode === "nibble" && this.bunG) bottom = Math.max(bottom, this.bunG.by / H + 0.01);
       // On the way into the cap, shoe or castle it may go as low as the opening (the castle's gate is by the sand).
       if ((s.mode === "visit" || s.mode === "leave") && s.cave) bottom = Math.max(bottom, s.cave.hy / H + 0.01);
       if (s.mode !== "leave" && s.mode !== "away") s.y = clamp(s.y, 0.05, s.inCave ? 1 : bottom);
       if (k.bottom && !s.inCave && s.mode !== "visit" && s.mode !== "snap") s.y += (bottom - s.y) * Math.min(1, dt * 0.8);
+      if (k.crawl && !s.inCave && s.mode !== "leave" && s.mode !== "visit") s.y = bottom;  // the crayfish walks on the sand
       var sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
       s.ph += dt * (3 + 9 * sp / (U * 0.1)) * (k.fins === "eel" ? 0.7 : 1);
       // Turn round as soon as it moves the other way (slow ones too – no swimming backwards); inside: no turning.
-      if (Math.abs(s.vx) > U * Math.min(0.004, k.speed * 0.05) && !s.inCave) s.dir = s.vx > 0 ? 1 : -1;
+      if (Math.abs(s.vx) > U * Math.min(0.004, k.speed * 0.05) && !s.inCave && !s.nibAt) s.dir = s.vx > 0 ? 1 : -1;
       s.face += ((s.dir || 1) - s.face) * Math.min(1, dt * 3);
       s.speed = sp;
+      // The mouth: open when it eats (snaps shut on a piece), nibbling at the bun, now and then a little by itself.
+      var mt = s.gulp && now - s.gulp < 300 ? 1 : s.nibAt ? 0.5 + 0.5 * Math.sin(now / 140 + s.ph) : s.mode === "food" ? 0.6
+        : s.mode === "snap" && s.snapUp ? 0.8 : Math.sin(now / 1900 + s.ph * 7) > 0.96 ? 0.4 : 0;
+      s.mo = (s.mo || 0) + (mt - (s.mo || 0)) * Math.min(1, dt * 12);
     }
     // The film on the glass grows slowly (cleaned by the catfish).
     var am2 = ALGAE[b.algae || "normal"];
@@ -995,6 +1203,16 @@
     list.sort(function (a, b2) { return a.z - b2.z; });
     var self = this, drawOne = function (s2) {
       if (s2.mode === "glass") return;
+      if (s2.k.crawl) {  // the crayfish: half in the sand while it digs, under a mound when buried
+        var S = s2.L;
+        ctx.save(); ctx.translate(s2.x * W, s2.y * H); ctx.scale(s2.face, 1);
+        if (s2.sink) { ctx.save(); ctx.beginPath(); ctx.rect(-S * 2, -S * 2, S * 4, S * 2.02); ctx.clip(); ctx.translate(0, s2.sink * S * 0.4); }
+        if (!(s2.sink >= 1)) paintCrayfish(ctx, s2.lk, S, s2.ph, s2.curl || 0, 0.3 + 0.3 * Math.sin(now / 700 + s2.ph));
+        if (s2.sink) ctx.restore();
+        paintMound(ctx, s2.lk, S, s2.mound || 0, now + s2.ph * 1000, lamp);
+        ctx.restore();
+        return;
+      }
       ctx.save();
       ctx.translate(s2.x * W, s2.y * H);
       var pitch = clamp(Math.atan2(s2.vy, Math.abs(s2.vx) + 1e-3), -0.5, 0.5);
@@ -1003,6 +1221,7 @@
       if (s2.z < 0.3 && !s2.inCave) ctx.globalAlpha = 0.85;
       var swim = (s2.speed || 0) / (self._unit() * 0.1), flap = Math.sin(s2.ph * 1.3);
       if (s2.k.whiskers) s2.lk.chew = (Math.sin(now / 280 + s2.ph) + 1) / 2;
+      s2.lk.mouth = s2.mo || 0;
       paintFish(ctx, s2.lk, s2.L, s2.ph, s2.k.wave * (0.4 + Math.min(1, swim)), flap, self.low);
       ctx.restore();
     };
@@ -1018,6 +1237,12 @@
       ctx.save(); ctx.clip(); drawOne(list[i]); ctx.restore();
     }
     for (i = 0; i < list.length; i++) if (list[i].z >= 0.4 && !(list[i].inCave && list[i].cave)) drawOne(list[i]);
+    // Sand whirled up by the crayfish.
+    for (i = 0; i < this.puffs.length; i++) {
+      var pf = this.puffs[i], pa = 1 - (now - pf.born) / pf.life;
+      ctx.fillStyle = lamp ? "rgba(218,196,148," + (0.55 * pa) + ")" : "rgba(70,64,50," + (0.55 * pa) + ")";
+      ctx.beginPath(); ctx.arc(pf.x * W, pf.y * H, pf.r * H, 0, TAU); ctx.fill();
+    }
     for (i = 0; i < L.plants.length; i++) if (L.plants[i].front) paintPlant(ctx, L.plants[i], W, H, L, t, plantGrow, lamp);
     // Bubbles.
     ctx.strokeStyle = lamp ? "rgba(255,255,255,0.7)" : "rgba(200,220,230,0.35)";
@@ -1058,11 +1283,17 @@
   /* ---------------------------------------------------------- outside */
   window.BildschemaAquarium = {
     kinds: KINDS,
-    start: function (el, board, opts) { return new Tank(el, board, opts); },
+    start: function (el, board, opts) { this.last = new Tank(el, board, opts); return this.last; },  // (last: for tests)
     /** One fish, still, filling the canvas (for the panel's list and editor). */
-    drawFish: function (canvas, f) {
+    drawFish: function (canvas, f, mouth, style) {
       var ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height, lk = look(f), k = lk.k;
+      lk.mouth = mouth || 0; lk.mouthStyle = style;
       ctx.clearRect(0, 0, W, H);
+      if (k.crawl) {
+        var S = Math.min(W / 1.7, H / 0.62);
+        ctx.save(); ctx.translate(W * 0.36, H * 0.82); paintCrayfish(ctx, lk, S, 0.5, 0, 0.3); ctx.restore();
+        return;
+      }
       var big = k.tail === "fan" || k.tail === "lyre" || k.tail === "sword";
       var L = Math.min(W * (k.fins === "eel" ? 0.9 : big ? 0.5 : 0.62), H * 0.75 / Math.max(k.h, 0.3));
       ctx.save();

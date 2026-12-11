@@ -107,7 +107,7 @@ BOARD = vol.Schema(
         vol.Optional("pump"): vol.In(["left", "right", "off"]),
         vol.Optional("pump_text"): vol.In(["none", "date", "clock", "custom"]),
         vol.Optional("pump_label"): vol.All(str, vol.Length(max=6)),
-        vol.Optional("cap"): bool, vol.Optional("shoe"): bool, vol.Optional("castle"): bool, vol.Optional("corals"): bool, vol.Optional("stones"): bool,
+        vol.Optional("cap"): bool, vol.Optional("shoe"): bool, vol.Optional("castle"): bool, vol.Optional("bun"): bool, vol.Optional("corals"): bool, vol.Optional("stones"): bool,
         vol.Optional("plants"): vol.In(["few", "normal", "many"]),
         vol.Optional("water"): vol.All(vol.Coerce(int), vol.Range(min=0, max=359)),
         vol.Optional("lamp"): bool,
@@ -211,7 +211,8 @@ ROUTINE = vol.Schema(
         vol.Optional("light"): vol.Any(None, ROUTINE_LIGHT),
         vol.Optional("keep_light"): bool,  # before 0.0.100 (ignored)
         vol.Optional("agenda", default=False): bool,
-        vol.Optional("list_only"): vol.Any(None, bool),  # agendas: only the list (None = as under Appearance)
+        vol.Optional("list_only"): vol.Any(None, bool),  # before 0.0.140: agendas only the list (None = as under Appearance)
+        vol.Optional("display"): vol.Any(None, "both", "list", "now"),  # the display page: both parts / all steps / current step
         vol.Optional("touch"): bool,  # agendas: tick off by tapping the display (off unless chosen)
         vol.Optional("scale"): SCALE,  # how much of the screen it uses, on its own
         vol.Optional("scale_split"): SCALE,  # … and as half of a split screen
@@ -642,7 +643,7 @@ async def board_progress(p, caller, msg):
 
 FISH = vol.Schema({
     vol.Optional("id"): str,
-    vol.Optional("kind"): vol.Any(None, vol.In(["tetra", "angel", "guppy", "discus", "sword", "eel", "catfish"])),
+    vol.Optional("kind"): vol.Any(None, vol.In(["tetra", "angel", "guppy", "discus", "sword", "eel", "catfish", "crayfish"])),
     vol.Optional("pattern"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0, max=7))),
     vol.Optional("c1"): vol.Any(None, str), vol.Optional("c2"): vol.Any(None, str), vol.Optional("c3"): vol.Any(None, str),
     vol.Optional("name"): vol.Any(None, vol.All(str, vol.Length(max=40))),

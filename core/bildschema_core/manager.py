@@ -785,6 +785,21 @@ class BildschemaManager:
             self.agenda_closed.append(key)
         self._agenda_save()
 
+    def routine_display(self, routine: dict[str, Any]) -> str:
+        """What the display page shows of a routine: "both" (default), "list" (all steps) or "now" (the current step).
+
+        Before 0.0.140 only untimed routines could choose, and only "only the list" (`list_only`, None = the default
+        under Appearance, `agenda_list_only`); those are still read.
+        """
+        d = routine.get("display")
+        if d in ("both", "list", "now"):
+            return d
+        if routine.get("agenda"):
+            lo = routine.get("list_only")
+            if lo if lo is not None else self.settings.get("agenda_list_only"):
+                return "list"
+        return "both"
+
     async def async_display_state(
         self,
         image_url: Callable[[str], str],
@@ -854,8 +869,9 @@ class BildschemaManager:
                         for s in routine.get("steps", [])
                     ],
                     "cues": None,
-                    # Only the list, without the big box for the current step: the agenda's own choice, else the default.
-                    "list_only": bool(routine["list_only"] if routine.get("list_only") is not None else self.settings.get("agenda_list_only")),
+                    # What the display shows: both parts, only the list of steps, or only the big box for the current step.
+                    "display": self.routine_display(routine),
+                    "list_only": self.routine_display(routine) == "list",
                     # Ticked off by tapping the display (a touch screen) – only if chosen for the agenda.
                     "touch": bool(routine.get("touch")),
                     "scale": routine.get("scale"), "scale_split": routine.get("scale_split"),
@@ -881,6 +897,7 @@ class BildschemaManager:
                     if float(s.get("minutes") or 0) > 0
                 ],
                 "cues": browser_sound(inst),
+                "display": self.routine_display(routine),
                 "scale": routine.get("scale"), "scale_split": routine.get("scale_split"),
             }
 
