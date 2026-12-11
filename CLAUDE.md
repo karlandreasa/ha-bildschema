@@ -400,7 +400,7 @@ Ordning (HA-versionen ska fungera efter varje steg):
    flyr. `_spawnDiver(now, shark)` för test, `BildschemaAquarium.paint` (haj/dykare/kräfta) för förslagsbilder.
    0.0.142: hajens gap – insidan grå (inte rött/svart; 0.0.143: genomskinlig – munnen är ett hål i klippningen), tunn underkäke i hajens färg som går mjukt över i hakan
    (inget "gångjärn"); nosen några cm bakom dykarens fenspetsar (`gap` + 4 % av bredden, pendlar 0–3 % till).
-   0.0.144: kräftan fyra gånger så stor (`len` 0,44).
+   0.0.144: kräftan fyra gånger så stor (`len` 0,44); 0.0.145: hälften av det (0,22).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
