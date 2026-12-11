@@ -22,6 +22,8 @@ DEFAULTS = {
     "feed": 20,          # minutes between feedings on average (0 = never)
     "chase": "some",     # "off" | "some" | "often"
     "pump": "left",      # "left" | "right" | "off"
+    "pump_text": "date",  # the red text on the filter: "none" | "date" (11DEC) | "clock" | "custom"
+    "pump_label": "",     # (custom: up to 6 characters)
     "cap": True, "shoe": True, "castle": True, "corals": True, "stones": True,
     "plants": "normal",  # "few" | "normal" | "many"
     "water": 195,        # hue of the water
@@ -112,7 +114,8 @@ def clean_settings(b: dict[str, Any]) -> None:
     b["grow_weeks"] = max(0, min(12, int(b["grow_weeks"])))
     b["max_visible"] = max(1, min(40, int(b["max_visible"])))
     b["water"] = int(b["water"]) % 360
-    for k, ok in (("chase", ("off", "some", "often")), ("pump", ("left", "right", "off")), ("plants", ("few", "normal", "many")),
+    b["pump_label"] = str(b["pump_label"] or "")[:6]
+    for k, ok in (("chase", ("off", "some", "often")), ("pump", ("left", "right", "off")), ("pump_text", ("none", "date", "clock", "custom")), ("plants", ("few", "normal", "many")),
                   ("quality", ("auto", "low", "high"))):
         if b[k] not in ok:
             b[k] = DEFAULTS[k]

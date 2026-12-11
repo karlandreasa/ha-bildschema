@@ -105,6 +105,8 @@ BOARD = vol.Schema(
         vol.Optional("feed"): vol.All(vol.Coerce(int), vol.Range(min=0, max=240)),
         vol.Optional("chase"): vol.In(["off", "some", "often"]),
         vol.Optional("pump"): vol.In(["left", "right", "off"]),
+        vol.Optional("pump_text"): vol.In(["none", "date", "clock", "custom"]),
+        vol.Optional("pump_label"): vol.All(str, vol.Length(max=6)),
         vol.Optional("cap"): bool, vol.Optional("shoe"): bool, vol.Optional("castle"): bool, vol.Optional("corals"): bool, vol.Optional("stones"): bool,
         vol.Optional("plants"): vol.In(["few", "normal", "many"]),
         vol.Optional("water"): vol.All(vol.Coerce(int), vol.Range(min=0, max=359)),

@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.129";
+const VERSION = "0.0.130";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -594,7 +594,12 @@ const EN = {
   "Aldrig": "Never",
   "Ibland": "Sometimes",
   "Ofta": "Often",
-  "Luftpump": "Air pump",
+  "Filter (pump)": "Filter (pump)",
+  "Röd text på filtret": "Red text on the filter",
+  "Datum (11DEC)": "Date (11DEC)",
+  "Klocka": "Clock",
+  "Egen text": "Own text",
+  "Egen text (högst 6 tecken)": "Own text (at most 6 characters)",
   "Vänster": "Left",
   "Höger": "Right",
   "Ingen": "None",
@@ -2045,7 +2050,9 @@ class BildschemaPanel extends HTMLElement {
         <div class="row" style="flex-wrap:wrap;gap:4px 14px">${chk("cap", "Keps")}${chk("shoe", "Gymnastiksko")}${chk("castle", "Sandslott")}${chk("corals", "Koraller")}${chk("stones", "Stenar")}</div>
         <div class="grid2">
           ${sel("plants", "Växter", [["few", "Få"], ["normal", "Normalt"], ["many", "Många"]])}
-          ${sel("pump", "Luftpump", [["left", "Vänster"], ["right", "Höger"], ["off", "Ingen"]])}
+          ${sel("pump", "Filter (pump)", [["left", "Vänster"], ["right", "Höger"], ["off", "Ingen"]])}
+          ${sel("pump_text", "Röd text på filtret", [["date", "Datum (11DEC)"], ["clock", "Klocka"], ["custom", "Egen text"], ["none", "Ingen"]])}
+          ${v("pump_text") === "custom" ? fld("pump_label", "Egen text (högst 6 tecken)", 'maxlength="6" style="text-transform:uppercase"', v("pump_label")) : ""}
           ${fld("feed", "Matning var … minut i snitt (0 = aldrig)", 'type="number" min="0" max="240"', v("feed"))}
           ${sel("chase", "Jakt", [["off", "Aldrig"], ["some", "Ibland"], ["often", "Ofta"]])}
           ${fld("grow_weeks", "Växer till full storlek på … veckor", 'type="number" min="0" max="12"', v("grow_weeks"))}
@@ -5067,7 +5074,7 @@ const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", progress:
 const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫", aquarium: "🐠" };
 const FISH_KINDS = [["tetra", "Stimfisk"], ["angel", "Skalär"], ["guppy", "Guppy"], ["discus", "Diskus"], ["sword", "Svärdbärare"], ["eel", "Ål"], ["catfish", "Mal"]];
 const FISH_PATTERNS = ["Enfärgad", "Ränder", "Längsrand", "Prickar", "Fläckar", "Toning", "Tigerränder", "Kantade fenor"];
-const AQ_DEFAULTS = { feed: 20, chase: "some", pump: "left", cap: true, shoe: true, castle: true, corals: true, stones: true, plants: "normal", water: 195, lamp: true, grow_weeks: 3, max_visible: 12, quality: "auto" };
+const AQ_DEFAULTS = { feed: 20, chase: "some", pump: "left", pump_text: "date", pump_label: "", cap: true, shoe: true, castle: true, corals: true, stones: true, plants: "normal", water: 195, lamp: true, grow_weeks: 3, max_visible: 12, quality: "auto" };
 /** Random looks for a fish (like the server's): body, pattern and fins that go together. */
 function randomFishLooks() {
   const hex = (h, s, l) => { h = ((h % 1) + 1) % 1; const f = (n) => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); }; return `#${f(0)}${f(8)}${f(4)}`; };

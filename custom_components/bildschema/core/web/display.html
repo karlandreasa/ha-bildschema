@@ -1023,6 +1023,7 @@
     el.innerHTML = '<div class="bd aq"></div>';
     aquarium = window.BildschemaAquarium.start(byClass(el, "aq"), b, {
       now: function () { return Date.now() + offset; },
+      lang: BOOT.lang,
       low: TV || /[?&]kiosk=1/.test(location.search) || PART !== ""
     });
     window.bsAquarium = aquarium;  // (for testing)

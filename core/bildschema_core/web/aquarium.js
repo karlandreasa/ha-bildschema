@@ -302,49 +302,83 @@
     if (b.pump !== "off") paintFilter(ctx, W, H, b.pump === "right" ? -1 : 1, lamp);
   }
 
-  /** Where the filter's nozzle is (the bubbles come out there, sideways). The filter is about as tall as two widths. */
+  /** The filter's parts (from the top): a round outlet like a little hat on the black lid, the big green filter,
+      the black intake part with slots (and a red text in its top left corner). The nozzle blows the bubbles sideways. */
   function filterGeom(W, H, side) {
-    var w = H * 0.11, x = side > 0 ? W * 0.01 : W * 0.99 - w, top = H * 0.045;
-    return { x: x, w: w, top: top, h: H * 0.25, nx: side > 0 ? x + w + H * 0.04 : x - H * 0.04, ny: top + H * 0.045, side: side };
+    var w = H * 0.16, x = side > 0 ? W * 0.012 : W * 0.988 - w, hat = w * 0.2, lid = w * 0.28, filt = w * 0.79, intake = w * 0.96;
+    var top = H * 0.03 + hat;  // the lid's top
+    return { x: x, w: w, top: top, hat: hat, lid: lid, filt: filt, intake: intake, h: lid + filt + intake, side: side,
+      nx: side > 0 ? x + w * 0.92 : x + w * 0.08, ny: top - hat * 0.55,
+      tx: x + w * 0.1, ty: top + lid + filt + w * 0.06, th: w * 0.2 };  // where the text goes
   }
 
-  /** A small internal filter on the side glass: a dark canister with rounded corners and intake slots at the bottom,
-      the pump head on top with a green lid and a round, turnable outlet nozzle that blows the bubbles out sideways. */
   function paintFilter(ctx, W, H, side, lamp) {
-    var g = filterGeom(W, H, side), x = g.x, w = g.w, top = g.top, h = g.h, i, r = w * 0.18;
-    var k0 = lamp ? "#2b3034" : "#111416", k1 = lamp ? "#4a5157" : "#1c2023", k2 = lamp ? "#1a1d20" : "#08090a";
-    var gr0 = lamp ? "#3f9a4a" : "#173a1c", gr1 = lamp ? "#2c7436" : "#0f2913";
+    var g = filterGeom(W, H, side), x = g.x, w = g.w, top = g.top, i;
+    var k0 = lamp ? "#3a3f44" : "#15181a", k1 = lamp ? "#141618" : "#070809", slot = lamp ? "#08090a" : "#030303";
+    var gr0 = lamp ? "#5cb85c" : "#1d3f20", gr1 = lamp ? "#2b7a34" : "#10260f";
     function rr(x0, y0, ww, hh, rad) {
       ctx.beginPath(); ctx.moveTo(x0 + rad, y0); ctx.lineTo(x0 + ww - rad, y0); ctx.quadraticCurveTo(x0 + ww, y0, x0 + ww, y0 + rad);
       ctx.lineTo(x0 + ww, y0 + hh - rad); ctx.quadraticCurveTo(x0 + ww, y0 + hh, x0 + ww - rad, y0 + hh); ctx.lineTo(x0 + rad, y0 + hh);
       ctx.quadraticCurveTo(x0, y0 + hh, x0, y0 + hh - rad); ctx.lineTo(x0, y0 + rad); ctx.quadraticCurveTo(x0, y0, x0 + rad, y0); ctx.closePath();
     }
-    // The air tube from the surface to the nozzle (it draws in air: the bubbles).
-    ctx.strokeStyle = lamp ? "rgba(225,235,235,0.55)" : "rgba(150,160,160,0.3)"; ctx.lineWidth = Math.max(1.5, H * 0.004);
-    ctx.beginPath(); ctx.moveTo(g.nx - side * H * 0.015, 0); ctx.lineTo(g.nx - side * H * 0.015, g.ny - H * 0.012); ctx.stroke();
-    // Suction cups on the glass behind.
-    ctx.fillStyle = lamp ? "rgba(220,235,240,0.45)" : "rgba(120,130,135,0.3)";
-    for (i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(x + w * (0.3 + i * 0.4), top + h * 0.55, w * 0.16, 0, TAU); ctx.fill(); }
-    // The canister.
-    rr(x + w * 0.04, top + h * 0.22, w * 0.92, h * 0.78, r);
-    ctx.fillStyle = lgrad(ctx, x, 0, x + w, 0, k1, k2); ctx.fill();
-    ctx.fillStyle = k2;  // the intake slots at the bottom
-    for (i = 0; i < 6; i++) ctx.fillRect(x + w * (0.14 + i * 0.13), top + h * 0.78, w * 0.07, h * 0.17);
-    ctx.fillStyle = lamp ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.04)";  // shine
-    ctx.fillRect(x + w * 0.12, top + h * 0.27, w * 0.07, h * 0.45);
-    ctx.strokeStyle = k2; ctx.lineWidth = Math.max(1, H * 0.002);  // the seam where the canister lifts off
-    ctx.beginPath(); ctx.moveTo(x + w * 0.06, top + h * 0.3); ctx.lineTo(x + w * 0.94, top + h * 0.3); ctx.stroke();
-    // The pump head and the green lid on top.
-    rr(x, top + h * 0.06, w, h * 0.2, r * 0.8);
-    ctx.fillStyle = lgrad(ctx, x, 0, x + w, 0, k1, k0); ctx.fill();
-    rr(x + w * 0.1, top, w * 0.8, h * 0.1, r * 0.7);
-    ctx.fillStyle = lgrad(ctx, 0, top, 0, top + h * 0.1, gr0, gr1); ctx.fill();
-    // The outlet nozzle: a round elbow out to the side, its mouth facing the water.
-    var nx0 = side > 0 ? x + w : x, ny = g.ny, nr = H * 0.016;
-    ctx.fillStyle = k0;
-    ctx.beginPath(); ctx.moveTo(nx0, ny - nr * 0.8); ctx.lineTo(g.nx, ny - nr); ctx.lineTo(g.nx, ny + nr); ctx.lineTo(nx0, ny + nr * 0.8); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = k1; ctx.beginPath(); ctx.ellipse ? ctx.ellipse(g.nx, ny, nr * 0.45, nr, 0, 0, TAU) : ctx.arc(g.nx, ny, nr, 0, TAU); ctx.fill();
-    ctx.fillStyle = k2; ctx.beginPath(); ctx.ellipse ? ctx.ellipse(g.nx + side * nr * 0.1, ny, nr * 0.25, nr * 0.65, 0, 0, TAU) : ctx.arc(g.nx, ny, nr * 0.6, 0, TAU); ctx.fill();
+    // The black cable from the middle of the back, up to the surface (a little bent).
+    ctx.strokeStyle = lamp ? "#111" : "#050505"; ctx.lineWidth = Math.max(2, w * 0.07); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x + w * 0.5, top + g.lid); ctx.bezierCurveTo(x + w * 0.5, top - H * 0.02, x + w * 0.5 + side * w * 0.25, H * 0.01, x + w * 0.5 + side * w * 0.3, -2); ctx.stroke();
+    // The intake part, almost as tall as the filter, with slots all the way up except where the text is.
+    var iy = top + g.lid + g.filt;
+    rr(x, iy, w, g.intake, w * 0.04); ctx.fillStyle = lgrad(ctx, x, 0, x + w, 0, k0, k1); ctx.fill();
+    var n = 7, sw = w * 0.07, gap = (w * 0.84 - n * sw) / (n - 1);
+    ctx.fillStyle = slot;
+    for (i = 0; i < n; i++) {
+      var sx = x + w * 0.08 + i * (sw + gap), under = sx < g.tx + g.th * 2.9;  // under the text: start below it
+      var sy = under ? g.ty + g.th * 1.15 : iy + w * 0.06;
+      ctx.fillRect(sx, sy, sw, iy + g.intake - w * 0.07 - sy);
+    }
+    // The big green filter.
+    rr(x + w * 0.025, top + g.lid, w * 0.95, g.filt, w * 0.02); ctx.fillStyle = lgrad(ctx, x, 0, x + w, 0, gr0, gr1); ctx.fill();
+    ctx.strokeStyle = lamp ? "rgba(0,40,0,0.35)" : "rgba(0,0,0,0.3)"; ctx.lineWidth = Math.max(1, w * 0.015);
+    for (i = 1; i < 5; i++) { var ly = top + g.lid + g.filt * i / 5; ctx.beginPath(); ctx.moveTo(x + w * 0.05, ly); ctx.lineTo(x + w * 0.95, ly); ctx.stroke(); }
+    ctx.fillStyle = lamp ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.05)"; ctx.fillRect(x + w * 0.1, top + g.lid + w * 0.05, w * 0.06, g.filt - w * 0.1);
+    // The black lid, nearly square corners.
+    rr(x - w * 0.03, top, w * 1.06, g.lid, w * 0.04); ctx.fillStyle = lgrad(ctx, x, 0, x + w, 0, k0, k1); ctx.fill();
+    ctx.fillStyle = lamp ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.03)"; ctx.fillRect(x + w * 0.03, top + g.lid * 0.12, w * 0.94, g.lid * 0.08);
+    // The round outlet on top, like a little hat, and its nozzle out to the side.
+    var hw = w * 0.45, hx = x + w * 0.5 - hw / 2;
+    ctx.fillStyle = k1; ctx.fillRect(hx, top - g.hat, hw, g.hat + 1);
+    ctx.fillStyle = k0; ctx.beginPath(); ctx.ellipse ? ctx.ellipse(hx + hw / 2, top - g.hat, hw / 2, g.hat * 0.22, 0, 0, TAU) : ctx.fillRect(hx, top - g.hat - 2, hw, 4); ctx.fill();
+    var n0 = side > 0 ? hx + hw : hx, nh = g.hat * 0.5;
+    ctx.fillStyle = k1; ctx.fillRect(Math.min(n0, g.nx), g.ny - nh / 2, Math.abs(g.nx - n0), nh);
+    ctx.fillStyle = slot; ctx.beginPath(); ctx.ellipse ? ctx.ellipse(g.nx, g.ny, nh * 0.25, nh * 0.55, 0, 0, TAU) : ctx.arc(g.nx, g.ny, nh / 2, 0, TAU); ctx.fill();
+  }
+
+  /** The red text on the intake part: the date (11DEC), the time or one's own (redrawn every frame – the time moves). */
+  function filterText(b, now, lang) {
+    var mode = b.pump_text || "date";
+    if (mode === "none") return "";
+    if (mode === "custom") return String(b.pump_label || "").toUpperCase().slice(0, 6);
+    var d = new Date(now);
+    if (mode === "clock") return (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+    var mon = (lang === "sv" ? "JAN FEB MAR APR MAJ JUN JUL AUG SEP OKT NOV DEC" : "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC").split(" ");
+    return d.getDate() + mon[d.getMonth()];
+  }
+
+  function paintFilterText(ctx, W, H, b, now, lamp, lang) {
+    var txt = filterText(b, now, lang);
+    if (!txt) return;
+    var g = filterGeom(W, H, b.pump === "right" ? -1 : 1);
+    ctx.save();
+    ctx.translate(g.tx, g.ty);
+    ctx.transform(1, 0, -0.18, 1, 0, 0);
+    ctx.textBaseline = "top";
+    if ("letterSpacing" in ctx) ctx.letterSpacing = -Math.round(g.th * 0.06) + "px";
+    var max = g.w * 0.82;
+    ctx.font = "900 " + Math.round(g.th) + "px Arial, Helvetica, sans-serif";  // bold if it fits, otherwise not
+    var tw = ctx.measureText(txt).width;
+    if (tw > max) { ctx.font = "400 " + Math.round(g.th) + "px Arial, Helvetica, sans-serif"; tw = ctx.measureText(txt).width; }
+    if (tw > max) ctx.scale(max / tw, 1);  // a long text is squeezed, never larger than the place
+    ctx.fillStyle = lamp ? "#e0262b" : "#6e1416";
+    ctx.fillText(txt, 0, 0);
+    ctx.restore();
   }
 
   function paintStone(ctx, st, W, H, L, lamp) {
@@ -775,7 +809,7 @@
           if (k.bottom) {
             // The eel goes into the cap or the shoe now and then; the catfish now and then cleans the glass.
             if (k.hides && this.caves.length && Math.random() < 0.35) { s.mode = "visit"; s.cave = this._cave(s); s.until = now + 60000; }
-            else if (s.f.kind === "catfish" && Math.random() < 0.18) { s.mode = "glass"; s.until = now + 30000 + Math.random() * 30000; s.gx = s.x; s.gy = 0.3 + Math.random() * 0.4; s.zoom = 0; }
+            else if (s.f.kind === "catfish" && Math.random() < 0.06) { s.mode = "glass"; s.until = now + 30000 + Math.random() * 30000; s.gx = s.x; s.gy = 0.3 + Math.random() * 0.4; s.zoom = 0; }
             s.tx = 0.05 + Math.random() * 0.9; s.ty = sand(s.tx) - 0.04;
           } else {
             s.tx = 0.06 + Math.random() * 0.88; s.ty = 0.1 + Math.random() * 0.62;
@@ -851,6 +885,7 @@
   Tank.prototype._draw = function (now) {
     var ctx = this.cv.getContext("2d"), W = this.cv.width, H = this.cv.height, L = this.L, b = this.b, i, s, lamp = this.lamp;
     ctx.drawImage(this.still, 0, 0);
+    if (b.pump !== "off") paintFilterText(ctx, W, H, b, now, lamp, this.opts.lang);
     var t = now, plantGrow = growth(now - (b.planted || now), b.grow_weeks == null ? 3 : b.grow_weeks);
     for (i = 0; i < L.plants.length; i++) if (!L.plants[i].front) paintPlant(ctx, L.plants[i], W, H, L, t, plantGrow, lamp);
     // Food.

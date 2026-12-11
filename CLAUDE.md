@@ -350,6 +350,11 @@ Ordning (HA-versionen ska fungera efter varje steg):
    0.0.129: pumpen ritad som ett litet innerfilter av klassisk modell (förebild Eheim pickup 60, utan märke): mörk
    behållare med rundade hörn och intagsspringor nertill, pumphuvud med grönt lock, runt vridbart utlopp i sidled
    (bubblorna), luftslang till ytan, sugkoppar bakom. Ungefär dubbelt så hög som bred.
+   0.0.130: pumpen omritad efter användarens skiss: runt utblås som en hatt på svart lock (munstycket i sidled, bubblorna),
+   stort grönt filter, svart insugsdel nästan lika hög med springor ända upp utom under texten, svart kabel från mitten
+   av baksidan upp till ytan. Röd kursiv text i insugsdelens övre vänstra hörn: `pump_text` = date (11DEC, förval) |
+   clock | custom (`pump_label`, högst 6 tecken) | none – fetstil om den får plats, ritas varje bild (`paintFilterText`).
+   Malen går upp på rutan mer sällan.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
