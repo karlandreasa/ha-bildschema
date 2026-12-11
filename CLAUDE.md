@@ -347,6 +347,9 @@ Ordning (HA-versionen ska fungera efter varje steg):
    panelen använder `drawFish` för bilderna i fisklistan. Test `dev/stubtests/aquarium.py`, mock-läget `board-aq`
    (EXTRA=n, DROP=1, LAMP=0, MAXV). Pumpen = innerfilter på sidoglaset (låda med sugkoppar, motorhuvud, munstycke som
    blåser bubblor i sidled, luftslang till ytan; `filterGeom`). "+ Lägg till fisk" = slumpat förslag som kan ändras (🎲).
+   0.0.129: pumpen ritad som ett litet innerfilter av klassisk modell (förebild Eheim pickup 60, utan märke): mörk
+   behållare med rundade hörn och intagsspringor nertill, pumphuvud med grönt lock, runt vridbart utlopp i sidled
+   (bubblorna), luftslang till ytan, sugkoppar bakom. Ungefär dubbelt så hög som bred.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

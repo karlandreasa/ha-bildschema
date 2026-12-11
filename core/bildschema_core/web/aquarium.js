@@ -302,40 +302,49 @@
     if (b.pump !== "off") paintFilter(ctx, W, H, b.pump === "right" ? -1 : 1, lamp);
   }
 
-  /** Where the filter's nozzle is (the bubbles come out there, sideways). */
+  /** Where the filter's nozzle is (the bubbles come out there, sideways). The filter is about as tall as two widths. */
   function filterGeom(W, H, side) {
-    var w = H * 0.075, x = side > 0 ? W * 0.012 : W * 0.988 - w, top = H * 0.05;
-    return { x: x, w: w, top: top, h: H * 0.4, nx: side > 0 ? x + w + H * 0.045 : x - H * 0.045, ny: top + H * 0.035, side: side };
+    var w = H * 0.11, x = side > 0 ? W * 0.01 : W * 0.99 - w, top = H * 0.045;
+    return { x: x, w: w, top: top, h: H * 0.25, nx: side > 0 ? x + w + H * 0.04 : x - H * 0.04, ny: top + H * 0.045, side: side };
   }
 
+  /** A small internal filter on the side glass: a dark canister with rounded corners and intake slots at the bottom,
+      the pump head on top with a green lid and a round, turnable outlet nozzle that blows the bubbles out sideways. */
   function paintFilter(ctx, W, H, side, lamp) {
-    var g = filterGeom(W, H, side), x = g.x, w = g.w, top = g.top, h = g.h, i;
-    var c0 = lamp ? "#3a4148" : "#15191c", c1 = lamp ? "#59626b" : "#22272b", c2 = lamp ? "#2a3036" : "#0f1214";
-    // The air tube from the surface down to the head.
-    ctx.strokeStyle = lamp ? "rgba(225,235,235,0.6)" : "rgba(150,160,160,0.3)"; ctx.lineWidth = Math.max(1.5, H * 0.005);
-    ctx.beginPath(); ctx.moveTo(x + w * 0.75, 0); ctx.lineTo(x + w * 0.75, top + h * 0.02); ctx.stroke();
+    var g = filterGeom(W, H, side), x = g.x, w = g.w, top = g.top, h = g.h, i, r = w * 0.18;
+    var k0 = lamp ? "#2b3034" : "#111416", k1 = lamp ? "#4a5157" : "#1c2023", k2 = lamp ? "#1a1d20" : "#08090a";
+    var gr0 = lamp ? "#3f9a4a" : "#173a1c", gr1 = lamp ? "#2c7436" : "#0f2913";
+    function rr(x0, y0, ww, hh, rad) {
+      ctx.beginPath(); ctx.moveTo(x0 + rad, y0); ctx.lineTo(x0 + ww - rad, y0); ctx.quadraticCurveTo(x0 + ww, y0, x0 + ww, y0 + rad);
+      ctx.lineTo(x0 + ww, y0 + hh - rad); ctx.quadraticCurveTo(x0 + ww, y0 + hh, x0 + ww - rad, y0 + hh); ctx.lineTo(x0 + rad, y0 + hh);
+      ctx.quadraticCurveTo(x0, y0 + hh, x0, y0 + hh - rad); ctx.lineTo(x0, y0 + rad); ctx.quadraticCurveTo(x0, y0, x0 + rad, y0); ctx.closePath();
+    }
+    // The air tube from the surface to the nozzle (it draws in air: the bubbles).
+    ctx.strokeStyle = lamp ? "rgba(225,235,235,0.55)" : "rgba(150,160,160,0.3)"; ctx.lineWidth = Math.max(1.5, H * 0.004);
+    ctx.beginPath(); ctx.moveTo(g.nx - side * H * 0.015, 0); ctx.lineTo(g.nx - side * H * 0.015, g.ny - H * 0.012); ctx.stroke();
     // Suction cups on the glass behind.
     ctx.fillStyle = lamp ? "rgba(220,235,240,0.45)" : "rgba(120,130,135,0.3)";
-    for (i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(x + (side > 0 ? -w * 0.05 : w * 1.05), top + h * (0.3 + i * 0.4), w * 0.28, 0, TAU); ctx.fill(); }
-    // The box (the filter container), rounded, light from the left.
-    var body = lgrad(ctx, x, 0, x + w, 0, c1, c2);
-    ctx.fillStyle = body;
-    ctx.beginPath(); ctx.moveTo(x + w * 0.12, top + h * 0.14); ctx.lineTo(x + w * 0.88, top + h * 0.14); ctx.lineTo(x + w * 0.9, top + h - w * 0.15);
-    ctx.quadraticCurveTo(x + w * 0.9, top + h, x + w * 0.7, top + h); ctx.lineTo(x + w * 0.3, top + h); ctx.quadraticCurveTo(x + w * 0.1, top + h, x + w * 0.1, top + h - w * 0.15); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = c2;  // intake slots
-    for (i = 0; i < 9; i++) ctx.fillRect(x + w * 0.25, top + h * (0.5 + i * 0.05), w * 0.5, Math.max(1, h * 0.014));
-    ctx.fillStyle = lamp ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.04)"; ctx.fillRect(x + w * 0.18, top + h * 0.18, w * 0.08, h * 0.75);  // shine
-    // The motor head, wider, with the nozzle out to the side and the air knob on top.
-    ctx.fillStyle = lgrad(ctx, x, 0, x + w, 0, c1, c0);
-    ctx.beginPath(); ctx.moveTo(x, top + h * 0.03); ctx.quadraticCurveTo(x, top, x + w * 0.15, top); ctx.lineTo(x + w * 0.85, top); ctx.quadraticCurveTo(x + w, top, x + w, top + h * 0.03);
-    ctx.lineTo(x + w, top + h * 0.15); ctx.lineTo(x, top + h * 0.15); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = c2; ctx.lineWidth = Math.max(1, H * 0.002); ctx.beginPath(); ctx.moveTo(x + w * 0.05, top + h * 0.15); ctx.lineTo(x + w * 0.95, top + h * 0.15); ctx.stroke();
-    var ny = g.ny, nx0 = side > 0 ? x + w : x, nx1 = g.nx;
-    ctx.fillStyle = c0;  // the nozzle, widening at the mouth
-    ctx.beginPath(); ctx.moveTo(nx0, ny - H * 0.011); ctx.lineTo(nx1, ny - H * 0.016); ctx.lineTo(nx1, ny + H * 0.016); ctx.lineTo(nx0, ny + H * 0.011); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = c2; ctx.fillRect(nx1 - (side > 0 ? H * 0.004 : 0), ny - H * 0.016, H * 0.004, H * 0.032);
-    ctx.fillStyle = lamp ? "#7a838c" : "#2a2f33";  // the knob
-    ctx.fillRect(x + w * 0.62, top - H * 0.012, w * 0.26, H * 0.014);
+    for (i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(x + w * (0.3 + i * 0.4), top + h * 0.55, w * 0.16, 0, TAU); ctx.fill(); }
+    // The canister.
+    rr(x + w * 0.04, top + h * 0.22, w * 0.92, h * 0.78, r);
+    ctx.fillStyle = lgrad(ctx, x, 0, x + w, 0, k1, k2); ctx.fill();
+    ctx.fillStyle = k2;  // the intake slots at the bottom
+    for (i = 0; i < 6; i++) ctx.fillRect(x + w * (0.14 + i * 0.13), top + h * 0.78, w * 0.07, h * 0.17);
+    ctx.fillStyle = lamp ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.04)";  // shine
+    ctx.fillRect(x + w * 0.12, top + h * 0.27, w * 0.07, h * 0.45);
+    ctx.strokeStyle = k2; ctx.lineWidth = Math.max(1, H * 0.002);  // the seam where the canister lifts off
+    ctx.beginPath(); ctx.moveTo(x + w * 0.06, top + h * 0.3); ctx.lineTo(x + w * 0.94, top + h * 0.3); ctx.stroke();
+    // The pump head and the green lid on top.
+    rr(x, top + h * 0.06, w, h * 0.2, r * 0.8);
+    ctx.fillStyle = lgrad(ctx, x, 0, x + w, 0, k1, k0); ctx.fill();
+    rr(x + w * 0.1, top, w * 0.8, h * 0.1, r * 0.7);
+    ctx.fillStyle = lgrad(ctx, 0, top, 0, top + h * 0.1, gr0, gr1); ctx.fill();
+    // The outlet nozzle: a round elbow out to the side, its mouth facing the water.
+    var nx0 = side > 0 ? x + w : x, ny = g.ny, nr = H * 0.016;
+    ctx.fillStyle = k0;
+    ctx.beginPath(); ctx.moveTo(nx0, ny - nr * 0.8); ctx.lineTo(g.nx, ny - nr); ctx.lineTo(g.nx, ny + nr); ctx.lineTo(nx0, ny + nr * 0.8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = k1; ctx.beginPath(); ctx.ellipse ? ctx.ellipse(g.nx, ny, nr * 0.45, nr, 0, 0, TAU) : ctx.arc(g.nx, ny, nr, 0, TAU); ctx.fill();
+    ctx.fillStyle = k2; ctx.beginPath(); ctx.ellipse ? ctx.ellipse(g.nx + side * nr * 0.1, ny, nr * 0.25, nr * 0.65, 0, 0, TAU) : ctx.arc(g.nx, ny, nr * 0.6, 0, TAU); ctx.fill();
   }
 
   function paintStone(ctx, st, W, H, L, lamp) {
