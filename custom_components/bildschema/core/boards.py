@@ -15,6 +15,7 @@ import logging
 import os
 from pathlib import Path
 import random
+import re
 import time
 from typing import Any, Callable
 
@@ -38,6 +39,15 @@ DONE_SHOWN_MS = 60000
 
 def _new_id() -> str:
     return hashlib.sha1(f"{time.time()}{random.random()}".encode()).hexdigest()[:12]
+
+
+def _web_url(url: str | None) -> str:
+    """A web page's address: "klockren.nu" means https://klockren.nu (without a scheme the page would look for it
+    on Bildschema's own server and show nothing)."""
+    url = (url or "").strip()
+    if url and not re.match(r"^[a-z][a-z0-9+.-]*:", url, re.I) and not url.startswith("/"):
+        url = "https://" + url
+    return url
 
 
 def _old_size(size: int | None) -> dict[str, int] | None:
@@ -616,7 +626,7 @@ class BoardManager:
                     "ratio": int(b.get("ratio") or 50),
                     "scales": [b.get("left_scale") or _old_size(b.get("left_size")), b.get("right_scale") or _old_size(b.get("right_size"))]}
         if b["type"] == "web":
-            return {**base, "url": b.get("url") or "", "zoom": int(b.get("zoom") or 100), "reload": int(b.get("reload") or 0), "clock": bool(b.get("clock"))}
+            return {**base, "url": _web_url(b.get("url")), "zoom": int(b.get("zoom") or 100), "reload": int(b.get("reload") or 0), "clock": bool(b.get("clock"))}
         photos = [image_url(i) for i in b.get("images") or [] if self.manager.image_path(i)]
         if b.get("folder"):
             photos += [photo_url(b["id"], key) for key, _ in await self._folder(b)]

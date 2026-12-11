@@ -130,7 +130,8 @@ class SoundScheduler:
         out = []
         now = time.time()
         for x in self._live:
-            if now - x["at"] >= LIVE_SECONDS or x["ref"] not in refs or not (x["browser"] or (tv and tv in x["tvs"])):
+            if now - x["at"] >= LIVE_SECONDS or (x["ref"] not in refs and not (x["ref"] == "*" and "*" in refs)) \
+                    or not (x["browser"] or (tv and tv in x["tvs"])):
                 continue
             cue = x["cue"]
             if cue.get("mode") == "sound" and self.manager.sound_path(cue.get("sound")):

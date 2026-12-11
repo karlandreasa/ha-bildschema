@@ -457,6 +457,9 @@
   var IN_FRAME = (function () { try { return window.top !== window.self; } catch (e) { return true; } })();
   // One half of a split screen ("r:<routine>", "b:<board>" or "boards"): shown in a frame of the page itself.
   var PART = decodeURIComponent((/[?&]part=([^&#]+)/.exec(location.search) || [])[1] || "");
+  // The panel's preview of a split screen: each half is the preview page again (#preview&half=0|1).
+  var PV_HALF = (/[#&]half=([01])/.exec(location.hash) || [])[1];
+  if (PV_HALF) PART = "half" + PV_HALF;
   // A split screen board's size for this half (width/height in %), if it sets one.
   var PART_SCALE = /[?&]sw=\d/.test(location.search) ? { w: +(/[?&]sw=(\d+)/.exec(location.search) || [])[1], h: +((/[?&]sh=(\d+)/.exec(location.search) || [])[1] || 100) } : null;
   var OUTER_IN_FRAME = PART ? (function () { try { return window.top !== window.parent; } catch (e) { return true; } })() : IN_FRAME;
@@ -540,9 +543,16 @@
 
   /** On Bildschema's own screens: how the page is shown (window vs screen size, full screen,
       sound), so the panel can tell whether e.g. the browser's bar is still there. */
+  /** Full screen: by the browser's API, or – TV browsers have a full screen of their own that the API doesn't
+      report – the page fills the whole screen. */
+  function isFull() {
+    if (document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement || document.webkitIsFullScreen || document.mozFullScreenElement || document.msFullscreenElement) return true;
+    var sw = (window.screen && screen.width) || 0, sh = (window.screen && screen.height) || 0;
+    return !!(sw && sh && window.innerWidth >= sw - 2 && window.innerHeight >= sh - 2);
+  }
   function diag() {
     if (!SCREEN || PART) return "";  // (the halves of a split screen: the whole page reports)
-    var inFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement || document.webkitIsFullScreen || document.mozFullScreenElement || document.msFullscreenElement);
+    var inFs = isFull();
     var w = window.innerWidth, h = window.innerHeight, sw = (window.screen && screen.width) || 0, shh = (window.screen && screen.height) || 0;
     return "d=" + encodeURIComponent([w + "x" + h, sw + "x" + shh, inFs ? 1 : 0, unlocked ? 1 : 0, needUnlock ? 1 : 0, fsTried, lastKey].join("|")) + "&";
   }
@@ -802,7 +812,7 @@
     }
     var bs = state && !r && state.board && state.board.list && state.board.list.length ? state.board : null;
     // Two things at once: the screen is split (each half is this page again, in a frame).
-    if (state && state.split && !PART) bs = { rotate: 30, list: [{ id: "auto", type: "split", parts: state.split.parts, names: [], ratio: state.split.ratio || 50 }] };
+    if (state && state.split && !PART) bs = { rotate: 30, list: [{ id: "auto", type: "split", parts: state.split.parts, names: [], ratio: state.split.ratio || 50, halves: state.split.halves }] };
     setClass(document.body, "boarding", !!bs);
     if (bs) {
       setClass(document.body, "idle", false);
@@ -908,6 +918,11 @@
   function renderBoard(bs, now) {
     var n = bs.list.length, rot = Math.max(5, bs.rotate || 30) * 1000;
     var b = bs.list[n > 1 ? Math.floor(now / rot) % n : 0];
+    // (a split screen's halves in the preview change every second: they go to the halves, not into the key)
+    var halves = b.halves;
+    if (halves) { b = JSON.parse(JSON.stringify(b)); delete b.halves; }
+    pvHalves = halves || null;
+    sendHalves();
     var key = JSON.stringify(b);
     setClass(document.body, "photos", b.type === "photos" || (b.type === "web" && b.clock));
     setClass(document.body, "webfull", b.type === "web" && !b.clock);
@@ -962,7 +977,8 @@
       for (var sp = 0; sp < 2; sp++) {
         var ref = (b.parts || [])[sp] || "", grow = sp === 0 ? r0 : 100 - r0;
         var fl = "-webkit-box-flex:" + grow + ";-webkit-flex:" + grow + " 1 0px;-ms-flex:" + grow + " 1 0px;flex:" + grow + " 1 0px";
-        html += PREVIEW || !ref ? '<div class="half pv" style="' + fl + '"><span>' + esc((b.names || [])[sp] || "") + "</span></div>"
+        html += !ref ? '<div class="half pv" style="' + fl + '"><span>' + esc((b.names || [])[sp] || "") + "</span></div>"
+          : PREVIEW ? '<iframe class="half" style="' + fl + '" src="' + esc(location.pathname + location.search + "#preview&half=" + sp + (hashLang ? "&lang=" + hashLang : "")) + '"></iframe>'
           : '<iframe class="half" style="' + fl + '" src="' + esc(partUrl(ref, (b.scales || [])[sp])) + '" allow="autoplay; fullscreen"></iframe>';
       }
       html += "</div>";
@@ -980,6 +996,16 @@
     }
     el.innerHTML = html;
     fitBoard();
+  }
+
+  /** The preview of a split screen: hand each half its state. */
+  var pvHalves = null;
+  function sendHalves() {
+    if (!PREVIEW || !pvHalves) return;
+    var frames = $("board").getElementsByTagName("iframe");
+    for (var i = 0; i < frames.length && i < 2; i++) {
+      try { if (pvHalves[i]) frames[i].contentWindow.postMessage({ type: "bildschema-state", state: pvHalves[i] }, "*"); } catch (e) { /* not loaded yet */ }
+    }
   }
 
   /** This page again, showing only one part (for a half of a split screen). */
@@ -1254,6 +1280,7 @@
   var fsReq = root.requestFullscreen || root.webkitRequestFullscreen || root.webkitRequestFullScreen || root.mozRequestFullScreen || root.msRequestFullscreen;
   var hintTimer;
   function hint(text, stay) {
+    if (PART) return;  // (half of a split screen: the whole page shows its hints)
     var h = $("hint");
     h.innerHTML = esc(text);
     setClass(h, "show", true);
@@ -1279,6 +1306,9 @@
     unlockAudio();
     if (PART) { try { if (window.parent.bsTap) window.parent.bsTap(); } catch (e) { /* ignore */ } return; }
     var inFs = document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement || document.webkitIsFullScreen || document.mozFullScreenElement || document.msFullscreenElement;
+    // A TV (or one of Bildschema's screens) that already fills the screen: nothing to do (asking again could make
+    // the TV's browser leave its own full screen).
+    if (!inFs && (TV || SCREEN) && isFull()) { wake(); return; }
     try {
       // On a TV or one of Bildschema's screens a tap or click never leaves full screen: TV browsers can turn
       // the OK key into a click too, and a second press would otherwise take the page out of full screen.
@@ -1442,6 +1472,7 @@
   if (PREVIEW) {
     window.addEventListener("message", function (ev) {
       var d = ev.data;
+      if (d && d.type === "bildschema-ready" && ev.source !== window.parent) { sendHalves(); return; }  // a half has loaded
       if (!d || d.type !== "bildschema-state" || !d.state) return;
       offset = d.state.now - Date.now();
       state = d.state;

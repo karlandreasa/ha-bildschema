@@ -86,9 +86,18 @@ class HaPlatform:
 
     def speakers(self) -> list[dict[str, Any]]:
         """Home Assistant's media players (TVs and speakers), with whether they are on (for the remote control)."""
-        return [{"id": st.entity_id, "name": st.attributes.get("friendly_name") or st.entity_id,
-                 "on": st.state not in ("off", "unavailable", "unknown", "standby")}
-                for st in self.hass.states.async_all("media_player")]
+        from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+
+        from .core.const import is_speaker  # noqa: PLC0415
+
+        reg = er.async_get(self.hass)
+        out = []
+        for st in self.hass.states.async_all("media_player"):
+            ent = reg.async_get(st.entity_id)
+            out.append({"id": st.entity_id, "name": st.attributes.get("friendly_name") or st.entity_id,
+                        "on": st.state not in ("off", "unavailable", "unknown", "standby"),
+                        "speaker": is_speaker(ent.platform if ent else None, st.attributes.get("device_class"))})
+        return out
 
     def admin_url(self) -> str | None:
         # In Home Assistant every remote control account is a plain user (Home Assistant's own accounts

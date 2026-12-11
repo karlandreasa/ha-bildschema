@@ -385,9 +385,13 @@ class DisplayServer:
                                      part=part or None, screen_id=request.query.get("screen") or None)
         # Sounds for events (an untimed routine or a board shown here: started, all ticked off …).
         sounds = self.p.objects.get("sounds")
-        if sounds and not state.get("split"):
+        if sounds:
             refs = {f"r:{state['routine']['id']}"} if state.get("routine") and state["routine"].get("agenda") else set()
             refs |= {f"b:{b['id']}" for b in ((state.get("board") or {}).get("list") or [])}
+            if not part:
+                refs.add("*")  # a sound from the remote control: the whole page plays it (not each half again)
+            if state.get("split"):
+                refs = {"*"}
             sid = request.query.get("screen")
             tv = next((sc.get("entity") for sc in self.manager.settings.get("screens") or [] if sid and sc.get("id") == sid), None)
             state["live_cues"] = sounds.live_cues(refs, tv, lambda sound_id: f"sound/{sound_id}{suffix}") if refs else []

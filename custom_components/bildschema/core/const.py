@@ -1,7 +1,7 @@
 """Constants for the Bildschema integration."""
 
 DOMAIN = "bildschema"
-VERSION = "0.0.122"
+VERSION = "0.0.123"
 
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1
@@ -78,3 +78,18 @@ DEFAULT_SETTINGS = {
     "blur_bg": True,
     "linger_minutes": 10,
 }
+
+
+# Media players that are speakers (as the panel's list of speakers): never TVs – a sound on a TV that shows the page
+# would take the browser out of full screen.
+SPEAKER_PLATFORMS = {"sonos", "music_assistant", "mass", "cast", "apple_tv", "squeezebox", "snapcast", "dlna_dmr", "linkplay",
+                     "bluesound", "heos", "yamaha_musiccast", "bose", "soundtouch", "openhome", "volumio", "mpd", "forked_daapd",
+                     "owntone", "frontier_silicon", "russound_rio", "russound_rnet", "nad", "monoprice", "blackbird", "denonavr",
+                     "onkyo", "anthemav", "arcam_fmj", "songpal", "browser_mod", "esphome", "slimproto", "sendspin", "airplay",
+                     "wiim", "harman_kardon_avr", "marantz", "pioneer", "yamaha", "lyngdorf"}
+
+
+def is_speaker(platform: str | None, device_class: str | None) -> bool:
+    if device_class == "tv":
+        return False
+    return (platform or "") in SPEAKER_PLATFORMS or device_class in ("speaker", "receiver")

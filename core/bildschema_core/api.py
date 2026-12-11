@@ -533,11 +533,31 @@ async def preview_state(p, caller, msg):
     )
     if not preview and (boards := p.objects.get("boards")):
         # "As the screens show it now": with that place's boards (or night), like the real page.
+        place = msg.get("place") or "http:full"
         await boards.async_apply(
-            state, msg.get("place") or "http:full",
+            state, place,
             lambda image_id: signed(f"{IMAGE_API}/{image_id}"), lambda board_id, key: signed(f"{PHOTO_API}/{board_id}/{key}"),
+            screen_id=place[7:] if place.startswith("screen:") else None,
         )
+        if state.get("split"):
+            state["split"]["halves"] = await _half_states(p, signed, state["split"]["parts"], place)
     return state
+
+
+async def _half_states(p: Platform, signed, parts: list[str], place: str = "http:full") -> list[dict[str, Any]]:
+    """The preview of a split screen: what each half shows (the real page shows each half in a frame of its own)."""
+    out = []
+    for ref in parts:
+        st = await _mgr(p).async_display_state(
+            lambda image_id: signed(f"{IMAGE_API}/{image_id}"), None,
+            lambda image_id, frame: signed(f"{STILL_API}/{image_id}/{frame}"),
+            routine_only=ref[2:] if ref.startswith("r:") else "",
+        )
+        if ref:
+            await _boards(p).async_apply(st, place, lambda image_id: signed(f"{IMAGE_API}/{image_id}"),
+                                         lambda board_id, key: signed(f"{PHOTO_API}/{board_id}/{key}"), part=ref)
+        out.append(st)
+    return out
 
 
 @command("bildschema/ssh_key")
@@ -621,6 +641,9 @@ async def preview_board(p, caller, msg):
         lambda board_id, key: signed(f"{PHOTO_API}/{board_id}/{key}"),
         force=msg["boards"],
     )
+    for b in (state["board"] or {}).get("list") or []:
+        if b.get("type") == "split":
+            b["halves"] = await _half_states(p, signed, b.get("parts") or [])
     return state
 
 
@@ -742,6 +765,7 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
     out = {"agendas": await _agenda_list(p, caller), "checklists": checklists, "progress": progress, "admin": caller.admin}
     if caller.admin:
         mgr = _mgr(p)
+        screen_entities = {s.get("entity") for s in mgr.settings.get("screens") or [] if s.get("entity")}
         out["menu"] = {
             "routines": [{"ref": f"r:{r['id']}", "name": r.get("name", "")} for r in mgr.routines if not r.get("agenda")],
             "agendas": [{"ref": f"r:{r['id']}", "name": r.get("name", "")} for r in mgr.routines if r.get("agenda")],
@@ -752,8 +776,10 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
             "busy": bool(mgr.override or (bm and bm.shown_ids()) or await mgr.async_running()),
             # Sound effects to play now, and the TVs/speakers that are on.
             "sounds": [{"id": s["id"], "name": s["name"]} for s in mgr.sound_list()],
-            "speakers": sorted(([{"id": x["id"], "name": x["name"]} for x in (getattr(p, "speakers", None) or (lambda: []))() if x.get("on")]),
-                               key=lambda x: x["name"].lower()),
+            # (never TVs or the screens' own media players: a sound there would take the page out of full screen;
+            # "browser" = the display pages, which play it themselves)
+            "speakers": sorted(([{"id": x["id"], "name": x["name"]} for x in (getattr(p, "speakers", None) or (lambda: []))()
+                                 if x.get("on") and x.get("speaker", True) and x["id"] not in screen_entities]), key=lambda x: x["name"].lower()),
         }
     return out
 
@@ -785,10 +811,15 @@ async def remote_sound(p, caller, msg):
     mgr = _mgr(p)
     if not mgr.sound_path(msg["sound"]):
         raise error(tr(p.language, "Ljudet finns inte"))
+    players = [x for x in msg["players"] if x != "browser"]
     if not msg["players"]:
         raise error(tr(p.language, "Välj minst en högtalare"))
+    if "browser" in msg["players"]:
+        # The display pages (all that are open, each plays it once).
+        p.objects["sounds"].fire_event({"sound": {"browser": True, "cues": {"start": {"mode": "sound", "sound": msg["sound"]}}}}, "start", "*", {})
     try:
-        await p.objects["sounds"].async_test(msg["players"], {"mode": "sound", "sound": msg["sound"]}, None, "")
+        if players:
+            await p.objects["sounds"].async_test(players, {"mode": "sound", "sound": msg["sound"]}, None, "")
     except BildschemaError:
         raise
     except Exception as err:  # noqa: BLE001 – e.g. a speaker that refuses the URL

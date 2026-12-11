@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.122";
+const VERSION = "0.0.123";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -2260,7 +2260,8 @@ class BildschemaPanel extends HTMLElement {
   _renderPreview() {
     const pvBoard = String(this._pv.routine || "").startsWith("b:") ? this._bdData().boards.find((x) => `b:${x.id}` === this._pv.routine) : null;
     const targets = this._bdTargets();
-    if (!targets.find(([k]) => k === this._pv.place)) this._pv.place = "http:full";
+    // Not chosen yet (or gone): the first screen (e.g. the TV), else the address without a screen.
+    if (!targets.find(([k]) => k === this._pv.place)) this._pv.place = (targets.find(([k]) => k.startsWith("screen:")) || ["http:full"])[0];
     const placeView = this._pv.routine ? "" : (this._pv.place.match(/^https?:(timeline|now)$/) || [])[1] || "";
     const r = this._data.routines.find((x) => x.id === this._pv.routine);
     const total = r ? Math.round(this._total(r) * 60) : 0;
@@ -4918,6 +4919,11 @@ function textSizeOf(s, kind, e) {
   if (per) return Number(per[e]) || 1;
   return kind === "routine" || kind === "agenda" ? Number(e ? s.text_size_embedded : s.text_size) || 1 : 1;
 }
+/** "klockren.nu" → "https://klockren.nu" (an address without a scheme isn't a web page). */
+function webUrl(u) {
+  u = (u || "").trim();
+  return u && !/^[a-z][a-z0-9+.-]*:/i.test(u) && !u.startsWith("/") ? `https://${u}` : u;
+}
 /** How much of the screen something uses: {w, h} in % (null = all of it). 0.0.111 had three steps ("size"). */
 function oldSize(n) { return { 2: { w: 80, h: 80 }, 3: { w: 60, h: 60 } }[Number(n)] || null; }
 function cleanScale(s) {
@@ -4965,7 +4971,7 @@ function cleanBoard(b) {
       reset_day: r.reset_day == null ? null : Number(r.reset_day), reset_time: r.reset_time || "03:00" })) });
   if (b.type === "split") Object.assign(out, { left_scale: cleanScale(b.left_scale ?? oldSize(b.left_size)), right_scale: cleanScale(b.right_scale ?? oldSize(b.right_size)),
     left: b.left || null, right: b.right || null, ratio: [30, 40, 50, 60, 70].includes(Number(b.ratio)) ? Number(b.ratio) : 50 });
-  if (b.type === "web") Object.assign(out, { url: (b.url || "").trim() || null, zoom: Math.min(400, Math.max(25, Number(b.zoom) || 100)),
+  if (b.type === "web") Object.assign(out, { url: webUrl(b.url) || null, zoom: Math.min(400, Math.max(25, Number(b.zoom) || 100)),
     reload: Math.min(1440, Math.max(0, Number(b.reload) || 0)), clock: !!b.clock });
   return out;
 }

@@ -313,6 +313,13 @@ Ordning (HA-versionen ska fungera efter varje steg):
    en gång (`state["live_cues"]`, sidan `liveSounds`; tv som är högtalare och visar sidan spelar själv). Rutin utan tid:
    start planeras i `SoundScheduler._plan`, done i `manager.async_agenda_check`. Panelen: scope "e" (`_evSound`,
    `_eventSoundHtml`, `evKinds`). Test `dev/stubtests/event_sounds.py`.
+   0.0.123: Buggar: helskärm räknas också som "sidan fyller hela skärmen" (`isFull()` – tv-webbläsares egen helskärm
+   syns inte i API:t; helskärmsvakten tryckte annars OK i onödan), och på tv/skärm görs inget vid klick om sidan redan
+   fyller skärmen. Halvorna i delad skärm visar inga tips. Förhandsvisningen visar delad skärm på riktigt (`halves` i
+   preview_state/preview_board, halvorna = `#preview&half=N`, `sendHalves`) och väljer första skärmen som förval.
+   Webbsida-tavla: adress utan https:// får det (`_web_url`/`webUrl`). Fjärrkontrollens ljud: aldrig tv-apparater
+   (`const.is_speaker` + skärmarnas mediaspelare), "Skärmarna (helskärmssidan)" = live cue med ref "*" (hela sidan,
+   inte halvorna). Mobilmenyn: höjd 100dvh och "Stäng allt" fast längst ner (sticky).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

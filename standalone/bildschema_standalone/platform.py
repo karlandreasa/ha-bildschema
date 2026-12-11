@@ -112,7 +112,8 @@ class StandalonePlatform:
         devices = self.objects.get("devices")
         if not devices:
             return []
-        return [{"id": e, "name": st["attributes"].get("friendly_name") or e, "on": st["state"] != "off" or e not in devices._states}  # noqa: SLF001
+        return [{"id": e, "name": st["attributes"].get("friendly_name") or e, "on": st["state"] != "off" or e not in devices._states,  # noqa: SLF001
+                 "speaker": st["attributes"].get("device_class") != "tv"}
                 for e, st in devices.states().items()]
 
     def admin_url(self) -> str | None:

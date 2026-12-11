@@ -24,7 +24,8 @@
     sound: "Ljud",
     soundPick: "Ljudeffekt",
     receivers: "Spela på",
-    noSpeakers: "Ingen tv eller högtalare är påslagen.",
+    noSpeakers: "Ingen högtalare är påslagen.",
+    pages: "Skärmarna (helskärmssidan)",
     play: "Spela",
     played: "Spelas.",
     closed: "Allt är stängt.",
@@ -52,7 +53,8 @@
     sound: "Sound",
     soundPick: "Sound effect",
     receivers: "Play on",
-    noSpeakers: "No TV or speaker is on.",
+    noSpeakers: "No speaker is on.",
+    pages: "The screens (the full-screen page)",
     play: "Play",
     played: "Playing.",
     closed: "Everything is closed.",
@@ -141,7 +143,7 @@
       } else if (d.a === "pick") {
         this._snd = d.id; this._render();
       } else if (d.a === "play") {
-        const players = [...(this._rcv || [])].filter((x) => (this._data.menu?.speakers || []).some((s) => s.id === x));
+        const players = [...(this._rcv || [])].filter((x) => x === "browser" || (this._data.menu?.speakers || []).some((s) => s.id === x));
         if (!this._snd || !players.length) return;
         this._send({ type: "bildschema/remote_sound", sound: this._snd, players }).then(() => this._flash(this._t.played));
       } else if (d.a === "show") {
@@ -169,7 +171,8 @@
       const t = this._t, on = new Set(m.on || []), icon = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫" };
       const group = (title, list) => !list.length ? "" : `<div class="mg">${esc(title)}</div>${list.map((x) =>
         `<button class="mi ${on.has(x.ref) ? "on" : ""}" data-a="show" data-ref="${esc(x.ref)}">${x.type ? `${icon[x.type] || ""} ` : ""}${esc(x.name || "–")}</button>`).join("")}`;
-      const pop = this._pop, rcv = this._rcv || new Set(), speakers = m.speakers || [], sounds = m.sounds || [];
+      // The display pages first (they play it themselves, without leaving full screen), then the speakers that are on.
+      const pop = this._pop, rcv = this._rcv || new Set(), speakers = [{ id: "browser", name: t.pages }, ...(m.speakers || [])], sounds = m.sounds || [];
       if (!sounds.some((x) => x.id === this._snd)) this._snd = sounds[0]?.id || null;
       const canPlay = this._snd && speakers.some((x) => rcv.has(x.id));
       return `<div class="menuwrap"><button class="menubtn alt" data-a="soundmenu">🔊 ${esc(t.sound)}</button><button class="menubtn" data-a="menu">☰ ${esc(t.show)}</button>
@@ -263,6 +266,8 @@
           box-sizing: border-box; background: var(--card-background-color, #fff); box-shadow: -4px 0 16px rgba(0, 0, 0, .25);
           transform: translateX(105%); transition: transform .2s; display: flex; flex-direction: column; gap: 6px; }
         .drawer.open { transform: none; }
+        /* Phones: as tall as what is visible (the browser's bars come and go), with room at the bottom. */
+        .drawer { bottom: auto; height: 100vh; height: 100dvh; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
         .mg { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color, #666); margin: 12px 0 2px; }
         .mi { text-align: left; padding: 10px 12px; border-radius: 10px; font-size: 16px; border: 2px solid var(--divider-color, #ddd);
           background: var(--card-background-color, #fff); }
@@ -272,7 +277,7 @@
         /* Large screens (landscape): a box under the button instead of a menu from the side; it scrolls if needed. */
         @media (min-width: 700px) and (orientation: landscape) {
           .scrim, .scrim.open { background: transparent; }
-          .drawer { position: absolute; top: calc(100% + 6px); bottom: auto; right: 0; width: 320px; max-height: 70vh; border-radius: 14px;
+          .drawer { position: absolute; top: calc(100% + 6px); bottom: auto; right: 0; width: 320px; height: auto; max-height: 70vh; border-radius: 14px;
             box-shadow: 0 6px 24px rgba(0, 0, 0, .25); transform: translateY(-6px); opacity: 0; pointer-events: none;
             transition: opacity .15s, transform .15s; }
           .drawer.open { transform: none; opacity: 1; pointer-events: auto; }
@@ -283,6 +288,7 @@
         .mi.chk input { width: 20px; height: 20px; }
         .mi.play { margin-top: 10px; background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); border-color: transparent; font-weight: 700; }
         .mi.play:disabled { opacity: .4; }
+        .drawer .mi.close { position: sticky; bottom: 0; box-shadow: 0 -8px 12px var(--card-background-color, #fff); }
         .mi.close { margin-top: auto; background: #c62828; color: #fff; border-color: #c62828; font-weight: 700; }
         h2 .pot { font-size: 15px; margin-left: 6px; white-space: nowrap; }
         .pgh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; font-size: 17px; font-weight: 600; }
