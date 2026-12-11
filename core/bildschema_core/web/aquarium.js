@@ -22,7 +22,7 @@
     eel:     { len: 0.3,   h: 0.055, peak: 0.08, speed: 0.2, wave: 0.22, tail: "none", fins: "eel", bottom: true, hides: true, segs: 22 },
     catfish: { len: 0.117, h: 0.2,  peak: 0.25, speed: 0.035, wave: 0.05, tail: "fork", bottom: true, top: 1.15, under: 0.55, whiskers: true },
     // The crayfish crawls on the bottom (drawn by paintCrayfish), hops backwards now and then and digs itself down.
-    crayfish: { len: 0.11, h: 0.3, peak: 0.3, speed: 0.035, wave: 0, tail: "none", bottom: true, crawl: true }
+    crayfish: { len: 0.44, h: 0.3, peak: 0.3, speed: 0.035, wave: 0, tail: "none", bottom: true, crawl: true }
   };
 
   /* ---------------------------------------------------------- small helpers */
