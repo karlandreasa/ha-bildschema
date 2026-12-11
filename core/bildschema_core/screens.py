@@ -33,7 +33,8 @@ TV_TYPES = ("webos", "android", "samsung")
 # Screens that are a computer showing the page itself: a Raspberry Pi over SSH, or this computer (standalone).
 PI_LIKE = ("pi", "local")
 TV_WAIT_SECONDS = 60
-PAGE_ALIVE_SECONDS = 60  # the page reports at least every ~20 s
+PAGE_ALIVE_SECONDS = 60
+FS_WATCH_TRIES = 3  # OK presses in a row (half an hour) to get the page back into full screen  # the page reports at least every ~20 s
 SSH_KEY_FILE = ".storage/bildschema_ssh_key"
 SSH_TIMEOUT = 25
 INPUT_WORDS = ("hdmi", "av ", "component", "komponent", "antenn", "antenna", "live tv", "tv-")
@@ -125,6 +126,7 @@ class ScreenControl:
         self.last: dict[str, dict[str, Any]] = {}  # screen id -> {"at", "ok", "text"}
         self.seen: dict[str, dict[str, Any]] = {}  # screen id -> what the page there last reported
         self._ssh_key = None
+        self._fs_watch: dict[str, list[float]] = {}  # screen id -> times OK was pressed to get full screen back
         self.public_key: str | None = None  # for Raspberry Pi screens over SSH
         # How each TV was before Bildschema switched it (input, volume, on/off), until it is put back.
         # Kept on disk so a restart of HA in the middle of a routine still restores it.
@@ -158,6 +160,36 @@ class ScreenControl:
     def _save_snap(self) -> None:
         self._store.async_delay_save(lambda: {"snap": self.snap}, 1)
         self._changed()
+
+    def page_report(self, screen_id: str) -> None:
+        """The page on a TV reported in. If Bildschema opened it there and it has dropped out of full screen
+        (e.g. the page reloaded itself, or the browser left full screen), press OK so it goes back –
+        at most once a minute and three times in a row, and only while the TV shows the browser."""
+        seen = self.seen.get(screen_id) or {}
+        if seen.get("fullscreen"):
+            self._fs_watch.pop(screen_id, None)
+            return
+        screen = next((s for s in self._screens() if s["id"] == screen_id), None)
+        if (not screen or screen.get("type") not in TV_TYPES or not screen.get("entity") or screen_id not in self.snap
+                or not screen.get("press_ok", True)):
+            return
+        now = time.time()
+        tries = [t for t in self._fs_watch.get(screen_id, []) if now - t < 1800]
+        if len(tries) >= FS_WATCH_TRIES or (tries and now - tries[-1] < 60):
+            return
+        self._fs_watch[screen_id] = [*tries, now]
+        self.p.create_task(self._quiet(self._fs_press(screen)))
+
+    async def _fs_press(self, screen: dict[str, Any]) -> None:
+        link = self._tv_link(screen, screen["entity"])
+        st = await link.state()
+        if not st.get("on") or _is_input(st.get("source")):
+            return  # off, or showing an HDMI input: the page isn't in front
+        if screen["type"] == "webos" and not (_is_browser(st.get("source")) or _is_browser(st.get("app_id"))):
+            return  # another app is in front (Netflix …)
+        if link.can_press_ok():
+            _LOGGER.debug("Bildschema: the page on %s left full screen – pressing OK", screen["id"])
+            await link.press_ok(0)
 
     def page_alive(self, screen_id: str) -> bool:
         """Bildschema opened the page on this screen and the page has reported in the last minute."""

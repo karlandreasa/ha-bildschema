@@ -368,6 +368,7 @@ class DisplayServer:
                     "sound": parts[3] == "1", "sound_blocked": parts[4] == "1", "fs_tried": parts[5][:2], "key": parts[6][:8],
                     "agent": (request.headers.get("User-Agent") or "")[:200],
                 }
+                screens.page_report(screen_id[:40])
         if boards:
             scheme = "https" if request.secure else "http"
             key = boards.place_key(scheme, request.query.get("view") or "full", request.query.get("screen"))

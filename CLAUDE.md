@@ -243,6 +243,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    `routine["list_only"]` (None = förvalet) i avdelningen "Visning"; visningssidan `body.listonly` (rutorna 4:5,
    centrerade). Panelen: rubrikfältet vid momenten är bara så brett som den längsta rubriken (`titleWidth`, CSS `--tw`),
    kolumnerna efter krymper (dagordningar utan minutkolumn).
+   0.0.106: helskärmsvakt – sidan rapporterar `fullscreen` var ~20 s; har Bildschema öppnat sidan på en tv (snap finns)
+   och den inte är i helskärm (t.ex. sidan laddat om sig själv efter fel/ny version/6 h utan rutin) trycks OK
+   (`screens.page_report` → `_fs_press`; högst 1/min, 3 gånger per halvtimme, bara när tv:n visar webbläsaren).
+   Momentnamnen: luft överst så prickarna/ringen på Å Ä Ö inte klipps (text-tv: radhöjd 1,25).
 
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).

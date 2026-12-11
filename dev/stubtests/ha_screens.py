@@ -242,6 +242,17 @@ async def main():
     sc.seen["lg"] = {"at": CLOCK[0], "fullscreen": True}
     t = await step("webos on again (page open)", lg, "on")
     assert t == "Visar redan sidan", t
+    # The page dropped out of full screen (reloaded itself): OK is pressed – once a minute at most.
+    mgr.settings["screens"] = [lg]
+    for report in range(2):
+        LOG.clear()
+        sc.seen["lg"] = {"at": CLOCK[0], "fullscreen": False, "fs_tried": "0"}
+        sc.page_report("lg")
+        for task in list(hass.tasks):
+            await task
+        hass.tasks.clear()
+        pressed = [x for x in LOG if x[0] == "call" and x[2] == "button"]
+        assert len(pressed) == (1 if report == 0 else 0), (report, LOG)
     sc.seen.pop("lg")
     t = await step("webos end", lg, "end")
     assert t == "Avstängd" and hass._states["media_player.lg"].state == "off", t

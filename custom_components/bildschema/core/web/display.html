@@ -97,7 +97,8 @@
 
   .timer { margin-top: 0.8rem; border-radius: 1rem; background: #1c232b; border: 1px solid #2c3640; padding: 0.8rem 0.7rem;
     -webkit-box-flex: 1; -webkit-flex: 1 1 auto; -ms-flex: 1 1 auto; flex: 1 1 auto; }
-  .timer .name { font-weight: 800; line-height: 1.15; font-size: 2.6em; height: 2.4em; overflow: hidden; word-wrap: break-word;
+  /* (padding at the top: room for the dots and ring of Å Ä Ö, which the clipping would otherwise cut off) */
+  .timer .name { font-weight: 800; line-height: 1.15; font-size: 2.6em; height: 2.4em; padding-top: 0.1em; overflow: hidden; word-wrap: break-word;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .timer .elapsed { margin-top: 0.6rem; font-variant-numeric: tabular-nums; color: #9aa4ae; white-space: nowrap; overflow: hidden; font-size: 2.4em; }
   .col.current .timer .elapsed { color: #f3f5f7; font-weight: 700; }
@@ -267,6 +268,7 @@
   body.t-ttx .col:nth-child(6n+6) .box { border-color: #5B8CFF; } body.t-ttx .col:nth-child(6n+6) .timer .name { color: #5B8CFF; }
   body.t-ttx .col.current .box { border-color: #FFFF00; background: #1a1a00; -webkit-box-shadow: none; box-shadow: none; }
   body.t-ttx .col.current .timer .name { color: #FFFF00; }
+  body.t-ttx .timer .name { line-height: 1.25; height: 2.5em; padding-top: 0.18em; }
   body.t-ttx .timer { background: #000; border: 0; padding-left: 0; padding-right: 0; }
   body.t-ttx .timer .name, body.t-ttx .big .name, body.t-ttx .bd h1, body.t-ttx .cl .tx, body.t-ttx .hs .nm, body.t-ttx .box .noimg, body.t-ttx .box .dur, body.t-ttx .big .left, body.t-ttx .hs .sc { text-transform: uppercase; }
   body.t-ttx .timer .elapsed, body.t-ttx .big .left { color: #00FFFF; }
