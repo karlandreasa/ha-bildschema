@@ -202,6 +202,7 @@
   body.photos #app, body.webfull #app { padding: 0; }
   body.webfull header { display: none; }
   .web { background: #fff; }
+  .aq { background: #0b2a3a; }
   body.part #clock { display: none; }  /* half of a split screen: the whole page shows one clock */
   .split { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: -webkit-box; display: -webkit-flex; display: -ms-flexbox; display: flex; }
   .split .half { display: block; min-width: 0; min-height: 0; border: 0; width: 100%; height: 100%; background: transparent; }
@@ -822,7 +823,7 @@
       try { renderBoard(bs, now); } catch (e) { jsErrors++; }
       return;
     }
-    if (boardKey) { boardKey = null; $("board").innerHTML = ""; setClass(document.body, "photos", false); setClass(document.body, "webfull", false); clearInterval(webTimer); stopScroll(); }
+    if (boardKey) { boardKey = null; stopAquarium(); $("board").innerHTML = ""; setClass(document.body, "photos", false); setClass(document.body, "webfull", false); clearInterval(webTimer); stopScroll(); }
     if (!r || !r.steps || !r.steps.length) {
       setClass(document.body, "idle", true);
       setClass(document.body, "black", !!(state && (state.idle_black || state.night)));
@@ -924,7 +925,7 @@
     pvHalves = halves || null;
     sendHalves();
     var key = JSON.stringify(b);
-    setClass(document.body, "photos", b.type === "photos" || (b.type === "web" && b.clock));
+    setClass(document.body, "photos", b.type === "photos" || b.type === "aquarium" || (b.type === "web" && b.clock));
     setClass(document.body, "webfull", b.type === "web" && !b.clock);
     if (key !== boardKey) {
       boardKey = key; board = b;
@@ -936,6 +937,8 @@
 
   function buildBoard(b) {
     var el = $("board"), html = "";
+    if (b.type === "aquarium") { buildAquarium(el, b); return; }
+    stopAquarium();
     if (b.type === "highscore" || b.type === "checklist" || b.type === "progress") {
       // The rows are laid out (one or two columns, maybe scrolling) by fitBoard.
       boardRows = [];
@@ -996,6 +999,33 @@
     }
     el.innerHTML = html;
     fitBoard();
+  }
+
+  /** The aquarium (aquarium.js, loaded the first time one is shown): kept running while only its fish or settings change. */
+  var aquarium = null, aqLoading = false;
+  function stopAquarium() { if (aquarium) { aquarium.stop(); aquarium = null; } }
+  function buildAquarium(el, b) {
+    if (!window.BildschemaAquarium) {
+      el.innerHTML = '<div class="bd aq"></div>';
+      if (!aqLoading) {
+        aqLoading = true;
+        var sc = document.createElement("script");
+        sc.src = "aquarium.js?v=" + encodeURIComponent(BOOT.version || "");
+        sc.onload = function () { aqLoading = false; if (board && board.type === "aquarium") buildAquarium($("board"), board); };
+        sc.onerror = function () { aqLoading = false; };
+        document.head.appendChild(sc);
+      }
+      return;
+    }
+    var box = byClass(el, "aq");
+    if (aquarium && aquarium.id === b.id && box && aquarium.el === box) { aquarium.update(b); return; }
+    stopAquarium();
+    el.innerHTML = '<div class="bd aq"></div>';
+    aquarium = window.BildschemaAquarium.start(byClass(el, "aq"), b, {
+      now: function () { return Date.now() + offset; },
+      low: TV || /[?&]kiosk=1/.test(location.search) || PART !== ""
+    });
+    window.bsAquarium = aquarium;  // (for testing)
   }
 
   /** The preview of a split screen: hand each half its state. */

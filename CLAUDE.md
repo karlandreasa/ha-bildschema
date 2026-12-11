@@ -334,6 +334,19 @@ Ordning (HA-versionen ska fungera efter varje steg):
    tas bort efter en timme och vid start). Sparade ljud tas bort under Inställningar → Ljud som förut. Test `remote_record.py`.
    0.0.127: filväljaren för inspelning utan https har inte `capture` längre (öppnade kameran på Android) – telefonen
    erbjuder då inspelningsappar eller ljudfiler; en rad förklarar att mikrofonen i sidan kräver https.
+   0.0.128: tavlan Akvarium (typ `aquarium`, högst en – panelen visar inte "+ Akvarium" om en finns). Servern
+   (`core/aquarium.py`) äger fiskarna {id, kind (tetra/angel/guppy/discus/sword + eel/catfish), pattern 0–7, c1/c2/c3,
+   name, size, born ms, arrive (None | "pending" | ms)}, `seed` (utseendet), `planted`, `last_week`; `save_boards`
+   behåller dem, inställningarna (feed, chase, pump, cap/shoe/castle/corals/stones, plants, water, lamp, grow_weeks,
+   max_visible, quality) kommer från panelen. `board_aquarium {add|update|remove|new_tank}` sparas direkt. Full pott! →
+   `boards._aquarium_reward`: högst en fisk per ISO-vecka, "pending" tills akvariet visas (`_check_shown` →
+   `arrive_pending`), sedan 20 s. Ritningen: `web/aquarium.js` (ES5, canvas, ≤30 bilder/s, still bakgrund en gång;
+   keps/sko/sandslott som egna små bilder med genomskinligt hål, fiskar i dem ritas emellan; malen putsar rutan –
+   algfilm som den torkar bort; `max_visible` – övriga gömmer sig och turas om; lampa av = mörkare och enklare).
+   Visningssidan laddar `aquarium.js` första gången (servern `/aquarium.js`, förhandsvisningen /bildschema_static/),
+   panelen använder `drawFish` för bilderna i fisklistan. Test `dev/stubtests/aquarium.py`, mock-läget `board-aq`
+   (EXTRA=n, DROP=1, LAMP=0, MAXV). Pumpen = innerfilter på sidoglaset (låda med sugkoppar, motorhuvud, munstycke som
+   blåser bubblor i sidled, luftslang till ytan; `filterGeom`). "+ Lägg till fisk" = slumpat förslag som kan ändras (🎲).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

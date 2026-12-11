@@ -14,6 +14,7 @@ EN: dict[str, str] = {
     "Filen kunde inte läsas": "The file could not be read",
     "Ljudet finns inte": "The sound does not exist",
     "Välj minst en högtalare": "Choose at least one speaker",
+    "Fisken finns inte": "The fish does not exist",
     "Inspelning": "Recording",
     "Inspelningen kunde inte läsas": "The recording could not be read",
     "Inspelningen är tom": "The recording is empty",

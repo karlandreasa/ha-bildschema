@@ -1,0 +1,155 @@
+"""The aquarium board: a screensaver with memory. The fish (kind, pattern, colours, when they came) and the
+tank's layout are kept by the server; the display page draws and animates them (aquarium.js).
+
+A "Full pott!" on a homework board gives a new fish – at most one per week. It is dropped into the tank
+20 seconds after the aquarium is next shown (or right away, 20 s later, if it is shown already). Fish never die."""
+from __future__ import annotations
+
+import colorsys
+import random
+import time
+import uuid
+from typing import Any
+
+FISH_KINDS = ("tetra", "angel", "guppy", "discus", "sword")  # the five fish species
+KINDS = FISH_KINDS + ("eel", "catfish")
+PATTERNS = 8  # 0 plain, 1 stripes, 2 long stripe, 3 dots, 4 spots, 5 gradient, 6 tiger stripes, 7 edged fins
+ARRIVE_DELAY = 20  # seconds after the aquarium starts being shown
+NAMES = ("Bubbla", "Fena", "Glimt", "Pärla", "Sigge", "Selma", "Totte", "Kiki", "Måns", "Bosse", "Stina", "Zigge",
+         "Snabben", "Silver", "Kanel", "Prick", "Randi", "Tofsen", "Vimsen", "Skutt", "Glitter", "Nisse", "Lova",
+         "Morris", "Fiffi", "Ruter", "Doffe", "Mira", "Saga", "Krumelur")
+DEFAULTS = {
+    "feed": 20,          # minutes between feedings on average (0 = never)
+    "chase": "some",     # "off" | "some" | "often"
+    "pump": "left",      # "left" | "right" | "off"
+    "cap": True, "shoe": True, "castle": True, "corals": True, "stones": True,
+    "plants": "normal",  # "few" | "normal" | "many"
+    "water": 195,        # hue of the water
+    "lamp": True,        # the light on (off: darker colours, simpler drawing – less work for the computer)
+    "grow_weeks": 3,
+    "max_visible": 12,   # the others hide (in the cap or the shoe, or out of sight) and take turns
+    "quality": "auto",   # "auto" | "low" | "high"
+}
+
+
+def _id() -> str:
+    return uuid.uuid4().hex[:12]
+
+
+def _hex(h: float, s: float, l: float) -> str:  # noqa: E741
+    r, g, b = colorsys.hls_to_rgb(h % 1, max(0, min(1, l)), max(0, min(1, s)))
+    return f"#{round(r * 255):02x}{round(g * 255):02x}{round(b * 255):02x}"
+
+
+def random_colors(rnd: random.Random) -> tuple[str, str, str]:
+    """Three colours that go together: body, pattern and fins."""
+    h = rnd.random()
+    body = _hex(h, rnd.uniform(0.55, 0.95), rnd.uniform(0.42, 0.62))
+    pick = rnd.random()
+    if pick < 0.15:
+        pattern = _hex(0, 0, rnd.choice((0.08, 0.95)))  # black or white
+    elif pick < 0.55:
+        pattern = _hex(h + 0.5 + rnd.uniform(-0.08, 0.08), rnd.uniform(0.6, 1), rnd.uniform(0.35, 0.6))  # opposite
+    else:
+        pattern = _hex(h + rnd.choice((-1, 1)) * rnd.uniform(0.08, 0.2), rnd.uniform(0.6, 1), rnd.uniform(0.3, 0.65))
+    fins = _hex(h + rnd.uniform(-0.1, 0.1), rnd.uniform(0.5, 1), rnd.uniform(0.5, 0.75)) if rnd.random() < 0.6 else pattern
+    return body, pattern, fins
+
+
+def new_fish(kind: str | None = None, rnd: random.Random | None = None, taken: list[dict[str, Any]] | None = None, **values) -> dict[str, Any]:
+    """A fish with random looks (any of them can be given instead). A random kind prefers one not in the tank yet."""
+    rnd = rnd or random.Random()
+    if kind not in KINDS:
+        have = {f.get("kind") for f in taken or []}
+        fresh = [k for k in FISH_KINDS if k not in have]
+        kind = rnd.choice(fresh or list(FISH_KINDS))
+    c1, c2, c3 = random_colors(rnd)
+    used = {f.get("name") for f in taken or []}
+    names = [n for n in NAMES if n not in used] or list(NAMES)
+    fish = {"id": _id(), "kind": kind, "pattern": rnd.randrange(PATTERNS), "c1": c1, "c2": c2, "c3": c3,
+            "name": rnd.choice(names), "size": round(rnd.uniform(0.85, 1.15), 2), "born": int(time.time() * 1000), "arrive": None}
+    fish.update({k: v for k, v in values.items() if v is not None})
+    return clean_fish(fish)
+
+
+def clean_fish(f: dict[str, Any]) -> dict[str, Any]:
+    def col(v: Any, default: str) -> str:
+        v = str(v or "")
+        return v.lower() if len(v) == 7 and v.startswith("#") and all(c in "0123456789abcdefABCDEF" for c in v[1:]) else default
+    return {
+        "id": str(f.get("id") or _id()),
+        "kind": f.get("kind") if f.get("kind") in KINDS else "tetra",
+        "pattern": max(0, min(PATTERNS - 1, int(f.get("pattern") or 0))),
+        "c1": col(f.get("c1"), "#d08030"), "c2": col(f.get("c2"), "#202020"), "c3": col(f.get("c3"), "#f0c060"),
+        "name": str(f.get("name") or "")[:40],
+        "size": max(0.6, min(1.4, float(f.get("size") or 1))),
+        "born": int(f.get("born") or time.time() * 1000),
+        "arrive": f.get("arrive") if f.get("arrive") == "pending" or isinstance(f.get("arrive"), int) else None,
+    }
+
+
+def default_fish() -> list[dict[str, Any]]:
+    """What a new aquarium comes with: a small school, an angelfish, a guppy, an eel and a catfish."""
+    out = [new_fish("tetra", c1="#a9c4d4", c2="#19c6ff", c3="#ff4a3a", pattern=2, size=s, name=n)
+           for s, n in ((1.0, "Glimt"), (0.95, "Prick"), (1.05, "Silver"), (0.9, "Skutt"))]
+    out += [new_fish("angel", c1="#dcd8cc", c2="#26221e", c3="#e8e2d2", pattern=1, size=1.0, name="Selma"),
+            new_fish("guppy", c1="#ffb36b", c2="#ff3d7f", c3="#4d8dff", pattern=7, size=1.0, name="Kiki"),
+            new_fish("eel", c1="#7a6640", c2="#2e2617", c3="#8a7650", pattern=4, size=1.0, name="Slingan"),
+            new_fish("catfish", c1="#a39674", c2="#3e3426", c3="#8f8466", pattern=3, size=1.0, name="Sigge")]
+    return out
+
+
+def new_tank() -> dict[str, Any]:
+    """The server's part of a new aquarium board (layout, fish, when the plants were planted)."""
+    return {"seed": random.randrange(1, 2 ** 31), "fish": default_fish(), "planted": int(time.time() * 1000), "last_week": None}
+
+
+def clean_settings(b: dict[str, Any]) -> None:
+    for k, v in DEFAULTS.items():
+        if k not in b or b[k] is None:
+            b[k] = v
+    b["feed"] = max(0, min(240, int(b["feed"])))
+    b["grow_weeks"] = max(0, min(12, int(b["grow_weeks"])))
+    b["max_visible"] = max(1, min(40, int(b["max_visible"])))
+    b["water"] = int(b["water"]) % 360
+    for k, ok in (("chase", ("off", "some", "often")), ("pump", ("left", "right", "off")), ("plants", ("few", "normal", "many")),
+                  ("quality", ("auto", "low", "high"))):
+        if b[k] not in ok:
+            b[k] = DEFAULTS[k]
+    for k in ("cap", "shoe", "castle", "corals", "stones", "lamp"):
+        b[k] = b[k] is not False
+
+
+def week_key(now) -> str:
+    y, w, _ = now.isocalendar()
+    return f"{y}-W{w:02d}"
+
+
+def reward(b: dict[str, Any], now, shown: bool) -> dict[str, Any] | None:
+    """A "Full pott!": a new fish, once per week. It arrives 20 s after the aquarium is shown."""
+    week = week_key(now)
+    if b.get("last_week") == week:
+        return None
+    b["last_week"] = week
+    fish = new_fish(taken=b.get("fish"))
+    fish["arrive"] = int(time.time() * 1000) + ARRIVE_DELAY * 1000 if shown else "pending"
+    b.setdefault("fish", []).append(fish)
+    return fish
+
+
+def arrive_pending(b: dict[str, Any]) -> bool:
+    """The aquarium starts being shown: waiting fish are dropped in 20 s from now."""
+    changed = False
+    for f in b.get("fish") or []:
+        if f.get("arrive") == "pending":
+            f["arrive"] = int(time.time() * 1000) + ARRIVE_DELAY * 1000
+            changed = True
+    return changed
+
+
+def board_json(b: dict[str, Any]) -> dict[str, Any]:
+    """What the display page needs (no times that change by themselves: the page works out ages from "born")."""
+    out = {k: b.get(k, v) for k, v in DEFAULTS.items()}
+    out.update(seed=int(b.get("seed") or 1), planted=int(b.get("planted") or 0),
+               fish=[{k: f.get(k) for k in ("id", "kind", "pattern", "c1", "c2", "c3", "size", "born", "arrive")} for f in b.get("fish") or []])
+    return out

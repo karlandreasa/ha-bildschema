@@ -1,0 +1,923 @@
+/* Bildschema – the aquarium board: a screensaver with memory (the fish, their looks and ages come from the server).
+ * Written for old browsers too (smart TVs, Raspberry Pi kiosks): ES5 only, one 2D canvas, at most 30 frames a second,
+ * the still parts (water, sand, stones, corals) drawn once. Original code – SERVAND.se
+ *
+ * BildschemaAquarium.start(element, board, { now, low }) -> { id, update(board), stop() }
+ * BildschemaAquarium.drawFish(canvas, fish)  – a still picture of one fish (the panel's list) */
+(function () {
+  "use strict";
+  if (window.BildschemaAquarium) return;
+
+  var TAU = Math.PI * 2;
+  // len: length (share of the tank's height); h: height of the body (share of its length); peak: where it is tallest;
+  // speed: cruising speed (tank heights per second); wave: how much the body bends; top/bottom: shape above/below
+  var KINDS = {
+    tetra:   { len: 0.075, h: 0.2,  peak: 0.32, speed: 0.11, wave: 0.07, tail: "fork", school: true },
+    angel:   { len: 0.085, h: 0.62, peak: 0.36, speed: 0.05, wave: 0.05, tail: "lyre", fins: "angel" },
+    guppy:   { len: 0.06,  h: 0.24, peak: 0.3,  speed: 0.12, wave: 0.08, tail: "fan" },
+    discus:  { len: 0.1,   h: 0.82, peak: 0.45, speed: 0.045, wave: 0.04, tail: "round", fins: "fringe" },
+    sword:   { len: 0.09,  h: 0.27, peak: 0.33, speed: 0.1, wave: 0.07, tail: "sword" },
+    eel:     { len: 0.3,   h: 0.055, peak: 0.08, speed: 0.05, wave: 0.22, tail: "none", fins: "eel", bottom: true, hides: true, segs: 22 },
+    catfish: { len: 0.13,  h: 0.2,  peak: 0.25, speed: 0.035, wave: 0.05, tail: "fork", bottom: true, top: 1.15, under: 0.55, whiskers: true }
+  };
+
+  /* ---------------------------------------------------------- small helpers */
+  function rng(seed) {  // mulberry32: the same layout every time from the same seed
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul ? Math.imul(t ^ (t >>> 15), t | 1) : ((t ^ (t >>> 15)) * (t | 1)) >>> 0;
+      t ^= t + (Math.imul ? Math.imul(t ^ (t >>> 7), t | 61) : ((t ^ (t >>> 7)) * (t | 61)) >>> 0);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h * 16777619) >>> 0; } return h; }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function rgb(hex) { var n = parseInt(String(hex || "#888888").slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function mix(c, d, k) { return [c[0] + (d[0] - c[0]) * k, c[1] + (d[1] - c[1]) * k, c[2] + (d[2] - c[2]) * k]; }
+  function css(c, a) { return "rgba(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + "," + (a == null ? 1 : a) + ")"; }
+  function hsl(h, s, l, a) { return "hsla(" + Math.round(h) + "," + Math.round(s) + "%," + Math.round(l) + "%," + (a == null ? 1 : a) + ")"; }
+  var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (cb) { return setTimeout(function () { cb(Date.now()); }, 33); };
+  var caf = window.cancelAnimationFrame || window.webkitCancelAnimationFrame || clearTimeout;
+
+  /** How far grown (0.35 … 1) after `ms` with `weeks` to full size. */
+  function growth(ms, weeks) { return weeks <= 0 ? 1 : clamp(0.35 + 0.65 * ms / (weeks * 7 * 864e5), 0.35, 1); }
+
+  /* ---------------------------------------------------------- the look of a fish */
+  function look(f) {
+    var k = KINDS[f.kind] || KINDS.tetra, r = rng(hash(f.id || f.kind)), c1 = rgb(f.c1), c2 = rgb(f.c2), c3 = rgb(f.c3), i;
+    var marks = [];  // dots and spots: where on the body (t along it, v across it), how big
+    var n = f.pattern === 3 ? 12 : f.pattern === 4 ? 5 : 0;
+    for (i = 0; i < n; i++) marks.push([0.15 + r() * 0.72, r() * 1.6 - 0.8, f.pattern === 3 ? 0.07 + r() * 0.05 : 0.16 + r() * 0.16]);
+    return { k: k, pattern: f.pattern || 0, c1: c1, c2: c2, c3: c3, marks: marks,
+      body: css(c1), pat: css(c2, 0.92), fin: css(f.pattern === 7 ? c2 : c3, 0.78), edge: css(f.pattern === 7 ? c3 : mix(c3, [0, 0, 0], 0.3), 0.9),
+      dark: css(mix(c1, [0, 0, 0], 0.45)), light: css(mix(c1, [255, 255, 255], 0.45)) };
+  }
+
+  /** Half the body's height at t (0 = nose, 1 = tail root), as a share of the fish's length. */
+  function halfH(k, t) {
+    var p = k.peak, w = t < p ? Math.sqrt(t / p) : Math.pow((1 - t) / (1 - p), 1.1);
+    return Math.max(k.h * 0.5 * w, k.h * (k.fins === "eel" ? 0.12 : 0.07));
+  }
+
+  /** The body's outline along a bending spine: arrays of x, y (centre) and half height, nose first. */
+  function spine(k, L, phase, amp) {
+    var n = k.segs || 12, xs = [], ys = [], hs = [], i, t;
+    for (i = 0; i <= n; i++) {
+      t = i / n;
+      xs.push(L * (0.5 - t));
+      ys.push(Math.sin(phase - t * (k.fins === "eel" ? 9 : 4)) * amp * L * Math.pow(t, k.fins === "eel" ? 1 : 1.6));
+      hs.push(halfH(k, t) * L);
+    }
+    return { x: xs, y: ys, h: hs, n: n };
+  }
+
+  function bodyPath(ctx, s, k, grow) {
+    var i, top = (k.top || 1) * grow, under = (k.under || 1) * grow;
+    ctx.beginPath();
+    ctx.moveTo(s.x[0], s.y[0]);
+    for (i = 1; i <= s.n; i++) ctx.lineTo(s.x[i], s.y[i] - s.h[i] * top);
+    for (i = s.n; i >= 1; i--) ctx.lineTo(s.x[i], s.y[i] + s.h[i] * under);
+    ctx.closePath();
+  }
+
+  /** One fish in its own coordinates: nose to the right at (L/2, 0). */
+  function paintFish(ctx, lk, L, phase, amp, flap, simple) {
+    var k = lk.k, s = spine(k, L, phase, amp), n = s.n, tx = s.x[n], ty = s.y[n], i;
+    var ang = Math.atan2(s.y[n] - s.y[n - 1], s.x[n] - s.x[n - 1]);  // the direction the tail points
+    ctx.fillStyle = lk.fin;
+    ctx.strokeStyle = lk.edge;
+    ctx.lineWidth = Math.max(1, L * 0.012);
+    // Fins behind the body.
+    if (k.fins === "fringe" || k.fins === "eel") {  // all around (discus) / along the back and belly (eel)
+      bodyPath(ctx, s, k, k.fins === "eel" ? 1.9 : 1.2);
+      ctx.fill();
+    }
+    if (k.fins === "angel") {  // tall sail above and below
+      var a = Math.round(n * 0.2), b = Math.round(n * 0.62);
+      ctx.beginPath();
+      ctx.moveTo(s.x[a], s.y[a] - s.h[a]);
+      ctx.quadraticCurveTo(s.x[b] + L * 0.05, s.y[b] - L * 0.75, s.x[n] - L * 0.12, s.y[n] - L * 0.62 + flap * L * 0.04);
+      ctx.lineTo(s.x[b + 1] || tx, s.y[b + 1] - s.h[b + 1]);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(s.x[a + 1], s.y[a + 1] + s.h[a + 1]);
+      ctx.quadraticCurveTo(s.x[b] + L * 0.05, s.y[b] + L * 0.72, s.x[n] - L * 0.12, s.y[n] + L * 0.6 - flap * L * 0.04);
+      ctx.lineTo(s.x[b + 1] || tx, s.y[b + 1] + s.h[b + 1]);
+      ctx.closePath(); ctx.fill();
+    } else if (k.fins !== "fringe" && k.fins !== "eel") {  // a small dorsal fin
+      var d = Math.round(n * 0.38);
+      ctx.beginPath();
+      ctx.moveTo(s.x[d], s.y[d] - s.h[d] * (k.top || 1) * 0.9);
+      ctx.lineTo(s.x[d + 2] - L * 0.04, s.y[d + 2] - s.h[d] * (k.top || 1) - L * 0.09);
+      ctx.lineTo(s.x[d + 3], s.y[d + 3] - s.h[d + 3] * (k.top || 1) * 0.9);
+      ctx.closePath(); ctx.fill();
+    }
+    // The tail.
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.rotate(ang);
+    var T = L * (k.tail === "fan" ? 0.42 : k.tail === "lyre" ? 0.34 : k.tail === "round" ? 0.16 : 0.22), wag = flap * 0.25;
+    ctx.beginPath();
+    if (k.tail === "fan") {
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(T * 0.6, -T * 0.9 - wag * T, T * 1.05, -T * 0.55);
+      ctx.quadraticCurveTo(T * 1.25, wag * T, T * 1.05, T * 0.55);
+      ctx.quadraticCurveTo(T * 0.6, T * 0.9 - wag * T, 0, 0);
+    } else if (k.tail === "round") {
+      ctx.moveTo(0, -T * 0.4); ctx.quadraticCurveTo(T * 1.3, wag * T, 0, T * 0.4);
+    } else if (k.tail === "lyre") {
+      ctx.moveTo(0, 0); ctx.lineTo(T * 1.1, -T * 0.75 + wag * T); ctx.quadraticCurveTo(T * 0.45, 0, T * 1.1, T * 0.75 + wag * T); ctx.closePath();
+    } else if (k.tail === "sword") {
+      ctx.moveTo(0, 0); ctx.lineTo(T, -T * 0.55 + wag * T); ctx.lineTo(T * 0.8, T * 0.1);
+      ctx.lineTo(T * 2.4, T * 0.45 + wag * T); ctx.lineTo(T * 0.9, T * 0.55); ctx.closePath();
+    } else if (k.tail !== "none") {  // forked
+      ctx.moveTo(0, 0); ctx.lineTo(T, -T * 0.7 + wag * T); ctx.lineTo(T * 0.55, wag * T * 0.5); ctx.lineTo(T, T * 0.7 + wag * T); ctx.closePath();
+    }
+    ctx.fill();
+    if (!simple && k.tail !== "none") ctx.stroke();
+    if (k.tail === "sword") { ctx.fillStyle = lk.pat; ctx.beginPath(); ctx.moveTo(T * 0.85, T * 0.2); ctx.lineTo(T * 2.4, T * 0.45 + wag * T); ctx.lineTo(T * 0.9, T * 0.5); ctx.fill(); }
+    ctx.restore();
+    // The body and its pattern.
+    bodyPath(ctx, s, k, 1);
+    ctx.fillStyle = lk.body;
+    ctx.fill();
+    if (lk.pattern && lk.pattern !== 7) {
+      ctx.save();
+      bodyPath(ctx, s, k, 1);
+      ctx.clip();
+      ctx.fillStyle = lk.pat;
+      ctx.strokeStyle = lk.pat;
+      var H = L * k.h;
+      if (lk.pattern === 1 || lk.pattern === 6) {  // stripes across / tiger stripes (slanted, uneven)
+        for (i = 2; i < n - 1; i += lk.pattern === 1 ? Math.max(2, Math.round(n / 5)) : Math.max(1, Math.round(n / 8))) {
+          var w = L * (lk.pattern === 1 ? 0.07 : 0.035 + 0.02 * ((i * 7) % 3)), sl = lk.pattern === 6 ? H * 0.35 : 0;
+          ctx.beginPath();
+          ctx.moveTo(s.x[i] - w / 2 + sl, s.y[i] - H); ctx.lineTo(s.x[i] + w / 2 + sl, s.y[i] - H);
+          ctx.lineTo(s.x[i] + w / 2 - sl, s.y[i] + H); ctx.lineTo(s.x[i] - w / 2 - sl, s.y[i] + H);
+          ctx.fill();
+        }
+      } else if (lk.pattern === 2) {  // a long stripe from the eye to the tail
+        ctx.lineWidth = Math.max(1.5, L * k.h * 0.22);
+        ctx.beginPath();
+        ctx.moveTo(s.x[1], s.y[1] - s.h[1] * 0.15);
+        for (i = 2; i <= n; i++) ctx.lineTo(s.x[i], s.y[i] - s.h[i] * 0.15);
+        ctx.stroke();
+      } else if (lk.pattern === 3 || lk.pattern === 4) {  // dots / spots
+        for (i = 0; i < lk.marks.length; i++) {
+          var m = lk.marks[i], j = Math.round(m[0] * n);
+          ctx.beginPath();
+          ctx.arc(s.x[j], s.y[j] + m[1] * s.h[j] * 0.7, Math.max(1, m[2] * H * (k.fins === "eel" ? 2.2 : 1)), 0, TAU);
+          ctx.fill();
+        }
+      } else if (lk.pattern === 5) {  // nose in one colour, tail in the other
+        var g = ctx.createLinearGradient(s.x[0], 0, s.x[n], 0);
+        g.addColorStop(0.15, css(lk.c1, 0)); g.addColorStop(0.85, lk.pat);
+        ctx.fillStyle = g;
+        ctx.fillRect(s.x[n] - L, -L, L * 2, L * 2);
+      }
+      ctx.restore();
+    }
+    if (!simple) {  // darker back, lighter belly
+      var sh = ctx.createLinearGradient(0, -L * k.h * 0.5, 0, L * k.h * 0.5);
+      sh.addColorStop(0, "rgba(0,0,0,0.3)"); sh.addColorStop(0.55, "rgba(255,255,255,0.12)"); sh.addColorStop(1, "rgba(0,0,0,0.12)");
+      bodyPath(ctx, s, k, 1);
+      ctx.fillStyle = sh;
+      ctx.fill();
+    }
+    // A pectoral fin that flaps, the eye, whiskers.
+    var p = Math.round(n * 0.25);
+    ctx.fillStyle = lk.fin;
+    ctx.beginPath();
+    ctx.ellipse ? ctx.ellipse(s.x[p] - L * 0.04, s.y[p] + s.h[p] * 0.35, L * 0.07, L * 0.025, 0.5 + flap * 0.4, 0, TAU)
+      : ctx.arc(s.x[p] - L * 0.04, s.y[p] + s.h[p] * 0.35, L * 0.035, 0, TAU);
+    ctx.fill();
+    var ex = L * (k.fins === "eel" ? 0.465 : 0.37), ey = s.y[1] - s.h[1] * 0.25 * (k.top || 1), er = Math.max(1.2, L * (k.fins === "eel" ? 0.012 : 0.045));
+    ctx.fillStyle = "#f4f4ef"; ctx.beginPath(); ctx.arc(ex, ey, er, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(ex + er * 0.2, ey, er * 0.6, 0, TAU); ctx.fill();
+    if (k.whiskers) {
+      ctx.strokeStyle = lk.dark; ctx.lineWidth = Math.max(1, L * 0.012);
+      for (i = -1; i <= 1; i += 2) {
+        ctx.beginPath(); ctx.moveTo(L * 0.48, s.y[0] + L * 0.02);
+        ctx.quadraticCurveTo(L * 0.62, L * (0.03 + 0.05 * i) + flap * L * 0.02, L * 0.66, L * (0.09 + 0.06 * i));
+        ctx.stroke();
+      }
+    }
+  }
+
+  /** The catfish seen from below while it cleans the glass: a round sucker mouth, broad fins spread out. */
+  function paintBelly(ctx, lk, L, flap, suck) {
+    var W = L * 0.2, i, j;
+    function fan(x, y, len, a0, a1, rays) {  // a fin with rays, fanning out from (x, y)
+      ctx.beginPath(); ctx.moveTo(x, y);
+      for (j = 0; j <= 8; j++) { var a = a0 + (a1 - a0) * j / 8; ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len * (0.9 + 0.1 * Math.sin(j * 1.7))); }
+      ctx.closePath(); ctx.fillStyle = lk.fin; ctx.fill();
+      ctx.strokeStyle = lk.dark; ctx.lineWidth = Math.max(0.6, L * 0.006);
+      for (j = 1; j < rays; j++) { var b = a0 + (a1 - a0) * j / rays; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(b) * len * 0.95, y + Math.sin(b) * len * 0.95); ctx.stroke(); }
+    }
+    fan(-L * 0.42, 0, L * 0.2, Math.PI * 0.82 + flap * 0.05, Math.PI * 1.18 + flap * 0.05, 6);  // the tail
+    for (i = -1; i <= 1; i += 2) {
+      fan(L * 0.16, i * W * 0.7, L * 0.24, i * (0.35 + flap * 0.06), i * (1.9 + flap * 0.06), 7);   // pectoral fins, spread wide
+      fan(-L * 0.12, i * W * 0.45, L * 0.14, i * 1.2, i * 2.4, 5);                                 // pelvic fins
+    }
+    ctx.beginPath();  // the body: a wide flat head, narrowing to the tail
+    ctx.moveTo(L * 0.4, 0);
+    ctx.bezierCurveTo(L * 0.4, -W * 1.25, L * 0.05, -W * 1.05, -L * 0.44, -W * 0.18);
+    ctx.lineTo(-L * 0.44, W * 0.18);
+    ctx.bezierCurveTo(L * 0.05, W * 1.05, L * 0.4, W * 1.25, L * 0.4, 0);
+    ctx.fillStyle = lk.light; ctx.fill();
+    ctx.fillStyle = lk.dark;
+    for (i = 0; i < lk.marks.length; i++) { ctx.beginPath(); ctx.arc(-L * 0.3 + lk.marks[i][0] * L * 0.45, lk.marks[i][1] * W * 0.55, Math.max(1, W * 0.07), 0, TAU); ctx.fill(); }
+    var mx = L * 0.3, mr = W * (0.42 + suck * 0.06);  // the sucker mouth and two short whiskers
+    ctx.fillStyle = lk.body; ctx.beginPath(); ctx.arc(mx, 0, mr, 0, TAU); ctx.fill();
+    ctx.fillStyle = "rgba(60,30,25,0.85)"; ctx.beginPath(); ctx.ellipse ? ctx.ellipse(mx + mr * 0.15, 0, mr * (0.25 + suck * 0.25), mr * (0.45 + suck * 0.2), 0, 0, TAU) : ctx.arc(mx, 0, mr * 0.4, 0, TAU); ctx.fill();
+    ctx.strokeStyle = lk.dark; ctx.lineWidth = Math.max(1, L * 0.01);
+    for (i = -1; i <= 1; i += 2) { ctx.beginPath(); ctx.moveTo(mx + mr * 0.7, i * mr * 0.7); ctx.quadraticCurveTo(mx + mr * 1.3, i * mr * 1.1, mx + mr * 1.4, i * mr * (1.6 + flap * 0.1)); ctx.stroke(); }
+  }
+
+  /* ---------------------------------------------------------- the still parts */
+  function layout(b) {
+    var r = rng(b.seed || 1), items = [], i;
+    var pumpX = b.pump === "right" ? 0.955 : 0.045;
+    // Places along the bottom for the larger things, away from the pump.
+    var slots = [0.17, 0.36, 0.55, 0.74, 0.87], pick = function () { var j = Math.floor(r() * slots.length); return slots.splice(j, 1)[0]; };
+    if (b.castle) items.push({ type: "castle", x: pick() + (r() - 0.5) * 0.04, s: 0.9 + r() * 0.25, hue: 40, seed: Math.floor(r() * 1e9) });
+    if (b.cap) items.push({ type: "cap", x: pick() + (r() - 0.5) * 0.04, s: 0.9 + r() * 0.2, hue: [215, 0, 140, 30, 270][Math.floor(r() * 5)] });
+    if (b.shoe) items.push({ type: "shoe", x: pick() + (r() - 0.5) * 0.04, s: 0.9 + r() * 0.2, hue: [4, 215, 150, 45, 300][Math.floor(r() * 5)] });
+    var corals = [], stones = [], plants = [];
+    if (b.corals) for (i = 0; i < 3; i++) corals.push({ x: 0.08 + r() * 0.84, s: 0.6 + r() * 0.6, kind: i % 3, hue: [330, 15, 280, 45, 0][Math.floor(r() * 5)], seed: Math.floor(r() * 1e9) });
+    if (b.stones) for (i = 0; i < 5; i++) stones.push({ x: 0.05 + r() * 0.9, s: 0.4 + r() * 0.8, seed: Math.floor(r() * 1e9), tone: r() });
+    var np = b.plants === "few" ? 6 : b.plants === "many" ? 16 : 10;
+    for (i = 0; i < np; i++) {
+      plants.push({ x: (i + 0.2 + r() * 0.6) / np, kind: Math.floor(r() * 4), h: 0.3 + r() * 0.35, n: 4 + Math.floor(r() * 5),
+        hue: 95 + r() * 40, ph: r() * TAU, front: r() < 0.25, seed: Math.floor(r() * 1e9) });
+    }
+    return { items: items, corals: corals, stones: stones, plants: plants, pumpX: pumpX, s1: r() * TAU, s2: r() * TAU };
+  }
+
+  function sandY(L, x, W, H) { return H * (0.87 + 0.012 * Math.sin(x / W * TAU * 1.3 + L.s1) + 0.008 * Math.sin(x / W * TAU * 3.1 + L.s2)); }
+
+  function paintStill(cv, b, L, lamp) {
+    var ctx = cv.getContext("2d"), W = cv.width, H = cv.height, i, r, x;
+    var hue = b.water == null ? 195 : b.water;
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    if (lamp) { g.addColorStop(0, hsl(hue, 55, 52)); g.addColorStop(0.55, hsl(hue, 62, 30)); g.addColorStop(1, hsl(hue, 70, 14)); }
+    else { g.addColorStop(0, hsl(hue + 20, 45, 16)); g.addColorStop(1, hsl(hue + 20, 55, 6)); }
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (lamp) {  // light from above
+      r = rng((b.seed || 1) + 7);
+      for (i = 0; i < 6; i++) {
+        x = r() * W; var w = W * (0.03 + r() * 0.06), sl = W * 0.08;
+        var lg = ctx.createLinearGradient(0, 0, 0, H * 0.85);
+        lg.addColorStop(0, "rgba(255,255,240,0.16)"); lg.addColorStop(1, "rgba(255,255,240,0)");
+        ctx.fillStyle = lg;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + w, 0); ctx.lineTo(x + w + sl, H * 0.85); ctx.lineTo(x + sl - w * 0.5, H * 0.85); ctx.fill();
+      }
+      ctx.fillStyle = "rgba(255,255,255,0.18)"; ctx.fillRect(0, 0, W, Math.max(2, H * 0.012));  // the surface
+    }
+    // Far-away hills of sand and dark water at the back.
+    ctx.fillStyle = lamp ? hsl(hue, 40, 22, 0.5) : hsl(hue, 30, 8, 0.6);
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (x = 0; x <= W; x += W / 24) ctx.lineTo(x, H * (0.78 + 0.03 * Math.sin(x / W * 9 + L.s2)));
+    ctx.lineTo(W, H); ctx.fill();
+    // Corals and stones at the back.
+    for (i = 0; i < L.corals.length; i++) paintCoral(ctx, L.corals[i], W, H, L, lamp);
+    // The sand.
+    var sg = ctx.createLinearGradient(0, H * 0.84, 0, H);
+    if (lamp) { sg.addColorStop(0, "#d8c28e"); sg.addColorStop(1, "#8c7550"); } else { sg.addColorStop(0, "#3a3528"); sg.addColorStop(1, "#1c1912"); }
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (x = 0; x <= W; x += W / 60) ctx.lineTo(x, sandY(L, x, W, H));
+    ctx.lineTo(W, H); ctx.fill();
+    r = rng((b.seed || 1) + 3);
+    for (i = 0; i < 260; i++) {  // grains
+      x = r() * W; var y = sandY(L, x, W, H) + r() * H * 0.13;
+      ctx.fillStyle = r() < 0.5 ? "rgba(0,0,0," + (lamp ? 0.12 : 0.2) + ")" : "rgba(255,255,255," + (lamp ? 0.18 : 0.05) + ")";
+      ctx.fillRect(x, y, Math.max(1, H * 0.003), Math.max(1, H * 0.003));
+    }
+    for (i = 0; i < L.stones.length; i++) paintStone(ctx, L.stones[i], W, H, L, lamp);
+    // The pump: an internal filter on the side glass – a long box with suction cups, slots at the bottom, the motor
+    // head at the top with a nozzle that blows water and air bubbles out sideways, and the air tube to the surface.
+    if (b.pump !== "off") paintFilter(ctx, W, H, b.pump === "right" ? -1 : 1, lamp);
+  }
+
+  /** Where the filter's nozzle is (the bubbles come out there, sideways). */
+  function filterGeom(W, H, side) {
+    var w = H * 0.075, x = side > 0 ? W * 0.012 : W * 0.988 - w, top = H * 0.05;
+    return { x: x, w: w, top: top, h: H * 0.4, nx: side > 0 ? x + w + H * 0.045 : x - H * 0.045, ny: top + H * 0.035, side: side };
+  }
+
+  function paintFilter(ctx, W, H, side, lamp) {
+    var g = filterGeom(W, H, side), x = g.x, w = g.w, top = g.top, h = g.h, i;
+    var c0 = lamp ? "#3a4148" : "#15191c", c1 = lamp ? "#59626b" : "#22272b", c2 = lamp ? "#2a3036" : "#0f1214";
+    // The air tube from the surface down to the head.
+    ctx.strokeStyle = lamp ? "rgba(225,235,235,0.6)" : "rgba(150,160,160,0.3)"; ctx.lineWidth = Math.max(1.5, H * 0.005);
+    ctx.beginPath(); ctx.moveTo(x + w * 0.75, 0); ctx.lineTo(x + w * 0.75, top + h * 0.02); ctx.stroke();
+    // Suction cups on the glass behind.
+    ctx.fillStyle = lamp ? "rgba(220,235,240,0.45)" : "rgba(120,130,135,0.3)";
+    for (i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(x + (side > 0 ? -w * 0.05 : w * 1.05), top + h * (0.3 + i * 0.4), w * 0.28, 0, TAU); ctx.fill(); }
+    // The box (the filter container), rounded, light from the left.
+    var body = lgrad(ctx, x, 0, x + w, 0, c1, c2);
+    ctx.fillStyle = body;
+    ctx.beginPath(); ctx.moveTo(x + w * 0.12, top + h * 0.14); ctx.lineTo(x + w * 0.88, top + h * 0.14); ctx.lineTo(x + w * 0.9, top + h - w * 0.15);
+    ctx.quadraticCurveTo(x + w * 0.9, top + h, x + w * 0.7, top + h); ctx.lineTo(x + w * 0.3, top + h); ctx.quadraticCurveTo(x + w * 0.1, top + h, x + w * 0.1, top + h - w * 0.15); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c2;  // intake slots
+    for (i = 0; i < 9; i++) ctx.fillRect(x + w * 0.25, top + h * (0.5 + i * 0.05), w * 0.5, Math.max(1, h * 0.014));
+    ctx.fillStyle = lamp ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.04)"; ctx.fillRect(x + w * 0.18, top + h * 0.18, w * 0.08, h * 0.75);  // shine
+    // The motor head, wider, with the nozzle out to the side and the air knob on top.
+    ctx.fillStyle = lgrad(ctx, x, 0, x + w, 0, c1, c0);
+    ctx.beginPath(); ctx.moveTo(x, top + h * 0.03); ctx.quadraticCurveTo(x, top, x + w * 0.15, top); ctx.lineTo(x + w * 0.85, top); ctx.quadraticCurveTo(x + w, top, x + w, top + h * 0.03);
+    ctx.lineTo(x + w, top + h * 0.15); ctx.lineTo(x, top + h * 0.15); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = c2; ctx.lineWidth = Math.max(1, H * 0.002); ctx.beginPath(); ctx.moveTo(x + w * 0.05, top + h * 0.15); ctx.lineTo(x + w * 0.95, top + h * 0.15); ctx.stroke();
+    var ny = g.ny, nx0 = side > 0 ? x + w : x, nx1 = g.nx;
+    ctx.fillStyle = c0;  // the nozzle, widening at the mouth
+    ctx.beginPath(); ctx.moveTo(nx0, ny - H * 0.011); ctx.lineTo(nx1, ny - H * 0.016); ctx.lineTo(nx1, ny + H * 0.016); ctx.lineTo(nx0, ny + H * 0.011); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c2; ctx.fillRect(nx1 - (side > 0 ? H * 0.004 : 0), ny - H * 0.016, H * 0.004, H * 0.032);
+    ctx.fillStyle = lamp ? "#7a838c" : "#2a2f33";  // the knob
+    ctx.fillRect(x + w * 0.62, top - H * 0.012, w * 0.26, H * 0.014);
+  }
+
+  function paintStone(ctx, st, W, H, L, lamp) {
+    var r = rng(st.seed), x = st.x * W, y = sandY(L, x, W, H) + H * 0.01, R = H * 0.04 * st.s, n = 9, i, pts = [];
+    for (i = 0; i < n; i++) { var a = Math.PI + i / (n - 1) * Math.PI; pts.push([x + Math.cos(a) * R * (1.2 + r() * 0.4), y + Math.sin(a) * R * (0.6 + r() * 0.35)]); }
+    var t = 90 + st.tone * 60, g = ctx.createLinearGradient(0, y - R, 0, y);
+    g.addColorStop(0, lamp ? "rgb(" + (t + 30) + "," + (t + 25) + "," + (t + 15) + ")" : "rgb(" + (t / 3) + "," + (t / 3) + "," + (t / 3.4) + ")");
+    g.addColorStop(1, lamp ? "rgb(" + (t - 40) + "," + (t - 42) + "," + (t - 48) + ")" : "rgb(" + (t / 6) + "," + (t / 6) + "," + (t / 6) + ")");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (i = 1; i < n; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath(); ctx.fill();
+  }
+
+  function paintCoral(ctx, c, W, H, L, lamp) {
+    var r = rng(c.seed), x = c.x * W, y = sandY(L, x, W, H) + H * 0.005, S = H * 0.16 * c.s, col = lamp ? hsl(c.hue, 70, 62) : hsl(c.hue, 30, 24), i;
+    ctx.fillStyle = col; ctx.strokeStyle = col;
+    if (c.kind === 0) {  // branching
+      ctx.lineCap = "round";
+      var branch = function (bx, by, len, ang, w, depth) {
+        var ex = bx + Math.cos(ang) * len, ey = by + Math.sin(ang) * len;
+        ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ex, ey); ctx.stroke();
+        if (depth > 0) {
+          branch(ex, ey, len * (0.62 + r() * 0.2), ang - 0.35 - r() * 0.3, w * 0.7, depth - 1);
+          branch(ex, ey, len * (0.62 + r() * 0.2), ang + 0.35 + r() * 0.3, w * 0.7, depth - 1);
+        }
+      };
+      branch(x, y, S * 0.38, -Math.PI / 2 + (r() - 0.5) * 0.3, S * 0.09, 3);
+    } else if (c.kind === 1) {  // brain coral
+      ctx.beginPath(); ctx.arc(x, y, S * 0.32, Math.PI, 0); ctx.fill();
+      ctx.strokeStyle = lamp ? hsl(c.hue, 60, 42) : hsl(c.hue, 30, 14); ctx.lineWidth = Math.max(1, S * 0.02);
+      for (i = 1; i < 5; i++) { ctx.beginPath(); ctx.arc(x + (r() - 0.5) * S * 0.1, y, S * 0.32 * i / 5, Math.PI * 1.05, -Math.PI * 0.05); ctx.stroke(); }
+    } else {  // sea fan
+      ctx.lineWidth = Math.max(1, S * 0.025); ctx.globalAlpha = 0.85;
+      for (i = 0; i < 9; i++) {
+        var a = -Math.PI / 2 + (i - 4) * 0.17;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + Math.cos(a) * S * 0.3, y + Math.sin(a) * S * 0.45, x + Math.cos(a) * S * 0.55, y + Math.sin(a) * S * 0.8); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* The cap, the shoe and the sand castle. Each is drawn once into its own small picture with a see-through hole
+     (the way in); the dark inside is part of the still background, so a fish that swims in is seen through the hole. */
+  var DARK = "rgba(15,12,10,0.94)";
+  function lgrad(ctx, x0, y0, x1, y1, a, b) { var g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; }
+  function mound(ctx, w) {
+    ctx.beginPath(); ctx.moveTo(-w, 6); ctx.quadraticCurveTo(-w * 0.6, -w * 0.09, 0, -w * 0.06); ctx.quadraticCurveTo(w * 0.6, -w * 0.1, w, 6); ctx.closePath();
+    ctx.fillStyle = lgrad(ctx, 0, -w * 0.1, 0, 6, "#e2cc98", "#cdb47e"); ctx.fill();
+  }
+  // Each: the way it is placed (offset and tilt) and its hole, in its own coordinates (size S, standing on y = 0).
+  var DECOR = {
+    cap: {
+      w: 1.25, h: 0.75, tx: 0, ty: -0.12, rot: -0.2,
+      hole: function (S) { var R = S * 0.44, cx = -S * 0.1, b = S * 0.06; return { x: cx - R * 0.74, y: b - R * 0.17, rx: R * 0.22, ry: R * 0.22 }; },
+      holePath: function (ctx, S) {
+        var R = S * 0.44, cx = -S * 0.1, b = S * 0.06;
+        ctx.beginPath(); ctx.moveTo(cx - R * 0.98, b); ctx.quadraticCurveTo(cx - R * 0.98, b - R * 0.42, cx - R * 0.72, b - R * 0.42);
+        ctx.quadraticCurveTo(cx - R * 0.52, b - R * 0.4, cx - R * 0.5, b); ctx.closePath();
+      },
+      body: function (ctx, S, hue) {
+        var R = S * 0.44, cx = -S * 0.1, b = S * 0.06;
+        ctx.beginPath(); ctx.ellipse(cx, b, R, R * 0.95, 0, Math.PI, 0); ctx.closePath();
+        var rg = ctx.createRadialGradient(cx - R * 0.4, b - R * 0.65, R * 0.05, cx, b, R * 1.3);
+        rg.addColorStop(0, hsl(hue, 100, 76)); rg.addColorStop(0.45, hsl(hue, 70, 52)); rg.addColorStop(1, hsl(hue, 76, 30)); ctx.fillStyle = rg; ctx.fill();
+      },
+      over: function (ctx, S, hue) {
+        var R = S * 0.44, cx = -S * 0.1, b = S * 0.06, i, k;
+        ctx.fillStyle = hsl(hue, 74, 36); ctx.fillRect(cx - R * 0.99, b - R * 0.12, R * 0.5, R * 0.11);  // the strap
+        ctx.fillStyle = "#c9ced4"; ctx.fillRect(cx - R * 0.8, b - R * 0.15, R * 0.12, R * 0.17);       // the buckle
+        ctx.fillStyle = "#7d858e"; ctx.fillRect(cx - R * 0.77, b - R * 0.12, R * 0.06, R * 0.11);
+        ctx.strokeStyle = hsl(hue, 76, 20, 0.5); ctx.lineWidth = Math.max(1, S * 0.012);
+        var ks = [-0.35, 0.15, 0.6];
+        for (i = 0; i < 3; i++) { k = ks[i]; ctx.beginPath(); ctx.moveTo(cx, b - R * 0.95); ctx.quadraticCurveTo(cx + k * R * 0.7, b - R * 0.5, cx + k * R * 1.05, b); ctx.stroke(); }
+        ctx.fillStyle = hsl(hue, 76, 30); ctx.beginPath(); ctx.ellipse(cx, b - R * 0.95, S * 0.045, S * 0.022, 0, 0, TAU); ctx.fill();
+        // The peak grows out of the crown's front edge.
+        ctx.beginPath(); ctx.moveTo(cx + R * 0.1, b); ctx.bezierCurveTo(cx + R * 0.6, b - R * 0.12, cx + R * 1.35, b - R * 0.02, cx + R * 1.75, b + R * 0.2);
+        ctx.bezierCurveTo(cx + R * 1.4, b + R * 0.34, cx + R * 0.7, b + R * 0.3, cx + R * 0.1, b + R * 0.16); ctx.closePath();
+        ctx.fillStyle = lgrad(ctx, 0, b - R * 0.1, 0, b + R * 0.3, hsl(hue, 66, 48), hsl(hue, 76, 30)); ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.3)"; ctx.beginPath(); ctx.moveTo(cx + R * 0.2, b + R * 0.07); ctx.bezierCurveTo(cx + R * 0.7, b - R * 0.03, cx + R * 1.3, b + R * 0.04, cx + R * 1.62, b + R * 0.2); ctx.stroke();
+        ctx.strokeStyle = hsl(hue, 76, 30); ctx.lineWidth = Math.max(1.5, S * 0.015); ctx.beginPath(); ctx.moveTo(cx - R * 0.5, b); ctx.lineTo(cx + R, b); ctx.stroke();
+      }
+    },
+    shoe: {
+      w: 1.9, h: 0.9, tx: 0, ty: 0.02, rot: -0.07,
+      hole: function (S) { return { x: -S * 0.32, y: -S * 0.6, rx: S * 0.18, ry: S * 0.045 }; },
+      holePath: function (ctx, S) { ctx.beginPath(); ctx.ellipse(-S * 0.32, -S * 0.6, S * 0.18, S * 0.045, 0.05, 0, TAU); },
+      body: function (ctx, S, hue) {
+        var red = hsl(hue, 70, 59), deep = hsl(hue, 58, 42), white = "#f4f1e8";
+        ctx.beginPath(); ctx.moveTo(-S * 0.72, -S * 0.08); ctx.bezierCurveTo(-S * 0.78, -S * 0.4, -S * 0.68, -S * 0.62, -S * 0.5, -S * 0.62);
+        ctx.lineTo(-S * 0.1, -S * 0.58); ctx.quadraticCurveTo(S * 0.2, -S * 0.48, S * 0.45, -S * 0.32); ctx.quadraticCurveTo(S * 0.8, -S * 0.22, S * 0.8, -S * 0.08); ctx.closePath();
+        ctx.fillStyle = lgrad(ctx, 0, -S * 0.62, 0, -S * 0.1, red, deep); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-S * 0.73, -S * 0.12); ctx.quadraticCurveTo(-S * 0.76, -S * 0.42, -S * 0.62, -S * 0.55); ctx.lineTo(-S * 0.56, -S * 0.12); ctx.closePath();
+        ctx.fillStyle = white; ctx.fill();
+        ctx.beginPath(); ctx.ellipse(-S * 0.32, -S * 0.6, S * 0.22, S * 0.07, 0.05, 0, TAU); ctx.fillStyle = hsl(hue, 60, 30); ctx.fill();  // the collar
+      },
+      over: function (ctx, S, hue) {
+        var i, white = "#f4f1e8", line = hsl(hue, 60, 50);
+        // The tongue: under all the laces and sticking up above them, darker red, light from above.
+        ctx.beginPath(); ctx.moveTo(-S * 0.14, -S * 0.56); ctx.quadraticCurveTo(-S * 0.08, -S * 0.8, S * 0.1, -S * 0.73);
+        ctx.quadraticCurveTo(S * 0.17, -S * 0.64, S * 0.12, -S * 0.56); ctx.lineTo(S * 0.5, -S * 0.36); ctx.lineTo(S * 0.38, -S * 0.3); ctx.closePath();
+        ctx.fillStyle = lgrad(ctx, 0, -S * 0.8, S * 0.15, -S * 0.32, hsl(hue, 62, 52), hsl(hue, 66, 26)); ctx.fill();
+        ctx.strokeStyle = hsl(hue, 70, 22, 0.6); ctx.lineWidth = Math.max(1, S * 0.008); ctx.stroke();
+        ctx.fillStyle = "#e8e8e8";
+        for (i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(-S * 0.06 + i * S * 0.11, -S * (0.55 - i * 0.055), S * 0.016, 0, TAU); ctx.fill(); }
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, S * 0.02); ctx.lineCap = "round";
+        for (i = 0; i < 4; i++) {
+          var lx = i * S * 0.11, ly = -S * (0.52 - i * 0.055);
+          ctx.beginPath(); ctx.moveTo(lx - S * 0.05, ly - S * 0.035); ctx.lineTo(lx + S * 0.06, ly + S * 0.035); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(lx - S * 0.05, ly + S * 0.035); ctx.lineTo(lx + S * 0.06, ly - S * 0.035); ctx.stroke();
+        }
+        // The sole wraps the bottom of the shoe, with a rubber toe.
+        ctx.beginPath(); ctx.moveTo(-S * 0.76, -S * 0.16); ctx.lineTo(S * 0.5, -S * 0.16); ctx.quadraticCurveTo(S * 0.72, -S * 0.3, S * 0.84, -S * 0.12);
+        ctx.quadraticCurveTo(S * 0.88, 0, S * 0.74, 0); ctx.lineTo(-S * 0.72, 0); ctx.quadraticCurveTo(-S * 0.8, -S * 0.08, -S * 0.76, -S * 0.16); ctx.closePath();
+        ctx.fillStyle = white; ctx.fill();
+        ctx.strokeStyle = line; ctx.lineWidth = Math.max(1.5, S * 0.02); ctx.beginPath(); ctx.moveTo(-S * 0.75, -S * 0.08); ctx.lineTo(S * 0.8, -S * 0.08); ctx.stroke();
+        ctx.strokeStyle = "rgba(0,0,0,0.15)"; ctx.lineWidth = Math.max(1, S * 0.01); ctx.beginPath(); ctx.moveTo(S * 0.5, -S * 0.16); ctx.quadraticCurveTo(S * 0.7, -S * 0.28, S * 0.82, -S * 0.14); ctx.stroke();
+      }
+    },
+    castle: {
+      w: 1.8, h: 1.25, tx: 0, ty: 0, rot: 0,
+      hole: function (S) { return { x: 0, y: -S * 0.1, rx: S * 0.1, ry: S * 0.12 }; },
+      holePath: function (ctx, S) { ctx.beginPath(); ctx.moveTo(-S * 0.1, 0); ctx.lineTo(-S * 0.1, -S * 0.14); ctx.arc(0, -S * 0.14, S * 0.1, Math.PI, 0); ctx.lineTo(S * 0.1, 0); ctx.closePath(); },
+      body: function (ctx, S, hue, seed) {
+        var sand1 = "#d9be86", sand2 = "#b99a62", r = rng(seed || 5), i;
+        function crenels(x0, top, w, n) { var cw = w / (n * 2 - 1); for (var j = 0; j < n; j++) ctx.fillRect(x0 + j * 2 * cw, top - cw * 0.9, cw, cw * 0.9 + 1); }
+        function tower(tx, w, h, cone) {
+          var top = -h;
+          ctx.fillStyle = lgrad(ctx, tx - w / 2, 0, tx + w / 2, 0, sand1, sand2); ctx.fillRect(tx - w / 2, top, w, h);
+          if (cone) { ctx.beginPath(); ctx.moveTo(tx - w * 0.62, top); ctx.lineTo(tx, top - w * 1.1); ctx.lineTo(tx + w * 0.62, top); ctx.closePath(); ctx.fillStyle = lgrad(ctx, tx - w / 2, 0, tx + w / 2, 0, "#e3c991", sand2); ctx.fill(); }
+          else { ctx.fillStyle = sand2; ctx.fillRect(tx - w * 0.6, top - w * 0.08, w * 1.2, w * 0.12); ctx.fillStyle = lgrad(ctx, tx - w * 0.6, 0, tx + w * 0.6, 0, sand1, sand2); crenels(tx - w * 0.6, top - w * 0.08, w * 1.2, 3); }
+          ctx.fillStyle = DARK;  // windows
+          for (var k = 0; k < 6; k++) {
+            var wy = top + w * 0.45 + k * w * 1.2;
+            if (wy > -w * 0.9) break;
+            ctx.beginPath(); ctx.moveTo(tx - w * 0.13, wy + w * 0.3); ctx.lineTo(tx - w * 0.13, wy); ctx.arc(tx, wy, w * 0.13, Math.PI, 0); ctx.lineTo(tx + w * 0.13, wy + w * 0.3); ctx.fill();
+          }
+        }
+        tower(-S * 0.42, S * 0.2, S * 0.6, true); tower(S * 0.45, S * 0.18, S * 0.55, true); tower(S * 0.05, S * 0.22, S * 0.85, true);
+        ctx.fillStyle = lgrad(ctx, -S * 0.6, 0, S * 0.6, 0, sand1, sand2); ctx.fillRect(-S * 0.6, -S * 0.36, S * 1.2, S * 0.36);
+        ctx.fillStyle = sand1; crenels(-S * 0.6, -S * 0.36, S * 1.2, 9);
+        tower(-S * 0.66, S * 0.24, S * 0.55, false); tower(S * 0.66, S * 0.24, S * 0.5, false); tower(-S * 0.22, S * 0.16, S * 0.48, true); tower(S * 0.28, S * 0.16, S * 0.44, true);
+        ctx.fillStyle = "rgba(120,90,50,0.35)";
+        for (i = 0; i < 220; i++) ctx.fillRect(-S * 0.75 + r() * S * 1.5, -r() * S * 0.95, Math.max(1, S * 0.01), Math.max(1, S * 0.01));
+        ctx.fillStyle = "#f3e2d0"; ctx.beginPath(); ctx.arc(-S * 0.3, -S * 0.4, S * 0.025, Math.PI, 0); ctx.fill(); ctx.beginPath(); ctx.arc(S * 0.4, -S * 0.39, S * 0.02, Math.PI, 0); ctx.fill();
+      },
+      over: function () {}
+    }
+  };
+
+  /** Where an object's hole is in the tank (for the fish), from its place and tilt. */
+  function caveGeom(it, W, H, L) {
+    var d = DECOR[it.type], x = it.x * W, y = sandY(L, x, W, H) + H * 0.012, S = H * (it.type === "castle" ? 0.2 : it.type === "cap" ? 0.19 : 0.15) * it.s;
+    var ox = x + d.tx * S, oy = y + d.ty * S, h = d.hole(S), c = Math.cos(d.rot), sn = Math.sin(d.rot);
+    return { it: it, d: d, x: x, y: y, S: S, ox: ox, oy: oy, hx: ox + c * h.x - sn * h.y, hy: oy + sn * h.x + c * h.y, hrx: h.rx, hry: h.ry };
+  }
+
+  /** The object as a small picture (with the hole see-through), and its dark inside painted into the background. */
+  function makeDecor(g, still, lamp) {
+    var d = g.d, S = g.S, pad = S * 0.15, w = Math.ceil(S * d.w * 2 + pad * 2), h = Math.ceil(S * d.h + S * 0.25);
+    var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    var ctx = cv.getContext("2d"), ax = w / 2, ay = h - S * 0.12;
+    function place(c2) { c2.translate(ax + d.tx * S, ay + d.ty * S); c2.rotate(d.rot); }
+    ctx.save(); place(ctx); d.body(ctx, S, g.it.hue, g.it.seed); ctx.restore();
+    ctx.save(); place(ctx); ctx.globalCompositeOperation = "destination-out"; d.holePath(ctx, S); ctx.fillStyle = "#000"; ctx.fill(); ctx.restore();
+    ctx.save(); place(ctx); d.over(ctx, S, g.it.hue); ctx.restore();
+    ctx.save(); ctx.translate(ax, ay); mound(ctx, S * (g.it.type === "castle" ? 0.85 : g.it.type === "cap" ? 0.6 : 0.7)); ctx.restore();
+    if (!lamp) { ctx.globalCompositeOperation = "source-atop"; ctx.fillStyle = "rgba(4,10,22,0.68)"; ctx.fillRect(0, 0, w, h); }
+    var sc = still.getContext("2d");  // the inside, behind the fish
+    sc.save(); sc.translate(g.x + d.tx * S, g.y + d.ty * S); sc.rotate(d.rot); d.holePath(sc, S); sc.fillStyle = DARK; sc.fill(); sc.restore();
+    g.img = cv; g.ix = g.x - ax; g.iy = g.y - ay;
+  }
+
+  /** Plants sway; they grow from small to full size over the weeks. */
+  function paintPlant(ctx, p, W, H, L, t, grow, lamp) {
+    var x = p.x * W, y = sandY(L, x, W, H) + H * 0.01, h = p.h * H * grow, r = rng(p.seed), i;
+    var col = lamp ? hsl(p.kind === 3 ? 8 : p.hue, 55, 36) : hsl(p.hue, 25, 12), col2 = lamp ? hsl(p.kind === 3 ? 14 : p.hue + 10, 60, 46) : hsl(p.hue, 25, 16);
+    for (i = 0; i < p.n; i++) {
+      var off = (r() - 0.5) * H * 0.05, hh = h * (0.6 + r() * 0.4), sway = Math.sin(t * 0.0007 + p.ph + i * 0.7) * hh * 0.12 + Math.sin(t * 0.0013 + i) * hh * 0.03;
+      var bx = x + off, tx = bx + sway + (r() - 0.5) * hh * 0.3, ty = y - hh;
+      ctx.fillStyle = i % 2 ? col : col2;
+      if (p.kind === 0) {  // grass: thin blades
+        var w0 = H * 0.006;
+        ctx.beginPath(); ctx.moveTo(bx - w0, y); ctx.quadraticCurveTo(bx + sway * 0.3, y - hh * 0.55, tx, ty); ctx.quadraticCurveTo(bx + sway * 0.3 + w0 * 2, y - hh * 0.5, bx + w0, y); ctx.fill();
+      } else if (p.kind === 1) {  // broad leaves from the base
+        var lw = hh * 0.16, a = (i / Math.max(1, p.n - 1) - 0.5) * 1.2;
+        var lx = bx + Math.sin(a) * hh * 0.6 + sway, ly = y - Math.cos(a) * hh * 0.85;
+        ctx.beginPath(); ctx.moveTo(bx, y);
+        ctx.quadraticCurveTo((bx + lx) / 2 - lw, (y + ly) / 2, lx, ly);
+        ctx.quadraticCurveTo((bx + lx) / 2 + lw, (y + ly) / 2, bx, y);
+        ctx.fill();
+      } else {  // a stem with pairs of leaves (red for kind 3)
+        if (i > 2) continue;
+        ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, H * 0.004);
+        ctx.beginPath(); ctx.moveTo(bx, y); ctx.quadraticCurveTo(bx + sway * 0.4, y - hh * 0.5, tx, ty); ctx.stroke();
+        for (var j = 1; j < 8; j++) {
+          var k = j / 8, sx = bx + (tx - bx) * k * k, sy = y - hh * k, ll = H * 0.022 * (1 - k * 0.4);
+          ctx.fillStyle = j % 2 ? col : col2;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx - ll, sy - ll * 0.7, sx - ll * 1.6, sy - ll * 0.2); ctx.quadraticCurveTo(sx - ll, sy + ll * 0.2, sx, sy); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + ll, sy - ll * 0.7, sx + ll * 1.6, sy - ll * 0.2); ctx.quadraticCurveTo(sx + ll, sy + ll * 0.2, sx, sy); ctx.fill();
+        }
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------- the tank */
+  function Tank(el, b, opts) {
+    this.el = el;
+    this.opts = opts || {};
+    this.cv = document.createElement("canvas");
+    this.cv.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;display:block";
+    this.still = document.createElement("canvas");
+    this.algae = document.createElement("canvas");  // the film on the glass (low resolution, drawn large and blurry)
+    this.algae.width = 48; this.algae.height = 27;
+    el.appendChild(this.cv);
+    this.fish = {};
+    this.food = [];
+    this.bubbles = [];
+    this.last = 0;
+    this.nextFeed = 0;
+    this.nextChase = 0;
+    this.nextSwap = 0;
+    this.dirtyAt = 0;
+    this.stopped = false;
+    this.update(b);
+    var self = this;
+    this.tick = function (ts) { self._frame(ts); };
+    this.handle = raf(this.tick);
+  }
+
+  Tank.prototype.now = function () { return this.opts.now ? this.opts.now() : Date.now(); };
+
+  Tank.prototype.update = function (b) {
+    var lay = JSON.stringify([b.seed, b.pump, b.cap, b.shoe, b.castle, b.corals, b.stones, b.plants, b.water, b.lamp]);
+    this.b = b;
+    this.id = b.id;
+    if (lay !== this.layKey) { this.layKey = lay; this.L = layout(b); this.size = null; }
+    var keep = {}, i, f;
+    for (i = 0; i < (b.fish || []).length; i++) {
+      f = b.fish[i];
+      keep[f.id] = true;
+      var old = this.fish[f.id];
+      if (!old || old.key !== JSON.stringify(f)) this.fish[f.id] = this._newSim(f, old);
+    }
+    for (var id in this.fish) if (!keep[id]) delete this.fish[id];
+    this.lamp = b.lamp !== false;
+    var q = b.quality || "auto";
+    this.low = q === "low" || (q === "auto" && !!this.opts.low) || !this.lamp;
+  };
+
+  Tank.prototype._newSim = function (f, old) {
+    var k = KINDS[f.kind] || KINDS.tetra, z = (hash(f.id) % 1000) / 1000;
+    var s = old || { x: 0.2 + Math.random() * 0.6, y: k.bottom ? 0.8 : 0.2 + Math.random() * 0.5, vx: 0, vy: 0, face: 1, ph: Math.random() * TAU,
+      mode: "wander", until: 0, tx: 0.5, ty: 0.5 };
+    s.f = f; s.k = k; s.lk = look(f); s.z = k.bottom ? 0.55 : z; s.key = JSON.stringify(f);
+    return s;
+  };
+
+  Tank.prototype.stop = function () { this.stopped = true; caf(this.handle); if (this.cv.parentNode) this.cv.parentNode.removeChild(this.cv); };
+
+  Tank.prototype._resize = function () {
+    var w = this.el.offsetWidth, h = this.el.offsetHeight;
+    if (!w || !h) return false;
+    var dpr = Math.min(window.devicePixelRatio || 1, this.b.quality === "high" ? 2 : 1);
+    var max = this.low ? 960 : this.b.quality === "high" ? 2560 : 1600, k = Math.min(dpr, max / w);
+    var key = w + "x" + h + ":" + k + ":" + this.layKey + ":" + this.low;
+    if (key === this.size) return true;
+    this.size = key;
+    this.cv.width = Math.round(w * k); this.cv.height = Math.round(h * k);
+    this.still.width = this.cv.width; this.still.height = this.cv.height;
+    paintStill(this.still, this.b, this.L, this.lamp);
+    var W = this.cv.width, H = this.cv.height, L = this.L;
+    this.caves = [];
+    for (var i = 0; i < L.items.length; i++) { var cg = caveGeom(L.items[i], W, H, L); makeDecor(cg, this.still, this.lamp); this.caves.push(cg); }
+    if (!this.algaeOn) {  // a light film to begin with, in patches
+      this.algaeOn = true;
+      var a = this.algae.getContext("2d"), r = rng(hash(this.b.id));
+      for (i = 0; i < 40; i++) {
+        a.fillStyle = "rgba(80,120,50," + (0.015 + r() * 0.03) + ")";
+        a.beginPath(); a.arc(r() * 48, 10 + r() * 20, 2 + r() * 5, 0, TAU); a.fill();
+      }
+    }
+    return true;
+  };
+
+  /** The tank's height in the units of the fish's size (portrait halves: by the width). */
+  Tank.prototype._unit = function () { return Math.min(this.cv.height, this.cv.width * 0.62) * 1.35; };
+
+  Tank.prototype._frame = function (ts) {
+    if (this.stopped) return;
+    if (!this.cv.parentNode || !document.documentElement.contains(this.cv)) { this.stop(); return; }
+    this.handle = raf(this.tick);
+    var fps = this.low ? 24 : this.b.quality === "high" ? 60 : 30;
+    if (ts - this.last < 1000 / fps - 2) return;
+    var dt = Math.min(0.1, (ts - this.last) / 1000 || 0.03);
+    this.last = ts;
+    if (!this._resize()) return;
+    this._step(dt, this.now());
+    this._draw(this.now());
+  };
+
+  /* ---------------------------------------------------------- behaviour */
+  Tank.prototype._visible = function (now) {
+    // Waiting fish are not in the tank yet; beyond "max_visible" the others hide (in the cap or the shoe, or out
+    // of sight) and take turns: every few minutes one leaves and the one that has been away longest comes back.
+    var list = [], id, s, max = this.b.max_visible || 12, i;
+    for (id in this.fish) {
+      s = this.fish[id];
+      var arr = s.f.arrive;
+      s.waiting = arr === "pending" || (typeof arr === "number" && now < arr);
+      if (!s.waiting) list.push(s);
+    }
+    list.sort(function (a, b) { return (a.f.born || 0) - (b.f.born || 0); });
+    var shown = [], away = [];
+    for (i = 0; i < list.length; i++) {
+      if (list[i].mode === "away") away.push(list[i]);
+      else if (list[i].mode !== "leave") shown.push(list[i]);
+    }
+    if (away.length && shown.length >= max && now >= (this.nextTurn || 0)) {
+      this.nextTurn = now + 120000 + Math.random() * 120000;
+      var go = shown.filter(function (x) { return !x.k.bottom && x.mode === "wander"; });
+      if (go.length) { this._leave(go[Math.floor(Math.random() * go.length)], now); shown.length--; }
+    }
+    for (i = 0; shown.length > max && i < list.length; i++) {
+      if (list[i].mode !== "away" && list[i].mode !== "leave" && list[i].mode !== "glass") { this._leave(list[i], now); shown.length--; }
+    }
+    away.sort(function (a, b) { return (a.awaySince || 0) - (b.awaySince || 0); });
+    for (i = 0; i < away.length && shown.length < max; i++) { this._enter(away[i]); shown.push(away[i]); }
+    return list;
+  };
+
+  Tank.prototype._leave = function (s, now) {
+    var cave = this._cave(s);
+    s.mode = "leave"; s.awaySince = now;
+    if (cave) { s.cave = cave; s.tx = cave.hx / this.cv.width; s.ty = cave.hy / this.cv.height; }
+    else { s.cave = null; s.tx = s.x < 0.5 ? -0.15 : 1.15; s.ty = s.y; }
+  };
+
+  Tank.prototype._enter = function (s) {
+    s.mode = "wander"; s.until = 0;
+    if (s.cave) { s.x = s.cave.hx / this.cv.width; s.y = s.cave.hy / this.cv.height; s.inCave = true; }
+    else { s.x = Math.random() < 0.5 ? -0.1 : 1.1; s.y = 0.3 + Math.random() * 0.4; }
+  };
+
+  Tank.prototype._cave = function (s) {
+    if (!this.caves || !this.caves.length) return null;
+    return this.caves[Math.floor(Math.random() * this.caves.length)];
+  };
+
+  Tank.prototype._step = function (dt, now) {
+    var W = this.cv.width, H = this.cv.height, U = this._unit(), L = this.L, b = this.b, i, j, s, list = this._visible(now);
+    var sand = function (x) { return sandY(L, x * W, W, H) / H; };
+    // Food now and then, from the surface; it sinks and lies on the bottom a while.
+    if (b.feed > 0) {
+      if (!this.nextFeed) this.nextFeed = now + 20000 + Math.random() * b.feed * 30000;
+      if (now >= this.nextFeed) {
+        this.nextFeed = now + b.feed * 60000 * (0.5 + Math.random());
+        var fx = 0.15 + Math.random() * 0.7, n = 10 + Math.floor(Math.random() * 8);
+        for (i = 0; i < n; i++) this.food.push({ x: fx + (Math.random() - 0.5) * 0.12, y: -Math.random() * 0.03, vy: 0.018 + Math.random() * 0.02, ph: Math.random() * TAU, rest: 0 });
+      }
+    }
+    for (i = this.food.length - 1; i >= 0; i--) {
+      var fd = this.food[i];
+      if (fd.rest) { if (now - fd.rest > 90000) this.food.splice(i, 1); continue; }
+      fd.y += fd.vy * dt; fd.x += Math.sin(fd.ph + fd.y * 20) * 0.01 * dt;
+      if (fd.y >= sand(fd.x) - 0.005) { fd.y = sand(fd.x) - 0.005; fd.rest = now; }
+    }
+    // Bubbles from the filter's nozzle: blown out sideways with the water, then they rise.
+    if (b.pump !== "off") {
+      var fg = filterGeom(W, H, b.pump === "right" ? -1 : 1), rate = this.low ? 14 : 30;
+      if (Math.random() < rate * dt) this.bubbles.push({ x: fg.nx / W, y: (fg.ny + (Math.random() - 0.5) * H * 0.02) / H, vx: fg.side * (0.25 + Math.random() * 0.25) * H / W,
+        r: 0.0015 + Math.random() * 0.005, ph: Math.random() * TAU });
+      for (i = this.bubbles.length - 1; i >= 0; i--) {
+        var bb = this.bubbles[i];
+        bb.x += bb.vx * dt; bb.vx *= Math.max(0, 1 - 1.6 * dt);
+        bb.y -= (0.03 + bb.r * 9) * dt * (1 - Math.min(1, Math.abs(bb.vx) * W / H * 2)) + 0.01 * dt;
+        bb.x += Math.sin(bb.ph + bb.y * 30) * 0.0015 * dt;
+        if (bb.y < 0.012 || bb.x < 0 || bb.x > 1) this.bubbles.splice(i, 1);
+      }
+    }
+    // Now and then one fish chases another for a while.
+    if (b.chase !== "off" && now >= this.nextChase) {
+      this.nextChase = now + (b.chase === "often" ? 15000 : 45000) * (0.5 + Math.random());
+      var free = [];
+      for (i = 0; i < list.length; i++) if (list[i].mode === "wander" && !list[i].k.bottom && !list[i].inCave) free.push(list[i]);
+      if (free.length > 1) {
+        var a = free[Math.floor(Math.random() * free.length)], c = free[Math.floor(Math.random() * free.length)];
+        if (a !== c) { a.mode = "chase"; a.prey = c; a.until = now + 3000 + Math.random() * 3000; c.mode = "flee"; c.until = a.until; c.from = a; }
+      }
+    }
+    // Every few minutes a fish takes a turn in the cap or the shoe.
+    if (now >= this.nextSwap && this.caves && this.caves.length) {
+      this.nextSwap = now + 40000 + Math.random() * 80000;
+      var cand = [];
+      for (i = 0; i < list.length; i++) if (list[i].mode === "wander" && !list[i].k.bottom && list[i].f.kind !== "discus" && list[i].f.kind !== "angel") cand.push(list[i]);
+      if (cand.length) { s = cand[Math.floor(Math.random() * cand.length)]; s.mode = "visit"; s.cave = this._cave(s); s.until = now + 30000; }
+    }
+    for (i = 0; i < list.length; i++) {
+      s = list[i];
+      var k = s.k, Lf = k.len * U * growth(now - (s.f.born || now), b.grow_weeks == null ? 3 : b.grow_weeks) * (s.f.size || 1);
+      s.L = Lf;
+      var speed = k.speed * (s.mode === "chase" || s.mode === "flee" ? 2.4 : s.mode === "food" ? 1.6 : 1), tx = s.tx, ty = s.ty;
+      // Just dropped in: from the surface, with a splash.
+      if (s.f.arrive && typeof s.f.arrive === "number" && now - s.f.arrive < 6000 && !s.dropped) { s.dropped = true; s.x = 0.3 + Math.random() * 0.4; s.y = -0.02; s.vy = 0.25; s.vx = 0; this.splash = { x: s.x, t: now }; }
+      if (s.mode === "away") continue;
+      if ((s.mode === "chase" || s.mode === "flee") && now > s.until) s.mode = "wander";
+      if (s.mode === "chase") { tx = s.prey.x; ty = s.prey.y; }
+      if (s.mode === "flee") { tx = s.x + (s.x - s.from.x) * 3; ty = s.y + (s.y - s.from.y) * 3; }
+      if (s.mode === "wander" || s.mode === "food") {
+        // Food? The nearest piece (bottom fish: pieces on the bottom or close to it).
+        var best = null, bd = 1e9;
+        for (j = 0; j < this.food.length; j++) {
+          var fo = this.food[j];
+          if (k.bottom && fo.y < 0.7) continue;
+          if (!k.bottom && fo.rest) continue;
+          var dd = (fo.x - s.x) * (fo.x - s.x) + (fo.y - s.y) * (fo.y - s.y);
+          if (dd < bd) { bd = dd; best = fo; }
+        }
+        if (best) {
+          s.mode = "food"; tx = best.x; ty = best.y;
+          var hx = s.x + s.face * Lf * 0.5 / W;
+          if (Math.abs(hx - best.x) * W < Lf * 0.25 && Math.abs(s.y - best.y) * H < Lf * 0.25) { this.food.splice(this.food.indexOf(best), 1); s.gulp = now; }
+        } else if (s.mode === "food") s.mode = "wander";
+      }
+      if (s.mode === "wander") {
+        if (now > s.until || (Math.abs(s.tx - s.x) * W < Lf && Math.abs(s.ty - s.y) * H < Lf)) {
+          s.until = now + 4000 + Math.random() * 7000;
+          if (k.bottom) {
+            // The eel goes into the cap or the shoe now and then; the catfish now and then cleans the glass.
+            if (k.hides && this.caves.length && Math.random() < 0.35) { s.mode = "visit"; s.cave = this._cave(s); s.until = now + 60000; }
+            else if (s.f.kind === "catfish" && Math.random() < 0.18) { s.mode = "glass"; s.until = now + 30000 + Math.random() * 30000; s.gx = s.x; s.gy = 0.3 + Math.random() * 0.4; s.zoom = 0; }
+            s.tx = 0.05 + Math.random() * 0.9; s.ty = sand(s.tx) - 0.04;
+          } else {
+            s.tx = 0.06 + Math.random() * 0.88; s.ty = 0.1 + Math.random() * 0.62;
+          }
+        }
+        tx = s.tx; ty = s.ty;
+      }
+      if (s.mode === "visit" || s.mode === "leave") {
+        var cv = s.cave;
+        if (!cv) { if (s.mode === "visit") s.mode = "wander"; }
+        else {
+          tx = cv.hx / W; ty = cv.hy / H;
+          if (Math.abs(tx - s.x) * W < Lf * 0.6 && Math.abs(ty - s.y) * H < Lf * 0.6) {
+            s.inCave = true;
+            if (s.mode === "leave") { s.mode = "away"; s.awaySince = now; continue; }
+            // Inside: small turns within the opening (only the opening shows), the eel's head looks out now and then.
+            if (now > s.until) { s.mode = "wander"; s.inCave = false; s.until = 0; }
+            else { tx = (cv.hx + Math.sin(now / 1500 + s.ph) * cv.hrx * 0.5) / W; ty = (cv.hy + Math.cos(now / 1900 + s.ph) * cv.hry * 0.4) / H; speed *= 0.4; }
+          }
+        }
+        if (s.mode === "leave" && !cv && (s.x < -0.1 || s.x > 1.1)) { s.mode = "away"; s.awaySince = now; continue; }
+      } else s.inCave = false;
+      if (s.mode === "glass") {
+        // On the glass: it comes closer (bigger), sucks its way across, cleaning the film, and goes back down.
+        var left = s.until - now;
+        s.zoom = clamp(s.zoom + (left > 2500 ? dt : -dt) / 2, 0, 1);
+        if (left <= 0) { s.mode = "wander"; s.zoom = 0; continue; }
+        s.gx += Math.sin(now / 4000 + s.ph) * 0.02 * dt; s.gy += Math.cos(now / 5200 + s.ph) * 0.015 * dt;
+        s.gx = clamp(s.gx, 0.1, 0.9); s.gy = clamp(s.gy, 0.15, 0.75);
+        var ax = this.algae.getContext("2d");
+        if (s.zoom > 0.9) { ax.save(); ax.globalCompositeOperation = "destination-out"; ax.fillStyle = "rgba(0,0,0,0.5)"; ax.beginPath(); ax.arc(s.gx * 48, s.gy * 27, 2.5, 0, TAU); ax.fill(); ax.restore(); }
+        continue;
+      }
+      // Steering: towards the target, apart from the others, schooling fish keep together.
+      var dx = (tx - s.x) * W, dy = (ty - s.y) * H, dist = Math.sqrt(dx * dx + dy * dy) || 1, v = speed * U;
+      if (s.mode === "wander" && dist < Lf * 3) v *= dist / (Lf * 3) + 0.15;
+      var wx = dx / dist * v, wy = dy / dist * v * 0.7;
+      if (!s.inCave && s.mode !== "leave") {
+        var cx = 0, cy = 0, ax2 = 0, ay2 = 0, nn = 0;
+        for (j = 0; j < list.length; j++) {
+          var o = list[j];
+          if (o === s || o.inCave || o.mode === "away" || o.mode === "glass") continue;
+          var ox = (s.x - o.x) * W, oy = (s.y - o.y) * H, od = Math.sqrt(ox * ox + oy * oy) || 1;
+          if (od < (Lf + (o.L || Lf)) * 0.6) { wx += ox / od * v * 0.6; wy += oy / od * v * 0.6; }
+          if (k.school && o.k.school && od < U * 0.25) { cx += o.x; cy += o.y; ax2 += o.vx; ay2 += o.vy; nn++; }
+        }
+        if (nn && s.mode === "wander") { wx += ((cx / nn - s.x) * W) * 0.5 + ax2 / nn * 0.5; wy += ((cy / nn - s.y) * H) * 0.5 + ay2 / nn * 0.5; }
+      }
+      var turn = Math.min(1, dt * (k.fins === "eel" ? 1.2 : 2.2));
+      s.vx += (wx - s.vx) * turn; s.vy += (wy - s.vy) * turn;
+      if (s.vy > 0.18 * U && s.dropped && now - s.f.arrive < 6000) s.vy *= 0.98;  // sinking in after the splash
+      s.x += s.vx * dt / W; s.y += s.vy * dt / H;
+      // Stay in the water: below the surface, above the sand (bottom fish close to it).
+      var bottom = sand(clamp(s.x, 0, 1)) - (k.bottom ? 0.03 : 0.06) - (s.inCave ? -0.1 : 0);
+      if (s.mode !== "leave" && s.mode !== "away") s.y = clamp(s.y, 0.05, s.inCave ? 1 : bottom);
+      if (k.bottom && !s.inCave && s.mode !== "visit") s.y += (bottom - s.y) * Math.min(1, dt * 0.8);
+      var sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
+      s.ph += dt * (3 + 9 * sp / (U * 0.1)) * (k.fins === "eel" ? 0.7 : 1);
+      if (Math.abs(s.vx) > U * 0.004) s.dir = s.vx > 0 ? 1 : -1;
+      s.face += ((s.dir || 1) - s.face) * Math.min(1, dt * 3);
+      s.speed = sp;
+    }
+    // The film on the glass grows slowly (cleaned by the catfish).
+    if (now - this.dirtyAt > 30000) {
+      this.dirtyAt = now;
+      var ag = this.algae.getContext("2d");
+      ag.fillStyle = "rgba(80,120,50,0.008)";
+      ag.beginPath(); ag.arc(Math.random() * 48, 8 + Math.random() * 20, 4 + Math.random() * 8, 0, TAU); ag.fill();
+    }
+  };
+
+  /* ---------------------------------------------------------- drawing */
+  Tank.prototype._draw = function (now) {
+    var ctx = this.cv.getContext("2d"), W = this.cv.width, H = this.cv.height, L = this.L, b = this.b, i, s, lamp = this.lamp;
+    ctx.drawImage(this.still, 0, 0);
+    var t = now, plantGrow = growth(now - (b.planted || now), b.grow_weeks == null ? 3 : b.grow_weeks);
+    for (i = 0; i < L.plants.length; i++) if (!L.plants[i].front) paintPlant(ctx, L.plants[i], W, H, L, t, plantGrow, lamp);
+    // Food.
+    ctx.fillStyle = lamp ? "#c8763a" : "#5a3a22";
+    for (i = 0; i < this.food.length; i++) ctx.fillRect(this.food[i].x * W - H * 0.004, this.food[i].y * H - H * 0.003, H * 0.008, H * 0.006);
+    var list = [], id;
+    for (id in this.fish) { s = this.fish[id]; if (!s.waiting && s.L && s.mode !== "away") list.push(s); }
+    list.sort(function (a, b2) { return a.z - b2.z; });
+    var self = this, drawOne = function (s2) {
+      if (s2.mode === "glass") return;
+      ctx.save();
+      ctx.translate(s2.x * W, s2.y * H);
+      var pitch = clamp(Math.atan2(s2.vy, Math.abs(s2.vx) + 1e-3), -0.5, 0.5);
+      ctx.scale(s2.face, 1);
+      ctx.rotate(pitch * (s2.face < 0 ? -1 : 1) * Math.abs(s2.face));
+      if (s2.z < 0.3 && !s2.inCave) ctx.globalAlpha = 0.85;
+      var swim = (s2.speed || 0) / (self._unit() * 0.1), flap = Math.sin(s2.ph * 1.3);
+      paintFish(ctx, s2.lk, s2.L, s2.ph, s2.k.wave * (0.4 + Math.min(1, swim)), flap, self.low);
+      ctx.restore();
+    };
+    for (i = 0; i < list.length; i++) if (list[i].z < 0.4 && !list[i].inCave) drawOne(list[i]);
+    // The cap and the shoe: inside, the fish in there, the shell.
+    for (i = 0; i < list.length; i++) if (list[i].inCave) drawOne(list[i]);
+    for (i = 0; i < this.caves.length; i++) ctx.drawImage(this.caves[i].img, this.caves[i].ix, this.caves[i].iy);
+    for (i = 0; i < list.length; i++) if (list[i].z >= 0.4 && !list[i].inCave) drawOne(list[i]);
+    for (i = 0; i < L.plants.length; i++) if (L.plants[i].front) paintPlant(ctx, L.plants[i], W, H, L, t, plantGrow, lamp);
+    // Bubbles.
+    ctx.strokeStyle = lamp ? "rgba(255,255,255,0.7)" : "rgba(200,220,230,0.35)";
+    ctx.lineWidth = Math.max(1, H * 0.0025);
+    for (i = 0; i < this.bubbles.length; i++) { var bb = this.bubbles[i]; ctx.beginPath(); ctx.arc(bb.x * W, bb.y * H, bb.r * H, 0, TAU); ctx.stroke(); }
+    // A new fish's splash.
+    if (this.splash && now - this.splash.t < 1500) {
+      var k2 = (now - this.splash.t) / 1500;
+      ctx.strokeStyle = "rgba(255,255,255," + (0.8 * (1 - k2)) + ")"; ctx.lineWidth = Math.max(1, H * 0.004);
+      ctx.beginPath(); ctx.ellipse ? ctx.ellipse(this.splash.x * W, H * 0.012, H * 0.03 + k2 * H * 0.1, H * 0.008 + k2 * H * 0.015, 0, 0, TAU) : ctx.arc(this.splash.x * W, H * 0.012, H * 0.05, 0, TAU); ctx.stroke();
+    }
+    // The film on the glass, and the catfish on it (in front of everything).
+    ctx.save();
+    ctx.globalAlpha = lamp ? 1 : 0.6;
+    ctx.drawImage(this.algae, 0, 0, W, H);
+    ctx.restore();
+    for (id in this.fish) {
+      s = this.fish[id];
+      if (s.mode !== "glass" || s.waiting) continue;
+      var z = s.zoom * s.zoom * (3 - 2 * s.zoom);
+      ctx.save();
+      ctx.translate((s.x + (s.gx - s.x) * z) * W, (s.y + (s.gy - s.y) * z) * H);
+      ctx.rotate(Math.sin(now / 3000 + s.ph) * 0.4 + (s.face < 0 ? Math.PI : 0));
+      var sc = 1 + z * 0.7;
+      ctx.scale(sc, sc);
+      ctx.globalAlpha = 0.3 + 0.7 * z;
+      if (z < 0.5) paintFish(ctx, s.lk, s.L, s.ph, 0.02, 0, true);
+      else paintBelly(ctx, s.lk, s.L, Math.sin(now / 400), (Math.sin(now / 250) + 1) / 2);
+      ctx.restore();
+    }
+    if (!lamp) {  // the light off: a little moonlight from above
+      var mg = ctx.createLinearGradient(0, 0, 0, H * 0.4);
+      mg.addColorStop(0, "rgba(120,150,200,0.08)"); mg.addColorStop(1, "rgba(120,150,200,0)");
+      ctx.fillStyle = mg; ctx.fillRect(0, 0, W, H * 0.4);
+    }
+  };
+
+  /* ---------------------------------------------------------- outside */
+  window.BildschemaAquarium = {
+    kinds: KINDS,
+    start: function (el, board, opts) { return new Tank(el, board, opts); },
+    /** One fish, still, filling the canvas (for the panel's list and editor). */
+    drawFish: function (canvas, f) {
+      var ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height, lk = look(f), k = lk.k;
+      ctx.clearRect(0, 0, W, H);
+      var big = k.tail === "fan" || k.tail === "lyre" || k.tail === "sword";
+      var L = Math.min(W * (k.fins === "eel" ? 0.9 : big ? 0.5 : 0.62), H * 0.75 / Math.max(k.h, 0.3));
+      ctx.save();
+      ctx.translate(W * (big ? 0.6 : 0.52), H / 2);
+      paintFish(ctx, lk, L, 0.6, k.wave * 0.5, 0.3, false);
+      ctx.restore();
+    }
+  };
+})();

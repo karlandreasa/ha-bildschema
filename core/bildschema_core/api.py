@@ -54,7 +54,7 @@ BOARD_SOUND = vol.Schema(
 BOARD = vol.Schema(
     {
         vol.Optional("id"): vol.Any(None, str),
-        vol.Required("type"): vol.In(["highscore", "checklist", "photos", "web", "progress", "split"]),
+        vol.Required("type"): vol.In(["highscore", "checklist", "photos", "web", "progress", "split", "aquarium"]),
         vol.Optional("title", default=""): vol.All(str, vol.Length(max=120)),
         # high score
         vol.Optional("unit"): vol.All(str, vol.Length(max=30)),
@@ -101,6 +101,17 @@ BOARD = vol.Schema(
         vol.Optional("left_scale"): SCALE,  # split: the sides (None = the thing's own "in a split screen")
         vol.Optional("right_scale"): SCALE,
         vol.Optional("remote_users"): vol.Any(None, [vol.All(str, vol.Length(max=80))]),  # checklists, progress
+        # aquarium (the fish and the layout are the server's: board_aquarium)
+        vol.Optional("feed"): vol.All(vol.Coerce(int), vol.Range(min=0, max=240)),
+        vol.Optional("chase"): vol.In(["off", "some", "often"]),
+        vol.Optional("pump"): vol.In(["left", "right", "off"]),
+        vol.Optional("cap"): bool, vol.Optional("shoe"): bool, vol.Optional("castle"): bool, vol.Optional("corals"): bool, vol.Optional("stones"): bool,
+        vol.Optional("plants"): vol.In(["few", "normal", "many"]),
+        vol.Optional("water"): vol.All(vol.Coerce(int), vol.Range(min=0, max=359)),
+        vol.Optional("lamp"): bool,
+        vol.Optional("grow_weeks"): vol.All(vol.Coerce(int), vol.Range(min=0, max=12)),
+        vol.Optional("max_visible"): vol.All(vol.Coerce(int), vol.Range(min=1, max=40)),
+        vol.Optional("quality"): vol.In(["auto", "low", "high"]),
     },
     extra=vol.REMOVE_EXTRA,
 )
@@ -621,6 +632,26 @@ async def board_progress(p, caller, msg):
         await b.async_progress_reset(msg["board"], msg.get("row", ""))
     else:
         await b.async_trophies(msg["board"], msg.get("row", ""), 1 if msg["action"] == "trophy_add" else -1)
+    return b.export()
+
+
+FISH = vol.Schema({
+    vol.Optional("id"): str,
+    vol.Optional("kind"): vol.Any(None, vol.In(["tetra", "angel", "guppy", "discus", "sword", "eel", "catfish"])),
+    vol.Optional("pattern"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=0, max=7))),
+    vol.Optional("c1"): vol.Any(None, str), vol.Optional("c2"): vol.Any(None, str), vol.Optional("c3"): vol.Any(None, str),
+    vol.Optional("name"): vol.Any(None, vol.All(str, vol.Length(max=40))),
+    vol.Optional("size"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0.6, max=1.4))),
+}, extra=vol.REMOVE_EXTRA)
+
+
+@command("bildschema/board_aquarium", {vol.Required("board"): str, vol.Required("action"): vol.In(["add", "update", "remove", "new_tank"]),
+                                       vol.Optional("fish"): vol.Any(None, FISH)})
+async def board_aquarium(p, caller, msg):
+    """The aquarium: add a fish (random looks for what is not given), change or remove one, or a new layout
+    (the fish stay). Saved right away."""
+    b = _boards(p)
+    await b.async_aquarium(msg["board"], msg["action"], msg.get("fish"))
     return b.export()
 
 

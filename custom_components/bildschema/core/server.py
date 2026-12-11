@@ -84,6 +84,7 @@ class DisplayServer:
             app.router.add_get("/glass/{image_id}", self._glass)
             app.router.add_post("/check", self._check)
             app.router.add_post("/agenda_check", self._agenda_check)
+            app.router.add_get("/aquarium.js", self._aquarium_js)
             app.router.add_get("/manifest.webmanifest", self._manifest)
             app.router.add_get("/icon-{size:(180|192|512)}.png", self._icon)
             app.router.add_get("/photo/{board_id}/{key}", self._photo)
@@ -251,6 +252,10 @@ class DisplayServer:
         lang = "sv" if is_swedish(self.p.language) else "en"
         html = html.replace("/*BOOT*/null", json.dumps({"lang": lang, "version": VERSION})).replace('lang="sv"', f'lang="{lang}"')
         return web.Response(text=html, content_type="text/html", charset="utf-8", headers={"Cache-Control": "no-store"})
+
+    async def _aquarium_js(self, request: web.Request) -> web.StreamResponse:
+        """The aquarium board's drawing (loaded by the display page the first time one is shown)."""
+        return web.FileResponse(DISPLAY_HTML.parent / "aquarium.js", headers={"Cache-Control": "no-cache", "Content-Type": "text/javascript"})
 
     async def _remote_js(self, request: web.Request) -> web.StreamResponse:
         return web.FileResponse(REMOTE_HTML.parent / "bildschema-remote.js", headers={"Cache-Control": "no-cache", "Content-Type": "text/javascript"})

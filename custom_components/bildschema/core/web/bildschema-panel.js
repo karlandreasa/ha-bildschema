@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.127";
+const VERSION = "0.0.128";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -558,6 +558,64 @@ const EN = {
   "Lampor med bara vitt går från varmaste vitt; lampor utan färg ändrar bara ljusstyrkan. Flera moment i rad med väckningsljus: ljuset lyser vidare. Det släcks när ett moment utan väckningsljus börjar, eller när rutinen slutar eller stoppas – om inte \"Behåll morgonljuset tänt\" är ikryssat under rutinen. Släcker någon lampan under tiden får den vara släckt.": "White-only lamps go from their warmest white; lamps without colour only change brightness. Several steps in a row with wake-up light: the light stays on. It fades out when a step without wake-up light begins, or when the routine ends or is stopped – unless \"Keep the morning light on\" is ticked under the routine. If someone turns a lamp off meanwhile, it stays off.",
   "Prova (30 s)": "Try it (30 s)",
   "Webbsida": "Web page",
+  "Akvarium": "Aquarium",
+  "Stimfisk": "Schooling fish",
+  "Skalär": "Angelfish",
+  "Guppy": "Guppy",
+  "Diskus": "Discus",
+  "Svärdbärare": "Swordtail",
+  "Ål": "Eel",
+  "Mal": "Catfish",
+  "Enfärgad": "Plain",
+  "Ränder": "Stripes",
+  "Längsrand": "Long stripe",
+  "Prickar": "Dots",
+  "Fläckar": "Spots",
+  "Toning": "Gradient",
+  "Tigerränder": "Tiger stripes",
+  "Kantade fenor": "Edged fins",
+  "Fiskar": "Fish",
+  "Fisk": "Fish",
+  "Sort": "Kind",
+  "Mönster": "Pattern",
+  "Färger (kropp, mönster, fenor)": "Colours (body, pattern, fins)",
+  "Storlek (%)": "Size (%)",
+  "Slumpa utseendet": "Random looks",
+  "+ Lägg till fisk": "+ Add a fish",
+  "Ta bort fisken {0}?": "Remove the fish {0}?",
+  "väntar – släpps i när akvariet visas": "waiting – dropped in when the aquarium is shown",
+  "Slumpa nytt akvarium": "New random aquarium",
+  "Nytt utseende på akvariet (växter, stenar, keps, sko, slott)? Fiskarna är kvar.": "A new look for the aquarium (plants, stones, cap, shoe, castle)? The fish stay.",
+  "Akvariet": "The aquarium",
+  "Belysning": "Light",
+  "Av: mörkare färger och enklare ritning – mindre jobb för datorn.": "Off: darker colours and simpler drawing – less work for the computer.",
+  "Matning var … minut i snitt (0 = aldrig)": "Feeding every … minutes on average (0 = never)",
+  "Jakt": "Chasing",
+  "Aldrig": "Never",
+  "Ibland": "Sometimes",
+  "Ofta": "Often",
+  "Luftpump": "Air pump",
+  "Vänster": "Left",
+  "Höger": "Right",
+  "Ingen": "None",
+  "Växter": "Plants",
+  "Få": "Few",
+  "Normalt": "Normal",
+  "Många": "Many",
+  "Vattnets färgton": "Colour of the water",
+  "Växer till full storlek på … veckor": "Grows to full size in … weeks",
+  "Högst så många fiskar syns samtidigt": "At most this many fish at a time",
+  "De andra gömmer sig (i kepsen, skon, slottet eller utom synhåll) och turas om.": "The others hide (in the cap, the shoe, the castle or out of sight) and take turns.",
+  "Kvalitet": "Quality",
+  "Automatisk": "Automatic",
+  "Enklare (tv, Raspberry Pi)": "Simpler (TV, Raspberry Pi)",
+  "Högsta": "Highest",
+  "Keps": "Cap",
+  "Gymnastiksko": "Trainer",
+  "Sandslott": "Sand castle",
+  "Koraller": "Corals",
+  "Stenar": "Stones",
+  "Varje vecka med 👑 Full pott! på en Läxor-tavla kommer en ny fisk av en ny sort (högst en i veckan). Den släpps i 20 sekunder efter att akvariet börjat visas. Fiskar och växter börjar små och växer. Ingen fisk dör.": "Every week with 👑 Full house! on a homework board a new fish of a new kind comes (at most one a week). It is dropped in 20 seconds after the aquarium starts being shown. Fish and plants start small and grow. No fish dies.",
   "Webbadress": "Web address",
   "Förstoring (%)": "Zoom (%)",
   "Ladda om var … minut (0 = aldrig)": "Reload every … minutes (0 = never)",
@@ -922,6 +980,11 @@ main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 .pgrow { padding: 10px 0 4px; border-bottom: 1px solid var(--divider-color, #e0e0e0); }
 .pgrow .row { gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
 .newboard .btn { justify-content: flex-start; }
+.fishlist { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
+.fishrow { display: flex; gap: 10px; align-items: flex-start; padding: 6px; border: 1px solid var(--divider-color); border-radius: 10px; }
+.fishpic { width: 120px; height: 64px; flex: 0 0 120px; border-radius: 8px; background: linear-gradient(#2d7fa0, #17465c); }
+.fishf { flex: 1; min-width: 0; }
+.fishf input[type=color] { width: 36px; height: 30px; padding: 0; border: 1px solid var(--divider-color); border-radius: 6px; background: none; }
 .btn { display: inline-block; text-decoration: none; line-height: 1.3; user-select: none; font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--divider-color); cursor: pointer;
   background: var(--card-background-color); color: var(--primary-text-color); }
 .btn.primary { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: var(--primary-color); }
@@ -1430,6 +1493,7 @@ class BildschemaPanel extends HTMLElement {
     this._mountRemote();
     this._mountAgendaCard();
     if (this._wide) requestAnimationFrame(() => this._mergedFits());
+    if (this._kind === "board") this._drawFish();
   }
 
   /** The calendar beside the routine only if the routine's column fits its contents: otherwise (a narrow window,
@@ -1525,7 +1589,7 @@ class BildschemaPanel extends HTMLElement {
       <div class="card list"><div class="sublabel lh">${esc(T("Rutiner"))}</div>${list}<div class="actions"><button class="btn" data-act="newroutine">+ ${esc(T("Ny rutin"))}</button></div>
         <div class="sublabel lh" style="margin-top:18px">${esc(T("Rutiner utan tid"))}</div>${agendas}<div class="actions"><button class="btn" data-act="newagenda">+ ${esc(T("Ny rutin utan tid"))}</button></div>
         <div class="sublabel lh" style="margin-top:18px">${esc(T("Tavlor"))}</div>${boards}
-        <div class="newboard">${["highscore", "checklist", "progress", "photos", "web", "split"].map((t) => `<button class="btn small" data-act="bdnew" data-type="${t}" title="${esc(T("Ny tavla: {0}", T(BOARD_NAMES[t])))}">+ ${icon[t]} ${esc(T(BOARD_NAMES[t]))}</button>`).join("")}</div></div>
+        <div class="newboard">${["highscore", "checklist", "progress", "photos", "web", "split", "aquarium"].filter((t) => t !== "aquarium" || !this._bdData().boards.some((x) => x.type === "aquarium")).map((t) => `<button class="btn small" data-act="bdnew" data-type="${t}" title="${esc(T("Ny tavla: {0}", T(BOARD_NAMES[t])))}">+ ${icon[t]} ${esc(T(BOARD_NAMES[t]))}</button>`).join("")}</div></div>
       <div>${editor}</div></div>`;
   }
 
@@ -1953,6 +2017,43 @@ class BildschemaPanel extends HTMLElement {
           <label class="field">${esc(T("Fördelning"))}<select data-bd="ratio" data-b="${i}">${[50, 60, 40, 70, 30].map((v) => `<option value="${v}" ${Number(b.ratio || 50) === v ? "selected" : ""}>${v} / ${100 - v}</option>`).join("")}</select></label></div>
         ${routineIds.length === 2 && this._routines.filter((r) => routineIds.includes(r.id) && !r.agenda).length === 2 ? `<p class="muted" style="color:var(--warning-color,#e65100)">${esc(T("Bara en rutin åt gången kan visas – välj en rutin utan tid eller tavla på andra sidan."))}</p>` : ""}
         <p class="muted">${esc(T("En rutin (med eller utan tid) syns här när den pågår (annars klockan). Skärmen delas också av sig själv när två saker ska visas samtidigt – det går att stänga av per skärm under Inställningar → Skärmar."))}</p>`;
+    } else if (b.type === "aquarium") {
+      const v = (k) => b[k] ?? AQ_DEFAULTS[k];
+      const sel = (k, label, opts) => `<label class="field">${esc(T(label))}<select data-bd="${k}" data-b="${i}">${opts.map(([val, name]) => `<option value="${val}" ${String(v(k)) === String(val) ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></label>`;
+      const chk = (k, label) => `<label class="check"><input type="checkbox" data-bd="${k}" data-b="${i}" ${v(k) ? "checked" : ""}>${esc(T(label))}</label>`;
+      const fish = (b.fish || []).map((f, k) => `<div class="fishrow">
+          <canvas class="fishpic" width="120" height="64" data-fish="${k}"></canvas>
+          <div class="fishf">
+            <div class="row" style="gap:6px;flex-wrap:wrap">
+              <input data-fish-k="name" data-r="${k}" value="${esc(f.name || "")}" placeholder="${esc(T("Fisk"))}" style="flex:1;min-width:110px">
+              <select data-fish-k="kind" data-r="${k}">${FISH_KINDS.map(([id, name]) => `<option value="${id}" ${f.kind === id ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select>
+              <select data-fish-k="pattern" data-r="${k}">${FISH_PATTERNS.map((name, p) => `<option value="${p}" ${Number(f.pattern) === p ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></div>
+            <div class="row" style="gap:6px;align-items:center;margin-top:4px">
+              ${["c1", "c2", "c3"].map((c) => `<input type="color" data-fish-k="${c}" data-r="${k}" value="${esc(f[c] || "#888888")}" title="${esc(T("Färger (kropp, mönster, fenor)"))}">`).join("")}
+              <label class="muted" style="font-size:13px">${esc(T("Storlek (%)"))} <input type="number" min="60" max="140" step="5" data-fish-k="size" data-r="${k}" value="${Math.round((Number(f.size) || 1) * 100)}" style="width:64px"></label>
+              <button class="icon" data-act="bdfishrandom" data-b="${i}" data-r="${k}" title="${esc(T("Slumpa utseendet"))}">🎲</button>
+              <span style="flex:1"></span>
+              <button class="icon" data-act="bdfishdel" data-b="${i}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>
+            ${f.arrive === "pending" || (typeof f.arrive === "number" && f.arrive > Date.now()) ? `<div class="muted" style="font-size:13px">${esc(T("väntar – släpps i när akvariet visas"))}</div>` : ""}
+          </div></div>`).join("");
+      body = `<p class="muted">${esc(T("Varje vecka med 👑 Full pott! på en Läxor-tavla kommer en ny fisk av en ny sort (högst en i veckan). Den släpps i 20 sekunder efter att akvariet börjat visas. Fiskar och växter börjar små och växer. Ingen fisk dör."))}</p>
+        <div class="sublabel">${esc(T("Fiskar"))} (${(b.fish || []).length})</div>
+        <div class="fishlist">${fish}</div>
+        <div class="actions" style="margin-top:6px"><button class="btn" data-act="bdfishadd" data-b="${i}">${esc(T("+ Lägg till fisk"))}</button>
+          <span style="flex:1"></span><button class="btn" data-act="bdaqnew" data-b="${i}">🎲 ${esc(T("Slumpa nytt akvarium"))}</button></div>
+        <div class="sublabel" style="margin-top:14px">${esc(T("Akvariet"))}</div>
+        <div class="row" style="flex-wrap:wrap;gap:4px 14px">${chk("cap", "Keps")}${chk("shoe", "Gymnastiksko")}${chk("castle", "Sandslott")}${chk("corals", "Koraller")}${chk("stones", "Stenar")}</div>
+        <div class="grid2">
+          ${sel("plants", "Växter", [["few", "Få"], ["normal", "Normalt"], ["many", "Många"]])}
+          ${sel("pump", "Luftpump", [["left", "Vänster"], ["right", "Höger"], ["off", "Ingen"]])}
+          ${fld("feed", "Matning var … minut i snitt (0 = aldrig)", 'type="number" min="0" max="240"', v("feed"))}
+          ${sel("chase", "Jakt", [["off", "Aldrig"], ["some", "Ibland"], ["often", "Ofta"]])}
+          ${fld("grow_weeks", "Växer till full storlek på … veckor", 'type="number" min="0" max="12"', v("grow_weeks"))}
+          ${fld("max_visible", "Högst så många fiskar syns samtidigt", 'type="number" min="1" max="40"', v("max_visible"))}
+          <label class="field">${esc(T("Vattnets färgton"))}<input type="range" min="150" max="240" data-bd="water" data-b="${i}" value="${v("water")}" style="accent-color:hsl(${v("water")},60%,40%)"></label>
+          ${sel("quality", "Kvalitet", [["auto", "Automatisk"], ["low", "Enklare (tv, Raspberry Pi)"], ["high", "Högsta"]])}</div>
+        <p class="muted" style="margin:2px 0">${esc(T("De andra gömmer sig (i kepsen, skon, slottet eller utom synhåll) och turas om."))}</p>
+        ${chk("lamp", "Belysning")}<p class="muted" style="margin:2px 0 0 26px">${esc(T("Av: mörkare färger och enklare ritning – mindre jobb för datorn."))}</p>`;
     } else if (b.type === "web") {
       const mixed = /^http:/i.test(b.url || "") && this._data.settings.https;
       body = `${fld("url", "Webbadress", 'type="url" inputmode="url" placeholder="https://…" autocapitalize="off" spellcheck="false"')}
@@ -2056,7 +2157,7 @@ class BildschemaPanel extends HTMLElement {
       if (keep) { this._data.boards = { ...res, boards: res.boards }; this._bdSaving = false; this._bdSetStatus(); return; }
       this._bdDirty = false; this._bdUnsaved = false;
       this._data.boards = res;
-      this._bdMergeTicks(res);
+      if (this._bdMergeTicks(res)) this._render();
       this._bdSavedAt = Date.now();
     } catch (err) { this._toast(errText(err), true); }
     this._bdSaving = false; this._bdSetStatus();
@@ -2079,6 +2180,8 @@ class BildschemaPanel extends HTMLElement {
         if (mine && (Number(mine.filled) !== r.filled || Number(mine.trophies) !== r.trophies)) { mine.filled = r.filled; mine.trophies = r.trophies; changed = true; }
       }
       if (b.type === "progress" && Number(b.pot || 0) !== Number(sb.pot || 0)) { b.pot = sb.pot; changed = true; }
+      // The aquarium's fish and layout are the server's (they also change with "Full pott!").
+      if (b.type === "aquarium" && JSON.stringify([b.fish, b.seed]) !== JSON.stringify([sb.fish, sb.seed])) { b.fish = clone(sb.fish || []); b.seed = sb.seed; b.planted = sb.planted; changed = true; }
       if (b.type === "highscore") for (const r of sb.rows || []) {
         const mine = (b.rows || []).find((x) => x.id === r.id);
         if (!mine) { (b.rows ||= []).push(clone(r)); changed = true; }
@@ -2172,7 +2275,8 @@ class BildschemaPanel extends HTMLElement {
       b.items[r].done = t.checked;
       this._ws("board_check", { board: b.id, item: b.items[r].id, done: t.checked }).then(() => this._pvSend(), (err) => this._toast(errText(err), true));
       return;
-    } else if (["subfolders", "kenburns", "shuffle", "clock"].includes(k)) b[k] = t.checked;
+    } else if (["subfolders", "kenburns", "shuffle", "clock", "cap", "shoe", "castle", "corals", "stones", "lamp"].includes(k)) b[k] = t.checked;
+    else if (["feed", "grow_weeks", "max_visible", "water"].includes(k)) { if (t.value === "" || Number.isNaN(Number(t.value))) return; b[k] = Number(t.value); }
     else if (k === "top" || k === "seconds" || k === "zoom" || k === "ratio") b[k] = Number(t.value) || undefined;
     else if (k === "reload") b[k] = Math.max(0, Number(t.value) || 0);
     else b[k] = t.value;
@@ -2195,6 +2299,16 @@ class BildschemaPanel extends HTMLElement {
           (err) => this._toast(errText(err), true));
         return;
       }
+      case "bdfishadd": this._aqDo(b, "add", null); return;
+      case "bdfishdel": {
+        const f = b.fish[r];
+        if (!confirm(T("Ta bort fisken {0}?", f.name || T("Fisk")))) return;
+        this._aqDo(b, "remove", { id: f.id }); return;
+      }
+      case "bdfishrandom": { const f = b.fish[r]; Object.assign(f, randomFishLooks()); this._render(); this._aqDo(b, "update", f); return; }
+      case "bdaqnew":
+        if (!confirm(T("Nytt utseende på akvariet (växter, stenar, keps, sko, slott)? Fiskarna är kvar."))) return;
+        this._aqDo(b, "new_tank", null); return;
       case "bdhelpok":
         try { localStorage.setItem("bildschema.boardhelp", "hidden"); } catch (_e) { /* private mode: until reload */ }
         this._render(); return;
@@ -2213,6 +2327,7 @@ class BildschemaPanel extends HTMLElement {
         if (type === "photos") Object.assign(nb, { images: [], folder: null, seconds: 12, kenburns: true, shuffle: false, subfolders: true });
         if (type === "web") Object.assign(nb, { url: "", zoom: 100, reload: 0, clock: false });
         if (type === "split") Object.assign(nb, { left: "", right: "", ratio: 50 });
+        if (type === "aquarium") Object.assign(nb, { title: T("Akvarium"), ...AQ_DEFAULTS });
         if (type === "progress") Object.assign(nb, { title: T("Läxor"), remote_users: [], rows: [{ id: uid(), name: "", parts: 5, filled: 0, trophies: 0, reset_day: null, reset_time: "03:00" }] });
         bd.boards.push(nb); this._bdSel = nb.id; this._kind = "board";
         this._bdChanged(true, true); this._bdStart();
@@ -2280,6 +2395,47 @@ class BildschemaPanel extends HTMLElement {
         this._bdChanged(true, "places"); return;
       }
     }
+  }
+
+  /** The aquarium's fish and layout are saved right away (board_aquarium); unsaved settings stay unsaved. */
+  _aqDo(b, action, fish) {
+    const go = () => this._ws("board_aquarium", { board: b.id, action, fish: fish ? { id: fish.id, kind: fish.kind, pattern: Number(fish.pattern), c1: fish.c1, c2: fish.c2,
+      c3: fish.c3, name: fish.name || "", size: Number(fish.size) || 1 } : null }).then((res) => {
+      const sb = res.boards.find((x) => x.id === b.id);
+      if (sb) Object.assign(b, { fish: sb.fish, seed: sb.seed, planted: sb.planted });
+      this._render(); this._pvSend();
+    }, (err) => this._toast(errText(err), true));
+    // A new aquarium board must exist on the server first.
+    if (this._bdDirty && !(this._data.boards?.boards || []).some((x) => x.id === b.id)) { clearTimeout(this._bdTimer); Promise.resolve(this._bdSave()).then(go); } else go();
+  }
+
+  _fishInput(t) {
+    const b = this._bdCur(), f = b?.fish?.[Number(t.dataset.r)], k = t.dataset.fishK;
+    if (!f) return;
+    if (k === "size") { const v = Number(t.value); if (!(v >= 60 && v <= 140)) return; f.size = v / 100; }
+    else if (k === "pattern") f.pattern = Number(t.value);
+    else f[k] = t.value;
+    this._drawFish();
+    clearTimeout(this._fishTimer);
+    this._fishTimer = setTimeout(() => this._aqDo(b, "update", f), k === "name" ? 800 : 300);
+  }
+
+  /** The small pictures of the fish (aquarium.js draws them, loaded once). */
+  _drawFish() {
+    const cvs = this.shadowRoot.querySelectorAll("canvas.fishpic");
+    if (!cvs.length) return;
+    if (!window.BildschemaAquarium) {
+      if (!this._aqLoading) {
+        this._aqLoading = true;
+        const sc = document.createElement("script");
+        sc.src = `/bildschema_static/aquarium.js?v=${VERSION}`;
+        sc.onload = () => this._drawFish();
+        document.head.appendChild(sc);
+      }
+      return;
+    }
+    const b = this._bdCur();
+    for (const cv of cvs) { const f = b?.fish?.[Number(cv.dataset.fish)]; if (f) window.BildschemaAquarium.drawFish(cv, f); }
   }
 
   async _bdUpload(t) {
@@ -3451,6 +3607,7 @@ class BildschemaPanel extends HTMLElement {
     const t = e.target, f = t.dataset.f;
     if (t.dataset.s && t.type !== "checkbox" && t.tagName !== "SELECT") { this._settings[t.dataset.s] = t.type === "number" ? Number(t.value) : t.value; return; }
     if (t.dataset.scale) { this._scaleInput(t); return; }
+    if (t.dataset.fishK && t.tagName !== "SELECT") { this._fishInput(t); return; }
     if ((t.dataset.bd || t.dataset.pl || t.dataset.nt) && t.type !== "checkbox" && t.tagName !== "SELECT") { this._bdInput(t, false); return; }
     if (t.dataset.pv === "position") {
       this._pv.position = Number(t.value); this._pv.playing = false;
@@ -3527,6 +3684,7 @@ class BildschemaPanel extends HTMLElement {
       delete b[t.dataset.scown === "left_scale" ? "left_size" : "right_size"];
       this._bdChanged(true); this._render(); return;
     }
+    if (t.dataset.fishK) { if (t.tagName === "SELECT") this._fishInput(t); return; }
     if (t.dataset.bd || t.dataset.pl || t.dataset.nt) { if (t.type === "checkbox" || t.tagName === "SELECT") this._bdInput(t, true); return; }
     if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
     if (t.dataset.ds !== undefined) {
@@ -4905,8 +5063,20 @@ const sameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() 
 const XCOLORS = ["#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#d81b60", "#795548", "#039be5", "#7cb342"];
 // The calendar beside the routine editor only when both fit (list + editor ~1000 px, calendar ~700 px).
 const WIDE_PX = 1140;
-const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", progress: "Läxor", photos: "Fotovisare", web: "Webbsida", split: "Delad skärm" };
-const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫" };
+const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", progress: "Läxor", photos: "Fotovisare", web: "Webbsida", split: "Delad skärm", aquarium: "Akvarium" };
+const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫", aquarium: "🐠" };
+const FISH_KINDS = [["tetra", "Stimfisk"], ["angel", "Skalär"], ["guppy", "Guppy"], ["discus", "Diskus"], ["sword", "Svärdbärare"], ["eel", "Ål"], ["catfish", "Mal"]];
+const FISH_PATTERNS = ["Enfärgad", "Ränder", "Längsrand", "Prickar", "Fläckar", "Toning", "Tigerränder", "Kantade fenor"];
+const AQ_DEFAULTS = { feed: 20, chase: "some", pump: "left", cap: true, shoe: true, castle: true, corals: true, stones: true, plants: "normal", water: 195, lamp: true, grow_weeks: 3, max_visible: 12, quality: "auto" };
+/** Random looks for a fish (like the server's): body, pattern and fins that go together. */
+function randomFishLooks() {
+  const hex = (h, s, l) => { h = ((h % 1) + 1) % 1; const f = (n) => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); }; return `#${f(0)}${f(8)}${f(4)}`; };
+  const r = Math.random, h = r(), pick = r();
+  const c1 = hex(h, 0.55 + r() * 0.4, 0.42 + r() * 0.2);
+  const c2 = pick < 0.15 ? (r() < 0.5 ? "#141414" : "#f2f2f2") : pick < 0.55 ? hex(h + 0.5 + (r() - 0.5) * 0.16, 0.6 + r() * 0.4, 0.35 + r() * 0.25) : hex(h + (r() < 0.5 ? -1 : 1) * (0.08 + r() * 0.12), 0.6 + r() * 0.4, 0.3 + r() * 0.35);
+  const c3 = r() < 0.6 ? hex(h + (r() - 0.5) * 0.2, 0.5 + r() * 0.5, 0.5 + r() * 0.25) : c2;
+  return { pattern: Math.floor(r() * 8), c1, c2, c3 };
+}
 /** The colour of a white of k kelvin (approximate), as CSS. */
 function kelvinRgb(k) {
   const t = Math.max(1000, Math.min(40000, k)) / 100;
@@ -5017,6 +5187,7 @@ function cleanBoard(b) {
       reset_day: r.reset_day == null ? null : Number(r.reset_day), reset_time: r.reset_time || "03:00" })) });
   if (b.type === "split") Object.assign(out, { left_scale: cleanScale(b.left_scale ?? oldSize(b.left_size)), right_scale: cleanScale(b.right_scale ?? oldSize(b.right_size)),
     left: b.left || null, right: b.right || null, ratio: [30, 40, 50, 60, 70].includes(Number(b.ratio)) ? Number(b.ratio) : 50 });
+  if (b.type === "aquarium") for (const [k, v] of Object.entries(AQ_DEFAULTS)) out[k] = b[k] ?? v;
   if (b.type === "web") Object.assign(out, { url: webUrl(b.url) || null, zoom: Math.min(400, Math.max(25, Number(b.zoom) || 100)),
     reload: Math.min(1440, Math.max(0, Number(b.reload) || 0)), clock: !!b.clock });
   return out;

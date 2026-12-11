@@ -24,10 +24,11 @@ from .errors import error
 from .platform import Platform
 
 from .i18n import tr
+from . import aquarium
 
 _LOGGER = logging.getLogger(__name__)
 
-TYPES = ("highscore", "checklist", "photos", "web", "progress", "split")
+TYPES = ("highscore", "checklist", "photos", "web", "progress", "split", "aquarium")
 SPLIT_RATIOS = (30, 40, 50, 60, 70)
 VIEWS = ("full", "timeline", "now")
 PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
@@ -230,6 +231,13 @@ class BoardManager:
                 # "Full pott!": every row full at the same time (counted once until a row is emptied again).
                 b["pot"] = int(old.get(b["id"], {}).get("pot") or 0)
                 b["pot_ready"] = old.get(b["id"], {}).get("pot_ready", True) is not False
+            elif b["type"] == "aquarium":
+                # The fish, the layout and when the plants were planted are the server's (changed with
+                # board_aquarium and by "Full pott!"); the panel sends the settings.
+                was = old.get(b["id"]) or aquarium.new_tank()
+                for k in ("seed", "fish", "planted", "last_week"):
+                    b[k] = was.get(k)
+                aquarium.clean_settings(b)
             self._folders.pop(b["id"], None)
         self.boards = boards
         ids = {b["id"] for b in boards}
@@ -244,13 +252,45 @@ class BoardManager:
             sounds.fire_event(b, kind, f"b:{b['id']}", {"routine": b.get("title", ""), **(values or {})})
 
     def _check_shown(self) -> None:
-        """A board that starts being shown somewhere plays its "start" sound (once, however many screens)."""
+        """A board that starts being shown somewhere plays its "start" sound (once, however many screens).
+        An aquarium that is shown gets the fish that are waiting for it (20 s later)."""
         now = self.shown_ids()
         if self._shown_prev is not None:
             for b in self.boards:
                 if b["id"] in now and b["id"] not in self._shown_prev:
                     self._event(b, "start")
         self._shown_prev = now
+        if any(b["type"] == "aquarium" and b["id"] in now and aquarium.arrive_pending(b) for b in self.boards):
+            self.p.create_task(self.async_save())
+
+    # ------------------------------------------------------------------ the aquarium
+    def _aquarium_reward(self) -> None:
+        """A "Full pott!" on a homework board: a new fish in the aquarium (at most one a week)."""
+        shown = self.shown_ids()
+        for b in self.boards:
+            if b["type"] == "aquarium":
+                aquarium.reward(b, dt_util.now(), b["id"] in shown)
+
+    async def async_aquarium(self, board_id: str, action: str, fish: dict[str, Any] | None = None) -> None:
+        b = self.board(board_id)
+        if b["type"] != "aquarium":
+            raise error(tr(self.p.language, "Tavlan finns inte"))
+        school = b.setdefault("fish", [])
+        if action == "add":
+            # Random looks for whatever is not given (a fish made in the panel gives everything).
+            given = {k: v for k, v in (fish or {}).items() if k in ("kind", "pattern", "c1", "c2", "c3", "name", "size") and v not in (None, "")}
+            school.append(aquarium.new_fish(given.pop("kind", None), taken=school, **given))
+        elif action == "update":
+            old = next((f for f in school if f["id"] == (fish or {}).get("id")), None)
+            if old is None:
+                raise error(tr(self.p.language, "Fisken finns inte"))
+            keep = {k: old[k] for k in ("id", "born", "arrive")}
+            old.update(aquarium.clean_fish({**old, **(fish or {}), **keep}))
+        elif action == "remove":
+            b["fish"] = [f for f in school if f["id"] != (fish or {}).get("id")]
+        elif action == "new_tank":
+            b["seed"] = aquarium.new_tank()["seed"]  # a new layout; the fish and the plants' age stay
+        await self.async_save()
 
     async def async_check(self, board_id: str, item_id: str | None, done: bool | None) -> dict[str, Any]:
         b = self.board(board_id)
@@ -293,6 +333,8 @@ class BoardManager:
             self._event(_b, "row", {"step": row.get("name", "")})  # a subject full
         if int(_b.get("pot") or 0) > pot:
             self._event(_b, "done")  # "Full pott!"
+            self._aquarium_reward()
+            await self.async_save()
 
     @staticmethod
     def _full_pot(b: dict[str, Any]) -> None:
@@ -625,6 +667,8 @@ class BoardManager:
             return {**base, "parts": [b.get("left") or "", b.get("right") or ""], "names": [name(b.get("left")), name(b.get("right"))],
                     "ratio": int(b.get("ratio") or 50),
                     "scales": [b.get("left_scale") or _old_size(b.get("left_size")), b.get("right_scale") or _old_size(b.get("right_size"))]}
+        if b["type"] == "aquarium":
+            return {**base, **aquarium.board_json(b)}
         if b["type"] == "web":
             return {**base, "url": _web_url(b.get("url")), "zoom": int(b.get("zoom") or 100), "reload": int(b.get("reload") or 0), "clock": bool(b.get("clock"))}
         photos = [image_url(i) for i in b.get("images") or [] if self.manager.image_path(i)]

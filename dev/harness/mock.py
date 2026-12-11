@@ -19,6 +19,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.path.startswith("/posts"): return self.send(json.dumps(getattr(self.server,"posts",[])), "application/json")
         p = self.path.split("?")[0]
         if p == "/": self.server.pages = getattr(self.server, "pages", 0) + 1; return self.send(HTML_PATH.read_text().replace("/*BOOT*/null", json.dumps({"lang":"sv","key":"","version":"t","boot":BOOTID[0]})), "text/html; charset=utf-8")
+        if p == "/aquarium.js": return self.send((REPO / "core/bildschema_core/web/aquarium.js").read_text(), "text/javascript")
         if p == "/reboot": BOOTID[0] = "b2"; return self.send("ok","text/plain")
         if p == "/pages": return self.send(str(getattr(self.server,"pages",0)),"text/plain")
         if p.startswith("/sound/"):
@@ -71,6 +72,20 @@ class H(http.server.BaseHTTPRequestHandler):
             board = {"rotate":30,"list":[b]}
         if MODE.startswith("board-n"):
             n=int(MODE[7:]); board={"rotate":30,"list":[{"id":"bx","type":"highscore","title":"Läsning","unit":"p","sep":".","rows":[{"name":f"Spelare nummer {i+1}","score":307182880-i*1234567} for i in range(n)]}]}
+        if MODE=="board-aq":
+            # The aquarium: the default fish (+ EXTRA random ones, one of them dropped in 5 s after the start), LAMP=0 = light off.
+            sys.path.insert(0, str(REPO / "core"))
+            from bildschema_core import aquarium as aqm
+            if not hasattr(self.server, "aq"):
+                tank = {"id": "aq1", "type": "aquarium", **aqm.new_tank()}
+                aqm.clean_settings(tank)
+                tank["feed"] = int(os.environ.get("FEED", "1")); tank["chase"] = "often"; tank["lamp"] = os.environ.get("LAMP", "1") == "1"
+                tank["max_visible"] = int(os.environ.get("MAXV", "12")); tank["planted"] = now - 30 * 864e5
+                for f in tank["fish"]: f["born"] = now - 30 * 864e5
+                for i in range(int(os.environ.get("EXTRA", "0"))): tank["fish"].append(aqm.new_fish(taken=tank["fish"]))
+                if os.environ.get("DROP"): tank["fish"][-1]["arrive"] = now + 5000
+                self.server.aq = tank
+            board = {"rotate": 30, "list": [{"id": "aq1", "type": "aquarium", "title": "", "scale": None, "scale_split": None, **aqm.board_json(self.server.aq)}]}
         if MODE=="board-web":
             board={"rotate":30,"list":[{"id":"bw","type":"web","title":"Webb","url":"http://127.0.0.1:8710/embed.html","zoom":100}]}
         r = None if (MODE=="idle" or board) else {"id":"r1","name":"Morgonrutin","start":int(start),"manual":False,
