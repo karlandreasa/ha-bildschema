@@ -815,9 +815,9 @@
 
   /** Where an object's hole is in the tank (for the fish), from its place and tilt. */
   function caveGeom(it, W, H, L) {
-    var d = DECOR[it.type], x = it.x * W, y = sandY(L, x, W, H) + H * 0.012, S = H * (it.type === "castle" ? 0.2 : it.type === "cap" ? 0.19 : 0.15) * it.s;
+    var d = DECOR[it.type], x = it.x * W, y = sandY(L, x, W, H) + H * 0.012, base = it.type === "castle" ? 0.2 : it.type === "cap" ? 0.19 : 0.15, S = H * base * it.s;
     var ox = x + d.tx * S, oy = y + d.ty * S, h = d.hole(S), c = Math.cos(d.rot), sn = Math.sin(d.rot);
-    return { it: it, d: d, x: x, y: y, S: S, ox: ox, oy: oy, hx: ox + c * h.x - sn * h.y, hy: oy + sn * h.x + c * h.y, hrx: h.rx, hry: h.ry };
+    return { it: it, d: d, base: base, x: x, y: y, S: S, ox: ox, oy: oy, hx: ox + c * h.x - sn * h.y, hy: oy + sn * h.x + c * h.y, hrx: h.rx, hry: h.ry };
   }
 
   /** The dark inside, seen through the hole: drawn over whatever is behind (plants, fish), under the fish inside. */
@@ -956,7 +956,10 @@
     this.bunG = bunGeom(L, W, H);
     this.bunS = this.bunG ? makeBun(this.bunG, this.lamp) : null;  // in front of the plants at the back
     this.caves = [];
-    for (var i = 0; i < L.items.length; i++) { var cg = caveGeom(L.items[i], W, H, L); makeDecor(cg, this.still, this.lamp); this.caves.push(cg); }
+    for (var i = 0; i < L.items.length; i++) { var cg = caveGeom(L.items[i], W, H, L); makeDecor(cg, this.still, this.lamp); cg.n = i; this.caves.push(cg); }
+    // Drawn from the back to the front: the bigger kinds of things further back (the castle behind the cap, the cap
+    // behind the shoe); a new kind just needs its size in caveGeom.
+    this.caves.sort(function (a, c) { return (c.base - a.base) || (a.n - c.n); });
     // Plants in front of the things on the bottom: never in front of the cap, the shoe or the bun; in front of the
     // castle only at its sides (not its middle). Such a plant is drawn behind instead.
     this.plantFront = [];
@@ -1410,13 +1413,17 @@
     for (i = 0; i < list.length; i++) if (list[i].z < 0.4 && !(list[i].inCave && list[i].cave)) drawOne(list[i]);
     // The cap and the shoe: inside, the fish in there, the shell.
     // The cap, the shoe and the castle; a fish inside is seen only in the opening (in front of its edge and strap).
-    for (i = 0; i < this.caves.length; i++) paintInside(ctx, this.caves[i]);
-    for (i = 0; i < this.caves.length; i++) ctx.drawImage(this.caves[i].img, this.caves[i].ix, this.caves[i].iy);
-    for (i = 0; i < list.length; i++) {
-      var cg = list[i].inCave && list[i].cave;
-      if (!cg) continue;
-      ctx.save(); ctx.translate(cg.x + cg.d.tx * cg.S, cg.y + cg.d.ty * cg.S); ctx.rotate(cg.d.rot); cg.d.holePath(ctx, cg.S); ctx.restore();
-      ctx.save(); ctx.clip(); drawOne(list[i]); ctx.restore();
+    // One thing at a time, from the back to the front: its dark inside, the thing itself, the fish inside it (seen
+    // only in the opening). So a thing in front covers the one behind – opening and all – whatever the things are.
+    for (i = 0; i < this.caves.length; i++) {
+      var cg = this.caves[i];
+      paintInside(ctx, cg);
+      ctx.drawImage(cg.img, cg.ix, cg.iy);
+      for (var f2 = 0; f2 < list.length; f2++) {
+        if (!(list[f2].inCave && list[f2].cave === cg)) continue;
+        ctx.save(); ctx.translate(cg.x + cg.d.tx * cg.S, cg.y + cg.d.ty * cg.S); ctx.rotate(cg.d.rot); cg.d.holePath(ctx, cg.S); ctx.restore();
+        ctx.save(); ctx.clip(); drawOne(list[f2]); ctx.restore();
+      }
     }
     for (i = 0; i < list.length; i++) if (list[i].z >= 0.4 && !(list[i].inCave && list[i].cave)) drawOne(list[i]);
     // Sand whirled up by the crayfish.

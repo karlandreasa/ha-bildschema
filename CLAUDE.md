@@ -406,6 +406,9 @@ Ordning (HA-versionen ska fungera efter varje steg):
    flyttar då föremålet till en slumpad plats så långt från de andra som möjligt (resten av utseendet orört).
    Växter framför föremål: aldrig framför keps/sko/bulle, framför slottet bara vid sidorna (`plantFront`, i `_resize`);
    bullen ritas varje bild efter växterna bakom (`makeBun`). Mock: SEED=, MOVES={"bun":1}.
+   0.0.147: föremål med öppning ritas ett i taget bakifrån och fram – insidan, föremålet, fiskarna i det (klippta till
+   hålet) – så ett föremål framför täcker det bakom, öppningen också. Ordningen: större sorter längre bak
+   (`caveGeom` → `base`; nya sorter behöver bara sin storlek där).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
