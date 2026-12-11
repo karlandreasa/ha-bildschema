@@ -398,7 +398,7 @@ Ordning (HA-versionen ska fungera efter varje steg):
    `plants`, egen slump). Dykare (`diver`, av/på; första gången 3–8 min efter start, sedan var 15–30 min) som simmar
    tvärs över; hälften av gångerna en haj tätt bakom med öppet gap och tänder – dykaren 2–4 gånger så fort; fiskarna
    flyr. `_spawnDiver(now, shark)` för test, `BildschemaAquarium.paint` (haj/dykare/kräfta) för förslagsbilder.
-   0.0.142: hajens gap – insidan grå (inte rött/svart), tunn underkäke i hajens färg som går mjukt över i hakan
+   0.0.142: hajens gap – insidan grå (inte rött/svart; 0.0.143: genomskinlig – munnen är ett hål i klippningen), tunn underkäke i hajens färg som går mjukt över i hakan
    (inget "gångjärn"); nosen några cm bakom dykarens fenspetsar (`gap` + 4 % av bredden, pendlar 0–3 % till).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).

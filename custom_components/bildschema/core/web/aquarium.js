@@ -432,6 +432,15 @@
   /** The shark facing right (centre at the origin, S its length), the jaws open (0 … 1) with lots of teeth. */
   function paintShark(ctx, S, jaw, wag) {
     var top = "#6d7f8f", bot = "#e9eef2", i;
+    // The open mouth is see-through: everything of the shark is drawn around it (a hole in the clip –
+    // the triangle runs the other way round from the big rectangle, so the default rule leaves it out).
+    var cx = S * 0.29, cy = S * 0.045, a = 0.15 + jaw * 0.7, ux = S * 0.485, uy = S * 0.022, ll = S * 0.17;
+    var lx = cx + Math.cos(a) * ll, ly = cy + Math.sin(a) * ll, tri = [[cx, cy], [ux, uy], [lx + S * 0.01, ly]];
+    if ((tri[1][0] - tri[0][0]) * (tri[2][1] - tri[0][1]) - (tri[1][1] - tri[0][1]) * (tri[2][0] - tri[0][0]) > 0) tri.reverse();
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(-S, -S); ctx.lineTo(S, -S); ctx.lineTo(S, S); ctx.lineTo(-S, S); ctx.closePath();
+    ctx.moveTo(tri[0][0], tri[0][1]); ctx.lineTo(tri[1][0], tri[1][1]); ctx.lineTo(tri[2][0], tri[2][1]); ctx.closePath();
+    ctx.clip();
     ctx.fillStyle = top;  // the tail, wagging
     ctx.beginPath(); ctx.moveTo(-S * 0.42, 0); ctx.lineTo(-S * 0.62, -S * 0.2 + wag * S * 0.04); ctx.lineTo(-S * 0.55, wag * S * 0.02); ctx.lineTo(-S * 0.6, S * 0.12 + wag * S * 0.03); ctx.closePath(); ctx.fill();
     ctx.fillStyle = lgrad(ctx, 0, -S * 0.12, 0, S * 0.1, top, "#55636f");
@@ -444,11 +453,8 @@
     ctx.strokeStyle = "rgba(30,40,50,0.6)"; ctx.lineWidth = Math.max(1, S * 0.005);
     for (i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(S * (0.24 - i * 0.025), -S * 0.03); ctx.quadraticCurveTo(S * (0.23 - i * 0.025), S * 0.01, S * (0.24 - i * 0.025), S * 0.045); ctx.stroke(); }
     ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(S * 0.4, -S * 0.035, S * 0.012, 0, TAU); ctx.fill();
-    // The jaws: the lower one swings down from the corner of the mouth; dark inside, rows of white teeth.
-    var cx = S * 0.29, cy = S * 0.045, a = 0.15 + jaw * 0.7, ux = S * 0.485, uy = S * 0.022, ll = S * 0.17;
-    var lx = cx + Math.cos(a) * ll, ly = cy + Math.sin(a) * ll;
-    ctx.fillStyle = paintShark.inside || "#55636f";  // the inside of the mouth (no red, no black)
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ux, uy); ctx.lineTo(lx + S * 0.01, ly); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    // The jaws: the lower one swings down from the corner of the mouth; rows of white teeth (see-through between them).
     ctx.fillStyle = "#fff";
     var tooth = function (x0, y0, x1, y1, n, nx, ny) {  // a row of teeth from (x0, y0) to (x1, y1), pointing (nx, ny)
       for (var j = 0; j < n; j++) {
