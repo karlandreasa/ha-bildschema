@@ -3,7 +3,8 @@
 * Wake-up light: lamps brighten slowly (red/warm → bright white) during `duration` minutes, so they are fully
   lit `offset` minutes before the routine starts (minus = after). When the routine ends (or is stopped or
   removed) they stay on – or, if "turn off afterwards" is ticked, fade out over `fade` minutes.
-* Dimming: chosen lamps that are on are dimmed to `bri` % over `minutes` minutes when a chosen step begins.
+* Dimming: chosen lamps that are on are dimmed to `bri` % over `minutes` minutes when a chosen step begins
+  (or, with `when` = "end", when it ends).
 
 Worked out from the same schedule as the display and the sound cues, so it runs without any display open.
 """
@@ -60,6 +61,8 @@ def dimming(routine: dict[str, Any], start: datetime) -> dict[str, Any] | None:
     t = start
     for step in routine.get("steps") or []:
         if step.get("id") == dim.get("step"):
+            if dim.get("when") == "end":
+                t += timedelta(minutes=float(step.get("minutes") or 0))
             return {"at": t, "lights": list(dim["lights"]), "bri": max(0.0, min(100.0, float(dim.get("bri") or 0))),
                     "minutes": max(0.0, float(dim.get("minutes") or 0))}
         t += timedelta(minutes=float(step.get("minutes") or 0))

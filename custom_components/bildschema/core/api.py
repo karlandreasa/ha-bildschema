@@ -130,6 +130,7 @@ DIM = vol.Schema(
         vol.Optional("on", default=False): bool,
         vol.Optional("lights", default=[]): [vol.All(str, vol.Match(r"^light\.[a-z0-9_]+$"))],
         vol.Optional("step"): vol.Any(None, str),
+        vol.Optional("when", default="start"): vol.In(["start", "end"]),  # when the step begins or ends
         vol.Optional("bri", default=30): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
         vol.Optional("minutes", default=1): vol.All(vol.Coerce(float), vol.Range(min=0, max=60)),
     },

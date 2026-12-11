@@ -273,6 +273,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    Test `dev/stubtests/split.py`, mock-läget `split`. Bildordningar: "Dagordning" heter "Bildordning" i svenska
    texter (koden säger fortfarande agenda). Flimmer: signerade bildlänkar återanvänds en timme (`api._signed`), och
    Fjärrkontrollen/kortet ritas bara om när något ändrats.
+   0.0.110: Dimning "När momentet [börjar/slutar]" (`dim["when"]` = "start"|"end", saknas = start). Väckningsljus:
+   "Fullt ljus [N] minuter [före/efter] rutinens start" – lagringen oförändrad (`offset` > 0 = före, < 0 = efter).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

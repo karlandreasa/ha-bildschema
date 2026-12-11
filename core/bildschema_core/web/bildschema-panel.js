@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.109";
+const VERSION = "0.0.110";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -543,10 +543,14 @@ const EN = {
   "väckningsljus": "wake-up light",
   "dimning": "dimming",
   "Soluppgången pågår under": "The sunrise lasts",
-  "minuter före rutinens start (minus = efter)": "minutes before the routine starts (minus = after)",
   "Släck lamporna efter under": "Turn the lamps off afterwards, fading over",
   "Lampor med bara vitt går från varmaste vitt; lampor utan färg ändrar bara ljusstyrkan. Utan \"Släck lamporna\" lyser de kvar när rutinen är klar; med den släcks de när rutinen slutar eller stoppas. Släcker någon lampan under tiden får den vara släckt.": "White-only lamps go from their warmest white; lamps without colour only change brightness. Without \"Turn the lamps off\" they stay on when the routine is done; with it they go off when the routine ends or is stopped. If someone turns a lamp off meanwhile, it stays off.",
-  "När momentet börjar": "When the step begins",
+  "När momentet": "When the step",
+  "börjar": "begins",
+  "slutar": "ends",
+  "före": "before",
+  "efter": "after",
+  "rutinens start": "the routine starts",
   "ljusstyrka under": "brightness over",
   "Bara lampor som är tända då dimmas; släckta lampor tänds inte. 0 % = släck.": "Only lamps that are on then are dimmed; lamps that are off are not turned on. 0 % = off.",
   "Dimma ner lampor vid ett moment": "Dim lamps at a step",
@@ -3637,14 +3641,17 @@ class BildschemaPanel extends HTMLElement {
       </div>
       <label class="check"><input type="checkbox" data-lt="color" ${L.color !== false ? "checked" : ""}>${esc(T("Färglampor börjar i rött och går via orange till samma vita ljus"))}</label>
       <div class="ltrow">${esc(T("Soluppgången pågår under"))} ${num("duration", 0, 180)} ${esc(T("minuter"))}</div>
-      <div class="ltrow">${esc(T("Fullt ljus"))} ${num("offset", -120, 120)} ${esc(T("minuter före rutinens start (minus = efter)"))}</div>
+      <div class="ltrow">${esc(T("Fullt ljus"))} <input type="number" data-lt="offset_abs" min="0" max="120" value="${esc(Math.abs(Number(L.offset) || 0))}"> ${esc(T("minuter"))}
+        <select data-lt="offset_dir"><option value="before" ${Number(L.offset) >= 0 ? "selected" : ""}>${esc(T("före"))}</option><option value="after" ${Number(L.offset) < 0 ? "selected" : ""}>${esc(T("efter"))}</option></select>
+        ${esc(T("rutinens start"))}</div>
       <label class="check ltrow"><input type="checkbox" data-lt="off" ${L.off ? "checked" : ""}>${esc(T("Släck lamporna efter under"))} ${num("fade", 0, 60, 0.5)} ${esc(T("minuter"))}</label>
       <p class="muted">${esc(T("Lampor med bara vitt går från varmaste vitt; lampor utan färg ändrar bara ljusstyrkan. Utan \"Släck lamporna\" lyser de kvar när rutinen är klar; med den släcks de när rutinen slutar eller stoppas. Släcker någon lampan under tiden får den vara släckt."))}</p>
       <div class="actions"><button class="btn" data-act="lighttest">▶ ${esc(T("Prova (30 s)"))}</button></div></div>`;
     const steps = r.steps.map((st, i) => `<option value="${esc(st.id || "")}" ${st.id === D.step ? "selected" : ""}>${esc(`${i + 1}. ${st.title || T("moment {0}", i + 1)}`)}</option>`).join("");
     const dim = !D.on ? "" : `<div style="margin-left:26px">
       <div class="sublabel">${esc(T("Lampor"))}</div>${this._lightPick("dim", D)}
-      <div class="ltrow">${esc(T("När momentet börjar"))} <select data-dim="step">${steps}</select></div>
+      <div class="ltrow">${esc(T("När momentet"))} <select data-dim="step">${steps}</select>
+        <select data-dim="when"><option value="start" ${D.when !== "end" ? "selected" : ""}>${esc(T("börjar"))}</option><option value="end" ${D.when === "end" ? "selected" : ""}>${esc(T("slutar"))}</option></select></div>
       <div class="ltrow">${esc(T("till"))} <input type="number" data-dim="bri" min="0" max="100" value="${esc(D.bri)}"> % ${esc(T("ljusstyrka under"))} <input type="number" data-dim="minutes" min="0" max="60" step="0.5" value="${esc(D.minutes)}"> ${esc(T("minuter"))}</div>
       <p class="muted">${esc(T("Bara lampor som är tända då dimmas; släckta lampor tänds inte. 0 % = släck."))}</p></div>`;
     return `${head}
@@ -3660,6 +3667,7 @@ class BildschemaPanel extends HTMLElement {
       t.checked ? set.add(t.value) : set.delete(t.value);
       D.lights = [...set];
     } else if (k === "step") D.step = t.value;
+    else if (k === "when") D.when = t.value === "end" ? "end" : "start";
     else if (t.value !== "") D[k] = Math.min(k === "bri" ? 100 : 60, Math.max(0, Number(t.value)));
     this._dirty = true;
     this._render();
@@ -3750,6 +3758,11 @@ class BildschemaPanel extends HTMLElement {
       l.lights = [...set];
     } else if (k === "on" || k === "color" || k === "off") l[k] = t.checked;
     else if (k === "k_from") l.k_from = Number(t.value) <= 2000 ? null : Number(t.value);  // far left = the lamp's warmest
+    // Full light N minutes before/after the start (stored as before the start, minus = after – as since 0.0.100).
+    else if (k === "offset_abs" || k === "offset_dir") {
+      const row = t.closest(".ltrow"), n = Math.min(120, Math.abs(Number(row.querySelector('[data-lt="offset_abs"]').value) || 0));
+      l.offset = row.querySelector('[data-lt="offset_dir"]').value === "after" ? -n : n;
+    }
     else if (t.value !== "") l[k] = Number(t.value);
     // The sliders show their value and the sunrise strip follows, without redrawing the window.
     const lbl = this.shadowRoot.getElementById(`ltv-${k}`);
@@ -4713,7 +4726,7 @@ function speakerSvg() {
 function cleanRoutineLight(l) {
   const d = l.dim || {};
   return { ...cleanLight(l), off: !!l.off, dim: d.on || d.lights?.length ? {
-    on: !!d.on, lights: (d.lights || []).filter((x) => /^light\.[a-z0-9_]+$/.test(x)), step: d.step || null,
+    on: !!d.on, lights: (d.lights || []).filter((x) => /^light\.[a-z0-9_]+$/.test(x)), step: d.step || null, when: d.when === "end" ? "end" : "start",
     bri: Math.min(100, Math.max(0, Number(d.bri) || 0)), minutes: Math.min(60, Math.max(0, Number(d.minutes) || 0)) } : null };
 }
 function cleanLight(l) {

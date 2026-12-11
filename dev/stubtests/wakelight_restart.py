@@ -58,6 +58,10 @@ async def run(wl, until):
         for _ in range(20): await orig(0)
         NOW[0]+=dt.timedelta(seconds=20)
 async def main():
+    # "När momentet slutar": the dimming starts when the step ends (step 3 = 6–8 min).
+    d=W.dimming({**r, "light": {**L, "dim": {**L["dim"], "when": "end"}}}, T0)
+    assert d["at"]==T0+dt.timedelta(minutes=8), d
+    assert W.dimming(r, T0)["at"]==T0+dt.timedelta(minutes=6)
     wl=W.WakeLight(H(),M()); await wl.async_load()
     await run(wl, 120)                       # sunrise begins at 60s (full at 180s)
     states["light.b"].set("off"); print("b turned off by hand at", round((NOW[0]-T0).total_seconds()))
