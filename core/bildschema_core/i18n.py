@@ -13,6 +13,7 @@ EN: dict[str, str] = {
     "Filen är för stor (max {mb} MB)": "The file is too large (max {mb} MB)",
     "Filen kunde inte läsas": "The file could not be read",
     "Ljudet finns inte": "The sound does not exist",
+    "Välj minst en högtalare": "Choose at least one speaker",
     "Bilden kunde inte hämtas: {err}": "The picture could not be fetched: {err}",
     "Ljudet kunde inte konverteras: {err}": "The sound could not be converted: {err}",
     "Filtypen stöds inte utan ffmpeg (använd mp3, wav, ogg eller m4a)": "The file type is not supported without ffmpeg (use mp3, wav, ogg or m4a)",

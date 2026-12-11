@@ -67,6 +67,22 @@ async def main():
         raise
     except Exception:  # noqa: BLE001
         pass
+    # Sound effects: the speakers that are on, and playing one.
+    played = []
+    class Sounds:
+        async def async_test(self, players, cue, volume, name): played.append((players, cue["sound"]))
+    P.objects["sounds"] = Sounds()
+    P.speakers = lambda: [{"id": "media_player.kok", "name": "Kök", "on": True}, {"id": "media_player.tv", "name": "Tv", "on": False}]
+    menu = (await api.run(P, admin, {"type": "bildschema/remote"}))["menu"]
+    assert menu["speakers"] == [{"id": "media_player.kok", "name": "Kök"}] and any(x["id"] == "builtin:pling" for x in menu["sounds"]), menu
+    await api.run(P, admin, {"type": "bildschema/remote_sound", "sound": "builtin:gong", "players": ["media_player.kok"]})
+    assert played == [(["media_player.kok"], "builtin:gong")], played
+    try:
+        await api.run(P, user, {"type": "bildschema/remote_sound", "sound": "builtin:gong", "players": ["media_player.kok"]}); raise AssertionError("users can't")
+    except AssertionError:
+        raise
+    except Exception:  # noqa: BLE001
+        pass
     print("remote admin ok")
 
 

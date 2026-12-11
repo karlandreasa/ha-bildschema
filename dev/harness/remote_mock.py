@@ -7,6 +7,7 @@ USERS = {"elsa": ("hemlig", {"name": "Elsa", "role": "user", "admin_url": None})
          "admin": ("admin1", {"name": "Pappa", "role": "admin", "admin_url": "http://ha.local:8123/bildschema"})}
 SESSIONS = {}
 ON = []
+PLAYED = []
 DATA = {"agendas": [{"key": "a|1", "id": "a", "name": "Lördag", "start": "2026-12-05T08:00:00+01:00", "end": None, "manual": True,
                      "steps": [{"id": "s1", "title": "Städa", "image": None, "done": False}, {"id": "s2", "title": "Handla", "image": None, "done": False}]}],
         "checklists": [{"id": "c", "title": "Hem", "items": [{"id": "i1", "text": "Jacka", "done": False, "image": None}]}],
@@ -31,6 +32,8 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/fjarrkontroll/bildschema-remote.js"):
             return self.send(200, (WEB / "bildschema-remote.js").read_bytes(), "text/javascript")
+        if self.path.startswith("/played"):
+            return self.send(200, json.dumps(PLAYED))
         if self.path.startswith("/fjarrkontroll/me"):
             return self.send(200, json.dumps({"user": self.user()}))
         if self.path.startswith("/fjarrkontroll"):
@@ -66,7 +69,10 @@ class H(http.server.BaseHTTPRequestHandler):
                 if t == "bildschema/remote_close_all": ON[:] = []
                 out.update(admin=True, menu={"routines": [{"ref": "r:m", "name": "Morgonrutin"}], "agendas": [{"ref": "r:a", "name": "Lördag"}],
                                              "boards": [{"ref": "b:c", "name": "Hem", "type": "checklist"}, {"ref": "b:p", "name": "Läxor", "type": "progress"}],
-                                             "splits": [{"ref": "b:s", "name": "Morgon + läxor", "type": "split"}], "on": list(ON), "busy": bool(ON)})
+                                             "splits": [{"ref": "b:s", "name": "Morgon + läxor", "type": "split"}], "on": list(ON), "busy": bool(ON),
+                                             "sounds": [{"id": "builtin:pling", "name": "Pling"}, {"id": "builtin:gong", "name": "Gonggong"}, {"id": "s1", "name": "Fanfar"}],
+                                             "speakers": [{"id": "media_player.kok", "name": "Kök"}, {"id": "media_player.tv", "name": "Vardagsrum tv"}]})
+                if t == "bildschema/remote_sound": PLAYED.append((body["sound"], body["players"]))
             return self.send(200, json.dumps(out))
         self.send(404, "{}")
 

@@ -84,6 +84,12 @@ class HaPlatform:
         except NoURLAvailableError as err:
             raise HomeAssistantError(tr(self.hass, "Home Assistant saknar intern adress (Inställningar → System → Nätverk)")) from err
 
+    def speakers(self) -> list[dict[str, Any]]:
+        """Home Assistant's media players (TVs and speakers), with whether they are on (for the remote control)."""
+        return [{"id": st.entity_id, "name": st.attributes.get("friendly_name") or st.entity_id,
+                 "on": st.state not in ("off", "unavailable", "unknown", "standby")}
+                for st in self.hass.states.async_all("media_player")]
+
     def admin_url(self) -> str | None:
         # In Home Assistant every remote control account is a plain user (Home Assistant's own accounts
         # decide who administers Bildschema), so the web page shows no link to an admin page.

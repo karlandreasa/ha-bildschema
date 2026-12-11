@@ -739,6 +739,10 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
             "on": ([f"r:{mgr.override['routine']}"] if mgr.override else []) + sorted({f"b:{v}" for v in (bm.overrides.values() if bm else [])}),
             # Something on a screen now (a routine or agenda running, a board shown): "Close everything" is offered.
             "busy": bool(mgr.override or (bm and bm.shown_ids()) or await mgr.async_running()),
+            # Sound effects to play now, and the TVs/speakers that are on.
+            "sounds": [{"id": s["id"], "name": s["name"]} for s in mgr.sound_list()],
+            "speakers": sorted(([{"id": x["id"], "name": x["name"]} for x in (getattr(p, "speakers", None) or (lambda: []))() if x.get("on")]),
+                               key=lambda x: x["name"].lower()),
         }
     return out
 
@@ -762,6 +766,23 @@ async def remote_show(p, caller, msg):
         for place in _remote_places(p):
             await control.async_show(p, place, ref[2:])
     return await remote_data(p, caller)
+
+
+@command("bildschema/remote_sound", {vol.Required("sound"): str, vol.Required("players"): [str]})
+async def remote_sound(p, caller, msg):
+    """The remote control (administrators): play a sound effect now on the chosen TVs/speakers."""
+    mgr = _mgr(p)
+    if not mgr.sound_path(msg["sound"]):
+        raise error(tr(p.language, "Ljudet finns inte"))
+    if not msg["players"]:
+        raise error(tr(p.language, "Välj minst en högtalare"))
+    try:
+        await p.objects["sounds"].async_test(msg["players"], {"mode": "sound", "sound": msg["sound"]}, None, "")
+    except BildschemaError:
+        raise
+    except Exception as err:  # noqa: BLE001 – e.g. a speaker that refuses the URL
+        raise error(str(err)) from err
+    return {"ok": True}
 
 
 @command("bildschema/remote_close_all")

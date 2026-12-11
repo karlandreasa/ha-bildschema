@@ -21,6 +21,12 @@
     boards: "Tavlor",
     splits: "Delade skärmar",
     shown: "Visas nu.",
+    sound: "Ljud",
+    soundPick: "Ljudeffekt",
+    receivers: "Spela på",
+    noSpeakers: "Ingen tv eller högtalare är påslagen.",
+    play: "Spela",
+    played: "Spelas.",
     closed: "Allt är stängt.",
     less: "En del mindre",
     more: "En del till",
@@ -43,6 +49,12 @@
     boards: "Boards",
     splits: "Split screens",
     shown: "Showing now.",
+    sound: "Sound",
+    soundPick: "Sound effect",
+    receivers: "Play on",
+    noSpeakers: "No TV or speaker is on.",
+    play: "Play",
+    played: "Playing.",
     closed: "Everything is closed.",
     less: "One part less",
     more: "One part more",
@@ -60,6 +72,15 @@
       this._error = null;
       this._busy = false;
       this.shadowRoot.addEventListener("click", (e) => this._click(e));
+      // The receivers for a sound effect: remembered on this device.
+      try { this._rcv = new Set(JSON.parse(localStorage.getItem("bildschema.remote.rcv") || "[]")); } catch (_e) { this._rcv = new Set(); }
+      this.shadowRoot.addEventListener("change", (e) => {
+        const id = e.target?.dataset?.rcv;
+        if (!id) return;
+        e.target.checked ? this._rcv.add(id) : this._rcv.delete(id);
+        try { localStorage.setItem("bildschema.remote.rcv", JSON.stringify([...this._rcv])); } catch (_e) { /* private mode */ }
+        this._render();
+      });
     }
 
     set call(fn) { const first = !this._call; this._call = fn; if (first && this.isConnected) this._load(); }
@@ -113,13 +134,21 @@
       } else if (d.a === "item") {
         const b = this._data.checklists.find((x) => x.id === d.board), it = b?.items.find((x) => x.id === d.id);
         if (it) this._send({ type: "bildschema/remote_check", board: b.id, item: it.id, done: !it.done }, () => { it.done = !it.done; });
-      } else if (d.a === "menu") {
-        this._drawer = !this._drawer; this._render();
+      } else if (d.a === "menu" || d.a === "soundmenu") {
+        // One box at a time: "Show" or "Sound" (a tap outside closes it).
+        const which = d.a === "menu" ? "show" : "sound";
+        this._pop = this._pop === which || d.close ? null : which; this._render();
+      } else if (d.a === "pick") {
+        this._snd = d.id; this._render();
+      } else if (d.a === "play") {
+        const players = [...(this._rcv || [])].filter((x) => (this._data.menu?.speakers || []).some((s) => s.id === x));
+        if (!this._snd || !players.length) return;
+        this._send({ type: "bildschema/remote_sound", sound: this._snd, players }).then(() => this._flash(this._t.played));
       } else if (d.a === "show") {
-        this._drawer = false;
+        this._pop = null;
         this._send({ type: "bildschema/remote_show", ref: d.ref }).then(() => this._flash(this._t.shown));
       } else if (d.a === "closeall") {
-        this._drawer = false;
+        this._pop = null;
         this._send({ type: "bildschema/remote_close_all" }).then(() => this._flash(this._t.closed));
       } else if (d.a === "pg") {
         const b = (this._data.progress || []).find((x) => x.id === d.board), r = b?.rows.find((x) => x.id === d.id), delta = Number(d.d);
@@ -140,11 +169,22 @@
       const t = this._t, on = new Set(m.on || []), icon = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫" };
       const group = (title, list) => !list.length ? "" : `<div class="mg">${esc(title)}</div>${list.map((x) =>
         `<button class="mi ${on.has(x.ref) ? "on" : ""}" data-a="show" data-ref="${esc(x.ref)}">${x.type ? `${icon[x.type] || ""} ` : ""}${esc(x.name || "–")}</button>`).join("")}`;
-      return `<div class="menuwrap"><button class="menubtn" data-a="menu">☰ ${esc(t.show)}</button>
-        <div class="scrim ${this._drawer ? "open" : ""}" data-a="menu"></div>
-        <nav class="drawer ${this._drawer ? "open" : ""}">
+      const pop = this._pop, rcv = this._rcv || new Set(), speakers = m.speakers || [], sounds = m.sounds || [];
+      if (!sounds.some((x) => x.id === this._snd)) this._snd = sounds[0]?.id || null;
+      const canPlay = this._snd && speakers.some((x) => rcv.has(x.id));
+      return `<div class="menuwrap"><button class="menubtn alt" data-a="soundmenu">🔊 ${esc(t.sound)}</button><button class="menubtn" data-a="menu">☰ ${esc(t.show)}</button>
+        <div class="scrim ${pop ? "open" : ""}" data-a="menu" data-close="1"></div>
+        <nav class="drawer ${pop === "show" ? "open" : ""}">
           ${group(t.routines, m.routines)}${group(t.agendasM, m.agendas)}${group(t.boards, m.boards)}${group(t.splits, m.splits)}
           ${m.busy ? `<button class="mi close" data-a="closeall">${esc(t.closeAll)}</button>` : ""}
+        </nav>
+        <nav class="drawer ${pop === "sound" ? "open" : ""}">
+          <div class="mg">${esc(t.soundPick)}</div>
+          ${sounds.map((x) => `<button class="mi ${x.id === this._snd ? "on" : ""}" data-a="pick" data-id="${esc(x.id)}">${x.id === this._snd ? "● " : ""}${esc(x.name)}</button>`).join("")}
+          <div class="mg">${esc(t.receivers)}</div>
+          ${speakers.length ? speakers.map((x) => `<label class="mi chk"><input type="checkbox" data-rcv="${esc(x.id)}" ${rcv.has(x.id) ? "checked" : ""}> ${esc(x.name)}</label>`).join("")
+            : `<p class="muted" style="margin:4px 0">${esc(t.noSpeakers)}</p>`}
+          <button class="mi play" data-a="play" ${canPlay ? "" : "disabled"}>▶ ${esc(t.play)}</button>
         </nav></div>`;
     }
 
@@ -238,6 +278,11 @@
           .drawer.open { transform: none; opacity: 1; pointer-events: auto; }
           .drawer .mi.close { margin-top: 8px; }
         }
+        .menubtn.alt { margin-right: 8px; background: var(--card-background-color, #fff); color: inherit; border: 2px solid var(--divider-color, #ddd); }
+        .mi.chk { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+        .mi.chk input { width: 20px; height: 20px; }
+        .mi.play { margin-top: 10px; background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); border-color: transparent; font-weight: 700; }
+        .mi.play:disabled { opacity: .4; }
         .mi.close { margin-top: auto; background: #c62828; color: #fff; border-color: #c62828; font-weight: 700; }
         h2 .pot { font-size: 15px; margin-left: 6px; white-space: nowrap; }
         .pgh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; font-size: 17px; font-weight: 600; }

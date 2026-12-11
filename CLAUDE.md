@@ -301,6 +301,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    moment); en bildordning varar som händelsen, inte momentens längd.
    0.0.119: "Bildordning" heter nu "Rutin utan tid" (pl. "Rutiner utan tid") i svenska texter – kalenderns "startar en
    rutin" gäller då båda. Engelska (0.0.120): "untimed routine". Koden säger fortfarande agenda.
+   0.0.121: Fjärrkontrollen (admin): knappen "🔊 Ljud" bredvid Visa – egen ruta med ljudeffekt (inbyggda + uppladdade)
+   och mottagare (påslagna tv/högtalare, `menu["sounds"]`/`menu["speakers"]` via plattformens `speakers()`: HA =
+   media_player.* som inte är off/unavailable/standby; fristående = parkopplade enheter, okänt läge räknas som på).
+   `remote_sound {sound, players}` → `sounds.async_test`. Mottagarna kommer ihåg per enhet (localStorage).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

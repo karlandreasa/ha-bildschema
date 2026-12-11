@@ -106,6 +106,15 @@ class StandalonePlatform:
         except OSError as err:
             raise error(tr(self.language, "Datorns adress i hemnätverket kunde inte hittas")) from err
 
+    def speakers(self) -> list[dict[str, Any]]:
+        """The paired TVs and speakers (for the remote control). Whether they are on is known only once asked
+        (Settings → Devices); devices not known to be off count as on."""
+        devices = self.objects.get("devices")
+        if not devices:
+            return []
+        return [{"id": e, "name": st["attributes"].get("friendly_name") or e, "on": st["state"] != "off" or e not in devices._states}  # noqa: SLF001
+                for e, st in devices.states().items()]
+
     def admin_url(self) -> str | None:
         return None  # administrators already have everything on the same page
 
