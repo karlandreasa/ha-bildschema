@@ -327,6 +327,11 @@ Ordning (HA-versionen ska fungera efter varje steg):
    0.0.125: kalendern bredvid rutinredigeraren redan från 1140 px panelbredd (`WIDE_PX`, var 1760): kolumnerna
    minmax(490px) + minmax(600px), listan över rutiner/tavlor ligger då ovanför redigeraren som rader av knappar,
    kalenderns veckorutnät får krympa (ingen min-width). Förhandsvisningen kräver ingen bredd (container-enheter).
+   0.0.126: Fjärrkontrollen (admin): spela in i ljudrutan – mikrofonen i sidan (MediaRecorder, kräver https/localhost),
+   annars telefonens egen inspelare via filväljaren (`capture`). Spela nu / Spara / Spara och spela / Kasta; namn eller
+   "Inspelning N" (`manager.recording_name`). `remote_record {data base64 ≤ 2,5 MB, ext, name, save, players}` (i
+   REMOTE_ADMIN); bara spelad = tillfälligt ljud `rec-<id>` (`manager._temp_sounds`, inte listat/säkerhetskopierat,
+   tas bort efter en timme och vid start). Sparade ljud tas bort under Inställningar → Ljud som förut. Test `remote_record.py`.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

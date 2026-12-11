@@ -827,6 +827,48 @@ async def remote_sound(p, caller, msg):
     return {"ok": True}
 
 
+MAX_RECORDING_MB = 2.5  # base64 in one message: Home Assistant's websocket takes at most 4 MB
+
+
+@command("bildschema/remote_record", {
+    vol.Required("data"): str,  # the recording, base64
+    vol.Optional("ext", default=""): str,
+    vol.Optional("name", default=""): str,
+    vol.Optional("save", default=False): bool,
+    vol.Optional("players", default=list): [str],
+})
+async def remote_record(p, caller, msg):
+    """The remote control (administrators): a recording from the microphone – saved as a sound effect
+    (named, or "Recording N") and/or played now on the chosen receivers. Played only: kept an hour, not listed."""
+    try:
+        raw = base64.b64decode(msg["data"], validate=False)
+    except ValueError as err:
+        raise error(tr(p.language, "Inspelningen kunde inte läsas")) from err
+    if not raw:
+        raise error(tr(p.language, "Inspelningen är tom"))
+    if len(raw) > MAX_RECORDING_MB * 1048576:
+        raise error(tr(p.language, "Inspelningen är för lång (max {mb} MB)", mb=MAX_RECORDING_MB))
+    if not msg.get("save") and not msg.get("players"):
+        raise error(tr(p.language, "Välj minst en högtalare"))
+    mgr = _mgr(p)
+    ext = "".join(c for c in (msg.get("ext") or "").lower() if c.isalnum())[:5] or "webm"
+    tmp = mgr.sound_dir / f"upload-{secrets.token_hex(6)}.{ext}"
+    await p.run(tmp.write_bytes, raw)
+    try:
+        if msg.get("save"):
+            sound = await mgr.async_import_sound(tmp, (msg.get("name") or "").strip() or mgr.recording_name())
+            sound_id = sound["id"]
+        else:
+            sound, sound_id = None, await mgr.async_temp_sound(tmp)
+    finally:
+        await p.run(lambda: tmp.unlink(missing_ok=True))
+    if msg.get("players"):
+        await remote_sound(p, caller, {"sound": sound_id, "players": msg["players"]})
+    out = await remote_data(p, caller)
+    out["recorded"] = sound["id"] if sound else None
+    return out
+
+
 @command("bildschema/remote_close_all")
 async def remote_close_all(p, caller, msg):
     """The remote control (administrators): stop everything started by hand – routines, agendas, boards."""

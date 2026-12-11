@@ -46,7 +46,7 @@ def _remote_sign(path: str, _ttl) -> str:
 
 
 # What an administrator may do from the remote control web page.
-REMOTE_ADMIN = {"bildschema/remote_show", "bildschema/remote_close_all", "bildschema/remote_sound"}
+REMOTE_ADMIN = {"bildschema/remote_show", "bildschema/remote_close_all", "bildschema/remote_sound", "bildschema/remote_record"}
 
 
 class DisplayServer:

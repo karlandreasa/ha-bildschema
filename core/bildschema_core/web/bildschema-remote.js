@@ -33,6 +33,17 @@
     more: "En del till",
     error: "Något gick fel: {0}",
     count: "{0} av {1}",
+    recHead: "Spela in",
+    rec: "🎙 Spela in",
+    recStop: "■ Stoppa",
+    recOn: "Spelar in … {0}",
+    recName: "Namn (tomt = Inspelning 1, 2 …)",
+    recPlay: "▶ Spela nu",
+    recSave: "Spara",
+    recSavePlay: "Spara och spela",
+    recDrop: "Kasta",
+    recSaved: "Sparat.",
+    recNoMic: "Mikrofonen kunde inte användas: {0}",
   };
   const EN = {
     empty: "Nothing to tick off right now.",
@@ -62,9 +73,30 @@
     more: "One part more",
     error: "Something went wrong: {0}",
     count: "{0} of {1}",
+    recHead: "Record",
+    rec: "🎙 Record",
+    recStop: "■ Stop",
+    recOn: "Recording … {0}",
+    recName: "Name (empty = Recording 1, 2 …)",
+    recPlay: "▶ Play now",
+    recSave: "Save",
+    recSavePlay: "Save and play",
+    recDrop: "Discard",
+    recSaved: "Saved.",
+    recNoMic: "The microphone could not be used: {0}",
   };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const f = (t, ...a) => a.reduce((s, v, i) => s.replace(`{${i}}`, v), t);
+  const REC_MAX_MS = 120000;  // a recording stops by itself after 2 minutes
+  // The microphone in the page needs https (or localhost); otherwise the phone's own recorder via a file picker.
+  const canRecord = () => !!(window.isSecureContext && navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+  const extOf = (type, name) => {
+    const m = /\.(\w{2,5})$/.exec(name || "");
+    if (m) return m[1].toLowerCase();
+    const t = String(type || "").toLowerCase();
+    return t.includes("mp4") || t.includes("m4a") || t.includes("aac") ? "m4a" : t.includes("ogg") ? "ogg" : t.includes("wav") ? "wav"
+      : t.includes("mpeg") ? "mp3" : "webm";
+  };
 
   class BildschemaRemote extends HTMLElement {
     constructor() {
@@ -76,7 +108,13 @@
       this.shadowRoot.addEventListener("click", (e) => this._click(e));
       // The receivers for a sound effect: remembered on this device.
       try { this._rcv = new Set(JSON.parse(localStorage.getItem("bildschema.remote.rcv") || "[]")); } catch (_e) { this._rcv = new Set(); }
+      this.shadowRoot.addEventListener("input", (e) => { if (e.target?.dataset?.recname !== undefined && this._rec) this._rec.name = e.target.value; });
       this.shadowRoot.addEventListener("change", (e) => {
+        if (e.target?.dataset?.recfile !== undefined) {
+          const file = e.target.files?.[0];
+          if (file) this._recDone(file, extOf(file.type, file.name));
+          return;
+        }
         const id = e.target?.dataset?.rcv;
         if (!id) return;
         e.target.checked ? this._rcv.add(id) : this._rcv.delete(id);
@@ -96,7 +134,73 @@
       this._render();
     }
 
-    disconnectedCallback() { clearInterval(this._timer); }
+    disconnectedCallback() { clearInterval(this._timer); this._recStop(); }
+
+    /** Recording with the microphone (administrators, in the sound box). */
+    async _recStart() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mr = new MediaRecorder(stream), chunks = [];
+        mr.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
+        mr.onstop = () => {
+          stream.getTracks().forEach((tr) => tr.stop());
+          clearInterval(this._recTick);
+          const blob = new Blob(chunks, { type: mr.mimeType || chunks[0]?.type || "audio/webm" });
+          if (blob.size) this._recDone(blob, extOf(blob.type)); else { this._rec = null; this._render(); }
+        };
+        mr.start();
+        this._rec = { state: "rec", mr, started: Date.now() };
+        this._recTick = setInterval(() => {
+          if (Date.now() - this._rec?.started >= REC_MAX_MS) this._recStop(); else this._render();
+        }, 1000);
+        this._error = null;
+      } catch (err) {
+        this._rec = null;
+        this._error = f(this._t.recNoMic, err?.message || String(err));
+      }
+      this._render();
+    }
+
+    _recStop() {
+      if (this._rec?.state === "rec" && this._rec.mr.state !== "inactive") this._rec.mr.stop();
+    }
+
+    _recDone(blob, ext) {
+      this._recDrop();
+      this._rec = { state: "done", blob, ext, url: URL.createObjectURL(blob), name: "" };
+      this._pop = "sound";
+      this._render();
+    }
+
+    _recDrop() {
+      if (this._rec?.url) URL.revokeObjectURL(this._rec.url);
+      this._rec = null;
+    }
+
+    async _recSend(save, play) {
+      const rec = this._rec;
+      if (!rec?.blob) return;
+      const players = play ? this._players() : [];
+      if (play && !players.length) return;
+      const data = await new Promise((ok, fail) => {
+        const r = new FileReader();
+        r.onload = () => ok(String(r.result).split(",")[1] || "");
+        r.onerror = () => fail(r.error);
+        r.readAsDataURL(rec.blob);
+      });
+      await this._send({ type: "bildschema/remote_record", data, ext: rec.ext, name: rec.name || "", save, players });
+      if (this._error) return;
+      if (save) {
+        if (this._data.recorded) this._snd = this._data.recorded;
+        this._recDrop();
+      }
+      this._flash(save ? this._t.recSaved : this._t.played);
+    }
+
+    /** The receivers chosen in the sound box (and still on). */
+    _players() {
+      return [...(this._rcv || [])].filter((x) => x === "browser" || (this._data?.menu?.speakers || []).some((s) => s.id === x));
+    }
 
     async _load() {
       if (!this._call || this._busy) return;
@@ -142,8 +246,16 @@
         this._pop = this._pop === which || d.close ? null : which; this._render();
       } else if (d.a === "pick") {
         this._snd = d.id; this._render();
+      } else if (d.a === "rec") {
+        this._recStart();
+      } else if (d.a === "recstop") {
+        this._recStop();
+      } else if (d.a === "recdrop") {
+        this._recDrop(); this._render();
+      } else if (d.a === "recsend") {
+        this._recSend(d.save === "1", d.play === "1");
       } else if (d.a === "play") {
-        const players = [...(this._rcv || [])].filter((x) => x === "browser" || (this._data.menu?.speakers || []).some((s) => s.id === x));
+        const players = this._players();
         if (!this._snd || !players.length) return;
         this._send({ type: "bildschema/remote_sound", sound: this._snd, players }).then(() => this._flash(this._t.played));
       } else if (d.a === "show") {
@@ -175,6 +287,16 @@
       const pop = this._pop, rcv = this._rcv || new Set(), speakers = [{ id: "browser", name: t.pages }, ...(m.speakers || [])], sounds = m.sounds || [];
       if (!sounds.some((x) => x.id === this._snd)) this._snd = sounds[0]?.id || null;
       const canPlay = this._snd && speakers.some((x) => rcv.has(x.id));
+      const rec = this._rec, anyRcv = speakers.some((x) => rcv.has(x.id));
+      const recHtml = !rec ? (canRecord() ? `<button class="mi recb" data-a="rec">${esc(t.rec)}</button>`
+          : `<label class="mi recb">${esc(t.rec)}<input type="file" accept="audio/*" capture data-recfile style="display:none"></label>`)
+        : rec.state === "rec" ? `<button class="mi recb on" data-a="recstop">${esc(t.recStop)} · ${esc(f(t.recOn, `${Math.floor((Date.now() - rec.started) / 1000)} s`))}</button>`
+        : `<div class="recbox"><audio controls src="${esc(rec.url)}"></audio>
+            <input class="recname" data-recname placeholder="${esc(t.recName)}" value="${esc(rec.name)}">
+            <div class="recrow"><button class="mi" data-a="recsend" data-play="1" ${anyRcv ? "" : "disabled"}>${esc(t.recPlay)}</button>
+              <button class="mi" data-a="recsend" data-save="1">${esc(t.recSave)}</button>
+              <button class="mi" data-a="recsend" data-save="1" data-play="1" ${anyRcv ? "" : "disabled"}>${esc(t.recSavePlay)}</button>
+              <button class="mi" data-a="recdrop">${esc(t.recDrop)}</button></div></div>`;
       return `<div class="menuwrap"><button class="menubtn alt" data-a="soundmenu">🔊 ${esc(t.sound)}</button><button class="menubtn" data-a="menu">☰ ${esc(t.show)}</button>
         <div class="scrim ${pop ? "open" : ""}" data-a="menu" data-close="1"></div>
         <nav class="drawer ${pop === "show" ? "open" : ""}">
@@ -182,6 +304,7 @@
           ${m.busy ? `<button class="mi close" data-a="closeall">${esc(t.closeAll)}</button>` : ""}
         </nav>
         <nav class="drawer ${pop === "sound" ? "open" : ""}">
+          <div class="mg">${esc(t.recHead)}</div>${recHtml}
           <div class="mg">${esc(t.soundPick)}</div>
           ${sounds.map((x) => `<button class="mi ${x.id === this._snd ? "on" : ""}" data-a="pick" data-id="${esc(x.id)}">${x.id === this._snd ? "● " : ""}${esc(x.name)}</button>`).join("")}
           <div class="mg">${esc(t.receivers)}</div>
@@ -287,7 +410,13 @@
         .mi.chk { display: flex; align-items: center; gap: 8px; cursor: pointer; }
         .mi.chk input { width: 20px; height: 20px; }
         .mi.play { margin-top: 10px; background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); border-color: transparent; font-weight: 700; }
-        .mi.play:disabled { opacity: .4; }
+        .mi.play:disabled, .mi:disabled { opacity: .4; }
+        .mi.recb { cursor: pointer; } .mi.recb.on { border-color: #c62828; color: #c62828; font-weight: 700; }
+        .recbox { display: flex; flex-direction: column; gap: 6px; }
+        .recbox audio { width: 100%; }
+        .recname { font: inherit; font-size: 16px; padding: 9px 10px; border-radius: 10px; border: 2px solid var(--divider-color, #ddd);
+          background: var(--card-background-color, #fff); color: inherit; }
+        .recrow { display: flex; flex-wrap: wrap; gap: 6px; } .recrow .mi { flex: 1 1 auto; text-align: center; padding: 8px 10px; }
         .drawer .mi.close { position: sticky; bottom: 0; box-shadow: 0 -8px 12px var(--card-background-color, #fff); }
         .mi.close { margin-top: auto; background: #c62828; color: #fff; border-color: #c62828; font-weight: 700; }
         h2 .pot { font-size: 15px; margin-left: 6px; white-space: nowrap; }

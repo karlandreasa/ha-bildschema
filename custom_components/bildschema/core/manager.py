@@ -7,6 +7,7 @@ import base64
 import binascii
 import copy
 import logging
+import re
 import secrets
 import shutil
 import time
@@ -295,6 +296,7 @@ class BildschemaManager:
         self.skipped: list[str] = []
         self.image_dir = Path(platform.path(IMAGE_DIR))
         self.sounds: list[dict[str, Any]] = []
+        self._temp_sounds: dict[str, tuple[Path, float]] = {}  # recordings played without saving: id -> (file, monotonic)
         self.sound_dir = Path(platform.path(SOUND_DIR))
         self.builtin_dir = Path(__file__).parent / "sounds"
         self._calendar_failing_since: float | None = None
@@ -328,6 +330,8 @@ class BildschemaManager:
             self.settings["key"] = secrets.token_urlsafe(12)
         await self.p.run(self.image_dir.mkdir, 0o755, True, True)
         await self.p.run(self.sound_dir.mkdir, 0o755, True, True)
+        # Recordings that were only played (left from before a restart).
+        await self.p.run(lambda: [f.unlink(missing_ok=True) for f in self.sound_dir.glob("rec-*")])
         # Older versions chose routines per screen; now each routine chooses its screens.
         changed = False
         for routine in self.routines:
@@ -512,6 +516,8 @@ class BildschemaManager:
             return None
         if sound_id in BUILTIN_SOUNDS:
             return self.builtin_dir / BUILTIN_SOUNDS[sound_id][2]
+        if sound_id in self._temp_sounds:
+            return self._temp_sounds[sound_id][0]
         sound = next((s for s in self.sounds if s["id"] == sound_id), None)
         return self.sound_dir / f"{sound['id']}.{sound['ext']}" if sound else None
 
@@ -519,6 +525,35 @@ class BildschemaManager:
         """Add an uploaded clip. With ffmpeg it is converted to mp3 with an even loudness
         (any audio or video format works); without ffmpeg only common audio formats are kept as they are."""
         sound_id = _new_id()
+        ext = await self._convert_sound(src, sound_id)
+        sound = {"id": sound_id, "ext": ext, "name": (name or "").strip()[:80] or ext}
+        self.sounds.append(sound)
+        await self.async_save()
+        return sound
+
+    def recording_name(self) -> str:
+        """The next free "Recording N" (a recording saved without a name)."""
+        base = tr(self.p.language, "Inspelning")
+        used = {int(m.group(1)) for s in self.sounds if (m := re.fullmatch(re.escape(base) + r" (\d+)", s["name"]))}
+        n = 1
+        while n in used:
+            n += 1
+        return f"{base} {n}"
+
+    async def async_temp_sound(self, src: Path) -> str:
+        """A recording that is played once without being saved: kept for an hour (not listed, not backed up)."""
+        now = time.monotonic()
+        for sid, (path, at) in list(self._temp_sounds.items()):
+            if now - at > 3600:
+                del self._temp_sounds[sid]
+                await self.p.run(lambda pth=path: pth.unlink(missing_ok=True))
+        sound_id = "rec-" + _new_id()
+        ext = await self._convert_sound(src, sound_id)
+        self._temp_sounds[sound_id] = (self.sound_dir / f"{sound_id}.{ext}", now)
+        return sound_id
+
+    async def _convert_sound(self, src: Path, sound_id: str) -> str:
+        """Converts (ffmpeg) or copies a clip to the sound folder as <sound_id>.<ext>; returns the ext."""
         ffmpeg = await self.p.run(self.p.find_ffmpeg)
         try:
             if ffmpeg:
@@ -541,10 +576,7 @@ class BildschemaManager:
                 await self.p.run(shutil.copyfile, src, self.sound_dir / f"{sound_id}.{ext}")
         except asyncio.TimeoutError as err:
             raise error(tr(self.p.language, "Ljudet kunde inte konverteras: {err}", err="timeout")) from err
-        sound = {"id": sound_id, "ext": ext, "name": (name or "").strip()[:80] or ext}
-        self.sounds.append(sound)
-        await self.async_save()
-        return sound
+        return ext
 
     async def async_delete_sound(self, sound_id: str) -> None:
         path = self.sound_path(sound_id)
