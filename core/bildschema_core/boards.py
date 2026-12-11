@@ -127,6 +127,7 @@ class BoardManager:
         self.night: dict[str, Any] = {"enabled": False, "from": "22:00", "to": "06:00"}
         # "Show now": place -> board id, until stopped, the screen is turned off or a routine is shown there.
         self.overrides: dict[str, str] = {}
+        self.override_at: dict[str, int] = {}  # place -> when "show now" was pressed (ms): a routine that began later ends it
         self._shown_prev: set[str] | None = None  # for the boards' "when it starts showing" sound
         self.rev = 1
         self._changed = asyncio.Event()
@@ -142,6 +143,7 @@ class BoardManager:
         self.places = data.get("places", {})
         self.night = {**self.night, **(data.get("night") or {})}
         self.overrides = data.get("overrides") or {}
+        self.override_at = {k: v for k, v in (data.get("override_at") or {}).items() if k in self.overrides}
         if any(aquarium.migrate(b) for b in self.boards if b.get("type") == "aquarium"):
             await self.async_save()
 
@@ -157,7 +159,9 @@ class BoardManager:
         self.notify()
 
     async def async_save(self) -> None:
-        await self._store.async_save({"boards": self.boards, "places": self.places, "night": self.night, "overrides": self.overrides})
+        self.override_at = {k: v for k, v in self.override_at.items() if k in self.overrides}
+        await self._store.async_save({"boards": self.boards, "places": self.places, "night": self.night, "overrides": self.overrides,
+                                      "override_at": self.override_at})
         self._check_shown()
         self.notify()
         for listener in list(self._listeners):
@@ -545,6 +549,7 @@ class BoardManager:
     async def async_show(self, key: str, board_id: str) -> None:
         self.board(board_id)
         self.overrides[key] = board_id
+        self.override_at[key] = int(time.time() * 1000)
         await self.async_save()
 
     async def async_stop_showing(self, key: str) -> bool:
@@ -571,6 +576,15 @@ class BoardManager:
             if board:
                 state["board"] = board
             return
+        if key in self.overrides:
+            # "Show now" wins over what was already running here; a routine that begins later ends it.
+            routine = state.get("routine")
+            if routine and routine["start"] > self.override_at.get(key, 0):
+                self.p.create_task(self.async_stop_showing(key))
+            elif board := await self.async_board_state(self.places.get(key) or {"rotate": 30}, image_url, photo_url, force=self.boards_for_key(key) or []):
+                state["board"] = board
+                state["routine"] = None
+                return
         if split := await self.async_auto_split(key, screen_id):
             state["split"] = split
             state["routine"] = None

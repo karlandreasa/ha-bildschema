@@ -378,6 +378,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    stänger; "Annan färg …" = webbläsarens väljare) i stället för webbläsarens färgväljare direkt. Stimfiskar besöker
    inte kepsen/skon/slottet på egen hand, andra stannar 6–12 s (`stay`) och simmar sedan upp och bort från öppningen.
    Ålen fyra gånger snabbare (fart 0,2) och varierande, men nästan stilla i gömstället.
+   0.0.138: "Visa nu" avslutades direkt om en rutin (eller rutin utan tid) redan pågick på platsen – nu vinner "Visa
+   nu" över det som redan pågick (även före automatisk delad skärm), och bara en rutin som börjar efter knapptrycket
+   avslutar den. `boards.override_at` (place → ms, sparas som `override_at` i bildschema.boards, saknas = 0 = som förut).
+   Test `dev/stubtests/show_now.py`.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
