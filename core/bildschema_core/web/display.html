@@ -555,7 +555,8 @@
     if (!SCREEN || PART) return "";  // (the halves of a split screen: the whole page reports)
     var inFs = isFull();
     var w = window.innerWidth, h = window.innerHeight, sw = (window.screen && screen.width) || 0, shh = (window.screen && screen.height) || 0;
-    return "d=" + encodeURIComponent([w + "x" + h, sw + "x" + shh, inFs ? 1 : 0, unlocked ? 1 : 0, needUnlock ? 1 : 0, fsTried, lastKey].join("|")) + "&";
+    var err = String(window.bsLastError || "").replace(/\|/g, "/");  // the last error on the page (shown in the panel)
+    return "d=" + encodeURIComponent([w + "x" + h, sw + "x" + shh, inFs ? 1 : 0, unlocked ? 1 : 0, needUnlock ? 1 : 0, fsTried, lastKey, err].join("|")) + "&";
   }
   var fsTried = 0, lastKey = "";
   var failedLast = false;
@@ -1018,14 +1019,16 @@
       return;
     }
     var box = byClass(el, "aq");
-    if (aquarium && aquarium.id === b.id && box && aquarium.el === box) { aquarium.update(b); return; }
+    try {  // (an error in the aquarium must not reload the page: it is reported instead)
+      if (aquarium && aquarium.id === b.id && box && aquarium.el === box) { aquarium.update(b); return; }
+    } catch (e) { window.bsLastError = "aquarium: " + String((e && e.message) || e).slice(0, 120); return; }
     stopAquarium();
     el.innerHTML = '<div class="bd aq"></div>';
-    aquarium = window.BildschemaAquarium.start(byClass(el, "aq"), b, {
+    try { aquarium = window.BildschemaAquarium.start(byClass(el, "aq"), b, {
       now: function () { return Date.now() + offset; },
       lang: BOOT.lang,
       low: TV || /[?&]kiosk=1/.test(location.search) || PART !== ""
-    });
+    }); } catch (e) { window.bsLastError = "aquarium: " + String((e && e.message) || e).slice(0, 120); }
     window.bsAquarium = aquarium;  // (for testing)
   }
 
@@ -1400,7 +1403,10 @@
     setTimeout(function () { setClass(box, "show", false); }, Math.max(0, until - Date.now()));
   })();
   if (window.addEventListener) window.addEventListener("orientationchange", function () { setTimeout(layout, 250); });
-  window.onerror = function () { jsErrors++; };  // the next successful poll reloads the page
+  window.onerror = function (msg, src, line) {  // the next successful poll reloads the page
+    jsErrors++;
+    window.bsLastError = String(msg || "?").slice(0, 120) + " (" + String(src || "").split("/").pop().split("?")[0] + ":" + (line || "?") + ")";
+  };
 
   /* ---------------------------------------------------------- timers (with a watchdog for sleeping devices) */
   var lastTick = Date.now(), lastPoll = 0;

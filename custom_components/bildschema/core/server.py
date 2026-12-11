@@ -374,12 +374,13 @@ class DisplayServer:
         state["boot"] = self.boot
         if (screen_id := request.query.get("screen")) and (d := request.query.get("d")):
             # What the page on one of Bildschema's screens reports about itself (shown in the panel).
-            parts = (d.split("|") + [""] * 7)[:7]
+            parts = (d.split("|") + [""] * 8)[:8]
             screens = self.p.objects.get("screens")
             if screens is not None:
                 screens.seen[screen_id[:40]] = {
                     "at": time.time(), "window": parts[0][:20], "screen": parts[1][:20], "fullscreen": parts[2] == "1",
                     "sound": parts[3] == "1", "sound_blocked": parts[4] == "1", "fs_tried": parts[5][:2], "key": parts[6][:8],
+                    "error": parts[7][:200],
                     "agent": (request.headers.get("User-Agent") or "")[:200],
                 }
                 screens.page_report(screen_id[:40])

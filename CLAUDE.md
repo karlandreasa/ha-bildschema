@@ -382,6 +382,11 @@ Ordning (HA-versionen ska fungera efter varje steg):
    nu" över det som redan pågick (även före automatisk delad skärm), och bara en rutin som börjar efter knapptrycket
    avslutar den. `boards.override_at` (place → ms, sparas som `override_at` i bildschema.boards, saknas = 0 = som förut).
    Test `dev/stubtests/show_now.py`.
+   0.0.139: fel i akvariets ritning laddar inte längre om visningssidan (var 5:e minut) – de fångas i akvariet
+   (`Tank._frame`, `buildAquarium`), och sidans senaste fel (`window.bsLastError`, även från `window.onerror`) skickas
+   med i rapporten (`d=` fält 8 → `screens.seen[…]["error"]`) och visas i panelen under skärmen ("Senaste fel på
+   sidan"). Malen/ålen simmar inte baklänges: vänder när de rör sig åt andra hållet även långsamt, och på rutan pekar
+   malen dit den kryper (`gang`, svänger mjukt).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

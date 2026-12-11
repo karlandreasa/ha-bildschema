@@ -719,9 +719,16 @@
     if (ts - this.last < 1000 / fps - 2) return;
     var dt = Math.min(0.1, (ts - this.last) / 1000 || 0.03);
     this.last = ts;
-    if (!this._resize()) return;
-    this._step(dt, this.now());
-    this._draw(this.now());
+    try {
+      if (!this._resize()) return;
+      this._step(dt, this.now());
+      this._draw(this.now());
+    } catch (e) {
+      // An error here must not reload the page (the aquarium just carries on with the next frame);
+      // the message goes with the page's report so it shows in the panel.
+      this.errors = (this.errors || 0) + 1;
+      if (!window.bsLastError || this.errors === 1) window.bsLastError = "aquarium: " + String((e && (e.message || e)) || "?").slice(0, 110) + (e && e.stack ? " @" + String(e.stack).split("\n")[1] : "").slice(0, 80);
+    }
   };
 
   /* ---------------------------------------------------------- behaviour */
@@ -875,7 +882,7 @@
           if (k.bottom) {
             // The eel goes into the cap or the shoe now and then; the catfish now and then cleans the glass.
             if (k.hides && this.caves.length && Math.random() < 0.35) { s.mode = "visit"; s.cave = this._cave(s); s.until = now + 60000; s.caveSince = now; }
-            else if (s.f.kind === "catfish" && Math.random() < 0.06) { s.mode = "glass"; s.until = now + 30000 + Math.random() * 30000; s.gx = s.x; s.gy = 0.3 + Math.random() * 0.4; s.zoom = 0; }
+            else if (s.f.kind === "catfish" && Math.random() < 0.06) { s.mode = "glass"; s.until = now + 30000 + Math.random() * 30000; s.gx = s.x; s.gy = 0.3 + Math.random() * 0.4; s.zoom = 0; s.pgx = s.pgy = null; s.gang = s.face < 0 ? Math.PI : 0; }
             s.tx = 0.05 + Math.random() * 0.9; s.ty = sand(s.tx) - 0.04;
           } else {
             s.tx = 0.06 + Math.random() * 0.88; s.ty = 0.1 + Math.random() * 0.62;
@@ -918,7 +925,15 @@
         // It chews its way along: moves a little with every bite.
         var bite = Math.max(0, Math.sin(now / 280)) * 2.2;
         s.gx += Math.sin(now / 4000 + s.ph) * 0.02 * dt * bite; s.gy += Math.cos(now / 5200 + s.ph) * 0.015 * dt * bite;
+        var ogx = s.gx, ogy = s.gy;
         s.gx = clamp(s.gx, 0.1, 0.9); s.gy = clamp(s.gy, 0.15, 0.75);
+        // It points the way it goes (turning smoothly), never backing.
+        var mvx = (s.gx - (s.pgx == null ? ogx : s.pgx)) * W, mvy = (s.gy - (s.pgy == null ? ogy : s.pgy)) * H;
+        s.pgx = s.gx; s.pgy = s.gy;
+        if (mvx * mvx + mvy * mvy > 0.0004) {
+          var want = Math.atan2(mvy, mvx), cur = s.gang == null ? want : s.gang, dlt = Math.atan2(Math.sin(want - cur), Math.cos(want - cur));
+          s.gang = cur + dlt * Math.min(1, dt * 1.5);
+        }
         var ax = this.algae.getContext("2d");
         if (s.zoom > 0.9) { ax.save(); ax.globalCompositeOperation = "destination-out"; ax.fillStyle = "rgba(0,0,0,0.5)"; ax.beginPath(); ax.arc(s.gx * 48, s.gy * 27, 2.5, 0, TAU); ax.fill(); ax.restore(); }
         continue;
@@ -950,7 +965,8 @@
       if (k.bottom && !s.inCave && s.mode !== "visit" && s.mode !== "snap") s.y += (bottom - s.y) * Math.min(1, dt * 0.8);
       var sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
       s.ph += dt * (3 + 9 * sp / (U * 0.1)) * (k.fins === "eel" ? 0.7 : 1);
-      if (Math.abs(s.vx) > U * 0.004 && !s.inCave) s.dir = s.vx > 0 ? 1 : -1;  // (inside: no turning back and forth)
+      // Turn round as soon as it moves the other way (slow ones too – no swimming backwards); inside: no turning.
+      if (Math.abs(s.vx) > U * Math.min(0.004, k.speed * 0.05) && !s.inCave) s.dir = s.vx > 0 ? 1 : -1;
       s.face += ((s.dir || 1) - s.face) * Math.min(1, dt * 3);
       s.speed = sp;
     }
@@ -1024,7 +1040,7 @@
       var z = s.zoom * s.zoom * (3 - 2 * s.zoom);
       ctx.save();
       ctx.translate((s.x + (s.gx - s.x) * z) * W, (s.y + (s.gy - s.y) * z) * H);
-      ctx.rotate(Math.sin(now / 3000 + s.ph) * 0.4 + (s.face < 0 ? Math.PI : 0));
+      ctx.rotate(s.gang != null ? s.gang : (s.face < 0 ? Math.PI : 0));
       var sc = 1 + z * 0.7;
       ctx.scale(sc, sc);
       ctx.globalAlpha = 0.3 + 0.7 * z;
