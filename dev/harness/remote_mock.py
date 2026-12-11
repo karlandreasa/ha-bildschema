@@ -66,7 +66,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 if t == "bildschema/remote_close_all": ON[:] = []
                 out.update(admin=True, menu={"routines": [{"ref": "r:m", "name": "Morgonrutin"}], "agendas": [{"ref": "r:a", "name": "Lördag"}],
                                              "boards": [{"ref": "b:c", "name": "Hem", "type": "checklist"}, {"ref": "b:p", "name": "Läxor", "type": "progress"}],
-                                             "splits": [{"ref": "b:s", "name": "Morgon + läxor", "type": "split"}], "on": list(ON)})
+                                             "splits": [{"ref": "b:s", "name": "Morgon + läxor", "type": "split"}], "on": list(ON), "busy": bool(ON)})
             return self.send(200, json.dumps(out))
         self.send(404, "{}")
 

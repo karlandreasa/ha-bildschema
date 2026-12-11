@@ -737,6 +737,8 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
             "boards": [{"ref": f"b:{b['id']}", "name": b.get("title") or "", "type": b["type"]} for b in (bm.boards if bm else []) if b["type"] != "split"],
             "splits": [{"ref": f"b:{b['id']}", "name": b.get("title") or "", "type": "split"} for b in (bm.boards if bm else []) if b["type"] == "split"],
             "on": ([f"r:{mgr.override['routine']}"] if mgr.override else []) + sorted({f"b:{v}" for v in (bm.overrides.values() if bm else [])}),
+            # Something on a screen now (a routine or agenda running, a board shown): "Close everything" is offered.
+            "busy": bool(mgr.override or (bm and bm.shown_ids()) or await mgr.async_running()),
         }
     return out
 

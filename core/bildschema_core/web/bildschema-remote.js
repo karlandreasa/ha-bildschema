@@ -143,8 +143,8 @@
       return `<button class="menubtn" data-a="menu">☰ ${esc(t.show)}</button>
         <div class="scrim ${this._drawer ? "open" : ""}" data-a="menu"></div>
         <nav class="drawer ${this._drawer ? "open" : ""}">
-          <button class="mi close" data-a="closeall">${esc(t.closeAll)}</button>
           ${group(t.routines, m.routines)}${group(t.agendasM, m.agendas)}${group(t.boards, m.boards)}${group(t.splits, m.splits)}
+          ${m.busy ? `<button class="mi close" data-a="closeall">${esc(t.closeAll)}</button>` : ""}
         </nav>`;
     }
 
@@ -227,7 +227,7 @@
         .mi { text-align: left; padding: 10px 12px; border-radius: 10px; font-size: 16px; border: 2px solid var(--divider-color, #ddd);
           background: var(--card-background-color, #fff); }
         .mi.on { border-color: var(--primary-color, #03a9f4); font-weight: 700; }
-        .mi.close { background: #c62828; color: #fff; border-color: #c62828; font-weight: 700; }
+        .mi.close { margin-top: auto; background: #c62828; color: #fff; border-color: #c62828; font-weight: 700; }
         h2 .pot { font-size: 15px; margin-left: 6px; white-space: nowrap; }
         .pgh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; font-size: 17px; font-weight: 600; }
         .pgn { flex: 1; min-width: 0; overflow-wrap: anywhere; }

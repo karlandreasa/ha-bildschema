@@ -291,6 +291,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    tavlor, delade skärmar + "Stäng allt": `remote_data()["menu"]` (+ `on`), `remote_show {ref}` (r: = starta nu,
    b: = visa nu på `settings["remote_screens"]`, None = alla) och `remote_close_all` (stop_now + alla "visa nu").
    Fjärrkontrollens webbsida: konton med rollen admin (fristående) får `REMOTE_ADMIN`-kommandona. Test `remote_admin.py`.
+   0.0.115: "Stäng allt" längst ner i menyn och bara när något visas på en skärm (`menu["busy"]`: startad för hand,
+   pågående rutin/bildordning eller en tavla som visas).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

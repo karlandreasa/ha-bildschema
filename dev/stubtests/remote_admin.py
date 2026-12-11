@@ -38,6 +38,7 @@ async def main():
     res = await api.run(P, admin, {"type": "bildschema/remote"})
     assert titles(res) == [] and not (await api.run(P, user, {"type": "bildschema/remote"}))["admin"]
     menu = res["menu"]
+    assert menu["busy"] is False
     assert [x["name"] for x in menu["routines"]] == ["Morgon"] and [x["name"] for x in menu["agendas"]] == ["Städa"]
     assert [x["name"] for x in menu["boards"]] == ["Hem", "Läxor"] and [x["name"] for x in menu["splits"]] == ["Delad"]
     # Pinned: always there.
@@ -46,7 +47,7 @@ async def main():
     # The admin shows the checklist (on the chosen screen only) – now users see it too, once.
     m.settings["remote_screens"] = ["tv"]
     res = await api.run(P, admin, {"type": "bildschema/remote_show", "ref": f"b:{cl['id']}"})
-    assert b.overrides == {"screen:tv": cl["id"]} and f"b:{cl['id']}" in res["menu"]["on"], b.overrides
+    assert b.overrides == {"screen:tv": cl["id"]} and f"b:{cl['id']}" in res["menu"]["on"] and res["menu"]["busy"], b.overrides
     assert titles(await api.run(P, user, {"type": "bildschema/remote"})) == ["Hem", "Läxor"]
     # A split screen showing the checklist counts as showing it.
     await api.run(P, admin, {"type": "bildschema/remote_show", "ref": f"b:{sp['id']}"})
@@ -58,6 +59,7 @@ async def main():
     # Close everything.
     await api.run(P, admin, {"type": "bildschema/remote_close_all"})
     assert m.override is None and b.overrides == {}, b.overrides
+    assert (await api.run(P, admin, {"type": "bildschema/remote"}))["menu"]["busy"] is False
     # Users can't.
     try:
         await api.run(P, user, {"type": "bildschema/remote_close_all"}); raise AssertionError("users can't")
