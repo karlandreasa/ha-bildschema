@@ -737,7 +737,7 @@
 
   Tank.prototype._leave = function (s, now) {
     var cave = this._cave(s);
-    s.mode = "leave"; s.awaySince = now;
+    s.mode = "leave"; s.awaySince = now; s.caveSince = now;
     if (cave) { s.cave = cave; s.tx = cave.hx / this.cv.width; s.ty = cave.hy / this.cv.height; }
     else { s.cave = null; s.tx = s.x < 0.5 ? -0.15 : 1.15; s.ty = s.y; }
   };
@@ -799,7 +799,7 @@
       this.nextSwap = now + 40000 + Math.random() * 80000;
       var cand = [];
       for (i = 0; i < list.length; i++) if (list[i].mode === "wander" && !list[i].k.bottom && list[i].f.kind !== "discus" && list[i].f.kind !== "angel") cand.push(list[i]);
-      if (cand.length) { s = cand[Math.floor(Math.random() * cand.length)]; s.mode = "visit"; s.cave = this._cave(s); s.until = now + 30000; }
+      if (cand.length) { s = cand[Math.floor(Math.random() * cand.length)]; s.mode = "visit"; s.cave = this._cave(s); s.until = now + 30000; s.caveSince = now; }
     }
     for (i = 0; i < list.length; i++) {
       s = list[i];
@@ -834,7 +834,7 @@
           s.until = now + 4000 + Math.random() * 7000;
           if (k.bottom) {
             // The eel goes into the cap or the shoe now and then; the catfish now and then cleans the glass.
-            if (k.hides && this.caves.length && Math.random() < 0.35) { s.mode = "visit"; s.cave = this._cave(s); s.until = now + 60000; }
+            if (k.hides && this.caves.length && Math.random() < 0.35) { s.mode = "visit"; s.cave = this._cave(s); s.until = now + 60000; s.caveSince = now; }
             else if (s.f.kind === "catfish" && Math.random() < 0.06) { s.mode = "glass"; s.until = now + 30000 + Math.random() * 30000; s.gx = s.x; s.gy = 0.3 + Math.random() * 0.4; s.zoom = 0; }
             s.tx = 0.05 + Math.random() * 0.9; s.ty = sand(s.tx) - 0.04;
           } else {
@@ -845,6 +845,11 @@
       }
       if (s.mode === "visit" || s.mode === "leave") {
         var cv = s.cave;
+        // Not there within 20 s (something in the way): give up – or, leaving, swim out of sight instead.
+        if (cv && !s.inCave && now - (s.caveSince || now) > 20000) {
+          if (s.mode === "visit") { s.mode = "wander"; s.until = 0; cv = null; }
+          else { s.cave = cv = null; s.tx = s.x < 0.5 ? -0.15 : 1.15; s.ty = s.y; tx = s.tx; ty = s.ty; }
+        }
         if (!cv) { if (s.mode === "visit") s.mode = "wander"; }
         else {
           tx = cv.hx / W; ty = cv.hy / H;
@@ -894,6 +899,8 @@
       s.x += s.vx * dt / W; s.y += s.vy * dt / H;
       // Stay in the water: below the surface, above the sand (bottom fish close to it).
       var bottom = sand(clamp(s.x, 0, 1)) - (k.bottom ? 0.03 : 0.06) - (s.inCave ? -0.1 : 0);
+      // On the way into the cap, shoe or castle it may go as low as the opening (the castle's gate is by the sand).
+      if ((s.mode === "visit" || s.mode === "leave") && s.cave) bottom = Math.max(bottom, s.cave.hy / H + 0.01);
       if (s.mode !== "leave" && s.mode !== "away") s.y = clamp(s.y, 0.05, s.inCave ? 1 : bottom);
       if (k.bottom && !s.inCave && s.mode !== "visit") s.y += (bottom - s.y) * Math.min(1, dt * 0.8);
       var sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);

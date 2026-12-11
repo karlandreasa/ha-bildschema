@@ -365,6 +365,9 @@ Ordning (HA-versionen ska fungera efter varje steg):
    inget av kanten/spännet framför), och vänder sig inte fram och tillbaka där inne (riktningen låst; ålen ligger
    still och sticker långsamt ut huvudet). "Antal" per fisk (`count` 1–30): visningssidan gör kopior (`id#n`, lite
    olika storlek); max_visible räknar kopiorna.
+   0.0.134: akvariet – en fisk på väg in i slottet fastnade ovanför porten (golvet för simmande fiskar låg ovanför
+   porten): på väg in får den gå ner till öppningen, och når den inte fram inom 20 s ger den upp (`caveSince`; den som
+   skulle gömma sig simmar ut ur bild i stället).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
