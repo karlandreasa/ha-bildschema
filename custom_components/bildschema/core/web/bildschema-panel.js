@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.113";
+const VERSION = "0.0.114";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -591,6 +591,13 @@ const EN = {
   "Bocka av genom att trycka på skärmen (pekskärm)": "Tick off by tapping the screen (touch screen)",
   "– aldrig på tv-apparater": "– never on TVs",
   "Delad skärm": "Split screen",
+  "Fjärrkontroll – vad som visas": "Remote control – what is shown",
+  "Administratörens val visas på": "An administrator's choices are shown on",
+  "Inga skärmar ännu.": "No screens yet.",
+  "Tavlor och delade skärmar som en administratör väljer i Fjärrkontrollens meny visas på de här skärmarna. Rutiner och bildordningar visas på sina egna skärmar.": "Boards and split screens an administrator chooses in the Remote control's menu are shown on these screens. Routines and agendas are shown on their own screens.",
+  "Alltid i Fjärrkontrollen": "Always in the Remote control",
+  "Inga checklistor eller läxtavlor ännu.": "No checklists or homework boards yet.",
+  "Annars visar Fjärrkontrollen bara det som visas på en skärm just nu (bildordningar som pågår, checklistor och läxor som visas).": "Otherwise the Remote control only shows what is on a screen right now (agendas that are on, checklists and homework being shown).",
   "Textstorlek": "Text size",
   "På skärmarna": "On the screens",
   "I DAKboard (inbäddade sidor)": "In DAKboard (embedded pages)",
@@ -2712,6 +2719,22 @@ class BildschemaPanel extends HTMLElement {
    *  in Home Assistant all are users and Home Assistant's own accounts decide who administers Bildschema. */
   get _webAdmins() { return this._standalone; }
 
+  /** What the remote control shows: the screens an administrator's choices go to, and boards always listed. */
+  _remoteSettingsHtml() {
+    const s = this._settings, screens = (s.screens || []).filter((x) => x.enabled !== false);
+    const chosen = s.remote_screens, pinned = new Set(s.remote_pinned || []);
+    const boards = (this._data.boards?.boards || []).filter((b) => b.type === "checklist" || b.type === "progress");
+    return `<div class="card" id="remoteset"><h2>📱 ${esc(T("Fjärrkontroll – vad som visas"))}</h2>
+      <div class="sublabel">${esc(T("Administratörens val visas på"))}</div>
+      ${screens.length ? `<div class="row" style="flex-wrap:wrap">${screens.map((x) => `<label class="check inl2"><input type="checkbox" data-rs="screen" value="${esc(x.id)}" ${chosen == null || chosen.includes(x.id) ? "checked" : ""}>${esc(x.name || x.id)}</label>`).join("")}</div>`
+        : `<p class="muted">${esc(T("Inga skärmar ännu."))}</p>`}
+      <p class="muted" style="margin:4px 0 12px">${esc(T("Tavlor och delade skärmar som en administratör väljer i Fjärrkontrollens meny visas på de här skärmarna. Rutiner och bildordningar visas på sina egna skärmar."))}</p>
+      <div class="sublabel">${esc(T("Alltid i Fjärrkontrollen"))}</div>
+      ${boards.length ? `<div class="row" style="flex-wrap:wrap">${boards.map((b) => `<label class="check inl2"><input type="checkbox" data-rs="pin" value="b:${esc(b.id)}" ${pinned.has(`b:${b.id}`) ? "checked" : ""}>${BOARD_ICONS[b.type]} ${esc(b.title || T(BOARD_NAMES[b.type]))}</label>`).join("")}</div>`
+        : `<p class="muted">${esc(T("Inga checklistor eller läxtavlor ännu."))}</p>`}
+      <p class="muted" style="margin:4px 0 0">${esc(T("Annars visar Fjärrkontrollen bara det som visas på en skärm just nu (bildordningar som pågår, checklistor och läxor som visas)."))}</p></div>`;
+  }
+
   _usersHtml() {
     const list = this._users, ed = this._userEdit, roles = this._webAdmins;
     const role = (r) => T(r === "admin" ? "Administratör" : "Användare");
@@ -3094,6 +3117,7 @@ class BildschemaPanel extends HTMLElement {
       ${this._systemHtml()}
       ${this._tailscaleHtml()}
       ${this._usersHtml()}
+      ${this._remoteSettingsHtml()}
       ${this._tlsHtml()}
       ${this._backupHtml()}
       <div class="savebar"><button class="btn primary" data-act="savesettings" ${this._savingSettings ? "disabled" : ""}>${esc(this._savingSettings ? T("Sparar …") : T("Spara inställningar"))}</button>
@@ -3507,6 +3531,19 @@ class BildschemaPanel extends HTMLElement {
       f[t.dataset.tls] = t.type === "checkbox" ? t.checked : t.value;
       const btn = this.shadowRoot.querySelector('[data-act="tlssetup"]');
       if (btn) btn.disabled = !this._tlsReady();
+      return;
+    }
+    if (t.dataset.rs) {
+      if (t.dataset.rs === "screen") {
+        const all = (this._settings.screens || []).filter((x) => x.enabled !== false).map((x) => x.id);
+        const set = new Set(this._settings.remote_screens ?? all);
+        t.checked ? set.add(t.value) : set.delete(t.value);
+        this._settings.remote_screens = all.every((id) => set.has(id)) ? null : all.filter((id) => set.has(id));
+      } else {
+        const set = new Set(this._settings.remote_pinned || []);
+        t.checked ? set.add(t.value) : set.delete(t.value);
+        this._settings.remote_pinned = [...set];
+      }
       return;
     }
     if (t.dataset.ts) {
@@ -4231,7 +4268,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _settingsPayload(s) {
-    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, agenda_list_only: !!s.agenda_list_only, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, linger_minutes: Number(s.linger_minutes) || 0,
+    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, agenda_list_only: !!s.agenda_list_only, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, remote_screens: s.remote_screens ?? null, remote_pinned: s.remote_pinned || [], show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
   }
 

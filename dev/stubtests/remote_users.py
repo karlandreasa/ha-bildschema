@@ -27,6 +27,7 @@ async def main():
         {"type": "checklist", "title": "Elsas", "remote_users": ["u1"], "items": [{"text": "B"}]},
         {"type": "progress", "title": "Ingen", "remote_users": [], "rows": [{"name": "Matte", "parts": 2}]}]})
     old, mine, none = b.boards
+    m.settings["remote_pinned"] = [f"b:{x['id']}" for x in b.boards]  # (otherwise only what is shown now)
     seen = lambda res: sorted(x["title"] for x in res["checklists"] + res["progress"])  # noqa: E731
     assert seen(await api.run(P, elsa, {"type": "bildschema/remote"})) == ["Elsas", "Gammal"]
     assert seen(await api.run(P, ville, {"type": "bildschema/remote"})) == ["Gammal"]

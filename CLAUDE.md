@@ -285,6 +285,12 @@ Ordning (HA-versionen ska fungera efter varje steg):
    övriga i `settings["text_sizes"]` = {agenda|highscore|checklist|progress: [skärmar, inbäddade]} (saknas: bildordningar
    som rutiner, tavlor 1). Visningssidan `setTextSize(s, kind)`; tavlor: storleken som får plats × steget, rullar om det
    inte får plats. Fotovisare/webbsida har egna inställningar.
+   0.0.114: Fjärrkontrollen: checklistor/läxor bara om de visas nu (`boards.shown_ids()`: "visa nu", platsernas schema,
+   delade skärmars b:-delar) eller är fästa (`settings["remote_pinned"]` = ["b:<id>"], Inställningar → "Fjärrkontroll –
+   vad som visas"). Administratörer: meny från höger (HA:s egen meny är till vänster) med rutiner, bildordningar,
+   tavlor, delade skärmar + "Stäng allt": `remote_data()["menu"]` (+ `on`), `remote_show {ref}` (r: = starta nu,
+   b: = visa nu på `settings["remote_screens"]`, None = alla) och `remote_close_all` (stop_now + alla "visa nu").
+   Fjärrkontrollens webbsida: konton med rollen admin (fristående) får `REMOTE_ADMIN`-kommandona. Test `remote_admin.py`.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

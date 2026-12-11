@@ -43,6 +43,7 @@ async def main():
     try: await api.run(P, kid, {"type": "bildschema/users"})
     except BildschemaError as e: print("user may not list users:", e)
     await b.async_set([{"id": "c", "type": "checklist", "title": "Hem", "items": [{"id": "i1", "text": "Jacka"}, {"id": "i2", "text": "Skor"}]}], {}, {})
+    P.objects["manager"].settings["remote_pinned"] = ["b:c"]  # (otherwise only what is shown on a screen now)
     rd = await api.run(P, kid, {"type": "bildschema/remote"}); print("remote:", [(c["title"], [i["done"] for i in c["items"]]) for c in rd["checklists"]], rd["agendas"])
     rd = await api.run(P, kid, {"type": "bildschema/remote_check", "board": "c", "item": "i2", "done": True}); print("ticked:", [i["done"] for i in rd["checklists"][0]["items"]])
     print("backup has:", list(us.backup()["users"][0]), )

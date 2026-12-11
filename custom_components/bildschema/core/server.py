@@ -45,6 +45,10 @@ def _remote_sign(path: str, _ttl) -> str:
     return path
 
 
+# What an administrator may do from the remote control web page.
+REMOTE_ADMIN = {"bildschema/remote_show", "bildschema/remote_close_all"}
+
+
 class DisplayServer:
     """One web app, served on plain HTTP and/or HTTPS (each on its own port)."""
 
@@ -288,12 +292,14 @@ class DisplayServer:
         try:
             msg = await request.json()
             cmd = api.COMMANDS.get(str(msg.get("type")))
-            if cmd is None or cmd.admin:
+            # Administrator accounts (the standalone version has them) also get the remote control's admin commands.
+            admin = user.get("role") == "admin"
+            if cmd is None or (cmd.admin and not (admin and cmd.type in REMOTE_ADMIN)):
                 return web.json_response({"error": "not allowed"}, status=403)
             msg = api.validate(msg)
         except Exception:  # noqa: BLE001
             return web.json_response({"error": "bad request"}, status=400)
-        caller = api.Caller(admin=False, token=request.cookies.get(REMOTE_COOKIE), sign=_remote_sign, user=user.get("id"))
+        caller = api.Caller(admin=admin, token=request.cookies.get(REMOTE_COOKIE), sign=_remote_sign, user=user.get("id"))
         try:
             result = await api.run(self.p, caller, msg)
         except BildschemaError as err:

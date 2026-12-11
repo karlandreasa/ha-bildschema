@@ -6,6 +6,7 @@ WEB = pathlib.Path(__file__).resolve().parents[2] / "core/bildschema_core/web"
 USERS = {"elsa": ("hemlig", {"name": "Elsa", "role": "user", "admin_url": None}),
          "admin": ("admin1", {"name": "Pappa", "role": "admin", "admin_url": "http://ha.local:8123/bildschema"})}
 SESSIONS = {}
+ON = []
 DATA = {"agendas": [{"key": "a|1", "id": "a", "name": "Lördag", "start": "2026-12-05T08:00:00+01:00", "end": None, "manual": True,
                      "steps": [{"id": "s1", "title": "Städa", "image": None, "done": False}, {"id": "s2", "title": "Handla", "image": None, "done": False}]}],
         "checklists": [{"id": "c", "title": "Hem", "items": [{"id": "i1", "text": "Jacka", "done": False, "image": None}]}],
@@ -59,7 +60,14 @@ class H(http.server.BaseHTTPRequestHandler):
                 r["filled"] = max(0, min(r["parts"], r["filled"] + body["delta"]))
             if t == "bildschema/remote_check":
                 next(i for i in DATA["checklists"][0]["items"] if i["id"] == body["item"])["done"] = body["done"]
-            return self.send(200, json.dumps(DATA))
+            out = dict(DATA)
+            if self.user().get("role") == "admin":
+                if t == "bildschema/remote_show": ON[:] = [body["ref"]]
+                if t == "bildschema/remote_close_all": ON[:] = []
+                out.update(admin=True, menu={"routines": [{"ref": "r:m", "name": "Morgonrutin"}], "agendas": [{"ref": "r:a", "name": "Lördag"}],
+                                             "boards": [{"ref": "b:c", "name": "Hem", "type": "checklist"}, {"ref": "b:p", "name": "Läxor", "type": "progress"}],
+                                             "splits": [{"ref": "b:s", "name": "Morgon + läxor", "type": "split"}], "on": list(ON)})
+            return self.send(200, json.dumps(out))
         self.send(404, "{}")
 
 

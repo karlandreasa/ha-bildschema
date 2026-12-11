@@ -446,6 +446,17 @@ class BoardManager:
     def place_for(self, scheme: str, view: str, screen_id: str | None) -> dict[str, Any] | None:
         return self.places.get(self.place_key(scheme, view, screen_id))
 
+    def shown_ids(self) -> set[str]:
+        """The boards on a screen or address now (shown by hand, or by their place's schedule), with the boards
+        inside split screens."""
+        ids = set(self.overrides.values())
+        for key, place in self.places.items():
+            ids.update(self.place_boards(place) or [])
+        for b in self.boards:
+            if b["id"] in ids and b["type"] == "split":
+                ids.update(x[2:] for x in (b.get("left"), b.get("right")) if (x or "").startswith("b:"))
+        return ids
+
     def boards_for_key(self, key: str) -> list[str] | None:
         """What a place shows now: a board shown with "show now", or its own boards."""
         if (bid := self.overrides.get(key)) and any(b["id"] == bid for b in self.boards):

@@ -21,6 +21,7 @@ async def main():
     await run(admin, {"type": "bildschema/save_boards", "places": {}, "night": {}, "boards": [{"type": "progress", "title": "Läxor", "rows": [
         {"name": "Matte", "parts": 3, "reset_day": 4, "reset_time": "03:00"}, {"name": "Svenska", "parts": 2, "reset_day": None}]}]})
     bd = b.boards[0]; ma, sv = bd["rows"]
+    m.settings["remote_pinned"] = [f"b:{bd['id']}"]
     await b._tick()
     assert ma["last_reset"] and ma["filled"] == 0
     for _ in range(4):  # the fourth is past full

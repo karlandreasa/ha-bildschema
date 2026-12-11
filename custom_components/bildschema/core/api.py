@@ -236,6 +236,10 @@ SETTINGS = vol.Schema(
         vol.Optional("theme"): vol.In(THEMES),
         vol.Optional("show_seconds"): bool,
         vol.Optional("agenda_list_only"): bool,
+        # The remote control: the screens an administrator's choices are shown on (None = all), and the boards
+        # (checklists, homework) that are always there ("b:<id>") – otherwise only what is shown right now.
+        vol.Optional("remote_screens"): vol.Any(None, [str]),
+        vol.Optional("remote_pinned"): vol.Any(None, [str]),
         vol.Optional("text_size"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
         vol.Optional("text_size_embedded"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
         # Per kind (routine, agenda, highscore, checklist, progress): [on screens, embedded]; missing = as above
@@ -706,10 +710,14 @@ async def agenda_close(p, caller, msg):
 
 # ---------------------------------------------------------------- remote control ("Fjärrkontroll", open to every user)
 async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
-    """What can be ticked off right now: the agendas that are on, and the checklists."""
+    """What can be ticked off right now: the agendas that are on, and the checklists and homework boards that are
+    shown on a screen now or pinned under Settings. Administrators also get everything that can be shown."""
+    bm = p.objects.get("boards")
+    pinned = {x[2:] for x in (_mgr(p).settings.get("remote_pinned") or []) if x.startswith("b:")}
+    near = (bm.shown_ids() if bm else set()) | pinned
     checklists = []
-    for b in (p.objects["boards"].boards if p.objects.get("boards") else []):
-        if b.get("type") != "checklist" or not remote_ok(caller, b):
+    for b in (bm.boards if bm else []):
+        if b.get("type") != "checklist" or not remote_ok(caller, b) or b["id"] not in near:
             continue
         mgr = _mgr(p)
         items = [{"id": it["id"], "text": it.get("text", ""), "done": bool(it.get("done")),
@@ -719,8 +727,49 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
     progress = [{"id": b["id"], "title": b.get("title", ""), "pot": int(b.get("pot") or 0),
                  "rows": [{"id": r["id"], "name": r.get("name", ""), "parts": max(1, int(r.get("parts") or 1)), "filled": int(r.get("filled") or 0),
                            "trophies": int(r.get("trophies") or 0)} for r in b.get("rows") or []]}
-                for b in (p.objects["boards"].boards if p.objects.get("boards") else []) if b.get("type") == "progress" and remote_ok(caller, b)]
-    return {"agendas": await _agenda_list(p, caller), "checklists": checklists, "progress": progress}
+                for b in (p.objects["boards"].boards if p.objects.get("boards") else []) if b.get("type") == "progress" and remote_ok(caller, b) and b["id"] in near]
+    out = {"agendas": await _agenda_list(p, caller), "checklists": checklists, "progress": progress, "admin": caller.admin}
+    if caller.admin:
+        mgr = _mgr(p)
+        out["menu"] = {
+            "routines": [{"ref": f"r:{r['id']}", "name": r.get("name", "")} for r in mgr.routines if not r.get("agenda")],
+            "agendas": [{"ref": f"r:{r['id']}", "name": r.get("name", "")} for r in mgr.routines if r.get("agenda")],
+            "boards": [{"ref": f"b:{b['id']}", "name": b.get("title") or "", "type": b["type"]} for b in (bm.boards if bm else []) if b["type"] != "split"],
+            "splits": [{"ref": f"b:{b['id']}", "name": b.get("title") or "", "type": "split"} for b in (bm.boards if bm else []) if b["type"] == "split"],
+            "on": ([f"r:{mgr.override['routine']}"] if mgr.override else []) + sorted({f"b:{v}" for v in (bm.overrides.values() if bm else [])}),
+        }
+    return out
+
+
+def _remote_places(p: Platform) -> list[str]:
+    """Where an administrator's choice in the remote control is shown: the chosen screens (all if none chosen)."""
+    ids = [s["id"] for s in _mgr(p).settings.get("screens") or [] if s.get("enabled", True) is not False]
+    chosen = _mgr(p).settings.get("remote_screens")
+    return [f"screen:{i}" for i in ids if chosen is None or i in chosen]
+
+
+@command("bildschema/remote_show", {vol.Required("ref"): str})
+async def remote_show(p, caller, msg):
+    """The remote control (administrators): show a routine or agenda now (on its screens), or a board (also a split
+    screen) on the screens chosen for the remote control."""
+    ref = msg["ref"]
+    if ref.startswith("r:"):
+        await _mgr(p).async_start_now(ref[2:])
+    elif ref.startswith("b:"):
+        _boards(p).board(ref[2:])
+        for place in _remote_places(p):
+            await control.async_show(p, place, ref[2:])
+    return await remote_data(p, caller)
+
+
+@command("bildschema/remote_close_all")
+async def remote_close_all(p, caller, msg):
+    """The remote control (administrators): stop everything started by hand – routines, agendas, boards."""
+    await _mgr(p).async_stop_now(None)
+    p.create_task(p.objects["screens"].async_after_stop())
+    for place in list(_boards(p).overrides):
+        await control.async_stop(p, place)
+    return await remote_data(p, caller)
 
 
 @command("bildschema/remote", admin=False)

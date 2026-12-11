@@ -1,0 +1,71 @@
+"""The remote control: users see only what is shown now (+ pinned); administrators also get a menu of everything,
+can show a routine/board (boards on the chosen screens) and close everything."""
+import asyncio, sys, pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from fakeplatform import FakePlatform  # noqa: E402
+from bildschema_core.manager import BildschemaManager  # noqa: E402
+from bildschema_core.boards import BoardManager  # noqa: E402
+from bildschema_core import api, control  # noqa: E402
+
+
+class Screens:
+    def __init__(self): self.calls = []
+    def _screens(self): return [{"id": "tv", "name": "Tv"}, {"id": "pi", "name": "Pi"}]
+    def is_showing(self, sc): return True
+    def _needed_soon(self, sc): return True
+    async def async_after_stop(self): self.calls.append("after_stop")
+
+
+async def main():
+    P = FakePlatform()
+    m = BildschemaManager(P); await m.async_load()
+    b = BoardManager(P, m); await b.async_load()
+    sc = Screens()
+    P.objects.update(manager=m, boards=b, screens=sc)
+    m.settings["screens"] = [{"id": "tv"}, {"id": "pi"}]
+    sign = lambda path, ttl: path  # noqa: E731
+    user = api.Caller(admin=False, token="t", sign=sign, user="u1")
+    admin = api.Caller(admin=True, token="t", sign=sign, user="a")
+    await m.async_set_routines([{"name": "Morgon", "steps": [{"title": "A", "minutes": 5}]}, {"name": "Städa", "agenda": True, "steps": [{"title": "B"}]}])
+    await api.run(P, admin, {"type": "bildschema/save_boards", "places": {}, "night": {}, "boards": [
+        {"type": "checklist", "title": "Hem", "items": [{"text": "Jacka"}]},
+        {"type": "progress", "title": "Läxor", "rows": [{"name": "Matte", "parts": 2}]},
+        {"type": "split", "title": "Delad", "left": "b:x", "right": "b:y"}]})
+    cl, pg, sp = b.boards
+    titles = lambda r: sorted(x["title"] for x in r["checklists"] + r["progress"])  # noqa: E731
+    # Nothing shown, nothing pinned: nothing for anyone.
+    assert titles(await api.run(P, user, {"type": "bildschema/remote"})) == []
+    res = await api.run(P, admin, {"type": "bildschema/remote"})
+    assert titles(res) == [] and not (await api.run(P, user, {"type": "bildschema/remote"}))["admin"]
+    menu = res["menu"]
+    assert [x["name"] for x in menu["routines"]] == ["Morgon"] and [x["name"] for x in menu["agendas"]] == ["Städa"]
+    assert [x["name"] for x in menu["boards"]] == ["Hem", "Läxor"] and [x["name"] for x in menu["splits"]] == ["Delad"]
+    # Pinned: always there.
+    m.settings["remote_pinned"] = [f"b:{pg['id']}"]
+    assert titles(await api.run(P, user, {"type": "bildschema/remote"})) == ["Läxor"]
+    # The admin shows the checklist (on the chosen screen only) – now users see it too, once.
+    m.settings["remote_screens"] = ["tv"]
+    res = await api.run(P, admin, {"type": "bildschema/remote_show", "ref": f"b:{cl['id']}"})
+    assert b.overrides == {"screen:tv": cl["id"]} and f"b:{cl['id']}" in res["menu"]["on"], b.overrides
+    assert titles(await api.run(P, user, {"type": "bildschema/remote"})) == ["Hem", "Läxor"]
+    # A split screen showing the checklist counts as showing it.
+    await api.run(P, admin, {"type": "bildschema/remote_show", "ref": f"b:{sp['id']}"})
+    sp["left"] = f"b:{cl['id']}"
+    assert cl["id"] in b.shown_ids()
+    # A routine: started now.
+    await api.run(P, admin, {"type": "bildschema/remote_show", "ref": f"r:{m.routines[0]['id']}"})
+    assert m.override and m.override["routine"] == m.routines[0]["id"]
+    # Close everything.
+    await api.run(P, admin, {"type": "bildschema/remote_close_all"})
+    assert m.override is None and b.overrides == {}, b.overrides
+    # Users can't.
+    try:
+        await api.run(P, user, {"type": "bildschema/remote_close_all"}); raise AssertionError("users can't")
+    except AssertionError:
+        raise
+    except Exception:  # noqa: BLE001
+        pass
+    print("remote admin ok")
+
+
+asyncio.run(main())

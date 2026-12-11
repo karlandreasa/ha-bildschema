@@ -14,6 +14,14 @@
     checklists: "Checklistor",
     progress: "Läxor",
     fullPot: "Full pott!",
+    show: "Visa",
+    closeAll: "■ Stäng allt",
+    routines: "Rutiner",
+    agendasM: "Bildordningar",
+    boards: "Tavlor",
+    splits: "Delade skärmar",
+    shown: "Visas nu.",
+    closed: "Allt är stängt.",
     less: "En del mindre",
     more: "En del till",
     error: "Något gick fel: {0}",
@@ -28,6 +36,14 @@
     checklists: "Checklists",
     progress: "Homework",
     fullPot: "Full house!",
+    show: "Show",
+    closeAll: "■ Close everything",
+    routines: "Routines",
+    agendasM: "Agendas",
+    boards: "Boards",
+    splits: "Split screens",
+    shown: "Showing now.",
+    closed: "Everything is closed.",
     less: "One part less",
     more: "One part more",
     error: "Something went wrong: {0}",
@@ -70,7 +86,7 @@
       this._render();
     }
 
-    async _send(msg, optimistic) {
+    async _send(msg, optimistic) {  // (returns when done)
       this._busy = true;
       optimistic?.();
       this._render();
@@ -97,11 +113,39 @@
       } else if (d.a === "item") {
         const b = this._data.checklists.find((x) => x.id === d.board), it = b?.items.find((x) => x.id === d.id);
         if (it) this._send({ type: "bildschema/remote_check", board: b.id, item: it.id, done: !it.done }, () => { it.done = !it.done; });
+      } else if (d.a === "menu") {
+        this._drawer = !this._drawer; this._render();
+      } else if (d.a === "show") {
+        this._drawer = false;
+        this._send({ type: "bildschema/remote_show", ref: d.ref }).then(() => this._flash(this._t.shown));
+      } else if (d.a === "closeall") {
+        this._drawer = false;
+        this._send({ type: "bildschema/remote_close_all" }).then(() => this._flash(this._t.closed));
       } else if (d.a === "pg") {
         const b = (this._data.progress || []).find((x) => x.id === d.board), r = b?.rows.find((x) => x.id === d.id), delta = Number(d.d);
         if (r) this._send({ type: "bildschema/remote_progress", board: b.id, row: r.id, delta },
           () => { r.filled = Math.max(0, Math.min(r.parts, r.filled + delta)); });
       }
+    }
+
+    _flash(text) {
+      if (this._error) return;
+      this._note = text; this._render();
+      clearTimeout(this._noteTimer);
+      this._noteTimer = setTimeout(() => { this._note = null; this._render(); }, 2500);
+    }
+
+    /** Administrators: a menu from the side with everything that can be shown, and "Close everything". */
+    _menuHtml(m) {
+      const t = this._t, on = new Set(m.on || []), icon = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫" };
+      const group = (title, list) => !list.length ? "" : `<div class="mg">${esc(title)}</div>${list.map((x) =>
+        `<button class="mi ${on.has(x.ref) ? "on" : ""}" data-a="show" data-ref="${esc(x.ref)}">${x.type ? `${icon[x.type] || ""} ` : ""}${esc(x.name || "–")}</button>`).join("")}`;
+      return `<button class="menubtn" data-a="menu">☰ ${esc(t.show)}</button>
+        <div class="scrim ${this._drawer ? "open" : ""}" data-a="menu"></div>
+        <nav class="drawer ${this._drawer ? "open" : ""}">
+          <button class="mi close" data-a="closeall">${esc(t.closeAll)}</button>
+          ${group(t.routines, m.routines)}${group(t.agendasM, m.agendas)}${group(t.boards, m.boards)}${group(t.splits, m.splits)}
+        </nav>`;
     }
 
     _time(iso) {
@@ -136,7 +180,8 @@
                 <span class="pgb ${r.filled >= r.parts ? "full" : ""}">${Array.from({ length: r.parts }, (_, k) => `<i class="${k < r.filled ? "f" : ""}"></i>`).join("")}</span>
                 <button class="pm" data-a="pg" data-board="${esc(b.id)}" data-id="${esc(r.id)}" data-d="1" title="${esc(t.more)}" ${r.filled < r.parts ? "" : "disabled"}>+</button></div>
             </div>`).join("")}</section>`).join("");
-        body = agendas + lists + progress || `<p class="muted empty">${esc(t.empty)}</p>`;
+        const menu = d.admin && d.menu ? this._menuHtml(d.menu) : "";
+        body = menu + (this._note ? `<p class="note">${esc(this._note)}</p>` : "") + (agendas + lists + progress || `<p class="muted empty">${esc(t.empty)}</p>`);
       }
       const html = `<style>
         :host { display: block; color: var(--primary-text-color, #1c1c1c); }
@@ -168,6 +213,21 @@
         .item.done .box { background: #2e7d32; border-color: #2e7d32; }
         .item.done .tx { text-decoration: line-through; opacity: .55; }
         .pgr { margin: 0 0 14px; }
+        .note { padding: 8px 12px; border-radius: 10px; background: rgba(46, 125, 50, .15); }
+        .menubtn { display: block; margin: 0 0 14px auto; padding: 10px 16px; border-radius: 10px; border: 0; font-weight: 600;
+          background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
+        .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
+        .scrim.open { opacity: 1; pointer-events: auto; }
+        /* From the right: Home Assistant's own menu is on the left. */
+        .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(320px, 85vw); overflow-y: auto; z-index: 11; padding: 14px;
+          box-sizing: border-box; background: var(--card-background-color, #fff); box-shadow: -4px 0 16px rgba(0, 0, 0, .25);
+          transform: translateX(105%); transition: transform .2s; display: flex; flex-direction: column; gap: 6px; }
+        .drawer.open { transform: none; }
+        .mg { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color, #666); margin: 12px 0 2px; }
+        .mi { text-align: left; padding: 10px 12px; border-radius: 10px; font-size: 16px; border: 2px solid var(--divider-color, #ddd);
+          background: var(--card-background-color, #fff); }
+        .mi.on { border-color: var(--primary-color, #03a9f4); font-weight: 700; }
+        .mi.close { background: #c62828; color: #fff; border-color: #c62828; font-weight: 700; }
         h2 .pot { font-size: 15px; margin-left: 6px; white-space: nowrap; }
         .pgh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; font-size: 17px; font-weight: 600; }
         .pgn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
