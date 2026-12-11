@@ -24,13 +24,13 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
 - Everything scales to the window – from a phone in landscape to a 720p/1080p TV, and stays clear of a phone's notch. Tap once for full screen.
 - **iPhone/iPad** (Safari, and Firefox/Chrome there): web pages can't go full screen, so add the page to the home screen (*Share → Add to Home Screen*). Opened from there it runs without the browser's bars. Android can do the same.
 
-## Agendas: steps without times, ticked off
+## Untimed routines: steps without times, ticked off
 
-An agenda (under *Routines → Agendas*) looks like a routine on the screen, but without times – only the clock is shown. It is shown when a calendar event with its name begins and stays until the event ends (or, with *Show on the screen now*, until it is closed). Steps are ticked off in the panel or with the **Bildschema – agenda** card (`type: custom:bildschema-agenda-card`, optional `agenda: <name>`) on any dashboard – every user can use it. A ticked-off step leaves the screen and the rest are centred; tap again to undo. The box below shows the first step not ticked off. When everything is ticked off, *✕ Close the agenda* appears. Agendas have no sounds or wake-up light, and the burn-in protection doesn't run while they are shown.
+An untimed routine (under *Routines → Untimed routines*) looks like a routine on the screen, but without times – only the clock is shown. It is shown when a calendar event with its name begins and stays until the event ends (or, with *Show on the screen now*, until it is closed). Steps are ticked off in the panel or with the **Bildschema – untimed routine** card (`type: custom:bildschema-agenda-card`, optional `agenda: <name>`) on any dashboard – every user can use it. A ticked-off step leaves the screen and the rest are centred; tap again to undo. The box below shows the first step not ticked off. When everything is ticked off, *✕ Close the untimed routine* appears. Untimed routines have no sounds or wake-up light, and the burn-in protection doesn't run while they are shown.
 
 ## Remote control: tick off from any device
 
-The **Remote control** tab in the panel shows the agendas that are running and all checklist boards, to tick off. Every Home Assistant user can open the panel; users who aren't administrators see only this tab (the server refuses everything else).
+The **Remote control** tab in the panel shows the untimed routines that are running and all checklist boards, to tick off. Every Home Assistant user can open the panel; users who aren't administrators see only this tab (the server refuses everything else).
 
 The same page is also a web page in Bildschema's own server: `http://<HA address>:8124/fjarrkontroll` (and `https://…:8125/fjarrkontroll` with HTTPS on) – for phones and tablets without a Home Assistant account. You log in with Bildschema's own accounts, created under *Settings → Remote control – users* (name, user name and password). Passwords are stored hashed, a login lasts 90 days on each device, and after repeated wrong passwords the login pauses for a while. Changing a password logs that user out everywhere. Like everything else, the page is only reachable in the home network (or via Tailscale).
 
@@ -113,7 +113,7 @@ chromium-browser --kiosk --noerrdialogs --autoplay-policy=no-user-gesture-requir
 
 ## Backup
 
-*Settings → Backup*: **Download** saves everything in Bildschema in one zip file – routines, agendas, boards (with scores and ticks), settings, uploaded pictures and sound clips, the remote control's users, the key in the display addresses and the SSH key for Raspberry Pi (keep the file safe). **Restore from file** replaces everything with the file's contents; what was there is saved first (the three latest in `config/bildschema_backups/`) so **Undo the last restore** can bring it back. The https certificate and DuckDNS token are not included – they belong to the DuckDNS app. With a **password** the file is encrypted (AES-256); the password is needed to restore it and can't be recovered. In the standalone version the logins to the calendars are only included in a password protected backup.
+*Settings → Backup*: **Download** saves everything in Bildschema in one zip file – routines (timed and untimed), boards (with scores and ticks), settings, uploaded pictures and sound clips, the remote control's users, the key in the display addresses and the SSH key for Raspberry Pi (keep the file safe). **Restore from file** replaces everything with the file's contents; what was there is saved first (the three latest in `config/bildschema_backups/`) so **Undo the last restore** can bring it back. The https certificate and DuckDNS token are not included – they belong to the DuckDNS app. With a **password** the file is encrypted (AES-256); the password is needed to restore it and can't be recovered. In the standalone version the logins to the calendars are only included in a password protected backup.
 
 ## Installation
 

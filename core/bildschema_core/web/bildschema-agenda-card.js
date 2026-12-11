@@ -14,11 +14,11 @@
     error: "Kunde inte nå Bildschema: {0}",
   };
   const EN = {
-    none: "No agenda is on right now.",
-    close: "✕ Close the agenda",
+    none: "No untimed routine is on right now.",
+    close: "✕ Close the untimed routine",
     closeHint: "Everything is ticked off.",
     starts: "Starts {0}",
-    title: "Agenda",
+    title: "Untimed routine",
     error: "Could not reach Bildschema: {0}",
   };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -153,9 +153,11 @@
 
   customElements.define("bildschema-agenda-card", BildschemaAgendaCard);
   window.customCards = window.customCards || [];
+  const sv = /^sv/i.test(document.documentElement.lang || navigator.language || "");
   window.customCards.push({
     type: "bildschema-agenda-card",
-    name: "Bildschema – rutin utan tid",
-    description: "Bocka av moment i en rutin utan tid som visas på Bildschemas skärmar.",
+    name: sv ? "Bildschema – rutin utan tid" : "Bildschema – untimed routine",
+    description: sv ? "Bocka av moment i en rutin utan tid som visas på Bildschemas skärmar."
+      : "Tick off the steps of an untimed routine shown on Bildschema's screens.",
   });
 })();
