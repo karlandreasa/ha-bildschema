@@ -6,11 +6,11 @@
   if (customElements.get("bildschema-agenda-card")) return;
 
   const SV = {
-    none: "Ingen dagordning pågår just nu.",
-    close: "✕ Stäng dagordningen",
+    none: "Ingen bildordning pågår just nu.",
+    close: "✕ Stäng bildordningen",
     closeHint: "Allt är avbockat.",
     starts: "Börjar {0}",
-    title: "Dagordning",
+    title: "Bildordning",
     error: "Kunde inte nå Bildschema: {0}",
   };
   const EN = {
@@ -118,7 +118,7 @@
         </div>`;
       }).join("");
       const title = this._config?.title ?? (embedded ? "" : t.title);
-      this.shadowRoot.innerHTML = `<style>
+      const html = `<style>
         :host { display: block; }
         ha-card { padding: 16px; }
         .hd { font-size: 20px; font-weight: 500; margin: 0 0 12px; }
@@ -144,6 +144,10 @@
       <${embedded ? "div" : "ha-card"}>${title ? `<div class="hd">${esc(title)}</div>` : ""}
         ${this._error ? `<p class="err">${esc(t.error.replace("{0}", this._error))}</p>` : ""}${body}
       </${embedded ? "div" : "ha-card"}>`;
+      // Asked every few seconds: only redrawn when something changed (else the pictures flicker).
+      if (html === this._html) return;
+      this._html = html;
+      this.shadowRoot.innerHTML = html;
     }
   }
 
@@ -151,7 +155,7 @@
   window.customCards = window.customCards || [];
   window.customCards.push({
     type: "bildschema-agenda-card",
-    name: "Bildschema – dagordning",
-    description: "Bocka av moment i en dagordning som visas på Bildschemas skärmar.",
+    name: "Bildschema – bildordning",
+    description: "Bocka av moment i en bildordning som visas på Bildschemas skärmar.",
   });
 })();

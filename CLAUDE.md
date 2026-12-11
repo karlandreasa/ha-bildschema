@@ -264,6 +264,15 @@ Ordning (HA-versionen ska fungera efter varje steg):
    (Bildschemas konton utan admin + HA:s icke-admin via `HaPlatform.async_other_users`). Administratörer alltid.
    Ljus: dimning i steg (≤10 s) i stället för en lång övergång i lampan, och när rutinen stoppas (tasken avbryts)
    stannar dimning/soluppgång där de är (ett anrop med nuvarande nivå, 0,5 s). Test `remote_users.py`, `wakelight_restart.py`.
+   0.0.109: Delad skärm. Automatiskt när två saker visas samtidigt (högst en rutin – den visningen väljer – plus
+   pågående bildordningar, plus tavlor på schema/kalender för platsen, inte "när ingen rutin pågår"); den som började
+   först till vänster, 50/50; av per skärm (`screen["split"] = False`). `boards.async_auto_split` → state["split"]
+   {parts, ratio}. Halvorna är visningssidan igen i iframes med `part=` ("r:<id>" → `async_display_state(routine_only=)`,
+   "b:<id>", "boards" = platsens tavlor); halvorna rapporterar inte (`diag`), klick skickas till förälderns `bsTap`.
+   Stående skärm (`.split.tall`): ovanpå varandra. Tavlan "Delad skärm" (typ `split`: left/right "r:"/"b:", ratio 30–70).
+   Test `dev/stubtests/split.py`, mock-läget `split`. Bildordningar: "Dagordning" heter "Bildordning" i svenska
+   texter (koden säger fortfarande agenda). Flimmer: signerade bildlänkar återanvänds en timme (`api._signed`), och
+   Fjärrkontrollen/kortet ritas bara om när något ändrats.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

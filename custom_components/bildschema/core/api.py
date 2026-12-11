@@ -33,7 +33,7 @@ HM = vol.Match(r"^\d{1,2}:\d{2}$")
 BOARD = vol.Schema(
     {
         vol.Optional("id"): vol.Any(None, str),
-        vol.Required("type"): vol.In(["highscore", "checklist", "photos", "web", "progress"]),
+        vol.Required("type"): vol.In(["highscore", "checklist", "photos", "web", "progress", "split"]),
         vol.Optional("title", default=""): vol.All(str, vol.Length(max=120)),
         # high score
         vol.Optional("unit"): vol.All(str, vol.Length(max=30)),
@@ -64,6 +64,10 @@ BOARD = vol.Schema(
         vol.Optional("reload"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1440)),
         vol.Optional("clock"): bool,
         vol.Optional("touch"): bool,  # checklists: tick off on a touch screen (on unless turned off)
+        # split: what is shown on the left (above) and the right (below): "r:<routine/agenda id>" or "b:<board id>"
+        vol.Optional("left"): vol.Any(None, vol.All(str, vol.Length(max=80))),
+        vol.Optional("right"): vol.Any(None, vol.All(str, vol.Length(max=80))),
+        vol.Optional("ratio"): vol.In([30, 40, 50, 60, 70]),
         vol.Optional("remote_users"): vol.Any(None, [vol.All(str, vol.Length(max=80))]),  # checklists, progress
     },
     extra=vol.REMOVE_EXTRA,
@@ -183,6 +187,7 @@ SCREEN = vol.Schema(
         vol.Optional("minutes_before", default=2): vol.All(vol.Coerce(float), vol.Range(min=0, max=120)),
         vol.Optional("turn_off", default=False): bool,
         vol.Optional("theme"): vol.Any(None, vol.In(THEMES)),  # None = the one under Appearance
+        vol.Optional("split"): bool,  # split the screen when two things are to be shown at once (on unless off)
         vol.Optional("entity", default=""): vol.Any(None, str),
         vol.Optional("mac", default=""): vol.Any(None, str),
         vol.Optional("off_source"): vol.Any(None, str),
@@ -617,6 +622,25 @@ async def backup_undo(p, caller, msg):
 
 
 # ---------------------------------------------------------------- agendas (open to every user)
+_SIGNED: dict[tuple[str | None, str], tuple[str, float]] = {}
+
+
+def _signed(caller: Caller, path: str) -> str:
+    """A signed link (2 h) that stays the same for an hour: the remote control and the panel ask every few
+    seconds, and a new link each time made the pictures load again (flicker)."""
+    now = time.time()
+    key = (caller.token, path)
+    hit = _SIGNED.get(key)
+    if hit and now - hit[1] < 3600:
+        return hit[0]
+    if len(_SIGNED) > 2000:
+        for k in [k for k, v in _SIGNED.items() if now - v[1] >= 3600]:
+            del _SIGNED[k]
+    url = caller.sign(path, timedelta(hours=2))
+    _SIGNED[key] = (url, now)
+    return url
+
+
 async def _agenda_list(p: Platform, caller: Caller) -> list[dict[str, Any]]:
     mgr = _mgr(p)
     out = []
@@ -630,7 +654,7 @@ async def _agenda_list(p: Platform, caller: Caller) -> list[dict[str, Any]]:
             url = None
             if img:
                 path = f"{STILL_API}/{img}/{int(st.get('still') or 0)}" if mgr.frames(img) > 1 else f"{IMAGE_API}/{img}"
-                url = caller.sign(path, timedelta(hours=2))
+                url = _signed(caller, path)
             steps.append({"id": st.get("id"), "title": st.get("title", ""), "image": url, "done": st.get("id") in inst["done"]})
         out.append({"key": inst["key"], "id": r["id"], "name": r.get("name", ""), "start": inst["start"].isoformat(),
                     "end": None if inst["manual"] else inst["end"].isoformat(), "manual": inst["manual"], "steps": steps})
@@ -669,7 +693,7 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
             continue
         mgr = _mgr(p)
         items = [{"id": it["id"], "text": it.get("text", ""), "done": bool(it.get("done")),
-                  "image": caller.sign(f"{IMAGE_API}/{it['image']}", timedelta(hours=2)) if it.get("image") and mgr.image_path(it["image"]) else None}
+                  "image": _signed(caller, f"{IMAGE_API}/{it['image']}") if it.get("image") and mgr.image_path(it["image"]) else None}
                  for it in b.get("items", [])]
         checklists.append({"id": b["id"], "title": b.get("title", ""), "items": items})
     progress = [{"id": b["id"], "title": b.get("title", ""), "pot": int(b.get("pot") or 0),

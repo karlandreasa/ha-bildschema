@@ -50,6 +50,15 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == "/glasscount": return self.send(str(getattr(self.server, "glass", 0)), "text/plain")
         if p.startswith("/image/"): return self.send(PINK if p[7:]=="eat" else PHOTO if p[7:]=="dress" else svg(EMO[p[7:]]), "image/svg+xml")
         if p.startswith("/still/"): return self.send(svg("⏸"), "image/svg+xml")
+        global MODE
+        if MODE.startswith("split") or getattr(self.server, "split", False):
+            self.server.split = True
+            import urllib.parse
+            part = dict(urllib.parse.parse_qsl(self.path.split("?", 1)[1] if "?" in self.path else "")).get("part", "")
+            MODE = "board-pg" if part.startswith("b:") else "running" if part.startswith("r:") else "split"
+            if MODE == "split":
+                return self.send(json.dumps({"now": int(time.time()*1000), "time_zone": "Europe/Stockholm", "routine": None, "next": None, "theme": os.environ.get("THEME","dark"),
+                    "split": {"parts": ["r:r1", "b:b4"], "ratio": 50}, "utc_offset": 3600, "version": "t", "boot": BOOTID[0], "board": None, "rev": None}), "application/json")
         now = int(time.time()*1000)
         start = {"warn": now-35*60000+12000, "soon": now-15*60000+3000, "running": now-17.5*60000, "pending": now+8*60000, "finished": now-62*60000}.get(MODE, now)
         board = None

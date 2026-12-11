@@ -356,6 +356,8 @@ class DisplayServer:
             lambda sound_id: f"sound/{sound_id}{suffix}",
             lambda image_id, frame: f"still/{image_id}/{frame}{suffix}",
             screen_id=request.query.get("screen") or None,
+            # One half of a split screen: only that routine, or none (a board is shown there).
+            routine_only=(part[2:] if part.startswith("r:") else "") if (part := request.query.get("part") or "") else None,
         )
         state["version"] = VERSION
         state["boot"] = self.boot
@@ -373,7 +375,8 @@ class DisplayServer:
         if boards:
             scheme = "https" if request.secure else "http"
             key = boards.place_key(scheme, request.query.get("view") or "full", request.query.get("screen"))
-            await boards.async_apply(state, key, lambda image_id: f"image/{image_id}{suffix}", lambda board_id, k: f"photo/{board_id}/{k}{suffix}")
+            await boards.async_apply(state, key, lambda image_id: f"image/{image_id}{suffix}", lambda board_id, k: f"photo/{board_id}/{k}{suffix}",
+                                     part=part or None, screen_id=request.query.get("screen") or None)
         return web.json_response(state, headers={"Cache-Control": "no-store"})
 
     async def _check(self, request: web.Request) -> web.Response:

@@ -7,10 +7,10 @@
 
   const SV = {
     empty: "Inget att bocka av just nu.",
-    close: "✕ Stäng dagordningen",
+    close: "✕ Stäng bildordningen",
     allDone: "Allt är avbockat.",
     starts: "Börjar {0}",
-    agendas: "Dagordning",
+    agendas: "Bildordning",
     checklists: "Checklistor",
     progress: "Läxor",
     fullPot: "Full pott!",
@@ -138,7 +138,7 @@
             </div>`).join("")}</section>`).join("");
         body = agendas + lists + progress || `<p class="muted empty">${esc(t.empty)}</p>`;
       }
-      this.shadowRoot.innerHTML = `<style>
+      const html = `<style>
         :host { display: block; color: var(--primary-text-color, #1c1c1c); }
         .muted { color: var(--secondary-text-color, #666); }
         .err { color: var(--error-color, #c62828); }
@@ -184,6 +184,10 @@
         .pm:disabled { opacity: .35; cursor: default; }
       </style>
       ${this._error ? `<p class="err">${esc(f(t.error, this._error))}</p>` : ""}${body}`;
+      // Asked every few seconds: only redrawn when something changed (else the pictures flicker).
+      if (html === this._html) return;
+      this._html = html;
+      this.shadowRoot.innerHTML = html;
     }
   }
 

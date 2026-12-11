@@ -712,6 +712,11 @@ class BildschemaManager:
         if boards := self.p.objects.get("boards"):
             boards.notify()  # the displays show it at once
 
+    async def async_running(self) -> list[dict[str, Any]]:
+        """Routines and agendas running now (for the split screen)."""
+        now = dt_util.utcnow()
+        return [i for i in self._instances(await self._async_display_events()) if i["start"] <= now < i["end"]]
+
     async def async_agendas_now(self) -> list[dict[str, Any]]:
         """Agendas running now (or starting within the lead time), for ticking off."""
         events = await self._async_display_events()
@@ -751,6 +756,7 @@ class BildschemaManager:
         still_url: Callable[[str, int], str] | None = None,
         preview: dict[str, Any] | None = None,
         screen_id: str | None = None,
+        routine_only: str | None = None,
     ) -> dict[str, Any]:
         """What the display shows now. With preview={"routine": id, "position": seconds} a routine
         is shown as if it had started that many seconds ago (for the panel's preview only)."""
@@ -764,6 +770,9 @@ class BildschemaManager:
             self.override = None
             self.p.create_task(self.async_save())
             instances = [i for i in instances if not i["manual"]]
+        if routine_only is not None:
+            # One half of a split screen: only this routine ("" = none – a board is shown there).
+            instances = [i for i in instances if i["routine"]["id"] == routine_only]
 
         running = [i for i in instances if i["start"] <= now < i["end"]]
         # Shown before it starts (with a countdown) only on the screens the routine says, as long as it says.

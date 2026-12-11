@@ -26,7 +26,8 @@ from .i18n import tr
 
 _LOGGER = logging.getLogger(__name__)
 
-TYPES = ("highscore", "checklist", "photos", "web", "progress")
+TYPES = ("highscore", "checklist", "photos", "web", "progress", "split")
+SPLIT_RATIOS = (30, 40, 50, 60, 70)
 VIEWS = ("full", "timeline", "now")
 PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 PHOTO_MAX = 1920
@@ -454,10 +455,27 @@ class BoardManager:
         return True
 
     # ------------------------------------------------------------------ for the display
-    async def async_apply(self, state: dict[str, Any], key: str, image_url, photo_url) -> None:
+    async def async_apply(self, state: dict[str, Any], key: str, image_url, photo_url, part: str | None = None,
+                          screen_id: str | None = None) -> None:
         """Put this place's boards (or night) into a display state. Routines come first; a routine
-        that is over shows "✓ Done" for a minute, then the boards take over."""
+        that is over shows "✓ Done" for a minute, then the boards take over. Two things at once (a routine and an
+        agenda, two agendas, or one of them and boards on a schedule): a split screen (state["split"]).
+        `part`: this page is one half of a split screen – "r:<routine>" (the state already has only that one),
+        "b:<board>" or "boards" (this place's boards)."""
         state["rev"] = self.rev
+        if part:
+            if part.startswith("r:"):
+                return
+            ids = self.boards_for_key(key) if part == "boards" else [part[2:]]
+            board = await self.async_board_state(self.places.get(key) if part == "boards" else None, image_url, photo_url, force=ids or [])
+            state["routine"] = None
+            if board:
+                state["board"] = board
+            return
+        if split := await self.async_auto_split(key, screen_id):
+            state["split"] = split
+            state["routine"] = None
+            return
         routine = state.get("routine")
         over = bool(routine) and state["now"] > routine["start"] + sum(st["minutes"] for st in routine["steps"]) * 60000 + DONE_SHOWN_MS
         if routine and not over:
@@ -474,6 +492,38 @@ class BoardManager:
         elif self.night_now() and not routine:
             state["night"] = True
 
+
+    async def async_auto_split(self, key: str, screen_id: str | None) -> dict[str, Any] | None:
+        """Two things to show at the same time: [left, right] (the one that started first on the left).
+        At most one routine (the one the display would show) – agendas and scheduled boards beside it."""
+        sc = next((x for x in self.manager.settings.get("screens") or [] if screen_id and x.get("id") == screen_id), None)
+        if sc is not None and sc.get("split") is False:
+            return None
+        running = await self.manager.async_running()
+        routines = [i for i in running if not i["routine"].get("agenda")]
+        items = [(i["start"], f"r:{i['routine']['id']}") for i in
+                 ([max(routines, key=lambda i: (i["manual"], i["start"]))] if routines else []) + [i for i in running if i["routine"].get("agenda")]]
+        place = self.places.get(key)
+        if place and place.get("mode") in ("schedule", "calendar") and key not in self.overrides and self.place_boards(place):
+            items.append((self._place_since(place), "boards"))
+        if len(items) < 2:
+            return None
+        items.sort(key=lambda x: x[0])
+        return {"parts": [p for _, p in items[:2]], "ratio": 50}
+
+    def _place_since(self, place: dict[str, Any]) -> datetime:
+        """When a place's scheduled boards began showing (for left/right in a split screen)."""
+        now = dt_util.now()
+        if place.get("mode") == "calendar":
+            starts = [s for bid, s, e in self.board_events() if bid in place.get("boards", []) and s <= now < e]
+            if starts:
+                return dt_util.as_utc(min(starts))
+        for w in place.get("schedule") or []:
+            start = _hm(w.get("from"), "15:00")
+            if in_window(now, start, _hm(w.get("to"), "18:00"), w.get("days")):
+                at = datetime.combine(now.date(), start, tzinfo=now.tzinfo)
+                return dt_util.as_utc(at if at <= now else at - timedelta(days=1))
+        return dt_util.as_utc(now)
 
     async def async_board_state(
         self, place: dict[str, Any] | None, image_url: Callable[[str], str], photo_url: Callable[[str, str], str], force: list[str] | None = None
@@ -507,6 +557,16 @@ class BoardManager:
             return {**base, "pot": int(b.get("pot") or 0),
                     "rows": [{"id": r.get("id"), "name": r.get("name", ""), "parts": max(1, int(r.get("parts") or 1)),
                               "filled": int(r.get("filled") or 0), "trophies": int(r.get("trophies") or 0)} for r in b.get("rows") or []]}
+        if b["type"] == "split":
+            # Two things side by side (above each other on a screen standing on its side); the page shows each in a frame.
+            def name(ref: str | None) -> str:
+                if (ref or "").startswith("r:") and (r := self.manager.routine(ref[2:])):
+                    return r.get("name", "")
+                if (ref or "").startswith("b:") and (x := next((y for y in self.boards if y["id"] == ref[2:]), None)):
+                    return x.get("title") or ""
+                return ""
+            return {**base, "parts": [b.get("left") or "", b.get("right") or ""], "names": [name(b.get("left")), name(b.get("right"))],
+                    "ratio": int(b.get("ratio") or 50)}
         if b["type"] == "web":
             return {**base, "url": b.get("url") or "", "zoom": int(b.get("zoom") or 100), "reload": int(b.get("reload") or 0), "clock": bool(b.get("clock"))}
         photos = [image_url(i) for i in b.get("images") or [] if self.manager.image_path(i)]
