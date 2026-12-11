@@ -324,6 +324,9 @@ Ordning (HA-versionen ska fungera efter varje steg):
    `_bdUnsaved`). Direkt sparas fortfarande: ny/borttagen tavla, highscore-poäng och platser/natt (`autosave =
    "places"` skickar serverns tavlor, så osparade tavländringar förblir osparade). "Så visas tavlan" kan döljas för
    gott ("OK, dölj förklaringen", localStorage `bildschema.boardhelp`) – sedan en rad med var den visas.
+   0.0.125: kalendern bredvid rutinredigeraren redan från 1140 px panelbredd (`WIDE_PX`, var 1760): kolumnerna
+   minmax(490px) + minmax(600px), listan över rutiner/tavlor ligger då ovanför redigeraren som rader av knappar,
+   kalenderns veckorutnät får krympa (ingen min-width). Förhandsvisningen kräver ingen bredd (container-enheter).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
