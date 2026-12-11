@@ -734,11 +734,15 @@ class BildschemaManager:
         routine = self.routine(key.split("|", 1)[0])
         if not routine or not any(s.get("id") == step_id for s in routine.get("steps", [])):
             raise error(tr(self.p.language, "Momentet finns inte"))
+        before = set(self.agenda_done.get(key, []))
         ticked = [x for x in self.agenda_done.get(key, []) if x != step_id]
         if done:
             ticked.append(step_id)
         self.agenda_done[key] = ticked
         self._agenda_save()
+        ids = {s.get("id") for s in routine.get("steps", [])}
+        if ids and not ids <= before and ids <= set(ticked) and (sounds := self.p.objects.get("sounds")):
+            sounds.fire_event(routine, "done", f"r:{routine['id']}", {"routine": routine.get("name", "")})  # all ticked off
 
     async def async_agenda_close(self, key: str) -> None:
         """The cross shown when everything is ticked off: the agenda leaves the screens."""

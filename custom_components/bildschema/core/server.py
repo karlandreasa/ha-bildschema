@@ -383,6 +383,14 @@ class DisplayServer:
             key = boards.place_key(scheme, request.query.get("view") or "full", request.query.get("screen"))
             await boards.async_apply(state, key, lambda image_id: f"image/{image_id}{suffix}", lambda board_id, k: f"photo/{board_id}/{k}{suffix}",
                                      part=part or None, screen_id=request.query.get("screen") or None)
+        # Sounds for events (an untimed routine or a board shown here: started, all ticked off …).
+        sounds = self.p.objects.get("sounds")
+        if sounds and not state.get("split"):
+            refs = {f"r:{state['routine']['id']}"} if state.get("routine") and state["routine"].get("agenda") else set()
+            refs |= {f"b:{b['id']}" for b in ((state.get("board") or {}).get("list") or [])}
+            sid = request.query.get("screen")
+            tv = next((sc.get("entity") for sc in self.manager.settings.get("screens") or [] if sid and sc.get("id") == sid), None)
+            state["live_cues"] = sounds.live_cues(refs, tv, lambda sound_id: f"sound/{sound_id}{suffix}") if refs else []
         return web.json_response(state, headers={"Cache-Control": "no-store"})
 
     async def _check(self, request: web.Request) -> web.Response:

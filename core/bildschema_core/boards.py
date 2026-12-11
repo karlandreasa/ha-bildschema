@@ -116,6 +116,7 @@ class BoardManager:
         self.night: dict[str, Any] = {"enabled": False, "from": "22:00", "to": "06:00"}
         # "Show now": place -> board id, until stopped, the screen is turned off or a routine is shown there.
         self.overrides: dict[str, str] = {}
+        self._shown_prev: set[str] | None = None  # for the boards' "when it starts showing" sound
         self.rev = 1
         self._changed = asyncio.Event()
         self._unsub: list[Callable[[], None]] = []
@@ -144,6 +145,7 @@ class BoardManager:
 
     async def async_save(self) -> None:
         await self._store.async_save({"boards": self.boards, "places": self.places, "night": self.night, "overrides": self.overrides})
+        self._check_shown()
         self.notify()
         for listener in list(self._listeners):
             listener()
@@ -227,13 +229,30 @@ class BoardManager:
         await self.async_save()
 
     # ------------------------------------------------------------------ checklists
+    def _event(self, b: dict[str, Any], kind: str, values: dict[str, Any] | None = None) -> None:
+        if sounds := self.p.objects.get("sounds"):
+            sounds.fire_event(b, kind, f"b:{b['id']}", {"routine": b.get("title", ""), **(values or {})})
+
+    def _check_shown(self) -> None:
+        """A board that starts being shown somewhere plays its "start" sound (once, however many screens)."""
+        now = self.shown_ids()
+        if self._shown_prev is not None:
+            for b in self.boards:
+                if b["id"] in now and b["id"] not in self._shown_prev:
+                    self._event(b, "start")
+        self._shown_prev = now
+
     async def async_check(self, board_id: str, item_id: str | None, done: bool | None) -> dict[str, Any]:
         b = self.board(board_id)
-        for item in b.get("items", []):
+        items = b.get("items", [])
+        for item in items:
             if item["id"] == item_id or (item_id and item.get("text", "").strip().lower() == item_id.strip().lower()):
+                was_all = bool(items) and all(i.get("done") for i in items)
                 item["done"] = (not item.get("done")) if done is None else bool(done)
                 item["at"] = time.time()
                 await self.async_save()
+                if not was_all and all(i.get("done") for i in items):
+                    self._event(b, "done")  # the last item ticked off
                 return b
         raise error(tr(self.p.language, "Punkten finns inte"))
 
@@ -256,9 +275,14 @@ class BoardManager:
         """One part more (or less) filled in."""
         _b, row = self._progress_row(board_id, row_id)
         parts = max(1, int(row.get("parts") or 1))
-        row["filled"] = max(0, min(parts, int(row.get("filled") or 0) + delta))
+        before, pot = int(row.get("filled") or 0), int(_b.get("pot") or 0)
+        row["filled"] = max(0, min(parts, before + delta))
         self._full_pot(_b)
         await self.async_save()
+        if before < parts <= row["filled"]:
+            self._event(_b, "row", {"step": row.get("name", "")})  # a subject full
+        if int(_b.get("pot") or 0) > pot:
+            self._event(_b, "done")  # "Full pott!"
 
     @staticmethod
     def _full_pot(b: dict[str, Any]) -> None:
@@ -332,6 +356,7 @@ class BoardManager:
         if changed:
             await self.async_save()
         else:
+            self._check_shown()
             self.notify()  # schedules and night are minute-based: displays re-check
 
     # ------------------------------------------------------------------ high scores

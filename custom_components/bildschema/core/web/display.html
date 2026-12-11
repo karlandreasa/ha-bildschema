@@ -535,6 +535,7 @@
     setClass(document.body, "nodim", s.dim_done === false);
     setTextSize(s);
     render();
+    try { liveSounds(s.live_cues || [], s.now); } catch (e) { jsErrors++; }
   }
 
   /** On Bildschema's own screens: how the page is shown (window vs screen size, full screen,
@@ -1215,6 +1216,20 @@
       firedCues[k] = 1;
       if (now - at < 5000) playCue(list[i]);
     }
+  }
+
+  /** Sounds for events (an untimed routine or a board here started, all ticked off …): each played once, and only
+      if it just happened (a page that loads later stays silent). */
+  var firedLive = {}, liveInit = false;
+  function liveSounds(list, now) {
+    if (/[?&]kiosk=1/.test(location.search)) return;  // (the computer's own screen: Bildschema plays them itself)
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (firedLive[c.key]) continue;
+      firedLive[c.key] = 1;
+      if (liveInit && now - c.at < 15000) playCue(c);
+    }
+    liveInit = true;
   }
 
   /** Browsers only allow sound after a tap; a tap also "unlocks" speech and the cached sounds. */

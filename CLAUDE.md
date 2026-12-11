@@ -305,6 +305,14 @@ Ordning (HA-versionen ska fungera efter varje steg):
    och mottagare (påslagna tv/högtalare, `menu["sounds"]`/`menu["speakers"]` via plattformens `speakers()`: HA =
    media_player.* som inte är off/unavailable/standby; fristående = parkopplade enheter, okänt läge räknas som på).
    `remote_sound {sound, players}` → `sounds.async_test`. Mottagarna kommer ihåg per enhet (localStorage).
+   0.0.122: Ljud för händelser – avdelningen "Ljud" (som rutinernas: ljud/uppläsning, högtalare och/eller
+   helskärmssidan, volym) även för rutiner utan tid (`routine["sound"]`, cues start/done) och tavlor (`board["sound"]`,
+   `BOARD_SOUND`: start = börjar visas någonstans (`boards._check_shown`, en gång oavsett antal skärmar, inte vid
+   uppstart), done = checklistan helt avbockad / Läxor Full pott!, row = ett ämne blir fullt). `sounds.fire_event(owner,
+   kind, ref, values)` spelar på högtalarna och lägger en "live cue" (20 s) som visningssidor som visar `ref` spelar
+   en gång (`state["live_cues"]`, sidan `liveSounds`; tv som är högtalare och visar sidan spelar själv). Rutin utan tid:
+   start planeras i `SoundScheduler._plan`, done i `manager.async_agenda_check`. Panelen: scope "e" (`_evSound`,
+   `_eventSoundHtml`, `evKinds`). Test `dev/stubtests/event_sounds.py`.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

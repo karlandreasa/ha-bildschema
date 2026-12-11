@@ -33,6 +33,24 @@ HM = vol.Match(r"^\d{1,2}:\d{2}$")
 # How much of the screen something uses: width and height in percent (100 = all, as before 0.0.111).
 SCALE = vol.Any(None, vol.Schema({vol.Required("w"): vol.All(vol.Coerce(int), vol.Range(min=30, max=100)),
                                   vol.Required("h"): vol.All(vol.Coerce(int), vol.Range(min=30, max=100))}))
+CUE = vol.Schema(
+    {
+        vol.Optional("mode", default="off"): vol.In(["off", "sound", "tts", "inherit"]),
+        vol.Optional("sound"): vol.Any(None, str),
+        vol.Optional("text", default=""): vol.All(str, vol.Length(max=300)),
+        vol.Optional("seconds"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3600)),
+    }
+)
+# Sounds of an untimed routine or a board: "start" (starts / starts being shown), "done" (all ticked off / Full pott!),
+# "row" (homework: a subject full) – played on the speakers and/or the display page, like a routine's.
+BOARD_SOUND = vol.Schema(
+    {
+        vol.Optional("players", default=[]): [str],
+        vol.Optional("browser", default=False): bool,
+        vol.Optional("volume"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0, max=100))),
+        vol.Optional("cues", default={}): {vol.In(["start", "done", "row"]): CUE},
+    }
+)
 BOARD = vol.Schema(
     {
         vol.Optional("id"): vol.Any(None, str),
@@ -67,6 +85,7 @@ BOARD = vol.Schema(
         vol.Optional("reload"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1440)),
         vol.Optional("clock"): bool,
         vol.Optional("touch"): bool,  # checklists: tick off on a touch screen (on unless turned off)
+        vol.Optional("sound"): vol.Any(None, BOARD_SOUND),
         # split: what is shown on the left (above) and the right (below): "r:<routine/agenda id>" or "b:<board id>"
         vol.Optional("left"): vol.Any(None, vol.All(str, vol.Length(max=80))),
         vol.Optional("right"): vol.Any(None, vol.All(str, vol.Length(max=80))),
@@ -99,14 +118,6 @@ PLACE = vol.Schema(
 )
 NIGHT = vol.Schema({vol.Optional("enabled", default=False): bool, vol.Optional("from", default="22:00"): HM, vol.Optional("to", default="06:00"): HM})
 
-CUE = vol.Schema(
-    {
-        vol.Optional("mode", default="off"): vol.In(["off", "sound", "tts", "inherit"]),
-        vol.Optional("sound"): vol.Any(None, str),
-        vol.Optional("text", default=""): vol.All(str, vol.Length(max=300)),
-        vol.Optional("seconds"): vol.All(vol.Coerce(int), vol.Range(min=1, max=3600)),
-    }
-)
 STEP_SOUND = vol.Schema(
     {
         vol.Optional("own_targets", default=False): bool,

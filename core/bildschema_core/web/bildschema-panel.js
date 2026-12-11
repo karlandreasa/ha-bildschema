@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.121";
+const VERSION = "0.0.122";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -591,6 +591,14 @@ const EN = {
   "Bocka av genom att trycka på skärmen (pekskärm)": "Tick off by tapping the screen (touch screen)",
   "– aldrig på tv-apparater": "– never on TVs",
   "Delad skärm": "Split screen",
+  "När den börjar": "When it starts",
+  "När allt är avbockat": "When everything is ticked off",
+  "När tavlan börjar visas": "When the board starts being shown",
+  "När ett ämne blir fullt": "When a subject is full",
+  "Nu är det dags för {rutin}": "Time for {rutin}",
+  "{moment} är klart!": "{moment} is done!",
+  "I uppläsningar kan du använda <code>{rutin}</code> (namnet) och <code>{moment}</code> (ämnet).": "In read-outs you can use <code>{rutin}</code> (the name) and <code>{moment}</code> (the subject).",
+  "I uppläsningar kan du använda <code>{rutin}</code> (namnet).": "In read-outs you can use <code>{rutin}</code> (the name).",
   "Fjärrkontroll – vad som visas": "Remote control – what is shown",
   "Administratörens val visas på": "An administrator's choices are shown on",
   "Inga skärmar ännu.": "No screens yet.",
@@ -747,6 +755,18 @@ function T(sv, ...args) {
 }
 const CUE_KINDS = ["start", "warn", "stop", "done"];
 const STEP_KINDS = ["start", "warn", "stop"];
+/** Sounds for events: an untimed routine (start, done) and boards (start; checklist done; homework a subject full,
+    Full pott!). */
+const EV_DEFAULT_SOUND = { start: "builtin:pling", done: "builtin:klart", row: "builtin:dubbelpling" };
+const EV_DEFAULT_TEXT = { start: "Nu är det dags för {rutin}", done: "Bra jobbat! {rutin} är klar.", row: "{moment} är klart!" };
+const evKinds = (b) => (b.type === "checklist" ? ["start", "done"] : b.type === "progress" ? ["start", "row", "done"] : ["start"]);
+function cleanEvSound(snd, kinds) {
+  if (!snd) return null;
+  const cues = Object.fromEntries(kinds.map((k) => { const c = snd.cues?.[k] || { mode: "off" };
+    return [k, { mode: c.mode === "inherit" ? "off" : c.mode || "off", sound: c.sound || null, text: c.text || "" }]; }));
+  if (!Object.values(cues).some((c) => c.mode !== "off") && !(snd.players || []).length && !snd.browser) return null;
+  return { players: snd.players || [], browser: !!snd.browser, volume: snd.volume ?? null, cues };
+}
 const CUE_LABEL = { start: "När ett moment börjar", warn: "Innan ett moment slutar", stop: "När ett moment slutar", done: "När rutinen är klar" };
 const DEFAULT_SOUND = { start: "builtin:pling", warn: "builtin:dubbelpling", stop: "builtin:tick", done: "builtin:klart" };
 const DEFAULT_TEXT = { start: "Nu är det dags för {moment}", warn: "{sekunder} sekunder kvar av {moment}", stop: "{moment} är klart", done: "Bra jobbat! {rutin} är klar." };
@@ -1471,7 +1491,7 @@ class BildschemaPanel extends HTMLElement {
           ${ag ? "" : `<span class="muted" id="total">${esc(T("Totalt {0}", dur(this._total(r))))}</span>`}</div>
         <h2 style="margin-top:20px">${esc(T("Förhandsvisning"))}</h2>
         <div class="pwrap"><div class="preview" id="preview">${this._previewHtml(r)}</div></div>
-        ${ag ? this._agendaViewHtml(r) : this._soundHtml(r)}
+        ${ag ? this._agendaViewHtml(r) + this._eventSoundHtml(r, ["start", "done"], { start: "När den börjar", done: "När allt är avbockat" }) : this._soundHtml(r)}
         ${this._routineScreensHtml(r)}
         ${ag || this._standalone ? "" : this._lightHtml(r)}
         ${scaleRows(r, "", this._sizeOpen)}
@@ -1944,6 +1964,7 @@ class BildschemaPanel extends HTMLElement {
       <label class="field">${esc(T("Namn"))}<input data-bd="title" data-b="${i}" value="${esc(b.title || "")}" placeholder="${esc(T(BOARD_NAMES[b.type]))}"></label>
       <div class="muted" style="margin:-4px 0 14px">${esc(T("Namnet används också i kalendern: en händelse som heter likadant visar tavlan."))}</div>
       ${body}
+      ${b.type === "split" ? "" : this._eventSoundHtml(b, evKinds(b), { start: "När tavlan börjar visas", done: b.type === "progress" ? "Full pott!" : "När allt är avbockat", row: "När ett ämne blir fullt" })}
       ${b.type === "split" ? "" : scaleRows(b, `data-b="${i}"`, this._sizeOpen)}
       <div class="actions" style="margin-top:14px"><button class="btn" data-act="bdpreview" data-id="${b.id}">${esc(T("Förhandsvisa"))} →</button>
         <span class="muted" id="bdstatus">${esc(status)}</span><span style="flex:1"></span>
@@ -3594,9 +3615,39 @@ class BildschemaPanel extends HTMLElement {
 
   /** The sound settings object a panel control belongs to: "r" = the routine, "s3" = step 3. */
   _scopeObj(scope) {
+    if (scope === "e") {
+      // An untimed routine's or a board's sounds for events.
+      if (this._kind === "board") { const b = this._bdData().boards.find((x) => x.id === this._bdSel); return b ? this._evSound(b, evKinds(b)) : null; }
+      return this._routine ? this._evSound(this._routine, ["start", "done"]) : null;
+    }
     const r = this._routine;
     if (!r) return null;
     return scope === "r" ? this._sound(r) : this._stepSound(r.steps[Number(scope.slice(1))]);
+  }
+
+  _evSound(obj, kinds) {
+    if (!obj.sound) obj.sound = { players: [], browser: false, volume: null, cues: {} };
+    obj.sound.cues ||= {};
+    for (const k of kinds) {
+      const c = obj.sound.cues[k];
+      if (!c || c.mode === "inherit") obj.sound.cues[k] = { mode: "off", sound: EV_DEFAULT_SOUND[k], text: T(EV_DEFAULT_TEXT[k]), seconds: 10 };
+    }
+    return obj.sound;
+  }
+
+  /** "Sound" for an untimed routine or a board: a sound (or read-out text) when it starts, when all is done … */
+  _eventSoundHtml(obj, kinds, labels) {
+    const snd = this._evSound(obj, kinds);
+    const on = kinds.filter((k) => ["sound", "tts"].includes(snd.cues[k].mode)).map((k) => T(labels[k]).toLowerCase());
+    const where = [...(snd.browser ? [T("helskärmssidan")] : []), ...(snd.players.length ? [T("{0} högtalare", snd.players.length)] : [])];
+    const summary = on.length ? `${on.join(", ")}${where.length ? " · " + where.join(", ") : ""}` : T("av");
+    const head = `<button class="collapse" data-act="togglesound"><span class="chev">${this._soundOpen ? "▾" : "▸"}</span> <b>${esc(T("Ljud"))}</b> <span class="muted">${esc(summary)}</span></button>`;
+    if (!this._soundOpen) return head;
+    const anyTts = kinds.some((k) => snd.cues[k].mode === "tts");
+    return `${head}<div class="cues">${kinds.map((k) => this._cueRow("e", k, snd.cues[k], false, snd, T(labels[k]))).join("")}</div>
+      ${anyTts ? `<p class="muted">${T(kinds.includes("row") ? "I uppläsningar kan du använda <code>{rutin}</code> (namnet) och <code>{moment}</code> (ämnet)." : "I uppläsningar kan du använda <code>{rutin}</code> (namnet).")}</p>` : ""}
+      ${anyTts && !this._data.settings.tts_engine && !this._standalone ? `<p class="muted">${esc(T("Välj en uppläsningstjänst under Inställningar (⚙) → Ljud för uppläsning på högtalare."))}</p>` : ""}
+      ${this._targetsHtml("e", snd)}`;
   }
 
   _hasOwnSound(step) {
@@ -3604,12 +3655,12 @@ class BildschemaPanel extends HTMLElement {
     return !!(snd && (snd.own_targets || Object.values(snd.cues || {}).some((c) => c.mode && c.mode !== "inherit")));
   }
 
-  _cueRow(scope, k, c, inherit, targets) {
+  _cueRow(scope, k, c, inherit, targets, labelText = null) {
     const a = `data-scope="${scope}" data-cue="${k}"`;
     const soundOpts = this._data.sounds.map((x) => `<option value="${esc(x.id)}" ${x.id === c.sound ? "selected" : ""}>${esc(x.name)}</option>`).join("");
     const label = k === "warn"
       ? `${esc(T("Innan ett moment slutar"))}${c.mode !== "inherit" ? `: <input type="number" min="1" max="3600" ${a} data-k="seconds" value="${esc(c.seconds)}" style="width:72px"> ${esc(T("sek före"))}` : ""}`
-      : esc(T(CUE_LABEL[k]));
+      : esc(labelText ?? T(CUE_LABEL[k]));
     let detail = "";
     if (c.mode === "sound") {
       detail = `<select ${a} data-k="sound">${soundOpts}</select>
@@ -3920,6 +3971,7 @@ class BildschemaPanel extends HTMLElement {
       const c = snd.cues[t.dataset.cue], k = t.dataset.k;
       c[k] = k === "seconds" ? Math.max(1, Number(t.value) || 1) : t.value;
     } else return false;
+    if (scope === "e" && this._kind === "board") { this._bdChanged(rerender); if (rerender) this._render(); return true; }
     this._dirty = true;
     if (rerender) this._render();
     else for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
@@ -3929,7 +3981,7 @@ class BildschemaPanel extends HTMLElement {
   /** The cue that actually plays for a control (a step's "as the routine" uses the routine's). */
   _effectiveCue(scope, kind) {
     const own = this._scopeObj(scope)?.cues?.[kind];
-    if (scope !== "r" && (!own || own.mode === "inherit")) return this._sound(this._routine).cues[kind];
+    if (scope !== "r" && scope !== "e" && (!own || own.mode === "inherit")) return this._sound(this._routine).cues[kind];
     return own;
   }
 
@@ -3942,6 +3994,14 @@ class BildschemaPanel extends HTMLElement {
   _testCue(scope, kind) {
     const r = this._routine;
     const c = this._effectiveCue(scope, kind);
+    if (scope === "e") {
+      const t = this._scopeObj("e"), name = this._kind === "board" ? this._bdData().boards.find((x) => x.id === this._bdSel)?.title : r?.name;
+      this._do(async () => {
+        await this._ws("test_sound", { players: t.players, cue: { mode: c.mode, sound: c.sound, text: c.text, seconds: 10 }, volume: t.volume ?? null, routine: name || "" });
+        this._toast(T("Skickat till högtalarna."));
+      });
+      return;
+    }
     const own = scope === "r" ? this._sound(r) : this._stepSound(r.steps[Number(scope.slice(1))]);
     const targets = scope !== "r" && own.own_targets ? own : this._sound(r);
     this._do(async () => {
@@ -3973,7 +4033,8 @@ class BildschemaPanel extends HTMLElement {
     this._uploading = null;
     if (last && scope) {
       const c = this._scopeObj(scope).cues[kind];
-      c.sound = last.id; c.mode = "sound"; this._dirty = true;
+      c.sound = last.id; c.mode = "sound";
+      if (scope === "e" && this._kind === "board") this._bdChanged(true); else this._dirty = true;
     }
     if (last) this._toast(T("Uppladdat: {0}", last.name));
     this._render();
@@ -4891,6 +4952,7 @@ function scaleRows(item, attrs, open) {
 /** What is sent for a board (the panel's own helper fields left out). */
 function cleanBoard(b) {
   const out = { id: b.id, type: b.type, title: b.title || "" };
+  if (b.type !== "split") out.sound = cleanEvSound(b.sound, evKinds(b));
   if (b.type !== "split") Object.assign(out, { scale: cleanScale(b.scale ?? oldSize(b.size)), scale_split: cleanScale(b.scale_split ?? oldSize(b.size_split)) });
   if (b.type === "highscore") Object.assign(out, { unit: b.unit || "", order: b.order || "desc", top: Number(b.top) || 10, sep: b.sep ?? ".",
     rows: (b.rows || []).filter((r) => (r.name || "").trim()).map((r) => ({ id: r.id, name: r.name.trim(), score: Number(r.score) || 0 })) });
