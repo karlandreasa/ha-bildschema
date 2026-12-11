@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.123";
+const VERSION = "0.0.124";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -591,6 +591,8 @@ const EN = {
   "Bocka av genom att trycka på skärmen (pekskärm)": "Tick off by tapping the screen (touch screen)",
   "– aldrig på tv-apparater": "– never on TVs",
   "Delad skärm": "Split screen",
+  "OK, dölj förklaringen": "OK, hide the explanation",
+  "Ångra ändringarna sedan du sparade senast?": "Undo the changes since you last saved?",
   "När den börjar": "When it starts",
   "När allt är avbockat": "When everything is ticked off",
   "När tavlan börjar visas": "When the board starts being shown",
@@ -1806,8 +1808,17 @@ class BildschemaPanel extends HTMLElement {
   _boardPane() {
     const b = this._bdCur();
     if (!b) return `<div class="card muted">${esc(T("Skapa en tavla till vänster."))}</div>`;
-    const status = this._bdSaving ? T("Sparar …") : this._bdSavedAt ? `✓ ${T("Sparat")}` : "";
+    const status = this._bdStatusText();
     const where = this._bdWhere(b);
+    let helpHidden = false;
+    try { helpHidden = localStorage.getItem("bildschema.boardhelp") === "hidden"; } catch (_e) { /* private mode */ }
+    const whereLine = `<p class="muted" style="margin:0">${where.length ? esc(T("Visas just nu på: {0}", where.join(", "))) : esc(T("Den här tavlan är inte vald någonstans ännu."))}</p>`;
+    if (helpHidden) {
+      // The explanation is gone for good (OK pressed once): only where it is shown, in one line.
+      return `${this._showNowHtml(b)}${this._boardEditor(b, status)}
+        <div class="card row" style="align-items:center;gap:12px;flex-wrap:wrap">${whereLine}<span style="flex:1"></span>
+          <button class="btn small" data-act="settings" data-scroll="places">⚙ ${esc(T("Välj var den visas"))}</button></div>`;
+    }
     return `${this._showNowHtml(b)}${this._boardEditor(b, status)}
       <div class="card"><h2>${esc(T("Så visas tavlan"))}</h2>
         <ul class="help">
@@ -1817,8 +1828,9 @@ class BildschemaPanel extends HTMLElement {
           <li>${T("Rutiner går alltid före. En minut efter att en rutin är klar tar tavlorna över.")}</li>
           <li>${T("<b>Från resten av Home Assistant</b>: varje adress och skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu, och varje skärm en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.")}</li>
         </ul>
-        <p class="muted" style="margin-bottom:0">${where.length ? esc(T("Visas just nu på: {0}", where.join(", "))) : esc(T("Den här tavlan är inte vald någonstans ännu."))}</p>
-        <div class="actions"><button class="btn" data-act="settings" data-scroll="places">⚙ ${esc(T("Välj var den visas"))}</button></div></div>`;
+        ${whereLine}
+        <div class="actions"><button class="btn" data-act="settings" data-scroll="places">⚙ ${esc(T("Välj var den visas"))}</button>
+          <span style="flex:1"></span><button class="btn primary" data-act="bdhelpok">${esc(T("OK, dölj förklaringen"))}</button></div></div>`;
   }
 
   /** "Show now" on one address or screen at a time; each place has its own, independent of the others. */
@@ -1967,7 +1979,9 @@ class BildschemaPanel extends HTMLElement {
       ${b.type === "split" ? "" : this._eventSoundHtml(b, evKinds(b), { start: "När tavlan börjar visas", done: b.type === "progress" ? "Full pott!" : "När allt är avbockat", row: "När ett ämne blir fullt" })}
       ${b.type === "split" ? "" : scaleRows(b, `data-b="${i}"`, this._sizeOpen)}
       <div class="actions" style="margin-top:14px"><button class="btn" data-act="bdpreview" data-id="${b.id}">${esc(T("Förhandsvisa"))} →</button>
-        <span class="muted" id="bdstatus">${esc(status)}</span><span style="flex:1"></span>
+        <button class="btn primary" data-act="bdsave" ${this._bdUnsaved && !this._bdSaving ? "" : "disabled"}>${esc(T("Spara"))}</button>
+        <button class="btn" data-act="bdrevert" ${this._bdUnsaved ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
+        <span class="${this._bdUnsaved ? "unsaved" : "muted"}" id="bdstatus">${esc(status)}</span><span style="flex:1"></span>
         <button class="btn danger" data-act="bddel" data-b="${i}">${esc(T("Ta bort tavla"))}</button></div></div>`;
   }
 
@@ -2010,19 +2024,27 @@ class BildschemaPanel extends HTMLElement {
   }
 
   /** Changes are saved by themselves a moment after you stop typing, and the displays follow at once. */
-  _bdChanged(rerender) {
+  /** A board was changed: saved when "Save" is pressed (like routines). Places, night and new/removed boards and
+      high score points are saved at once (`autosave`). */
+  _bdChanged(rerender, autosave = false) {
     clearTimeout(this._bdTimer);
     this._bdDirty = true;
-    this._bdTimer = setTimeout(() => this._bdSave(), 600);
+    if (autosave) this._bdTimer = setTimeout(() => this._bdSave(autosave === "places"), 600);
+    else this._bdUnsaved = true;
     if (rerender) this._render();
+    else this._bdSetStatus();
   }
 
-  async _bdSave() {
+  async _bdSave(placesOnly = false) {
     const bd = this._bdData();
+    // Places and night are saved at once – then unsaved changes to the boards themselves stay unsaved.
+    const keep = placesOnly && this._bdUnsaved;
     this._bdSaving = true; this._bdSetStatus();
     try {
-      const res = await this._ws("save_boards", { boards: bd.boards.map(cleanBoard), places: bd.places, night: bd.night });
-      this._bdDirty = false;
+      const boards = keep ? (this._data.boards?.boards || []) : bd.boards;
+      const res = await this._ws("save_boards", { boards: boards.map(cleanBoard), places: bd.places, night: bd.night });
+      if (keep) { this._data.boards = { ...res, boards: res.boards }; this._bdSaving = false; this._bdSetStatus(); return; }
+      this._bdDirty = false; this._bdUnsaved = false;
       this._data.boards = res;
       this._bdMergeTicks(res);
       this._bdSavedAt = Date.now();
@@ -2058,7 +2080,12 @@ class BildschemaPanel extends HTMLElement {
 
   _bdSetStatus() {
     const el = this.shadowRoot.getElementById("bdstatus");
-    if (el) el.textContent = this._bdSaving ? T("Sparar …") : this._bdSavedAt ? `✓ ${T("Sparat")}` : "";
+    if (el) el.textContent = this._bdStatusText();
+    for (const b of this.shadowRoot.querySelectorAll('[data-act="bdsave"],[data-act="bdrevert"]')) b.disabled = !this._bdUnsaved || this._bdSaving;
+  }
+
+  _bdStatusText() {
+    return this._bdSaving ? T("Sparar …") : this._bdUnsaved ? `● ${T("Osparade ändringar")}` : this._bdSavedAt ? `✓ ${T("Sparat")}` : "";
   }
 
   _bdStart() {
@@ -2101,7 +2128,7 @@ class BildschemaPanel extends HTMLElement {
     const bd = this._bdData();
     if (t.dataset.nt) {
       bd.night[t.dataset.nt] = t.type === "checkbox" ? t.checked : t.value;
-      this._bdChanged(t.type === "checkbox");
+      this._bdChanged(t.type === "checkbox", "places");
       return;
     }
     if (t.dataset.pl) {
@@ -2117,7 +2144,7 @@ class BildschemaPanel extends HTMLElement {
       } else if (k === "from" || k === "to") p.schedule[Number(t.dataset.r)][k] = t.value;
       else if (k === "rotate") p.rotate = Number(t.value) || 30;
       else p[k] = t.checked;
-      this._bdChanged(k === "mode" || k === "board" || (t.type === "checkbox" && k !== "board"));
+      this._bdChanged(k === "mode" || k === "board" || (t.type === "checkbox" && k !== "board"), "places");
       return;
     }
     const b = bd.boards[Number(t.dataset.b)], k = t.dataset.bd, r = Number(t.dataset.r);
@@ -2158,6 +2185,15 @@ class BildschemaPanel extends HTMLElement {
           (err) => this._toast(errText(err), true));
         return;
       }
+      case "bdhelpok":
+        try { localStorage.setItem("bildschema.boardhelp", "hidden"); } catch (_e) { /* private mode: until reload */ }
+        this._render(); return;
+      case "bdsave": clearTimeout(this._bdTimer); this._bdSave().then(() => this._render()); return;
+      case "bdrevert":
+        if (!confirm(T("Ångra ändringarna sedan du sparade senast?"))) return;
+        clearTimeout(this._bdTimer); this._bd = null; this._bdDirty = false; this._bdUnsaved = false;
+        if (!this._bdData().boards.some((x) => x.id === this._bdSel)) this._bdSel = this._bdData().boards[0]?.id || null;
+        this._render(); this._pvSend(); return;
       case "bdsel": this._bdSel = el.dataset.id; this._kind = "board"; this._render(); this._bdStart(); this._pvSend(); this._refreshCal(); return;
       case "bdnew": {
         const type = el.dataset.type;
@@ -2169,7 +2205,7 @@ class BildschemaPanel extends HTMLElement {
         if (type === "split") Object.assign(nb, { left: "", right: "", ratio: 50 });
         if (type === "progress") Object.assign(nb, { title: T("Läxor"), remote_users: [], rows: [{ id: uid(), name: "", parts: 5, filled: 0, trophies: 0, reset_day: null, reset_time: "03:00" }] });
         bd.boards.push(nb); this._bdSel = nb.id; this._kind = "board";
-        this._bdChanged(true); this._bdStart();
+        this._bdChanged(true, true); this._bdStart();
         requestAnimationFrame(() => this.shadowRoot.querySelector('[data-bd="title"]')?.focus());
         return;
       }
@@ -2177,7 +2213,7 @@ class BildschemaPanel extends HTMLElement {
         if (!confirm(T("Ta bort tavlan?"))) return;
         bd.boards.splice(bd.boards.indexOf(b), 1);
         for (const p of Object.values(bd.places)) p.boards = (p.boards || []).filter((id) => id !== b.id);
-        this._bdChanged(true); return;
+        this._bdChanged(true, true); return;
       case "bdaddrow":
         if (b.type === "progress") {
           b.rows.push({ id: uid(), name: "", parts: 5, filled: 0, trophies: 0, reset_day: null, reset_time: "03:00" });
@@ -2213,7 +2249,7 @@ class BildschemaPanel extends HTMLElement {
         if (inp) { inp.value = ""; inp.focus(); }
         return;
       }
-      case "bdpts": b.rows[r].score = Math.round((Number(b.rows[r].score) || 0) + Number(el.dataset.d)); this._bdChanged(true); return;
+      case "bdpts": b.rows[r].score = Math.round((Number(b.rows[r].score) || 0) + Number(el.dataset.d)); this._bdChanged(true, true); return;
       case "bdreset":
         this._ws("board_reset", { board: b.id }).then((res) => { for (const it of b.items) it.done = false; this._data.boards = res; this._render(); this._pvSend(); }, (err) => this._toast(errText(err), true));
         return;
@@ -2226,12 +2262,12 @@ class BildschemaPanel extends HTMLElement {
         if (im?.photo) this._ws("delete_image", { image_id: id }).then((d) => this._apply(d, false), () => {});
         return;
       }
-      case "pladdw": { const p = bd.places[el.dataset.pl]; (p.schedule ||= []).push({ days: [0, 1, 2, 3, 4, 5, 6], from: "15:00", to: "18:00" }); this._bdChanged(true); return; }
-      case "pldelw": bd.places[el.dataset.pl].schedule.splice(r, 1); this._bdChanged(true); return;
+      case "pladdw": { const p = bd.places[el.dataset.pl]; (p.schedule ||= []).push({ days: [0, 1, 2, 3, 4, 5, 6], from: "15:00", to: "18:00" }); this._bdChanged(true, "places"); return; }
+      case "pldelw": bd.places[el.dataset.pl].schedule.splice(r, 1); this._bdChanged(true, "places"); return;
       case "pldays": {
         const w = bd.places[el.dataset.pl].schedule[r], d = Number(el.dataset.d);
         w.days = (w.days || []).includes(d) ? w.days.filter((x) => x !== d) : [...(w.days || []), d].sort();
-        this._bdChanged(true); return;
+        this._bdChanged(true, "places"); return;
       }
     }
   }

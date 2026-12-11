@@ -320,6 +320,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    Webbsida-tavla: adress utan https:// får det (`_web_url`/`webUrl`). Fjärrkontrollens ljud: aldrig tv-apparater
    (`const.is_speaker` + skärmarnas mediaspelare), "Skärmarna (helskärmssidan)" = live cue med ref "*" (hela sidan,
    inte halvorna). Mobilmenyn: höjd 100dvh och "Stäng allt" fast längst ner (sticky).
+   0.0.124: Tavlor sparas med knappen Spara (och Ångra ändringar) som rutiner (`_bdChanged(rerender, autosave)`,
+   `_bdUnsaved`). Direkt sparas fortfarande: ny/borttagen tavla, highscore-poäng och platser/natt (`autosave =
+   "places"` skickar serverns tavlor, så osparade tavländringar förblir osparade). "Så visas tavlan" kan döljas för
+   gott ("OK, dölj förklaringen", localStorage `bildschema.boardhelp`) – sedan en rad med var den visas.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
