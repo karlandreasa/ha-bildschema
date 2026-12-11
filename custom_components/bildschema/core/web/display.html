@@ -463,9 +463,12 @@
   /** Text size (the setting "Text size": four steps, one for screens and one for pages embedded in e.g.
       DAKboard). Only text grows; pictures keep their size. */
   var TS = 1;
-  function setTextSize(s) {
-    var steps = [1, 1.15, 1.3, 1.5];
-    var n = Number((OUTER_IN_FRAME && !PREVIEW ? s.text_size_embedded : s.text_size) || 1);
+  /** The text size: one per kind (routine, agenda and the boards with text), for screens and for embedded pages. */
+  function setTextSize(s, kind) {
+    var steps = [1, 1.15, 1.3, 1.5], emb = OUTER_IN_FRAME && !PREVIEW;
+    kind = kind || (s.routine ? (s.routine.agenda ? "agenda" : "routine") : (boardKey && board ? board.type : "routine"));
+    var per = (s.text_sizes || {})[kind];
+    var n = per ? per[emb ? 1 : 0] : kind === "routine" || kind === "agenda" ? (emb ? s.text_size_embedded : s.text_size) : 1;
     var ts = steps[Math.max(1, Math.min(4, Math.round(n) || 1)) - 1];
     if (ts === TS) return;
     TS = ts;
@@ -909,6 +912,7 @@
     setClass(document.body, "webfull", b.type === "web" && !b.clock);
     if (key !== boardKey) {
       boardKey = key; board = b;
+      if (state) setTextSize(state, b.type);
       buildBoard(b);
     }
     if (b.type === "photos") stepPhotos(b, now);
@@ -1046,6 +1050,11 @@
     if (size < least) {
       bd.style.fontSize = least + "px";
       startScroll();
+    } else if (TS > 1) {
+      // A larger text size than fits: larger anyway, and the list scrolls slowly if needed.
+      bd.style.fontSize = size * TS + "px";
+      var hh = bd.getElementsByTagName("h1")[0], box = byClass(bd, "vp").firstChild;
+      if (box.offsetHeight > h - (hh ? hh.offsetHeight : 0)) startScroll();
     }
     var vp = byClass(bd, "vp"), h1 = bd.getElementsByTagName("h1")[0];
     vp.style.top = (h1 ? h1.offsetTop + h1.offsetHeight + parseFloat(bd.style.fontSize) * 0.4 * 1.6 : 0) + "px";

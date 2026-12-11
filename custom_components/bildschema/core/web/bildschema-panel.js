@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.112";
+const VERSION = "0.0.113";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -591,6 +591,10 @@ const EN = {
   "Bocka av genom att trycka på skärmen (pekskärm)": "Tick off by tapping the screen (touch screen)",
   "– aldrig på tv-apparater": "– never on TVs",
   "Delad skärm": "Split screen",
+  "Textstorlek": "Text size",
+  "På skärmarna": "On the screens",
+  "I DAKboard (inbäddade sidor)": "In DAKboard (embedded pages)",
+  "Tavlor fyller redan skärmen: större text där gör att listan rullar sakta om den inte får plats. Fotovisare och webbsidor har egna inställningar.": "Boards already fill the screen: larger text there makes the list scroll slowly if it doesn't fit. Photo frames and web pages have settings of their own.",
   "Storlek på skärmen": "Size on the screen",
   "Ensam:": "On its own:",
   "I delad skärm:": "In a split screen:",
@@ -875,6 +879,8 @@ main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 .shownow .showing { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--success-color, #2e7d32) 12%, transparent); }
 .shownow .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success-color, #2e7d32); display: inline-block; }
 .help { margin: 0 0 10px; padding-left: 1.2em; } .help li { margin: 6px 0; }
+.tstab { border-collapse: collapse; margin: 4px 0; } .tstab td, .tstab th { padding: 3px 10px 3px 0; text-align: left; font-weight: 400; }
+.tstab th { font-size: 13px; color: var(--secondary-text-color); }
 .newboard { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .pgrow { padding: 10px 0 4px; border-bottom: 1px solid var(--divider-color, #e0e0e0); }
 .pgrow .row { gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
@@ -3057,8 +3063,13 @@ class BildschemaPanel extends HTMLElement {
         <label class="field">${esc(T("Tema"))}<select data-s="theme">${THEMES.map(([v, name]) => `<option value="${v}" ${(s.theme || "dark") === v ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></label>
         ${chk("idle_black", "Svart skärm när ingen rutin visas")}
         ${chk("show_seconds", "Visa sekunder på klockan")}
-        <div class="row" style="gap:16px;flex-wrap:wrap">${[["text_size", "Textstorlek på skärmarna"], ["text_size_embedded", "Textstorlek i DAKboard (inbäddade sidor)"]].map(([k, label]) =>
-          `<label class="field">${esc(T(label))}<select data-s="${k}">${TEXT_SIZES.map((name, i) => `<option value="${i + 1}" ${Number(s[k] || 1) === i + 1 ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></label>`).join("")}</div>
+        <div class="sublabel" style="margin-top:8px">${esc(T("Textstorlek"))}</div>
+        <table class="tstab"><tr><th></th><th>${esc(T("På skärmarna"))}</th><th>${esc(T("I DAKboard (inbäddade sidor)"))}</th></tr>
+          ${[["routine", "Rutiner"], ["agenda", "Bildordningar"], ["highscore", "Highscore"], ["checklist", "Checklista"], ["progress", "Läxor"]].map(([kind, label]) => `<tr><td>${esc(T(label))}</td>${[0, 1].map((e) => {
+            const v = textSizeOf(s, kind, e);
+            return `<td><select data-ts="${kind}:${e}">${TEXT_SIZES.map((name, i) => `<option value="${i + 1}" ${v === i + 1 ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></td>`;
+          }).join("")}</tr>`).join("")}</table>
+        <p class="muted" style="margin:4px 0 10px">${esc(T("Tavlor fyller redan skärmen: större text där gör att listan rullar sakta om den inte får plats. Fotovisare och webbsidor har egna inställningar."))}</p>
         ${chk("dim_done", "Tona ner avklarade moment")}
         ${chk("agenda_list_only", "Bildordningar: visa bara listan (utan stora rutan för pågående moment)")}
         ${chk("blur_bg", "Suddig bakgrund av bilden runt bilderna (\"glas\")")}
@@ -3496,6 +3507,17 @@ class BildschemaPanel extends HTMLElement {
       f[t.dataset.tls] = t.type === "checkbox" ? t.checked : t.value;
       const btn = this.shadowRoot.querySelector('[data-act="tlssetup"]');
       if (btn) btn.disabled = !this._tlsReady();
+      return;
+    }
+    if (t.dataset.ts) {
+      // Routines keep the old settings (text_size, text_size_embedded); the others are per kind.
+      const [kind, e] = t.dataset.ts.split(":"), v = Number(t.value) || 1;
+      if (kind === "routine") this._settings[e === "1" ? "text_size_embedded" : "text_size"] = v;
+      else {
+        const all = (this._settings.text_sizes = { ...(this._settings.text_sizes || {}) });
+        all[kind] = [textSizeOf(this._settings, kind, 0), textSizeOf(this._settings, kind, 1)];
+        all[kind][Number(e)] = v;
+      }
       return;
     }
     if (t.dataset.s) {
@@ -4209,7 +4231,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _settingsPayload(s) {
-    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, agenda_list_only: !!s.agenda_list_only, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, linger_minutes: Number(s.linger_minutes) || 0,
+    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, agenda_list_only: !!s.agenda_list_only, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
   }
 
@@ -4778,6 +4800,13 @@ function cleanLight(l) {
   return { on: !!l.on, lights: (l.lights || []).filter((x) => /^light\.[a-z0-9_]+$/.test(x)), duration: n(l.duration, 30, 0, 180), offset: n(l.offset, 0, -120, 120),
     bri_from: n(l.bri_from, 0, 0, 100), bri_to: n(l.bri_to, 100, 1, 100), k_from: l.k_from == null || l.k_from === "" ? null : n(l.k_from, 2200, 1000, 10000),
     k_to: n(l.k_to, 3000, 1000, 10000), color: l.color !== false, fade: n(l.fade, 2, 0, 60) };
+}
+/** The text size (1–4) for a kind of thing, on screens (e = 0) or embedded (e = 1): routines the old settings,
+    agendas as routines unless set, boards normal unless set. */
+function textSizeOf(s, kind, e) {
+  const per = (s.text_sizes || {})[kind];
+  if (per) return Number(per[e]) || 1;
+  return kind === "routine" || kind === "agenda" ? Number(e ? s.text_size_embedded : s.text_size) || 1 : 1;
 }
 /** How much of the screen something uses: {w, h} in % (null = all of it). 0.0.111 had three steps ("size"). */
 function oldSize(n) { return { 2: { w: 80, h: 80 }, 3: { w: 60, h: 60 } }[Number(n)] || null; }

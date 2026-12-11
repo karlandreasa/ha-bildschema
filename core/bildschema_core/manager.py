@@ -885,6 +885,7 @@ class BildschemaManager:
             "show_seconds": bool(self.settings.get("show_seconds", True)),
             "text_size": int(self.settings.get("text_size") or 1),
             "text_size_embedded": int(self.settings.get("text_size_embedded") or 1),
+            "text_sizes": self.settings.get("text_sizes") or {},
             "show_total": bool(self.settings.get("show_total", False)),
             "dim_done": bool(self.settings.get("dim_done", True)),
             "animate_row": bool(self.settings.get("animate_row", True)),

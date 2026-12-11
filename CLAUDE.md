@@ -281,6 +281,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    på rutiner, bildordningar och tavlor; delad skärm-tavlan `left_scale`/`right_scale` (None = det visades egen), till
    halvan som `sw=`/`sh=`. 0.0.111:s `size` (2 = 80 %, 3 = 60 %) läses fortfarande (`_old_size`/`oldSize`).
    Visningssidan `curScale()`/`layout()`: rutin/bildordning = hela sidan (#app) mindre; tavla = bara #board (klockan kvar).
+   0.0.113: Textstorlek per sort under Utseende (tabell): rutiner = de gamla `text_size`/`text_size_embedded`,
+   övriga i `settings["text_sizes"]` = {agenda|highscore|checklist|progress: [skärmar, inbäddade]} (saknas: bildordningar
+   som rutiner, tavlor 1). Visningssidan `setTextSize(s, kind)`; tavlor: storleken som får plats × steget, rullar om det
+   inte får plats. Fotovisare/webbsida har egna inställningar.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

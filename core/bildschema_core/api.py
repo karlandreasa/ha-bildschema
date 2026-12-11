@@ -238,6 +238,10 @@ SETTINGS = vol.Schema(
         vol.Optional("agenda_list_only"): bool,
         vol.Optional("text_size"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
         vol.Optional("text_size_embedded"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
+        # Per kind (routine, agenda, highscore, checklist, progress): [on screens, embedded]; missing = as above
+        # for routines/agendas, normal for boards.
+        vol.Optional("text_sizes"): {vol.In(["routine", "agenda", "highscore", "checklist", "progress"]):
+                                     [vol.All(vol.Coerce(int), vol.Range(min=1, max=4))]},
         vol.Optional("show_total"): bool,
         vol.Optional("dim_done"): bool,
         vol.Optional("animate_row"): bool,
