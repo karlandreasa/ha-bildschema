@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.117";
+const VERSION = "0.0.118";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -603,6 +603,7 @@ const EN = {
   "I DAKboard (inbäddade sidor)": "In DAKboard (embedded pages)",
   "Tavlor fyller redan skärmen: större text där gör att listan rullar sakta om den inte får plats. Fotovisare och webbsidor har egna inställningar.": "Boards already fill the screen: larger text there makes the list scroll slowly if it doesn't fit. Photo frames and web pages have settings of their own.",
   "Storlek": "Size",
+  "bildordning": "agenda",
   "hela skärmen": "the whole screen",
   "ensam": "on its own",
   "delad": "split",
@@ -4358,7 +4359,7 @@ class BildschemaPanel extends HTMLElement {
     const norm = (s) => String(s || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
     const t = norm(summary);
     if (!t) return null;
-    const rs = this._routines.filter((r) => this._total(r) > 0);
+    const rs = this._routines.filter((r) => this._calOk(r));  // routines with time, and agendas with steps
     return rs.find((r) => norm(r.name) === t)
       || rs.filter((r) => norm(r.name) && t.includes(norm(r.name))).sort((a, b) => b.name.length - a.name.length)[0] || null;
   }
@@ -4371,7 +4372,8 @@ class BildschemaPanel extends HTMLElement {
     // Only the calendar Bildschema listens to starts routines; the others are just shown.
     const routine = allDay || !main ? null : this._match(e.summary);
     const board = allDay || !main || routine ? null : this._bdMatch(e.summary);
-    const end = routine ? new Date(s.getTime() + this._total(routine) * 60000) : calEnd;
+    // A routine lasts as long as its steps; an agenda (and a board) as long as the event.
+    const end = routine && !routine.agenda ? new Date(s.getTime() + this._total(routine) * 60000) : calEnd;
     return { raw: e, cal, main, color: main ? null : this._calColor(cal), summary: e.summary || "", s, end, calEnd, allDay, routine, board, recurring: !!(e.rrule || e.recurrence_id) };
   }
 
@@ -4577,7 +4579,7 @@ class BildschemaPanel extends HTMLElement {
         <h2>${e.recurring ? "↻ " : ""}${esc(e.summary)}</h2>
         <p style="margin:4px 0">${esc(e.s.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" }))}${e.allDay ? "" : ` · <b>${esc(hm(e.s))}–${esc(hm(e.end))}</b>`}</p>
         <p>${e.board ? `<span class="badge ok" style="border-left:4px solid #00897b">${esc(T("Visar tavlan {0}", e.board.title))}</span>` : !e.main ? `<span class="badge no" style="border-left:4px solid ${e.color}">${esc(T("Från {0} – visas bara, styr inte skärmarna", this._hass.states[e.cal]?.attributes.friendly_name || e.cal))}</span>` : e.allDay ? `<span class="badge no">${esc(T("heldag – används inte"))}</span>` : e.routine
-          ? `<span class="badge ok">✓ ${esc(e.routine.name)} · ${esc(dur(this._total(e.routine)))}</span>` : `<span class="badge no">${esc(T("ingen rutin heter så"))}</span>`}</p>
+          ? `<span class="badge ok">✓ ${esc(e.routine.name)} · ${esc(e.routine.agenda ? T("bildordning") : dur(this._total(e.routine)))}</span>` : `<span class="badge no">${esc(T("ingen rutin heter så"))}</span>`}</p>
         ${e.raw.rrule ? `<p class="muted">↻ ${esc(describeRrule(e.raw.rrule))}</p>` : ""}
         ${diff}
         ${canDel && !e.allDay ? this._moveHtml(e) : ""}
