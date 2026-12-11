@@ -368,6 +368,9 @@ Ordning (HA-versionen ska fungera efter varje steg):
    0.0.134: akvariet – en fisk på väg in i slottet fastnade ovanför porten (golvet för simmande fiskar låg ovanför
    porten): på väg in får den gå ner till öppningen, och når den inte fram inom 20 s ger den upp (`caveSince`; den som
    skulle gömma sig simmar ut ur bild i stället).
+   0.0.135: akvariet – vid matning kommer ålen ut ur sitt gömställe, och varannan gång simmar den upp i en båge och
+   nappar en bit på vägen ner (läget `snap`). Inställningar "Ålen och malen": `eel_speed`/`catfish_speed`
+   (slow|normal|fast) och `algae` (off|little|normal|much – algfilmen som malen putsar).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

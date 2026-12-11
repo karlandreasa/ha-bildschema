@@ -114,6 +114,9 @@ BOARD = vol.Schema(
         vol.Optional("grow_weeks"): vol.All(vol.Coerce(int), vol.Range(min=0, max=12)),
         vol.Optional("max_visible"): vol.All(vol.Coerce(int), vol.Range(min=1, max=40)),
         vol.Optional("quality"): vol.In(["auto", "low", "high"]),
+        vol.Optional("eel_speed"): vol.In(["slow", "normal", "fast"]),
+        vol.Optional("catfish_speed"): vol.In(["slow", "normal", "fast"]),
+        vol.Optional("algae"): vol.In(["off", "little", "normal", "much"]),
     },
     extra=vol.REMOVE_EXTRA,
 )

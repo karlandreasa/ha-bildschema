@@ -9,6 +9,8 @@
   if (window.BildschemaAquarium) return;
 
   var TAU = Math.PI * 2;
+  var SPEEDS = { slow: 0.55, normal: 1, fast: 1.7 };   // the eel's and the catfish's speed (settings)
+  var ALGAE = { off: 0, little: 0.5, normal: 1, much: 2.2 };  // how much film grows on the glass
   // len: length (share of the tank's height); h: height of the body (share of its length); peak: where it is tallest;
   // speed: cruising speed (tank heights per second); wave: how much the body bends; top/bottom: shape above/below
   var KINDS = {
@@ -627,7 +629,7 @@
   Tank.prototype.now = function () { return this.opts.now ? this.opts.now() : Date.now(); };
 
   Tank.prototype.update = function (b) {
-    var lay = JSON.stringify([b.seed, b.pump, b.cap, b.shoe, b.castle, b.corals, b.stones, b.plants, b.water, b.lamp]);
+    var lay = JSON.stringify([b.seed, b.pump, b.cap, b.shoe, b.castle, b.corals, b.stones, b.plants, b.water, b.lamp, b.algae]);
     this.b = b;
     this.id = b.id;
     if (lay !== this.layKey) { this.layKey = lay; this.L = layout(b); this.size = null; }
@@ -678,10 +680,11 @@
     var W = this.cv.width, H = this.cv.height, L = this.L;
     this.caves = [];
     for (var i = 0; i < L.items.length; i++) { var cg = caveGeom(L.items[i], W, H, L); makeDecor(cg, this.still, this.lamp); this.caves.push(cg); }
-    if (!this.algaeOn) {  // a light film to begin with, in patches
-      this.algaeOn = true;
-      var a = this.algae.getContext("2d"), r = rng(hash(this.b.id));
-      for (i = 0; i < 40; i++) {
+    if (this.algaeOn !== this.b.algae) {  // a light film to begin with, in patches
+      this.algaeOn = this.b.algae;
+      var a = this.algae.getContext("2d"), r = rng(hash(this.b.id)), am = ALGAE[this.b.algae || "normal"];
+      a.clearRect(0, 0, 48, 27);
+      for (i = 0; i < 40 * am; i++) {
         a.fillStyle = "rgba(80,120,50," + (0.015 + r() * 0.03) + ")";
         a.beginPath(); a.arc(r() * 48, 10 + r() * 20, 2 + r() * 5, 0, TAU); a.fill();
       }
@@ -763,6 +766,13 @@
         this.nextFeed = now + b.feed * 60000 * (0.5 + Math.random());
         var fx = 0.15 + Math.random() * 0.7, n = 10 + Math.floor(Math.random() * 8);
         for (i = 0; i < n; i++) this.food.push({ x: fx + (Math.random() - 0.5) * 0.12, y: -Math.random() * 0.03, vy: 0.018 + Math.random() * 0.02, ph: Math.random() * TAU, rest: 0 });
+        // Feeding time: the eel comes out of hiding, and now and then swims up in an arc to snap a piece on the way down.
+        for (var e in this.fish) {
+          var ee = this.fish[e];
+          if (!ee.k.hides || ee.waiting || ee.mode === "away" || ee.mode === "leave") continue;
+          ee.inCave = false; ee.cave = null; ee.until = 0; ee.mode = "wander";
+          if (Math.random() < 0.5) { ee.mode = "snap"; ee.snapUp = true; ee.snapX = fx; ee.until = now + 15000; }
+        }
       }
     }
     for (i = this.food.length - 1; i >= 0; i--) {
@@ -807,10 +817,24 @@
       s.L = Lf;
       var speed = k.speed * (s.mode === "chase" || s.mode === "flee" ? 2.4 : s.mode === "food" ? 1.6 : 1), tx = s.tx, ty = s.ty;
       if (k.whiskers && s.mode !== "visit") speed *= 0.15 + Math.max(0, Math.sin(now / 280 + s.ph)) * 1.8;  // chewing its way along
+      if (k.hides) speed *= SPEEDS[b.eel_speed] || 1;
+      if (k.whiskers) speed *= SPEEDS[b.catfish_speed] || 1;
       // Just dropped in: from the surface, with a splash.
       if (s.f.arrive && typeof s.f.arrive === "number" && now - s.f.arrive < 6000 && !s.dropped) { s.dropped = true; s.x = 0.3 + Math.random() * 0.4; s.y = -0.02; s.vy = 0.25; s.vx = 0; this.splash = { x: s.x, t: now }; }
       if (s.mode === "away") continue;
       if ((s.mode === "chase" || s.mode === "flee") && now > s.until) s.mode = "wander";
+      if (s.mode === "snap") {
+        // Up in an arc towards the falling food, then down again; whatever piece comes within reach is eaten.
+        if (s.snapUp) { tx = s.snapX + (s.x < s.snapX ? 0.05 : -0.05); ty = 0.35; if (s.y < 0.4 || now > s.until - 7000) s.snapUp = false; }
+        else { tx = s.snapX + (s.x < s.snapX ? 0.12 : -0.12); ty = sand(clamp(s.x, 0, 1)) - 0.04; }
+        speed *= 1.5;
+        var hx2 = s.x + s.face * Lf * 0.5 / W;
+        for (j = 0; j < this.food.length; j++) {
+          var fp = this.food[j];
+          if (Math.abs(hx2 - fp.x) * W < Lf * 0.12 && Math.abs(s.y - fp.y) * H < Lf * 0.12) { this.food.splice(j, 1); s.gulp = now; s.snapUp = false; break; }
+        }
+        if (now > s.until || (!s.snapUp && s.y > sand(clamp(s.x, 0, 1)) - 0.08)) s.mode = "wander";
+      }
       if (s.mode === "chase") { tx = s.prey.x; ty = s.prey.y; }
       if (s.mode === "flee") { tx = s.x + (s.x - s.from.x) * 3; ty = s.y + (s.y - s.from.y) * 3; }
       if (s.mode === "wander" || s.mode === "food") {
@@ -902,7 +926,7 @@
       // On the way into the cap, shoe or castle it may go as low as the opening (the castle's gate is by the sand).
       if ((s.mode === "visit" || s.mode === "leave") && s.cave) bottom = Math.max(bottom, s.cave.hy / H + 0.01);
       if (s.mode !== "leave" && s.mode !== "away") s.y = clamp(s.y, 0.05, s.inCave ? 1 : bottom);
-      if (k.bottom && !s.inCave && s.mode !== "visit") s.y += (bottom - s.y) * Math.min(1, dt * 0.8);
+      if (k.bottom && !s.inCave && s.mode !== "visit" && s.mode !== "snap") s.y += (bottom - s.y) * Math.min(1, dt * 0.8);
       var sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
       s.ph += dt * (3 + 9 * sp / (U * 0.1)) * (k.fins === "eel" ? 0.7 : 1);
       if (Math.abs(s.vx) > U * 0.004 && !s.inCave) s.dir = s.vx > 0 ? 1 : -1;  // (inside: no turning back and forth)
@@ -910,7 +934,8 @@
       s.speed = sp;
     }
     // The film on the glass grows slowly (cleaned by the catfish).
-    if (now - this.dirtyAt > 30000) {
+    var am2 = ALGAE[b.algae || "normal"];
+    if (am2 && now - this.dirtyAt > 30000 / am2) {
       this.dirtyAt = now;
       var ag = this.algae.getContext("2d");
       ag.fillStyle = "rgba(80,120,50,0.008)";
@@ -969,7 +994,7 @@
     }
     // The film on the glass, and the catfish on it (in front of everything).
     ctx.save();
-    ctx.globalAlpha = lamp ? 1 : 0.6;
+    ctx.globalAlpha = (lamp ? 1 : 0.6) * (ALGAE[b.algae || "normal"] ? 1 : 0);
     ctx.drawImage(this.algae, 0, 0, W, H);
     ctx.restore();
     for (id in this.fish) {

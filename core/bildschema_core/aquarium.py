@@ -31,6 +31,8 @@ DEFAULTS = {
     "grow_weeks": 3,
     "max_visible": 12,   # the others hide (in the cap or the shoe, or out of sight) and take turns
     "quality": "auto",   # "auto" | "low" | "high"
+    "eel_speed": "normal", "catfish_speed": "normal",  # "slow" | "normal" | "fast"
+    "algae": "normal",   # the film on the glass that the catfish cleans: "off" | "little" | "normal" | "much"
 }
 
 
@@ -131,7 +133,8 @@ def clean_settings(b: dict[str, Any]) -> None:
     b["water"] = int(b["water"]) % 360
     b["pump_label"] = str(b["pump_label"] or "")[:6]
     for k, ok in (("chase", ("off", "some", "often")), ("pump", ("left", "right", "off")), ("pump_text", ("none", "date", "clock", "custom")), ("plants", ("few", "normal", "many")),
-                  ("quality", ("auto", "low", "high"))):
+                  ("quality", ("auto", "low", "high")), ("eel_speed", ("slow", "normal", "fast")),
+                  ("catfish_speed", ("slow", "normal", "fast")), ("algae", ("off", "little", "normal", "much"))):
         if b[k] not in ok:
             b[k] = DEFAULTS[k]
     for k in ("cap", "shoe", "castle", "corals", "stones", "lamp"):

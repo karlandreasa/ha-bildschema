@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.134";
+const VERSION = "0.0.135";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -581,6 +581,15 @@ const EN = {
   "Färger (kropp, mönster, fenor)": "Colours (body, pattern, fins)",
   "Storlek (%)": "Size (%)",
   "Antal": "Number",
+  "Ålen och malen": "The eel and the catfish",
+  "Ålens fart": "The eel's speed",
+  "Malens fart": "The catfish's speed",
+  "Långsam": "Slow",
+  "Snabb": "Fast",
+  "Alger på rutan (malen putsar)": "Algae on the glass (the catfish cleans it)",
+  "Inga": "None",
+  "Lite": "A little",
+  "Mycket": "A lot",
   "Slumpa utseendet": "Random looks",
   "+ Lägg till fisk": "+ Add a fish",
   "Ta bort fisken {0}?": "Remove the fish {0}?",
@@ -2053,6 +2062,11 @@ class BildschemaPanel extends HTMLElement {
           <label class="field">${esc(T("Vattnets färgton"))}<input type="range" min="150" max="240" data-bd="water" data-b="${i}" value="${v("water")}" style="accent-color:hsl(${v("water")},60%,40%)"></label>
           ${sel("quality", "Kvalitet", [["auto", "Automatisk"], ["low", "Enklare (tv, Raspberry Pi)"], ["high", "Högsta"]])}</div>
         <p class="muted" style="margin:2px 0">${esc(T("De andra gömmer sig (i kepsen, skon, slottet eller utom synhåll) och turas om."))}</p>
+        <div class="sublabel" style="margin-top:12px">${esc(T("Ålen och malen"))}</div>
+        <div class="grid2">
+          ${sel("eel_speed", "Ålens fart", [["slow", "Långsam"], ["normal", "Normal"], ["fast", "Snabb"]])}
+          ${sel("catfish_speed", "Malens fart", [["slow", "Långsam"], ["normal", "Normal"], ["fast", "Snabb"]])}
+          ${sel("algae", "Alger på rutan (malen putsar)", [["off", "Inga"], ["little", "Lite"], ["normal", "Normalt"], ["much", "Mycket"]])}</div>
         ${chk("lamp", "Belysning")}<p class="muted" style="margin:2px 0 0 26px">${esc(T("Av: mörkare färger och enklare ritning – mindre jobb för datorn."))}</p>`;
     } else if (b.type === "web") {
       const mixed = /^http:/i.test(b.url || "") && this._data.settings.https;
@@ -5068,7 +5082,7 @@ const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", progress:
 const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫", aquarium: "🐠" };
 const FISH_KINDS = [["tetra", "Stimfisk"], ["angel", "Skalär"], ["guppy", "Guppy"], ["discus", "Diskus"], ["sword", "Svärdbärare"], ["eel", "Ål"], ["catfish", "Mal"]];
 const FISH_PATTERNS = ["Enfärgad", "Ränder", "Längsrand", "Prickar", "Fläckar", "Toning", "Tigerränder", "Kantade fenor"];
-const AQ_DEFAULTS = { feed: 20, chase: "some", pump: "left", pump_text: "date", pump_label: "", cap: true, shoe: true, castle: true, corals: true, stones: true, plants: "normal", water: 195, lamp: true, grow_weeks: 3, max_visible: 12, quality: "auto" };
+const AQ_DEFAULTS = { feed: 20, chase: "some", pump: "left", pump_text: "date", pump_label: "", cap: true, shoe: true, castle: true, corals: true, stones: true, plants: "normal", water: 195, lamp: true, grow_weeks: 3, max_visible: 12, quality: "auto", eel_speed: "normal", catfish_speed: "normal", algae: "normal" };
 /** Random looks for a fish (like the server's): body, pattern and fins that go together. */
 function randomFishLooks() {
   const hex = (h, s, l) => { h = ((h % 1) + 1) % 1; const f = (n) => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); }; return `#${f(0)}${f(8)}${f(4)}`; };
