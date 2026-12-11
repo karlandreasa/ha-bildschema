@@ -299,6 +299,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    höjden, rullar), på mobil/stående menyn från höger som förut; knappen längst till höger.
    0.0.118: Panelens kalender känner igen bildordningar (`_match` tar `_calOk`: rutiner med tid + bildordningar med
    moment); en bildordning varar som händelsen, inte momentens längd.
+   0.0.119: "Bildordning" heter nu "Rutin utan tid" (pl. "Rutiner utan tid") i svenska texter – kalenderns "startar en
+   rutin" gäller då båda. Koden säger fortfarande agenda.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

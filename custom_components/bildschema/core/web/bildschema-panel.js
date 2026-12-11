@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.118";
+const VERSION = "0.0.119";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -13,7 +13,7 @@ const EN = {
   "Kalendern": "The calendar",
   "Uppläsningstjänsten": "The text-to-speech service",
   "Skärmen \"{0}\"": "The screen \"{0}\"",
-  "Bildordningen \"{0}\"": "The agenda \"{0}\"",
+  "Rutinen utan tid \"{0}\"": "The agenda \"{0}\"",
   "Rutinen \"{0}\"": "The routine \"{0}\"",
   "Rutinerna eller inställningarna använder {0} som inte finns här (kalendrar, tv-apparater, högtalare …).": "The routines or settings use {0} that aren't here (calendars, TVs, speakers …).",
   "en sak": "one thing",
@@ -461,10 +461,10 @@ const EN = {
   "Ändra": "Edit",
   "Användaren är sparad.": "The user is saved.",
   "Ta bort användaren \"{0}\"?": "Delete the user \"{0}\"?",
-  "Fjärrkontrollen är en webbsida där man bockar av bildordningar och checklistor, på vilken enhet som helst i hemnätverket. Man loggar in med ett av kontona nedan (de är Bildschemas egna, inte Home Assistants). Här i Home Assistant finns samma sak under fliken Fjärrkontroll.": "The remote control is a web page for ticking off agendas and checklists, on any device in the home network. You log in with one of the accounts below (Bildschema's own, not Home Assistant's). Here in Home Assistant the same thing is in the Remote control tab.",
+  "Fjärrkontrollen är en webbsida där man bockar av rutiner utan tid och checklistor, på vilken enhet som helst i hemnätverket. Man loggar in med ett av kontona nedan (de är Bildschemas egna, inte Home Assistants). Här i Home Assistant finns samma sak under fliken Fjärrkontroll.": "The remote control is a web page for ticking off agendas and checklists, on any device in the home network. You log in with one of the accounts below (Bildschema's own, not Home Assistant's). Here in Home Assistant the same thing is in the Remote control tab.",
   "Inloggningen gäller 90 dagar på varje enhet.": "A login lasts 90 days on each device.",
   "Säkerhetskopia": "Backup",
-  "Allt i Bildschema i en zip-fil: rutiner, bildordningar, tavlor (med poäng och avbockningar), alla inställningar, uppladdade bilder och ljudklipp. Filen innehåller också nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi – förvara den säkert.": "Everything in Bildschema in one zip file: routines, agendas, boards (with scores and ticks), all settings, uploaded pictures and sound clips. The file also holds the key in the display addresses and the SSH key for Raspberry Pi – keep it safe.",
+  "Allt i Bildschema i en zip-fil: rutiner (med och utan tid), tavlor (med poäng och avbockningar), alla inställningar, uppladdade bilder och ljudklipp. Filen innehåller också nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi – förvara den säkert.": "Everything in Bildschema in one zip file: routines, agendas, boards (with scores and ticks), all settings, uploaded pictures and sound clips. The file also holds the key in the display addresses and the SSH key for Raspberry Pi – keep it safe.",
   "Ladda ner säkerhetskopia": "Download backup",
   "Återställ från fil …": "Restore from file …",
   "Ångra senaste återställning": "Undo the last restore",
@@ -477,13 +477,13 @@ const EN = {
   "Återställer … Bildschema startar om, det tar en stund.": "Restoring … Bildschema restarts, this takes a moment.",
   "Återställt. Sidan laddas om …": "Restored. Reloading the page …",
   "Återställningen misslyckades: {0}": "The restore failed: {0}",
-  "Bildordningar": "Agendas",
-  "Ta bort bildordningen \"{0}\"?": "Delete the agenda \"{0}\"?",
-  "Ny bildordning": "New agenda",
-  "Ta bort bildordning": "Delete agenda",
+  "Rutiner utan tid": "Agendas",
+  "Ta bort rutinen utan tid \"{0}\"?": "Delete the agenda \"{0}\"?",
+  "Ny rutin utan tid": "New agenda",
+  "Ta bort rutin utan tid": "Delete agenda",
   "Avbockning": "Ticking off",
   "{0} moment": "{0} steps",
-  "Bildordningen visas när en händelse i kalendern som heter <b>{0}</b> börjar, och ligger kvar tills händelsen slutar.": "The agenda is shown when an event in the calendar called <b>{0}</b> begins, and stays until the event ends.",
+  "Rutinen utan tid visas när en händelse i kalendern som heter <b>{0}</b> börjar, och ligger kvar tills händelsen slutar.": "The agenda is shown when an event in the calendar called <b>{0}</b> begins, and stays until the event ends.",
   "Sök lampa …": "Search lamp …",
   "Så här ser soluppgången ut": "What the sunrise looks like",
   "Ljusstyrka i början": "Brightness at the start",
@@ -511,7 +511,7 @@ const EN = {
   "Färglampor börjar i rött och går via orange till samma vita ljus": "Colour lamps start red and go via orange to the same white light",
   "Efteråt släcks lamporna under": "Afterwards the lamps fade out over",
   "Ljus": "Light",
-  "Bildordningar: visa bara listan (utan stora rutan för pågående moment)": "Agendas: show only the list (without the big box for the current step)",
+  "Rutiner utan tid: visa bara listan (utan stora rutan för pågående moment)": "Agendas: show only the list (without the big box for the current step)",
   "bara listan": "only the list",
   "listan och stora rutan": "the list and the big box",
   "som förvalet": "as the default",
@@ -594,16 +594,16 @@ const EN = {
   "Fjärrkontroll – vad som visas": "Remote control – what is shown",
   "Administratörens val visas på": "An administrator's choices are shown on",
   "Inga skärmar ännu.": "No screens yet.",
-  "Tavlor och delade skärmar som en administratör väljer i Fjärrkontrollens meny visas på de här skärmarna. Rutiner och bildordningar visas på sina egna skärmar.": "Boards and split screens an administrator chooses in the Remote control's menu are shown on these screens. Routines and agendas are shown on their own screens.",
+  "Tavlor och delade skärmar som en administratör väljer i Fjärrkontrollens meny visas på de här skärmarna. Rutiner (med och utan tid) visas på sina egna skärmar.": "Boards and split screens an administrator chooses in the Remote control's menu are shown on these screens. Routines and agendas are shown on their own screens.",
   "Alltid i Fjärrkontrollen": "Always in the Remote control",
   "Inga checklistor eller läxtavlor ännu.": "No checklists or homework boards yet.",
-  "Annars visar Fjärrkontrollen bara det som visas på en skärm just nu (bildordningar som pågår, checklistor och läxor som visas).": "Otherwise the Remote control only shows what is on a screen right now (agendas that are on, checklists and homework being shown).",
+  "Annars visar Fjärrkontrollen bara det som visas på en skärm just nu (rutiner utan tid som pågår, checklistor och läxor som visas).": "Otherwise the Remote control only shows what is on a screen right now (agendas that are on, checklists and homework being shown).",
   "Textstorlek": "Text size",
   "På skärmarna": "On the screens",
   "I DAKboard (inbäddade sidor)": "In DAKboard (embedded pages)",
   "Tavlor fyller redan skärmen: större text där gör att listan rullar sakta om den inte får plats. Fotovisare och webbsidor har egna inställningar.": "Boards already fill the screen: larger text there makes the list scroll slowly if it doesn't fit. Photo frames and web pages have settings of their own.",
   "Storlek": "Size",
-  "bildordning": "agenda",
+  "rutin utan tid": "agenda",
   "hela skärmen": "the whole screen",
   "ensam": "on its own",
   "delad": "split",
@@ -621,10 +621,10 @@ const EN = {
   "Vänster (överst på en stående skärm)": "Left (top on an upright screen)",
   "Höger (underst)": "Right (bottom)",
   "Fördelning": "Split",
-  "Bara en rutin åt gången kan visas – välj en bildordning eller tavla på andra sidan.": "Only one routine at a time can be shown – choose an agenda or a board for the other side.",
-  "En rutin eller bildordning syns här när den pågår (annars klockan). Skärmen delas också av sig själv när två saker ska visas samtidigt – det går att stänga av per skärm under Inställningar → Skärmar.": "A routine or agenda shows here while it runs (else the clock). The screen is also split by itself when two things are to be shown at the same time – this can be turned off per screen under Settings → Screens.",
+  "Bara en rutin åt gången kan visas – välj en rutin utan tid eller tavla på andra sidan.": "Only one routine at a time can be shown – choose an agenda or a board for the other side.",
+  "En rutin (med eller utan tid) syns här när den pågår (annars klockan). Skärmen delas också av sig själv när två saker ska visas samtidigt – det går att stänga av per skärm under Inställningar → Skärmar.": "A routine or agenda shows here while it runs (else the clock). The screen is also split by itself when two things are to be shown at the same time – this can be turned off per screen under Settings → Screens.",
   "Dela skärmen när två saker ska visas samtidigt": "Split the screen when two things are to be shown at the same time",
-  "(t.ex. en rutin och en bildordning – den som började först till vänster)": "(e.g. a routine and an agenda – the one that started first on the left)",
+  "(t.ex. en rutin och en rutin utan tid – den som började först till vänster)": "(e.g. a routine and an agenda – the one that started first on the left)",
   "Får styras från Fjärrkontrollen av": "May be used from the Remote control by",
   "Fjärrkontrollens webbsida": "the remote control web page",
   "Det finns inga konton som inte är administratörer.": "There are no accounts that aren't administrators.",
@@ -1461,7 +1461,7 @@ class BildschemaPanel extends HTMLElement {
       editor = `<div class="card">
         <label class="field">${esc(T("Namn"))}<input data-f="name" value="${esc(r.name)}"></label>
         <div class="muted" id="hintname" style="margin:-4px 0 14px">${ag
-          ? T("Bildordningen visas när en händelse i kalendern som heter <b>{0}</b> börjar, och ligger kvar tills händelsen slutar.", esc(r.name))
+          ? T("Rutinen utan tid visas när en händelse i kalendern som heter <b>{0}</b> börjar, och ligger kvar tills händelsen slutar.", esc(r.name))
           : T("Rutinen startar när en händelse i kalendern som heter <b>{0}</b> börjar.", esc(r.name))}</div>
         ${ag ? `<h2>${esc(T("Avbockning"))}</h2><div id="agcard" class="agcard"></div>` : ""}
         <h2>${esc(T("Moment"))}</h2>
@@ -1481,7 +1481,7 @@ class BildschemaPanel extends HTMLElement {
           <button class="btn" data-act="startnow">${esc(running ? "▶ " : "")}${esc(T(running ? "Starta om på skärmen" : "Visa på skärmen nu"))}</button>
           ${running || scheduled ? `<button class="btn" data-act="stopnow" data-rid="${esc(r.id)}">■ ${esc(T(running ? "Sluta visa" : "Stoppa den här gången"))}</button>` : ""}
           <span style="flex:1"></span>
-          <button class="btn danger" data-act="delroutine">${esc(T(ag ? "Ta bort bildordning" : "Ta bort rutin"))}</button>
+          <button class="btn danger" data-act="delroutine">${esc(T(ag ? "Ta bort rutin utan tid" : "Ta bort rutin"))}</button>
         </div>
         ${this._dirty ? `<div class="dirty" style="margin-top:8px">● ${esc(T("Osparade ändringar"))}</div>` : ""}
       </div>`;
@@ -1491,7 +1491,7 @@ class BildschemaPanel extends HTMLElement {
     const boards = this._bdData().boards.map((b) => `<button class="item ${this._kind === "board" && b.id === this._bdSel ? "on" : ""}" data-act="bdsel" data-id="${b.id}">${icon[b.type]} ${esc(b.title || T(BOARD_NAMES[b.type]))}<small>${esc(T(BOARD_NAMES[b.type]))}</small></button>`).join("");
     return `<div class="cols">
       <div class="card list"><div class="sublabel lh">${esc(T("Rutiner"))}</div>${list}<div class="actions"><button class="btn" data-act="newroutine">+ ${esc(T("Ny rutin"))}</button></div>
-        <div class="sublabel lh" style="margin-top:18px">${esc(T("Bildordningar"))}</div>${agendas}<div class="actions"><button class="btn" data-act="newagenda">+ ${esc(T("Ny bildordning"))}</button></div>
+        <div class="sublabel lh" style="margin-top:18px">${esc(T("Rutiner utan tid"))}</div>${agendas}<div class="actions"><button class="btn" data-act="newagenda">+ ${esc(T("Ny rutin utan tid"))}</button></div>
         <div class="sublabel lh" style="margin-top:18px">${esc(T("Tavlor"))}</div>${boards}
         <div class="newboard">${["highscore", "checklist", "progress", "photos", "web", "split"].map((t) => `<button class="btn small" data-act="bdnew" data-type="${t}" title="${esc(T("Ny tavla: {0}", T(BOARD_NAMES[t])))}">+ ${icon[t]} ${esc(T(BOARD_NAMES[t]))}</button>`).join("")}</div></div>
       <div>${editor}</div></div>`;
@@ -1901,7 +1901,7 @@ class BildschemaPanel extends HTMLElement {
     } else if (b.type === "split") {
       const opts = (cur) => [`<option value="">${esc(T("– välj –"))}</option>`,
         `<optgroup label="${esc(T("Rutiner"))}">${this._routines.filter((r) => !r.agenda).map((r) => `<option value="r:${esc(r.id)}" ${cur === `r:${r.id}` ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</optgroup>`,
-        `<optgroup label="${esc(T("Bildordningar"))}">${this._routines.filter((r) => r.agenda).map((r) => `<option value="r:${esc(r.id)}" ${cur === `r:${r.id}` ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</optgroup>`,
+        `<optgroup label="${esc(T("Rutiner utan tid"))}">${this._routines.filter((r) => r.agenda).map((r) => `<option value="r:${esc(r.id)}" ${cur === `r:${r.id}` ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</optgroup>`,
         `<optgroup label="${esc(T("Tavlor"))}">${this._bd.boards.filter((x) => x.type !== "split").map((x) => `<option value="b:${esc(x.id)}" ${cur === `b:${x.id}` ? "selected" : ""}>${esc(x.title || T(BOARD_NAMES[x.type]))}</option>`).join("")}</optgroup>`].join("");
       const routineIds = [b.left, b.right].filter((x) => (x || "").startsWith("r:")).map((x) => x.slice(2));
       body = `<div class="grid2">
@@ -1909,8 +1909,8 @@ class BildschemaPanel extends HTMLElement {
           <label class="field">${esc(T("Höger (underst)"))}<select data-bd="right" data-b="${i}">${opts(b.right || "")}</select></label>
           ${sideScale("left_scale")}${sideScale("right_scale")}
           <label class="field">${esc(T("Fördelning"))}<select data-bd="ratio" data-b="${i}">${[50, 60, 40, 70, 30].map((v) => `<option value="${v}" ${Number(b.ratio || 50) === v ? "selected" : ""}>${v} / ${100 - v}</option>`).join("")}</select></label></div>
-        ${routineIds.length === 2 && this._routines.filter((r) => routineIds.includes(r.id) && !r.agenda).length === 2 ? `<p class="muted" style="color:var(--warning-color,#e65100)">${esc(T("Bara en rutin åt gången kan visas – välj en bildordning eller tavla på andra sidan."))}</p>` : ""}
-        <p class="muted">${esc(T("En rutin eller bildordning syns här när den pågår (annars klockan). Skärmen delas också av sig själv när två saker ska visas samtidigt – det går att stänga av per skärm under Inställningar → Skärmar."))}</p>`;
+        ${routineIds.length === 2 && this._routines.filter((r) => routineIds.includes(r.id) && !r.agenda).length === 2 ? `<p class="muted" style="color:var(--warning-color,#e65100)">${esc(T("Bara en rutin åt gången kan visas – välj en rutin utan tid eller tavla på andra sidan."))}</p>` : ""}
+        <p class="muted">${esc(T("En rutin (med eller utan tid) syns här när den pågår (annars klockan). Skärmen delas också av sig själv när två saker ska visas samtidigt – det går att stänga av per skärm under Inställningar → Skärmar."))}</p>`;
     } else if (b.type === "web") {
       const mixed = /^http:/i.test(b.url || "") && this._data.settings.https;
       body = `${fld("url", "Webbadress", 'type="url" inputmode="url" placeholder="https://…" autocapitalize="off" spellcheck="false"')}
@@ -2738,11 +2738,11 @@ class BildschemaPanel extends HTMLElement {
       <div class="sublabel">${esc(T("Administratörens val visas på"))}</div>
       ${screens.length ? `<div class="row" style="flex-wrap:wrap">${screens.map((x) => `<label class="check inl2"><input type="checkbox" data-rs="screen" value="${esc(x.id)}" ${chosen == null || chosen.includes(x.id) ? "checked" : ""}>${esc(x.name || x.id)}</label>`).join("")}</div>`
         : `<p class="muted">${esc(T("Inga skärmar ännu."))}</p>`}
-      <p class="muted" style="margin:4px 0 12px">${esc(T("Tavlor och delade skärmar som en administratör väljer i Fjärrkontrollens meny visas på de här skärmarna. Rutiner och bildordningar visas på sina egna skärmar."))}</p>
+      <p class="muted" style="margin:4px 0 12px">${esc(T("Tavlor och delade skärmar som en administratör väljer i Fjärrkontrollens meny visas på de här skärmarna. Rutiner (med och utan tid) visas på sina egna skärmar."))}</p>
       <div class="sublabel">${esc(T("Alltid i Fjärrkontrollen"))}</div>
       ${boards.length ? `<div class="row" style="flex-wrap:wrap">${boards.map((b) => `<label class="check inl2"><input type="checkbox" data-rs="pin" value="b:${esc(b.id)}" ${pinned.has(`b:${b.id}`) ? "checked" : ""}>${BOARD_ICONS[b.type]} ${esc(b.title || T(BOARD_NAMES[b.type]))}</label>`).join("")}</div>`
         : `<p class="muted">${esc(T("Inga checklistor eller läxtavlor ännu."))}</p>`}
-      <p class="muted" style="margin:4px 0 0">${esc(T("Annars visar Fjärrkontrollen bara det som visas på en skärm just nu (bildordningar som pågår, checklistor och läxor som visas)."))}</p></div>`;
+      <p class="muted" style="margin:4px 0 0">${esc(T("Annars visar Fjärrkontrollen bara det som visas på en skärm just nu (rutiner utan tid som pågår, checklistor och läxor som visas)."))}</p></div>`;
   }
 
   _usersHtml() {
@@ -2760,7 +2760,7 @@ class BildschemaPanel extends HTMLElement {
             <option value="admin" ${ed.role === "admin" ? "selected" : ""}>${esc(T("Administratör"))}</option></select></label>` : ""}</div>
         <div class="actions"><button class="btn primary" data-act="usersave">${esc(T("Spara användare"))}</button><button class="btn" data-act="usercancel">${esc(T("Avbryt"))}</button></div></div>` : "";
     return `<div class="card" id="users"><h2>📱 ${esc(T("Fjärrkontroll – användare"))}</h2>
-      <p class="muted">${esc(T("Fjärrkontrollen är en webbsida där man bockar av bildordningar och checklistor, på vilken enhet som helst i hemnätverket. Man loggar in med ett av kontona nedan (de är Bildschemas egna, inte Home Assistants). Här i Home Assistant finns samma sak under fliken Fjärrkontroll."))}</p>
+      <p class="muted">${esc(T("Fjärrkontrollen är en webbsida där man bockar av rutiner utan tid och checklistor, på vilken enhet som helst i hemnätverket. Man loggar in med ett av kontona nedan (de är Bildschemas egna, inte Home Assistants). Här i Home Assistant finns samma sak under fliken Fjärrkontroll."))}</p>
       ${this._remoteUrls().map((u) => `<div class="row" style="flex-wrap:nowrap"><div class="url" style="flex:1">${esc(u)}</div>
         <a class="btn" href="${esc(u)}" target="_blank" rel="noreferrer" title="${esc(T("Öppna"))}">↗</a></div>`).join("")}
       ${list == null ? `<p class="muted">${esc(T("Läser in …"))}</p>` : rows || `<p class="muted">${esc(T("Inga användare ännu."))}</p>`}
@@ -2789,7 +2789,7 @@ class BildschemaPanel extends HTMLElement {
     const undo = this._bkUndo;
     const when = (iso) => { try { return new Date(iso).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }); } catch (_e) { return iso; } };
     return `<div class="card" id="backup"><h2>💾 ${esc(T("Säkerhetskopia"))}</h2>
-      <p class="muted">${esc(T("Allt i Bildschema i en zip-fil: rutiner, bildordningar, tavlor (med poäng och avbockningar), alla inställningar, uppladdade bilder och ljudklipp. Filen innehåller också nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi – förvara den säkert."))}</p>
+      <p class="muted">${esc(T("Allt i Bildschema i en zip-fil: rutiner (med och utan tid), tavlor (med poäng och avbockningar), alla inställningar, uppladdade bilder och ljudklipp. Filen innehåller också nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi – förvara den säkert."))}</p>
       <label class="field" style="max-width:340px">${esc(T("Lösenord för filen (valfritt)"))}<input type="password" data-f="bkpass" autocomplete="new-password" value="${esc(this._bkPass || "")}"></label>
       <p class="muted">${esc(T(this._standalone ? "Med lösenord krypteras filen, och inloggningarna till kalendrarna följer med. Utan lösenord följer de inte med. Lösenordet behövs vid återställning – det går inte att få tillbaka." : "Med lösenord krypteras filen. Lösenordet behövs vid återställning – det går inte att få tillbaka."))}</p>
       <div class="row">
@@ -2960,7 +2960,7 @@ class BildschemaPanel extends HTMLElement {
     walk(s.calendar, T("Kalendern"));
     if (!this._standalone) walk(s.tts_engine, T("Uppläsningstjänsten"));
     (s.screens || []).forEach((sc) => walk(sc.entity, T("Skärmen \"{0}\"", sc.name || "?")));
-    (this._data.routines || []).forEach((r) => walk(r, T(r.agenda ? "Bildordningen \"{0}\"" : "Rutinen \"{0}\"", r.name || "?")));
+    (this._data.routines || []).forEach((r) => walk(r, T(r.agenda ? "Rutinen utan tid \"{0}\"" : "Rutinen \"{0}\"", r.name || "?")));
     return [...found].map(([id, where]) => ({ id, where: [...where] }));
   }
 
@@ -3098,13 +3098,13 @@ class BildschemaPanel extends HTMLElement {
         ${chk("show_seconds", "Visa sekunder på klockan")}
         <div class="sublabel" style="margin-top:8px">${esc(T("Textstorlek"))}</div>
         <table class="tstab"><tr><th></th><th>${esc(T("På skärmarna"))}</th><th>${esc(T("I DAKboard (inbäddade sidor)"))}</th></tr>
-          ${[["routine", "Rutiner"], ["agenda", "Bildordningar"], ["highscore", "Highscore"], ["checklist", "Checklista"], ["progress", "Läxor"]].map(([kind, label]) => `<tr><td>${esc(T(label))}</td>${[0, 1].map((e) => {
+          ${[["routine", "Rutiner"], ["agenda", "Rutiner utan tid"], ["highscore", "Highscore"], ["checklist", "Checklista"], ["progress", "Läxor"]].map(([kind, label]) => `<tr><td>${esc(T(label))}</td>${[0, 1].map((e) => {
             const v = textSizeOf(s, kind, e);
             return `<td><select data-ts="${kind}:${e}">${TEXT_SIZES.map((name, i) => `<option value="${i + 1}" ${v === i + 1 ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></td>`;
           }).join("")}</tr>`).join("")}</table>
         <p class="muted" style="margin:4px 0 10px">${esc(T("Tavlor fyller redan skärmen: större text där gör att listan rullar sakta om den inte får plats. Fotovisare och webbsidor har egna inställningar."))}</p>
         ${chk("dim_done", "Tona ner avklarade moment")}
-        ${chk("agenda_list_only", "Bildordningar: visa bara listan (utan stora rutan för pågående moment)")}
+        ${chk("agenda_list_only", "Rutiner utan tid: visa bara listan (utan stora rutan för pågående moment)")}
         ${chk("blur_bg", "Suddig bakgrund av bilden runt bilderna (\"glas\")")}
         ${chk("animate_row", "Rörliga bilder rör sig även i raden (annars bara i den stora rutan)")}
         ${chk("show_total", "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")")}
@@ -3245,7 +3245,7 @@ class BildschemaPanel extends HTMLElement {
       case "select": this._sel = el.dataset.id; this._kind = this._routine?.agenda ? "agenda" : "routine"; clearInterval(this._bdPoll); this._render(); this._refreshCal(); break;
       case "newagenda": {
         this._kind = "agenda";
-        const na = { id: uid(), name: T("Ny bildordning"), agenda: true, touch: false, remote_users: [], steps: [{ id: uid(), title: "", minutes: 0, image: null }] };
+        const na = { id: uid(), name: T("Ny rutin utan tid"), agenda: true, touch: false, remote_users: [], steps: [{ id: uid(), title: "", minutes: 0, image: null }] };
         this._routines.push(na); this._sel = na.id; changed(); break;
       }
       case "newroutine": {
@@ -3258,7 +3258,7 @@ class BildschemaPanel extends HTMLElement {
       case "up": [r.steps[i - 1], r.steps[i]] = [r.steps[i], r.steps[i - 1]]; changed(); break;
       case "down": [r.steps[i + 1], r.steps[i]] = [r.steps[i], r.steps[i + 1]]; changed(); break;
       case "delroutine":
-        if (!confirm(T(r.agenda ? "Ta bort bildordningen \"{0}\"?" : "Ta bort rutinen \"{0}\"?", r.name))) return;
+        if (!confirm(T(r.agenda ? "Ta bort rutinen utan tid \"{0}\"?" : "Ta bort rutinen \"{0}\"?", r.name))) return;
         this._routines = this._routines.filter((x) => x !== r); this._sel = this._routines[0]?.id ?? null; changed(); break;
       case "revert": this._routines = clone(this._data.routines); this._dirty = false;
         if (!this._routine) this._sel = this._routines[0]?.id ?? null; this._render(); break;
@@ -4066,7 +4066,7 @@ class BildschemaPanel extends HTMLElement {
         ${specific}
         <div class="row" style="margin:6px 0 10px">${esc(T("Starta"))} <input type="number" min="0" max="120" step="0.5" data-scr="${i}" data-k="minutes_before" value="${esc(sc.minutes_before ?? 2)}" style="width:80px"> ${esc(T("minuter före rutinen"))}</div>
         <label class="field" style="max-width:320px">${esc(T("Tema på den här skärmen"))}<select data-scr="${i}" data-k="theme"><option value="">${esc(T("Som under Utseende"))}</option>${THEMES.map(([v, name]) => `<option value="${v}" ${sc.theme === v ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></label>
-        <label class="check"><input type="checkbox" data-scr="${i}" data-k="split" ${sc.split !== false ? "checked" : ""}>${esc(T("Dela skärmen när två saker ska visas samtidigt"))} <span class="muted">${esc(T("(t.ex. en rutin och en bildordning – den som började först till vänster)"))}</span></label>
+        <label class="check"><input type="checkbox" data-scr="${i}" data-k="split" ${sc.split !== false ? "checked" : ""}>${esc(T("Dela skärmen när två saker ska visas samtidigt"))} <span class="muted">${esc(T("(t.ex. en rutin och en rutin utan tid – den som började först till vänster)"))}</span></label>
         ${c("turn_off", sc.type === "pi" || sc.type === "local" ? "Stäng av när rutinen är klar (efter visningstiden)" : "Stäng av när rutinen är klar (om tv:n var avstängd innan)")}
         <div class="actions">
           ${sc.type === "pi" ? `<button class="btn" data-act="scr" data-a="test" data-i="${i}">${esc(T("Testa anslutning"))}</button>` : ""}
@@ -4457,7 +4457,7 @@ class BildschemaPanel extends HTMLElement {
     const bItems = this._bdData().boards.filter((b) => (b.title || "").trim());
     const routineOpts = this._wide && this._tab === "routines" ? "" : `<optgroup label="${esc(T("Rutiner"))}">${this._routines.filter((r) => !r.agenda && this._total(r) > 0)
       .map((r) => `<option value="${r.id}" ${rsel?.id === r.id ? "selected" : ""}>${esc(r.name)} (${esc(dur(this._total(r)))})</option>`).join("")}</optgroup>`
-      + (this._routines.some((r) => r.agenda && r.steps.length) ? `<optgroup label="${esc(T("Bildordningar"))}">${this._routines.filter((r) => r.agenda && r.steps.length)
+      + (this._routines.some((r) => r.agenda && r.steps.length) ? `<optgroup label="${esc(T("Rutiner utan tid"))}">${this._routines.filter((r) => r.agenda && r.steps.length)
       .map((r) => `<option value="${r.id}" ${rsel?.id === r.id ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</optgroup>` : "")
       + (bItems.length ? `<optgroup label="${esc(T("Tavlor"))}">${bItems.map((b) => `<option value="b:${b.id}" ${rsel?.id === `b:${b.id}` ? "selected" : ""}>${esc(b.title)}</option>`).join("")}</optgroup>` : "");
     let range;
@@ -4579,7 +4579,7 @@ class BildschemaPanel extends HTMLElement {
         <h2>${e.recurring ? "↻ " : ""}${esc(e.summary)}</h2>
         <p style="margin:4px 0">${esc(e.s.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long" }))}${e.allDay ? "" : ` · <b>${esc(hm(e.s))}–${esc(hm(e.end))}</b>`}</p>
         <p>${e.board ? `<span class="badge ok" style="border-left:4px solid #00897b">${esc(T("Visar tavlan {0}", e.board.title))}</span>` : !e.main ? `<span class="badge no" style="border-left:4px solid ${e.color}">${esc(T("Från {0} – visas bara, styr inte skärmarna", this._hass.states[e.cal]?.attributes.friendly_name || e.cal))}</span>` : e.allDay ? `<span class="badge no">${esc(T("heldag – används inte"))}</span>` : e.routine
-          ? `<span class="badge ok">✓ ${esc(e.routine.name)} · ${esc(e.routine.agenda ? T("bildordning") : dur(this._total(e.routine)))}</span>` : `<span class="badge no">${esc(T("ingen rutin heter så"))}</span>`}</p>
+          ? `<span class="badge ok">✓ ${esc(e.routine.name)} · ${esc(e.routine.agenda ? T("rutin utan tid") : dur(this._total(e.routine)))}</span>` : `<span class="badge no">${esc(T("ingen rutin heter så"))}</span>`}</p>
         ${e.raw.rrule ? `<p class="muted">↻ ${esc(describeRrule(e.raw.rrule))}</p>` : ""}
         ${diff}
         ${canDel && !e.allDay ? this._moveHtml(e) : ""}

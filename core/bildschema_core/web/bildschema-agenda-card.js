@@ -6,11 +6,11 @@
   if (customElements.get("bildschema-agenda-card")) return;
 
   const SV = {
-    none: "Ingen bildordning pågår just nu.",
-    close: "✕ Stäng bildordningen",
+    none: "Ingen rutin utan tid pågår just nu.",
+    close: "✕ Stäng rutinen utan tid",
     closeHint: "Allt är avbockat.",
     starts: "Börjar {0}",
-    title: "Bildordning",
+    title: "Rutin utan tid",
     error: "Kunde inte nå Bildschema: {0}",
   };
   const EN = {
@@ -155,7 +155,7 @@
   window.customCards = window.customCards || [];
   window.customCards.push({
     type: "bildschema-agenda-card",
-    name: "Bildschema – bildordning",
-    description: "Bocka av moment i en bildordning som visas på Bildschemas skärmar.",
+    name: "Bildschema – rutin utan tid",
+    description: "Bocka av moment i en rutin utan tid som visas på Bildschemas skärmar.",
   });
 })();
