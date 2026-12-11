@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.111";
+const VERSION = "0.0.112";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -591,14 +591,15 @@ const EN = {
   "Bocka av genom att trycka på skärmen (pekskärm)": "Tick off by tapping the screen (touch screen)",
   "– aldrig på tv-apparater": "– never on TVs",
   "Delad skärm": "Split screen",
-  "Storlek på helskärm": "Size on its own",
-  "i delad skärm": "in a split screen",
-  "Som tavlans inställning": "As set for the board",
-  "Hela bredden": "Whole width",
-  "Mellan": "Medium",
-  "Liten": "Small",
-  "Storlek till vänster": "Size on the left",
-  "Storlek till höger": "Size on the right",
+  "Storlek på skärmen": "Size on the screen",
+  "Ensam:": "On its own:",
+  "I delad skärm:": "In a split screen:",
+  "bredd": "width",
+  "höjd": "height",
+  "100 % = hela skärmen (som förut). Mindre blir centrerat. Gäller inte på mobiler och andra små skärmar.": "100 % = the whole screen (as before). Smaller is centred. Not on phones and other small screens.",
+  "Egen storlek till vänster": "Own size on the left",
+  "Egen storlek till höger": "Own size on the right",
+  "Som inställt för det som visas där (i delad skärm)": "As set for what is shown there (in a split screen)",
   "– välj –": "– choose –",
   "Vänster (överst på en stående skärm)": "Left (top on an upright screen)",
   "Höger (underst)": "Right (bottom)",
@@ -1452,6 +1453,7 @@ class BildschemaPanel extends HTMLElement {
         ${ag ? this._agendaViewHtml(r) : this._soundHtml(r)}
         ${this._routineScreensHtml(r)}
         ${ag || this._standalone ? "" : this._lightHtml(r)}
+        ${scaleRows(r, "")}
         <div class="actions">
           <button class="btn primary" data-act="save" ${this._dirty ? "" : "disabled"}>${esc(T("Spara"))}</button>
           <button class="btn" data-act="revert" ${this._dirty ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
@@ -1804,8 +1806,11 @@ class BildschemaPanel extends HTMLElement {
 
   _boardEditor(b, status = "") {
     const i = this._bd.boards.indexOf(b);
-    const sizeSel = (k, v, inherit = false) => `<select data-bd="${k}" data-b="${i}">${(inherit ? [["", "Som tavlans inställning"]] : []).concat([["1", "Hela bredden"], ["2", "Mellan"], ["3", "Liten"]])
-      .map(([val, l]) => `<option value="${val}" ${String(v ?? (inherit ? "" : 1)) === val ? "selected" : ""}>${esc(T(l))}</option>`).join("")}</select>`;
+    const sideScale = (k) => {
+      const v = b[k], own = !!(v && v.w);
+      return `<div class="field"><label class="check" style="margin:0"><input type="checkbox" data-scown="${k}" data-b="${i}" ${own ? "checked" : ""}>${esc(T(k === "left_scale" ? "Egen storlek till vänster" : "Egen storlek till höger"))}</label>
+        ${own ? scaleInputs(k, v, `data-b="${i}"`) : `<span class="muted">${esc(T("Som inställt för det som visas där (i delad skärm)"))}</span>`}</div>`;
+    };
     const fld = (k, label, extra = "", val = b[k]) => `<label class="field">${esc(T(label))}<input data-bd="${k}" data-b="${i}" value="${esc(val ?? "")}" ${extra}></label>`;
     let body = "";
     if (b.type === "highscore") {
@@ -1881,8 +1886,7 @@ class BildschemaPanel extends HTMLElement {
       body = `<div class="grid2">
           <label class="field">${esc(T("Vänster (överst på en stående skärm)"))}<select data-bd="left" data-b="${i}">${opts(b.left || "")}</select></label>
           <label class="field">${esc(T("Höger (underst)"))}<select data-bd="right" data-b="${i}">${opts(b.right || "")}</select></label>
-          ${(b.left || "").startsWith("b:") ? `<label class="field">${esc(T("Storlek till vänster"))}${sizeSel("left_size", b.left_size, true)}</label>` : ""}
-          ${(b.right || "").startsWith("b:") ? `<label class="field">${esc(T("Storlek till höger"))}${sizeSel("right_size", b.right_size, true)}</label>` : ""}
+          ${sideScale("left_scale")}${sideScale("right_scale")}
           <label class="field">${esc(T("Fördelning"))}<select data-bd="ratio" data-b="${i}">${[50, 60, 40, 70, 30].map((v) => `<option value="${v}" ${Number(b.ratio || 50) === v ? "selected" : ""}>${v} / ${100 - v}</option>`).join("")}</select></label></div>
         ${routineIds.length === 2 && this._routines.filter((r) => routineIds.includes(r.id) && !r.agenda).length === 2 ? `<p class="muted" style="color:var(--warning-color,#e65100)">${esc(T("Bara en rutin åt gången kan visas – välj en bildordning eller tavla på andra sidan."))}</p>` : ""}
         <p class="muted">${esc(T("En rutin eller bildordning syns här när den pågår (annars klockan). Skärmen delas också av sig själv när två saker ska visas samtidigt – det går att stänga av per skärm under Inställningar → Skärmar."))}</p>`;
@@ -1919,9 +1923,7 @@ class BildschemaPanel extends HTMLElement {
       <label class="field">${esc(T("Namn"))}<input data-bd="title" data-b="${i}" value="${esc(b.title || "")}" placeholder="${esc(T(BOARD_NAMES[b.type]))}"></label>
       <div class="muted" style="margin:-4px 0 14px">${esc(T("Namnet används också i kalendern: en händelse som heter likadant visar tavlan."))}</div>
       ${body}
-      ${b.type === "split" ? "" : `<div class="row" style="margin-top:10px;flex-wrap:wrap;gap:12px">
-        <label class="inl">${esc(T("Storlek på helskärm"))} ${sizeSel("size", b.size)}</label>
-        <label class="inl">${esc(T("i delad skärm"))} ${sizeSel("size_split", b.size_split)}</label></div>`}
+      ${b.type === "split" ? "" : scaleRows(b, `data-b="${i}"`)}
       <div class="actions" style="margin-top:14px"><button class="btn" data-act="bdpreview" data-id="${b.id}">${esc(T("Förhandsvisa"))} →</button>
         <span class="muted" id="bdstatus">${esc(status)}</span><span style="flex:1"></span>
         <button class="btn danger" data-act="bddel" data-b="${i}">${esc(T("Ta bort tavla"))}</button></div></div>`;
@@ -2033,6 +2035,24 @@ class BildschemaPanel extends HTMLElement {
     requestAnimationFrame(() => this._pvLayout());
   }
 
+  /** Width/height in % (routines, agendas, boards; and a split screen's sides). */
+  _scaleInput(t) {
+    const [key] = t.dataset.scale.split(":"), box = t.closest(".inl");
+    const val = (d) => box.querySelector(`[data-scale="${key}:${d}"]`).value;
+    if (val("w") === "" || val("h") === "") return;
+    const v = { w: Number(val("w")), h: Number(val("h")) };
+    const old = { scale: "size", scale_split: "size_split", left_scale: "left_size", right_scale: "right_size" }[key];
+    if (t.dataset.b != null) {
+      const b = this._bdData().boards[Number(t.dataset.b)];
+      b[key] = v; delete b[old];
+      this._bdChanged(false);
+    } else if (this._routine) {
+      this._routine[key] = v;
+      this._dirty = true;
+      for (const btn of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) btn.disabled = false;
+    }
+  }
+
   _bdInput(t, commit) {
     const bd = this._bdData();
     if (t.dataset.nt) {
@@ -2060,8 +2080,6 @@ class BildschemaPanel extends HTMLElement {
     if (!b) return;
     if (k === "remote_users") { b.remote_users = this._remoteUsersFrom(b.remote_users, t); this._bdChanged(true); return; }
     if (k === "touch") { b.touch = t.checked; this._bdChanged(true); return; }
-    if (k === "size" || k === "size_split") { b[k] = Number(t.value) || 1; this._bdChanged(true); return; }
-    if (k === "left_size" || k === "right_size") { b[k] = t.value ? Number(t.value) : null; this._bdChanged(true); return; }
     if (k === "left" || k === "right") { b[k] = t.value; this._bdChanged(true); this._render(); return; }
     if (k === "rname" || k === "pname") b.rows[r].name = t.value;
     else if (k === "pparts") { const v = Math.round(Number(t.value)); if (!(v >= 1 && v <= 50)) return; b.rows[r].parts = v; b.rows[r].filled = Math.min(v, Number(b.rows[r].filled) || 0); }
@@ -3318,6 +3336,7 @@ class BildschemaPanel extends HTMLElement {
   _input(e) {
     const t = e.target, f = t.dataset.f;
     if (t.dataset.s && t.type !== "checkbox" && t.tagName !== "SELECT") { this._settings[t.dataset.s] = t.type === "number" ? Number(t.value) : t.value; return; }
+    if (t.dataset.scale) { this._scaleInput(t); return; }
     if ((t.dataset.bd || t.dataset.pl || t.dataset.nt) && t.type !== "checkbox" && t.tagName !== "SELECT") { this._bdInput(t, false); return; }
     if (t.dataset.pv === "position") {
       this._pv.position = Number(t.value); this._pv.playing = false;
@@ -3388,6 +3407,12 @@ class BildschemaPanel extends HTMLElement {
     if (t.dataset.bdup !== undefined) { this._bdUpload(t); return; }
     if (t.dataset.addscreen) { if (t.value) this._addScreen(t.value); return; }
     if (t.dataset.shownow) { this._showTarget = t.value; return; }
+    if (t.dataset.scown) {
+      const b = this._bdData().boards[Number(t.dataset.b)];
+      b[t.dataset.scown] = t.checked ? { w: 90, h: 90 } : null;
+      delete b[t.dataset.scown === "left_scale" ? "left_size" : "right_size"];
+      this._bdChanged(true); this._render(); return;
+    }
     if (t.dataset.bd || t.dataset.pl || t.dataset.nt) { if (t.type === "checkbox" || t.tagName === "SELECT") this._bdInput(t, true); return; }
     if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
     if (t.dataset.ds !== undefined) {
@@ -4097,6 +4122,7 @@ class BildschemaPanel extends HTMLElement {
       })),
       screens: Array.isArray(r.screens) ? r.screens : null,
       ...(r.agenda ? { list_only: r.list_only ?? null, touch: !!r.touch, remote_users: r.remote_users ?? null } : {}),
+      scale: cleanScale(r.scale), scale_split: cleanScale(r.scale_split),
       light: r.light && (r.light.on || r.light.lights?.length || r.light.dim?.on) ? cleanRoutineLight(r.light) : null,
       sound: r.sound ? {
         players: r.sound.players || [], browser: !!r.sound.browser, volume: r.sound.volume ?? null,
@@ -4753,10 +4779,32 @@ function cleanLight(l) {
     bri_from: n(l.bri_from, 0, 0, 100), bri_to: n(l.bri_to, 100, 1, 100), k_from: l.k_from == null || l.k_from === "" ? null : n(l.k_from, 2200, 1000, 10000),
     k_to: n(l.k_to, 3000, 1000, 10000), color: l.color !== false, fade: n(l.fade, 2, 0, 60) };
 }
+/** How much of the screen something uses: {w, h} in % (null = all of it). 0.0.111 had three steps ("size"). */
+function oldSize(n) { return { 2: { w: 80, h: 80 }, 3: { w: 60, h: 60 } }[Number(n)] || null; }
+function cleanScale(s) {
+  if (!s || !s.w) return null;
+  const c = (v) => Math.min(100, Math.max(30, Math.round(Number(v) || 100)));
+  const out = { w: c(s.w), h: c(s.h) };
+  return out.w === 100 && out.h === 100 ? null : out;
+}
+function scaleInputs(key, v, attrs) {
+  const inp = (d) => `<input type="number" min="30" max="100" step="5" data-scale="${key}:${d}" ${attrs} value="${esc((v && v[d]) || 100)}" style="width:5em">`;
+  return `<span class="inl">${esc(T("bredd"))} ${inp("w")} % ${esc(T("höjd"))} ${inp("h")} %</span>`;
+}
+/** Size on its own and as half of a split screen (routines, agendas and boards). */
+function scaleRows(item, attrs) {
+  const a = (k) => item[k] ?? oldSize(item[k === "scale" ? "size" : "size_split"]);
+  return `<div class="sublabel" style="margin-top:12px">${esc(T("Storlek på skärmen"))}</div>
+    <div class="row" style="flex-wrap:wrap;gap:14px;align-items:center">
+      <span>${esc(T("Ensam:"))} ${scaleInputs("scale", a("scale"), attrs)}</span>
+      <span>${esc(T("I delad skärm:"))} ${scaleInputs("scale_split", a("scale_split"), attrs)}</span></div>
+    <p class="muted" style="margin:4px 0">${esc(T("100 % = hela skärmen (som förut). Mindre blir centrerat. Gäller inte på mobiler och andra små skärmar."))}</p>`;
+}
+
 /** What is sent for a board (the panel's own helper fields left out). */
 function cleanBoard(b) {
   const out = { id: b.id, type: b.type, title: b.title || "" };
-  if (b.type !== "split") Object.assign(out, { size: [1, 2, 3].includes(Number(b.size)) ? Number(b.size) : 1, size_split: [1, 2, 3].includes(Number(b.size_split)) ? Number(b.size_split) : 1 });
+  if (b.type !== "split") Object.assign(out, { scale: cleanScale(b.scale ?? oldSize(b.size)), scale_split: cleanScale(b.scale_split ?? oldSize(b.size_split)) });
   if (b.type === "highscore") Object.assign(out, { unit: b.unit || "", order: b.order || "desc", top: Number(b.top) || 10, sep: b.sep ?? ".",
     rows: (b.rows || []).filter((r) => (r.name || "").trim()).map((r) => ({ id: r.id, name: r.name.trim(), score: Number(r.score) || 0 })) });
   if (b.type === "checklist") Object.assign(out, { reset: b.reset || "daily", reset_time: b.reset_time || "03:00", touch: b.touch !== false, remote_users: b.remote_users ?? null,
@@ -4766,7 +4814,7 @@ function cleanBoard(b) {
   if (b.type === "progress") Object.assign(out, { remote_users: b.remote_users ?? null,
     rows: (b.rows || []).filter((r) => (r.name || "").trim()).map((r) => ({ id: r.id, name: r.name.trim(), parts: Math.min(50, Math.max(1, Number(r.parts) || 1)),
       reset_day: r.reset_day == null ? null : Number(r.reset_day), reset_time: r.reset_time || "03:00" })) });
-  if (b.type === "split") Object.assign(out, { left_size: (b.left || "").startsWith("b:") ? b.left_size ?? null : null, right_size: (b.right || "").startsWith("b:") ? b.right_size ?? null : null,
+  if (b.type === "split") Object.assign(out, { left_scale: cleanScale(b.left_scale ?? oldSize(b.left_size)), right_scale: cleanScale(b.right_scale ?? oldSize(b.right_size)),
     left: b.left || null, right: b.right || null, ratio: [30, 40, 50, 60, 70].includes(Number(b.ratio)) ? Number(b.ratio) : 50 });
   if (b.type === "web") Object.assign(out, { url: (b.url || "").trim() || null, zoom: Math.min(400, Math.max(25, Number(b.zoom) || 100)),
     reload: Math.min(1440, Math.max(0, Number(b.reload) || 0)), clock: !!b.clock });

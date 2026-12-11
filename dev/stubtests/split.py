@@ -69,7 +69,7 @@ async def main():
     # The split board.
     j = await b._board_json(sp, lambda i: i, lambda *a: "")
     assert j == {"id": sp["id"], "type": "split", "title": "Delad", "parts": [f"r:{rid['Städa']}", "b:x"], "names": ["Städa", ""], "ratio": 60,
-                 "size": 1, "size_split": 1, "sizes": [None, 2]}, j
+                 "scale": None, "scale_split": None, "scales": [None, {"w": 80, "h": 80}]}, j
     one = await state(part=f"b:{cl['id']}")
     assert one["board"]["list"][0]["id"] == cl["id"] and one["routine"] is None
     print("split ok")

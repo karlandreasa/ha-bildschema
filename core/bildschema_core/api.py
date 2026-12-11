@@ -30,6 +30,9 @@ PHOTO_API = "/api/bildschema/photo"
 SOUND_API = "/api/bildschema/sound"
 
 HM = vol.Match(r"^\d{1,2}:\d{2}$")
+# How much of the screen something uses: width and height in percent (100 = all, as before 0.0.111).
+SCALE = vol.Any(None, vol.Schema({vol.Required("w"): vol.All(vol.Coerce(int), vol.Range(min=30, max=100)),
+                                  vol.Required("h"): vol.All(vol.Coerce(int), vol.Range(min=30, max=100))}))
 BOARD = vol.Schema(
     {
         vol.Optional("id"): vol.Any(None, str),
@@ -72,8 +75,12 @@ BOARD = vol.Schema(
         vol.Optional("size"): vol.In([1, 2, 3]),
         vol.Optional("size_split"): vol.In([1, 2, 3]),
         # split: the sides' sizes (None = the board's own "in a split screen")
-        vol.Optional("left_size"): vol.Any(None, vol.In([1, 2, 3])),
+        vol.Optional("left_size"): vol.Any(None, vol.In([1, 2, 3])),  # 0.0.111 (replaced by left_scale)
         vol.Optional("right_size"): vol.Any(None, vol.In([1, 2, 3])),
+        vol.Optional("scale"): SCALE,  # on its own
+        vol.Optional("scale_split"): SCALE,  # as half of a split screen
+        vol.Optional("left_scale"): SCALE,  # split: the sides (None = the thing's own "in a split screen")
+        vol.Optional("right_scale"): SCALE,
         vol.Optional("remote_users"): vol.Any(None, [vol.All(str, vol.Length(max=80))]),  # checklists, progress
     },
     extra=vol.REMOVE_EXTRA,
@@ -179,6 +186,8 @@ ROUTINE = vol.Schema(
         vol.Optional("agenda", default=False): bool,
         vol.Optional("list_only"): vol.Any(None, bool),  # agendas: only the list (None = as under Appearance)
         vol.Optional("touch"): bool,  # agendas: tick off by tapping the display (off unless chosen)
+        vol.Optional("scale"): SCALE,  # how much of the screen it uses, on its own
+        vol.Optional("scale_split"): SCALE,  # … and as half of a split screen
         # agendas: the accounts that may tick off from the remote control (None = everyone, as before 0.0.108)
         vol.Optional("remote_users"): vol.Any(None, [vol.All(str, vol.Length(max=80))]),
     }

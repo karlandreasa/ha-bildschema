@@ -822,6 +822,7 @@ class BildschemaManager:
                     "list_only": bool(routine["list_only"] if routine.get("list_only") is not None else self.settings.get("agenda_list_only")),
                     # Ticked off by tapping the display (a touch screen) – only if chosen for the agenda.
                     "touch": bool(routine.get("touch")),
+                    "scale": routine.get("scale"), "scale_split": routine.get("scale_split"),
                     "key": inst.get("key"),
                 }
             return {
@@ -844,6 +845,7 @@ class BildschemaManager:
                     if float(s.get("minutes") or 0) > 0
                 ],
                 "cues": browser_sound(inst),
+                "scale": routine.get("scale"), "scale_split": routine.get("scale_split"),
             }
 
         def browser_sound(inst: dict[str, Any]) -> list[dict[str, Any]] | None:

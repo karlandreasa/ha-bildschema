@@ -40,6 +40,15 @@ def _new_id() -> str:
     return hashlib.sha1(f"{time.time()}{random.random()}".encode()).hexdigest()[:12]
 
 
+def _old_size(size: int | None) -> dict[str, int] | None:
+    """0.0.111's three steps as width/height."""
+    return {2: {"w": 80, "h": 80}, 3: {"w": 60, "h": 60}}.get(int(size or 1))
+
+
+def _scale(item: dict[str, Any], key: str, old: str) -> dict[str, int] | None:
+    return item.get(key) or _old_size(item.get(old))
+
+
 def _hm(value: str | None, default: str) -> dtime:
     try:
         h, m = (value or default).split(":")
@@ -540,8 +549,8 @@ class BoardManager:
 
     async def _board_json(self, b: dict[str, Any], image_url, photo_url) -> dict[str, Any]:
         base = {"id": b["id"], "type": b["type"], "title": b.get("title") or "",
-                # 1 = whole width, 2 = medium, 3 = small: on its own, and as half of a split screen
-                "size": int(b.get("size") or 1), "size_split": int(b.get("size_split") or 1)}
+                # How much of the screen it uses ({"w", "h"} in %): on its own, and as half of a split screen
+                "scale": _scale(b, "scale", "size"), "scale_split": _scale(b, "scale_split", "size_split")}
         if b["type"] == "highscore":
             rows = sorted(b.get("rows") or [], key=lambda r: float(r.get("score") or 0), reverse=b.get("order", "desc") == "desc")
             return {**base, "unit": b.get("unit") or "", "sep": b.get("sep", "."), "rows": [{"name": r.get("name", ""), "score": r.get("score", 0)} for r in rows[: int(b.get("top") or 10)]]}
@@ -568,7 +577,8 @@ class BoardManager:
                     return x.get("title") or ""
                 return ""
             return {**base, "parts": [b.get("left") or "", b.get("right") or ""], "names": [name(b.get("left")), name(b.get("right"))],
-                    "ratio": int(b.get("ratio") or 50), "sizes": [b.get("left_size"), b.get("right_size")]}
+                    "ratio": int(b.get("ratio") or 50),
+                    "scales": [b.get("left_scale") or _old_size(b.get("left_size")), b.get("right_scale") or _old_size(b.get("right_size"))]}
         if b["type"] == "web":
             return {**base, "url": b.get("url") or "", "zoom": int(b.get("zoom") or 100), "reload": int(b.get("reload") or 0), "clock": bool(b.get("clock"))}
         photos = [image_url(i) for i in b.get("images") or [] if self.manager.image_path(i)]
