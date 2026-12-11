@@ -85,6 +85,7 @@ def clean_fish(f: dict[str, Any]) -> dict[str, Any]:
         "c1": col(f.get("c1"), "#d08030"), "c2": col(f.get("c2"), "#202020"), "c3": col(f.get("c3"), "#f0c060"),
         "name": str(f.get("name") or "")[:40],
         "size": max(0.6, min(1.4, float(f.get("size") or 1))),
+        "count": max(1, min(30, int(f.get("count") or 1))),  # how many alike (a school)
         "born": int(f.get("born") or time.time() * 1000),
         "arrive": f.get("arrive") if f.get("arrive") == "pending" or isinstance(f.get("arrive"), int) else None,
     }
@@ -168,5 +169,5 @@ def board_json(b: dict[str, Any]) -> dict[str, Any]:
     """What the display page needs (no times that change by themselves: the page works out ages from "born")."""
     out = {k: b.get(k, v) for k, v in DEFAULTS.items()}
     out.update(seed=int(b.get("seed") or 1), planted=int(b.get("planted") or 0),
-               fish=[{k: f.get(k) for k in ("id", "kind", "pattern", "c1", "c2", "c3", "size", "born", "arrive")} for f in b.get("fish") or []])
+               fish=[{k: f.get(k) for k in ("id", "kind", "pattern", "c1", "c2", "c3", "size", "born", "arrive", "count")} for f in b.get("fish") or []])
     return out

@@ -644,6 +644,7 @@ FISH = vol.Schema({
     vol.Optional("c1"): vol.Any(None, str), vol.Optional("c2"): vol.Any(None, str), vol.Optional("c3"): vol.Any(None, str),
     vol.Optional("name"): vol.Any(None, vol.All(str, vol.Length(max=40))),
     vol.Optional("size"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0.6, max=1.4))),
+    vol.Optional("count"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=1, max=30))),
 }, extra=vol.REMOVE_EXTRA)
 
 

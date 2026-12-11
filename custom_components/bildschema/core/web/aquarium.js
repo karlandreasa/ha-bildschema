@@ -631,9 +631,19 @@
     this.b = b;
     this.id = b.id;
     if (lay !== this.layKey) { this.layKey = lay; this.L = layout(b); this.size = null; }
-    var keep = {}, i, f;
+    var keep = {}, i, f, list = [];
+    // "count" alike: copies with their own id and a slightly different size, so they don't swim as one.
     for (i = 0; i < (b.fish || []).length; i++) {
-      f = b.fish[i];
+      var src = b.fish[i], n = Math.max(1, Math.min(30, src.count || 1));
+      for (var c = 0; c < n; c++) {
+        if (!c) { list.push(src); continue; }
+        var cp = {}; for (var key in src) cp[key] = src[key];
+        cp.id = src.id + "#" + c; cp.size = (src.size || 1) * (0.88 + (hash(cp.id) % 25) / 100);
+        list.push(cp);
+      }
+    }
+    for (i = 0; i < list.length; i++) {
+      f = list[i];
       keep[f.id] = true;
       var old = this.fish[f.id];
       if (!old || old.key !== JSON.stringify(f)) this.fish[f.id] = this._newSim(f, old);
@@ -843,7 +853,9 @@
             if (s.mode === "leave") { s.mode = "away"; s.awaySince = now; continue; }
             // Inside: small turns within the opening (only the opening shows), the eel's head looks out now and then.
             if (now > s.until) { s.mode = "wander"; s.inCave = false; s.until = 0; }
-            else { tx = (cv.hx + Math.sin(now / 1500 + s.ph) * cv.hrx * 0.5) / W; ty = (cv.hy + Math.cos(now / 1900 + s.ph) * cv.hry * 0.4) / H; speed *= 0.4; }
+            else if (k.hides) {  // the eel: lies still in the opening, its head slowly in and out
+              tx = (cv.hx + (s.dir || 1) * Math.sin(now / 3000 + s.ph) * cv.hrx * 0.4) / W; ty = cv.hy / H; speed *= 0.2;
+            } else { tx = (cv.hx + Math.sin(now / 2500 + s.ph) * cv.hrx * 0.35) / W; ty = (cv.hy + Math.cos(now / 3100 + s.ph) * cv.hry * 0.3) / H; speed *= 0.3; }
           }
         }
         if (s.mode === "leave" && !cv && (s.x < -0.1 || s.x > 1.1)) { s.mode = "away"; s.awaySince = now; continue; }
@@ -886,7 +898,7 @@
       if (k.bottom && !s.inCave && s.mode !== "visit") s.y += (bottom - s.y) * Math.min(1, dt * 0.8);
       var sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
       s.ph += dt * (3 + 9 * sp / (U * 0.1)) * (k.fins === "eel" ? 0.7 : 1);
-      if (Math.abs(s.vx) > U * 0.004) s.dir = s.vx > 0 ? 1 : -1;
+      if (Math.abs(s.vx) > U * 0.004 && !s.inCave) s.dir = s.vx > 0 ? 1 : -1;  // (inside: no turning back and forth)
       s.face += ((s.dir || 1) - s.face) * Math.min(1, dt * 3);
       s.speed = sp;
     }
@@ -925,12 +937,18 @@
       paintFish(ctx, s2.lk, s2.L, s2.ph, s2.k.wave * (0.4 + Math.min(1, swim)), flap, self.low);
       ctx.restore();
     };
-    for (i = 0; i < list.length; i++) if (list[i].z < 0.4 && !list[i].inCave) drawOne(list[i]);
+    for (i = 0; i < list.length; i++) if (list[i].z < 0.4 && !(list[i].inCave && list[i].cave)) drawOne(list[i]);
     // The cap and the shoe: inside, the fish in there, the shell.
+    // The cap, the shoe and the castle; a fish inside is seen only in the opening (in front of its edge and strap).
     for (i = 0; i < this.caves.length; i++) paintInside(ctx, this.caves[i]);
-    for (i = 0; i < list.length; i++) if (list[i].inCave) drawOne(list[i]);
     for (i = 0; i < this.caves.length; i++) ctx.drawImage(this.caves[i].img, this.caves[i].ix, this.caves[i].iy);
-    for (i = 0; i < list.length; i++) if (list[i].z >= 0.4 && !list[i].inCave) drawOne(list[i]);
+    for (i = 0; i < list.length; i++) {
+      var cg = list[i].inCave && list[i].cave;
+      if (!cg) continue;
+      ctx.save(); ctx.translate(cg.x + cg.d.tx * cg.S, cg.y + cg.d.ty * cg.S); ctx.rotate(cg.d.rot); cg.d.holePath(ctx, cg.S); ctx.restore();
+      ctx.save(); ctx.clip(); drawOne(list[i]); ctx.restore();
+    }
+    for (i = 0; i < list.length; i++) if (list[i].z >= 0.4 && !(list[i].inCave && list[i].cave)) drawOne(list[i]);
     for (i = 0; i < L.plants.length; i++) if (L.plants[i].front) paintPlant(ctx, L.plants[i], W, H, L, t, plantGrow, lamp);
     // Bubbles.
     ctx.strokeStyle = lamp ? "rgba(255,255,255,0.7)" : "rgba(200,220,230,0.35)";

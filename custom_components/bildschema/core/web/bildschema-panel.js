@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.132";
+const VERSION = "0.0.133";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -580,6 +580,7 @@ const EN = {
   "Mönster": "Pattern",
   "Färger (kropp, mönster, fenor)": "Colours (body, pattern, fins)",
   "Storlek (%)": "Size (%)",
+  "Antal": "Number",
   "Slumpa utseendet": "Random looks",
   "+ Lägg till fisk": "+ Add a fish",
   "Ta bort fisken {0}?": "Remove the fish {0}?",
@@ -2027,13 +2028,14 @@ class BildschemaPanel extends HTMLElement {
             <div class="row" style="gap:6px;align-items:center;margin-top:4px">
               ${["c1", "c2", "c3"].map((c) => `<input type="color" data-fish-k="${c}" data-r="${k}" value="${esc(f[c] || "#888888")}" title="${esc(T("Färger (kropp, mönster, fenor)"))}">`).join("")}
               <label class="muted" style="font-size:13px">${esc(T("Storlek (%)"))} <input type="number" min="60" max="140" step="5" data-fish-k="size" data-r="${k}" value="${Math.round((Number(f.size) || 1) * 100)}" style="width:64px"></label>
+              <label class="muted" style="font-size:13px">${esc(T("Antal"))} <input type="number" min="1" max="30" data-fish-k="count" data-r="${k}" value="${Number(f.count) || 1}" style="width:56px"></label>
               <button class="icon" data-act="bdfishrandom" data-b="${i}" data-r="${k}" title="${esc(T("Slumpa utseendet"))}">🎲</button>
               <span style="flex:1"></span>
               <button class="icon" data-act="bdfishdel" data-b="${i}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>
             ${f.arrive === "pending" || (typeof f.arrive === "number" && f.arrive > Date.now()) ? `<div class="muted" style="font-size:13px">${esc(T("väntar – släpps i när akvariet visas"))}</div>` : ""}
           </div></div>`).join("");
       body = `<p class="muted">${esc(T("Varje vecka med 👑 Full pott! på en Läxor-tavla kommer en ny fisk av en ny sort (högst en i veckan). Den släpps i 20 sekunder efter att akvariet börjat visas. Fiskar och växter börjar små och växer. Ingen fisk dör."))}</p>
-        <div class="sublabel">${esc(T("Fiskar"))} (${(b.fish || []).length})</div>
+        <div class="sublabel">${esc(T("Fiskar"))} (${(b.fish || []).reduce((a, f) => a + (Number(f.count) || 1), 0)})</div>
         <div class="fishlist">${fish}</div>
         <div class="actions" style="margin-top:6px"><button class="btn" data-act="bdfishadd" data-b="${i}">${esc(T("+ Lägg till fisk"))}</button>
           <span style="flex:1"></span><button class="btn" data-act="bdaqnew" data-b="${i}">🎲 ${esc(T("Slumpa nytt akvarium"))}</button></div>
@@ -2398,7 +2400,7 @@ class BildschemaPanel extends HTMLElement {
   /** The aquarium's fish and layout are saved right away (board_aquarium); unsaved settings stay unsaved. */
   _aqDo(b, action, fish) {
     const go = () => this._ws("board_aquarium", { board: b.id, action, fish: fish ? { id: fish.id, kind: fish.kind, pattern: Number(fish.pattern), c1: fish.c1, c2: fish.c2,
-      c3: fish.c3, name: fish.name || "", size: Number(fish.size) || 1 } : null }).then((res) => {
+      c3: fish.c3, name: fish.name || "", size: Number(fish.size) || 1, count: Number(fish.count) || 1 } : null }).then((res) => {
       const sb = res.boards.find((x) => x.id === b.id);
       if (sb) Object.assign(b, { fish: sb.fish, seed: sb.seed, planted: sb.planted });
       this._render(); this._pvSend();
@@ -2411,6 +2413,7 @@ class BildschemaPanel extends HTMLElement {
     const b = this._bdCur(), f = b?.fish?.[Number(t.dataset.r)], k = t.dataset.fishK;
     if (!f) return;
     if (k === "size") { const v = Number(t.value); if (!(v >= 60 && v <= 140)) return; f.size = v / 100; }
+    else if (k === "count") { const v = Math.round(Number(t.value)); if (!(v >= 1 && v <= 30)) return; f.count = v; }
     else if (k === "pattern") f.pattern = Number(t.value);
     else f[k] = t.value;
     this._drawFish();

@@ -39,6 +39,9 @@ async def main():
     await run({"type": "bildschema/board_aquarium", "board": aq["id"], "action": "update", "fish": {"id": red["id"], "c2": "#00ff00", "size": 1.3, "name": "Grön"}})
     red = next(f for f in aq["fish"] if f["id"] == red["id"])
     assert red["c2"] == "#00ff00" and red["size"] == 1.3 and red["name"] == "Grön" and red["c1"] == "#ff0000"
+    await run({"type": "bildschema/board_aquarium", "board": aq["id"], "action": "update", "fish": {"id": red["id"], "count": 5}})
+    red = next(f for f in aq["fish"] if f["id"] == red["id"])
+    assert red["count"] == 5 and aquarium.board_json(aq)["fish"][-1]["count"] == 5
     await run({"type": "bildschema/board_aquarium", "board": aq["id"], "action": "remove", "fish": {"id": red["id"]}})
     assert all(f["id"] != red["id"] for f in aq["fish"])
     await run({"type": "bildschema/board_aquarium", "board": aq["id"], "action": "new_tank"})

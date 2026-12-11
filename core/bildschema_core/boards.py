@@ -280,7 +280,7 @@ class BoardManager:
         school = b.setdefault("fish", [])
         if action == "add":
             # Random looks for whatever is not given (a fish made in the panel gives everything).
-            given = {k: v for k, v in (fish or {}).items() if k in ("kind", "pattern", "c1", "c2", "c3", "name", "size") and v not in (None, "")}
+            given = {k: v for k, v in (fish or {}).items() if k in ("kind", "pattern", "c1", "c2", "c3", "name", "size", "count") and v not in (None, "")}
             school.append(aquarium.new_fish(given.pop("kind", None), taken=school, **given))
         elif action == "update":
             old = next((f for f in school if f["id"] == (fish or {}).get("id")), None)

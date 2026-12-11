@@ -361,6 +361,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    (`paintInside`) – förut syntes växter bakom genom hålet.
    0.0.132: listan över rutiner/tavlor ligger kvar till vänster även när kalendern står bredvid (0.0.125:s lista ovanför
    var inte önskad). I stället: kolumnerna minmax(745px) (lista + redigerare) + minmax(400px) (kalendern), `WIDE_PX` 1190.
+   0.0.133: akvariet – en fisk i kepsen/skon/slottet ritas efter föremålet, klippt till hålet (syns bara i öppningen,
+   inget av kanten/spännet framför), och vänder sig inte fram och tillbaka där inne (riktningen låst; ålen ligger
+   still och sticker långsamt ut huvudet). "Antal" per fisk (`count` 1–30): visningssidan gör kopior (`id#n`, lite
+   olika storlek); max_visible räknar kopiorna.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

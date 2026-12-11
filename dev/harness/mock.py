@@ -83,6 +83,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 tank["max_visible"] = int(os.environ.get("MAXV", "12")); tank["planted"] = now - 30 * 864e5
                 for f in tank["fish"]: f["born"] = now - 30 * 864e5
                 for i in range(int(os.environ.get("EXTRA", "0"))): tank["fish"].append(aqm.new_fish(taken=tank["fish"]))
+                tank["fish"][0]["count"] = int(os.environ.get("COUNT", "1"))
                 if os.environ.get("DROP"): tank["fish"][-1]["arrive"] = now + 5000
                 self.server.aq = tank
             board = {"rotate": 30, "list": [{"id": "aq1", "type": "aquarium", "title": "", "scale": None, "scale_split": None, **aqm.board_json(self.server.aq)}]}
