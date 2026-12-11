@@ -90,6 +90,20 @@ def clean_fish(f: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+CATFISH = ("#4a3322", "#241810", "#5c4330")  # dark brown (0.0.131; before: light grey-brown)
+OLD_CATFISH = ("#a39674", "#3e3426", "#8f8466")
+
+
+def migrate(b: dict[str, Any]) -> bool:
+    """The default catfish of 0.0.128–0.0.130 becomes dark brown (only if its colours were never changed)."""
+    changed = False
+    for f in b.get("fish") or []:
+        if f.get("kind") == "catfish" and (f.get("c1"), f.get("c2"), f.get("c3")) == OLD_CATFISH:
+            f["c1"], f["c2"], f["c3"] = CATFISH
+            changed = True
+    return changed
+
+
 def default_fish() -> list[dict[str, Any]]:
     """What a new aquarium comes with: a small school, an angelfish, a guppy, an eel and a catfish."""
     out = [new_fish("tetra", c1="#a9c4d4", c2="#19c6ff", c3="#ff4a3a", pattern=2, size=s, name=n)
@@ -97,7 +111,7 @@ def default_fish() -> list[dict[str, Any]]:
     out += [new_fish("angel", c1="#dcd8cc", c2="#26221e", c3="#e8e2d2", pattern=1, size=1.0, name="Selma"),
             new_fish("guppy", c1="#ffb36b", c2="#ff3d7f", c3="#4d8dff", pattern=7, size=1.0, name="Kiki"),
             new_fish("eel", c1="#7a6640", c2="#2e2617", c3="#8a7650", pattern=4, size=1.0, name="Slingan"),
-            new_fish("catfish", c1="#a39674", c2="#3e3426", c3="#8f8466", pattern=3, size=1.0, name="Sigge")]
+            new_fish("catfish", c1=CATFISH[0], c2=CATFISH[1], c3=CATFISH[2], pattern=3, size=1.0, name="Sigge")]
     return out
 
 

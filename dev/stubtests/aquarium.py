@@ -73,6 +73,13 @@ async def main():
     # The fish keep their kinds/patterns valid whatever is sent.
     f = aquarium.clean_fish({"kind": "shark", "pattern": 99, "c1": "red", "size": 9})
     assert f["kind"] == "tetra" and f["pattern"] == 7 and f["c1"] == "#d08030" and f["size"] == 1.4
+    # The old light default catfish becomes dark brown when loaded (changed colours stay).
+    cat = next(f for f in aq["fish"] if f["kind"] == "catfish")
+    assert (cat["c1"], cat["c2"], cat["c3"]) == aquarium.CATFISH
+    cat["c1"], cat["c2"], cat["c3"] = aquarium.OLD_CATFISH
+    await b.async_save()
+    b2 = BoardManager(P, m); await b2.async_load()
+    assert next(f for f in b2.boards[0]["fish"] if f["kind"] == "catfish")["c1"] == aquarium.CATFISH[0]
     print("ok")
 
 asyncio.run(main())

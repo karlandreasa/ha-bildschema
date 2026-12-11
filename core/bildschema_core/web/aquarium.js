@@ -18,7 +18,7 @@
     discus:  { len: 0.1,   h: 0.82, peak: 0.45, speed: 0.045, wave: 0.04, tail: "round", fins: "fringe" },
     sword:   { len: 0.09,  h: 0.27, peak: 0.33, speed: 0.1, wave: 0.07, tail: "sword" },
     eel:     { len: 0.3,   h: 0.055, peak: 0.08, speed: 0.05, wave: 0.22, tail: "none", fins: "eel", bottom: true, hides: true, segs: 22 },
-    catfish: { len: 0.13,  h: 0.2,  peak: 0.25, speed: 0.035, wave: 0.05, tail: "fork", bottom: true, top: 1.15, under: 0.55, whiskers: true }
+    catfish: { len: 0.07,  h: 0.2,  peak: 0.25, speed: 0.035, wave: 0.05, tail: "fork", bottom: true, top: 1.15, under: 0.55, whiskers: true }
   };
 
   /* ---------------------------------------------------------- small helpers */
@@ -197,6 +197,12 @@
     ctx.fillStyle = "#f4f4ef"; ctx.beginPath(); ctx.arc(ex, ey, er, 0, TAU); ctx.fill();
     ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(ex + er * 0.2, ey, er * 0.6, 0, TAU); ctx.fill();
     if (k.whiskers) {
+      // A big sucker mouth under the nose that chews its way along: its shape keeps changing.
+      var ch = lk.chew || 0, mx = L * 0.47, my = s.y[0] + L * 0.05;
+      ctx.fillStyle = lk.dark;
+      ctx.beginPath(); ctx.ellipse ? ctx.ellipse(mx, my, L * 0.075 * (1 + 0.25 * ch), L * 0.05 * (1 - 0.3 * ch), -0.5, 0, TAU) : ctx.arc(mx, my, L * 0.06, 0, TAU); ctx.fill();
+      ctx.fillStyle = "rgba(25,12,8,0.9)";
+      ctx.beginPath(); ctx.ellipse ? ctx.ellipse(mx + L * 0.01, my + L * 0.005, L * 0.045 * (0.4 + 0.6 * (1 - ch)), L * 0.03 * (0.3 + 0.7 * ch), -0.5, 0, TAU) : ctx.arc(mx, my, L * 0.03, 0, TAU); ctx.fill();
       ctx.strokeStyle = lk.dark; ctx.lineWidth = Math.max(1, L * 0.012);
       for (i = -1; i <= 1; i += 2) {
         ctx.beginPath(); ctx.moveTo(L * 0.48, s.y[0] + L * 0.02);
@@ -226,12 +232,17 @@
     ctx.bezierCurveTo(L * 0.4, -W * 1.25, L * 0.05, -W * 1.05, -L * 0.44, -W * 0.18);
     ctx.lineTo(-L * 0.44, W * 0.18);
     ctx.bezierCurveTo(L * 0.05, W * 1.05, L * 0.4, W * 1.25, L * 0.4, 0);
-    ctx.fillStyle = lk.light; ctx.fill();
+    ctx.fillStyle = css(mix(lk.c1, [255, 255, 255], 0.18)); ctx.fill();
     ctx.fillStyle = lk.dark;
     for (i = 0; i < lk.marks.length; i++) { ctx.beginPath(); ctx.arc(-L * 0.3 + lk.marks[i][0] * L * 0.45, lk.marks[i][1] * W * 0.55, Math.max(1, W * 0.07), 0, TAU); ctx.fill(); }
-    var mx = L * 0.3, mr = W * (0.42 + suck * 0.06);  // the sucker mouth and two short whiskers
-    ctx.fillStyle = lk.body; ctx.beginPath(); ctx.arc(mx, 0, mr, 0, TAU); ctx.fill();
-    ctx.fillStyle = "rgba(60,30,25,0.85)"; ctx.beginPath(); ctx.ellipse ? ctx.ellipse(mx + mr * 0.15, 0, mr * (0.25 + suck * 0.25), mr * (0.45 + suck * 0.2), 0, 0, TAU) : ctx.arc(mx, 0, mr * 0.4, 0, TAU); ctx.fill();
+    // The big sucker mouth, chewing: the lips stretch one way and then the other, the opening goes round to slit.
+    var mx = L * 0.28, mr = W * 0.72;
+    ctx.fillStyle = lk.body;
+    ctx.beginPath(); ctx.ellipse ? ctx.ellipse(mx, 0, mr * (1 + 0.18 * (suck - 0.5)), mr * (1 - 0.18 * (suck - 0.5)), 0, 0, TAU) : ctx.arc(mx, 0, mr, 0, TAU); ctx.fill();
+    ctx.strokeStyle = lk.dark; ctx.lineWidth = Math.max(1, L * 0.012);
+    ctx.beginPath(); ctx.ellipse ? ctx.ellipse(mx, 0, mr * 0.8 * (1 + 0.18 * (suck - 0.5)), mr * 0.8 * (1 - 0.18 * (suck - 0.5)), 0, 0, TAU) : ctx.arc(mx, 0, mr * 0.8, 0, TAU); ctx.stroke();
+    ctx.fillStyle = "rgba(40,18,12,0.92)";
+    ctx.beginPath(); ctx.ellipse ? ctx.ellipse(mx + mr * 0.08, 0, mr * (0.15 + 0.35 * suck), mr * (0.55 - 0.3 * suck), 0, 0, TAU) : ctx.arc(mx, 0, mr * 0.4, 0, TAU); ctx.fill();
     ctx.strokeStyle = lk.dark; ctx.lineWidth = Math.max(1, L * 0.01);
     for (i = -1; i <= 1; i += 2) { ctx.beginPath(); ctx.moveTo(mx + mr * 0.7, i * mr * 0.7); ctx.quadraticCurveTo(mx + mr * 1.3, i * mr * 1.1, mx + mr * 1.4, i * mr * (1.6 + flap * 0.1)); ctx.stroke(); }
   }
@@ -536,6 +547,12 @@
     return { it: it, d: d, x: x, y: y, S: S, ox: ox, oy: oy, hx: ox + c * h.x - sn * h.y, hy: oy + sn * h.x + c * h.y, hrx: h.rx, hry: h.ry };
   }
 
+  /** The dark inside, seen through the hole: drawn over whatever is behind (plants, fish), under the fish inside. */
+  function paintInside(ctx, g) {
+    ctx.save(); ctx.translate(g.x + g.d.tx * g.S, g.y + g.d.ty * g.S); ctx.rotate(g.d.rot);
+    g.d.holePath(ctx, g.S); ctx.fillStyle = DARK; ctx.fill(); ctx.restore();
+  }
+
   /** The object as a small picture (with the hole see-through), and its dark inside painted into the background. */
   function makeDecor(g, still, lamp) {
     var d = g.d, S = g.S, pad = S * 0.15, w = Math.ceil(S * d.w * 2 + pad * 2), h = Math.ceil(S * d.h + S * 0.25);
@@ -547,8 +564,6 @@
     ctx.save(); place(ctx); d.over(ctx, S, g.it.hue); ctx.restore();
     ctx.save(); ctx.translate(ax, ay); mound(ctx, S * (g.it.type === "castle" ? 0.85 : g.it.type === "cap" ? 0.6 : 0.7)); ctx.restore();
     if (!lamp) { ctx.globalCompositeOperation = "source-atop"; ctx.fillStyle = "rgba(4,10,22,0.68)"; ctx.fillRect(0, 0, w, h); }
-    var sc = still.getContext("2d");  // the inside, behind the fish
-    sc.save(); sc.translate(g.x + d.tx * S, g.y + d.ty * S); sc.rotate(d.rot); d.holePath(sc, S); sc.fillStyle = DARK; sc.fill(); sc.restore();
     g.img = cv; g.ix = g.x - ax; g.iy = g.y - ay;
   }
 
@@ -781,6 +796,7 @@
       var k = s.k, Lf = k.len * U * growth(now - (s.f.born || now), b.grow_weeks == null ? 3 : b.grow_weeks) * (s.f.size || 1);
       s.L = Lf;
       var speed = k.speed * (s.mode === "chase" || s.mode === "flee" ? 2.4 : s.mode === "food" ? 1.6 : 1), tx = s.tx, ty = s.ty;
+      if (k.whiskers && s.mode !== "visit") speed *= 0.15 + Math.max(0, Math.sin(now / 280 + s.ph)) * 1.8;  // chewing its way along
       // Just dropped in: from the surface, with a splash.
       if (s.f.arrive && typeof s.f.arrive === "number" && now - s.f.arrive < 6000 && !s.dropped) { s.dropped = true; s.x = 0.3 + Math.random() * 0.4; s.y = -0.02; s.vy = 0.25; s.vx = 0; this.splash = { x: s.x, t: now }; }
       if (s.mode === "away") continue;
@@ -837,7 +853,9 @@
         var left = s.until - now;
         s.zoom = clamp(s.zoom + (left > 2500 ? dt : -dt) / 2, 0, 1);
         if (left <= 0) { s.mode = "wander"; s.zoom = 0; continue; }
-        s.gx += Math.sin(now / 4000 + s.ph) * 0.02 * dt; s.gy += Math.cos(now / 5200 + s.ph) * 0.015 * dt;
+        // It chews its way along: moves a little with every bite.
+        var bite = Math.max(0, Math.sin(now / 280)) * 2.2;
+        s.gx += Math.sin(now / 4000 + s.ph) * 0.02 * dt * bite; s.gy += Math.cos(now / 5200 + s.ph) * 0.015 * dt * bite;
         s.gx = clamp(s.gx, 0.1, 0.9); s.gy = clamp(s.gy, 0.15, 0.75);
         var ax = this.algae.getContext("2d");
         if (s.zoom > 0.9) { ax.save(); ax.globalCompositeOperation = "destination-out"; ax.fillStyle = "rgba(0,0,0,0.5)"; ax.beginPath(); ax.arc(s.gx * 48, s.gy * 27, 2.5, 0, TAU); ax.fill(); ax.restore(); }
@@ -903,11 +921,13 @@
       ctx.rotate(pitch * (s2.face < 0 ? -1 : 1) * Math.abs(s2.face));
       if (s2.z < 0.3 && !s2.inCave) ctx.globalAlpha = 0.85;
       var swim = (s2.speed || 0) / (self._unit() * 0.1), flap = Math.sin(s2.ph * 1.3);
+      if (s2.k.whiskers) s2.lk.chew = (Math.sin(now / 280 + s2.ph) + 1) / 2;
       paintFish(ctx, s2.lk, s2.L, s2.ph, s2.k.wave * (0.4 + Math.min(1, swim)), flap, self.low);
       ctx.restore();
     };
     for (i = 0; i < list.length; i++) if (list[i].z < 0.4 && !list[i].inCave) drawOne(list[i]);
     // The cap and the shoe: inside, the fish in there, the shell.
+    for (i = 0; i < this.caves.length; i++) paintInside(ctx, this.caves[i]);
     for (i = 0; i < list.length; i++) if (list[i].inCave) drawOne(list[i]);
     for (i = 0; i < this.caves.length; i++) ctx.drawImage(this.caves[i].img, this.caves[i].ix, this.caves[i].iy);
     for (i = 0; i < list.length; i++) if (list[i].z >= 0.4 && !list[i].inCave) drawOne(list[i]);
@@ -938,7 +958,7 @@
       ctx.scale(sc, sc);
       ctx.globalAlpha = 0.3 + 0.7 * z;
       if (z < 0.5) paintFish(ctx, s.lk, s.L, s.ph, 0.02, 0, true);
-      else paintBelly(ctx, s.lk, s.L, Math.sin(now / 400), (Math.sin(now / 250) + 1) / 2);
+      else paintBelly(ctx, s.lk, s.L, Math.sin(now / 400), (Math.sin(now / 280) + 1) / 2);
       ctx.restore();
     }
     if (!lamp) {  // the light off: a little moonlight from above

@@ -355,6 +355,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    av baksidan upp till ytan. Röd kursiv text i insugsdelens övre vänstra hörn: `pump_text` = date (11DEC, förval) |
    clock | custom (`pump_label`, högst 6 tecken) | none – fetstil om den får plats, ritas varje bild (`paintFilterText`).
    Malen går upp på rutan mer sällan.
+   0.0.131: malen hälften så stor, mörkbrun (förvalet; `aquarium.migrate` byter den gamla ljusa förvalsfärgen vid
+   laddning, ändrade färger rörs inte) och med en stor sugmun som "tuggar" (formen ändras, `lk.chew`) – den tuggar sig
+   fram på marken och på rutan (rör sig i ryck). Skon/kepsen/slottet: insidan ritas varje bild över det som är bakom
+   (`paintInside`) – förut syntes växter bakom genom hålet.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

@@ -142,6 +142,8 @@ class BoardManager:
         self.places = data.get("places", {})
         self.night = {**self.night, **(data.get("night") or {})}
         self.overrides = data.get("overrides") or {}
+        if any(aquarium.migrate(b) for b in self.boards if b.get("type") == "aquarium"):
+            await self.async_save()
 
     def start(self) -> None:
         self._unsub.append(self.p.every(timedelta(minutes=1), self._tick))
