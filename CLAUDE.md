@@ -374,6 +374,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    0.0.136: pumpens text centreras mellan pumpens vänsterkant och den första springan till höger om texten
    (`textLayout` – samma beräkning bestämmer vilka springor som börjar under texten), och fetstilen är fetare
    ("Arial Black" + en kontur i samma färg).
+   0.0.137: akvariet – fiskarnas färger väljs i en egen ruta med 24 färger (`FISH_PALETTE`, ett tryck väljer och
+   stänger; "Annan färg …" = webbläsarens väljare) i stället för webbläsarens färgväljare direkt. Stimfiskar besöker
+   inte kepsen/skon/slottet på egen hand, andra stannar 6–12 s (`stay`) och simmar sedan upp och bort från öppningen.
+   Ålen fyra gånger snabbare (fart 0,2) och varierande, men nästan stilla i gömstället.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

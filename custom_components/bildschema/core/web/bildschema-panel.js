@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.136";
+const VERSION = "0.0.137";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -581,6 +581,10 @@ const EN = {
   "Färger (kropp, mönster, fenor)": "Colours (body, pattern, fins)",
   "Storlek (%)": "Size (%)",
   "Antal": "Number",
+  "Kroppens färg": "Body colour",
+  "Mönstrets färg": "Pattern colour",
+  "Fenornas färg": "Fin colour",
+  "Annan färg …": "Other colour …",
   "Ålen och malen": "The eel and the catfish",
   "Ålens fart": "The eel's speed",
   "Malens fart": "The catfish's speed",
@@ -999,6 +1003,12 @@ main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 .fishrow { display: flex; gap: 10px; align-items: flex-start; padding: 6px; border: 1px solid var(--divider-color); border-radius: 10px; }
 .fishpic { width: 120px; height: 64px; flex: 0 0 120px; border-radius: 8px; background: linear-gradient(#2d7fa0, #17465c); }
 .fishf { flex: 1; min-width: 0; }
+.fishcol { width: 34px; height: 30px; border-radius: 6px; border: 2px solid var(--divider-color); cursor: pointer; padding: 0; }
+.fishcol.on { border-color: var(--primary-color); box-shadow: 0 0 0 2px var(--primary-color); }
+.fishpal { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 4px; padding: 8px; border: 1px solid var(--divider-color); border-radius: 10px; }
+.fishpal .sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(128,128,128,.5); cursor: pointer; padding: 0; }
+.fishpal .sw.on { border: 3px solid var(--primary-color); }
+.fishpal label.btn { position: relative; margin-left: 4px; }
 .fishf input[type=color] { width: 36px; height: 30px; padding: 0; border: 1px solid var(--divider-color); border-radius: 6px; background: none; }
 .btn { display: inline-block; text-decoration: none; line-height: 1.3; user-select: none; font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--divider-color); cursor: pointer;
   background: var(--card-background-color); color: var(--primary-text-color); }
@@ -2035,12 +2045,15 @@ class BildschemaPanel extends HTMLElement {
               <select data-fish-k="kind" data-r="${k}">${FISH_KINDS.map(([id, name]) => `<option value="${id}" ${f.kind === id ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select>
               <select data-fish-k="pattern" data-r="${k}">${FISH_PATTERNS.map((name, p) => `<option value="${p}" ${Number(f.pattern) === p ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></div>
             <div class="row" style="gap:6px;align-items:center;margin-top:4px">
-              ${["c1", "c2", "c3"].map((c) => `<input type="color" data-fish-k="${c}" data-r="${k}" value="${esc(f[c] || "#888888")}" title="${esc(T("Färger (kropp, mönster, fenor)"))}">`).join("")}
+              ${["c1", "c2", "c3"].map((c, ci) => `<button class="fishcol ${this._fishPal?.r === k && this._fishPal?.c === c ? "on" : ""}" data-act="bdfishcol" data-b="${i}" data-r="${k}" data-c="${c}"
+                style="background:${esc(f[c] || "#888888")}" title="${esc(T(["Kroppens färg", "Mönstrets färg", "Fenornas färg"][ci]))}"></button>`).join("")}
               <label class="muted" style="font-size:13px">${esc(T("Storlek (%)"))} <input type="number" min="60" max="140" step="5" data-fish-k="size" data-r="${k}" value="${Math.round((Number(f.size) || 1) * 100)}" style="width:64px"></label>
               <label class="muted" style="font-size:13px">${esc(T("Antal"))} <input type="number" min="1" max="30" data-fish-k="count" data-r="${k}" value="${Number(f.count) || 1}" style="width:56px"></label>
               <button class="icon" data-act="bdfishrandom" data-b="${i}" data-r="${k}" title="${esc(T("Slumpa utseendet"))}">🎲</button>
               <span style="flex:1"></span>
               <button class="icon" data-act="bdfishdel" data-b="${i}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>
+            ${this._fishPal?.r === k ? `<div class="fishpal">${FISH_PALETTE.map((v) => `<button class="sw ${(f[this._fishPal.c] || "").toLowerCase() === v ? "on" : ""}" data-act="bdfishpick" data-b="${i}" data-r="${k}" data-v="${v}" style="background:${v}"></button>`).join("")}
+              <label class="btn small">${esc(T("Annan färg …"))}<input type="color" data-fish-k="${this._fishPal.c}" data-r="${k}" value="${esc(f[this._fishPal.c] || "#888888")}" style="width:0;height:0;opacity:0;position:absolute"></label></div>` : ""}
             ${f.arrive === "pending" || (typeof f.arrive === "number" && f.arrive > Date.now()) ? `<div class="muted" style="font-size:13px">${esc(T("väntar – släpps i när akvariet visas"))}</div>` : ""}
           </div></div>`).join("");
       body = `<p class="muted">${esc(T("Varje vecka med 👑 Full pott! på en Läxor-tavla kommer en ny fisk av en ny sort (högst en i veckan). Den släpps i 20 sekunder efter att akvariet börjat visas. Fiskar och växter börjar små och växer. Ingen fisk dör."))}</p>
@@ -2314,6 +2327,11 @@ class BildschemaPanel extends HTMLElement {
         return;
       }
       case "bdfishadd": this._aqDo(b, "add", null); return;
+      case "bdfishcol": {  // the colour box under the fish: tap the same colour again to close it
+        const same = this._fishPal?.r === r && this._fishPal?.c === el.dataset.c;
+        this._fishPal = same ? null : { r, c: el.dataset.c }; this._render(); return;
+      }
+      case "bdfishpick": { const f = b.fish[r]; f[this._fishPal.c] = el.dataset.v; this._fishPal = null; this._render(); this._aqDo(b, "update", f); return; }
       case "bdfishdel": {
         const f = b.fish[r];
         if (!confirm(T("Ta bort fisken {0}?", f.name || T("Fisk")))) return;
@@ -5081,6 +5099,8 @@ const WIDE_PX = 1190;
 const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", progress: "Läxor", photos: "Fotovisare", web: "Webbsida", split: "Delad skärm", aquarium: "Akvarium" };
 const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫", aquarium: "🐠" };
 const FISH_KINDS = [["tetra", "Stimfisk"], ["angel", "Skalär"], ["guppy", "Guppy"], ["discus", "Diskus"], ["sword", "Svärdbärare"], ["eel", "Ål"], ["catfish", "Mal"]];
+const FISH_PALETTE = ["#e53935", "#ff7043", "#ffa726", "#ffd54f", "#fff176", "#9ccc65", "#43a047", "#1b5e20", "#26a69a", "#4fc3f7", "#1e88e5", "#283593",
+  "#7e57c2", "#ab47bc", "#ec407a", "#f8bbd0", "#a1887f", "#6d4c41", "#4a3322", "#241810", "#000000", "#616161", "#bdbdbd", "#ffffff"];
 const FISH_PATTERNS = ["Enfärgad", "Ränder", "Längsrand", "Prickar", "Fläckar", "Toning", "Tigerränder", "Kantade fenor"];
 const AQ_DEFAULTS = { feed: 20, chase: "some", pump: "left", pump_text: "date", pump_label: "", cap: true, shoe: true, castle: true, corals: true, stones: true, plants: "normal", water: 195, lamp: true, grow_weeks: 3, max_visible: 12, quality: "auto", eel_speed: "normal", catfish_speed: "normal", algae: "normal" };
 /** Random looks for a fish (like the server's): body, pattern and fins that go together. */

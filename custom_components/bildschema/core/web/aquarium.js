@@ -19,7 +19,7 @@
     guppy:   { len: 0.06,  h: 0.24, peak: 0.3,  speed: 0.12, wave: 0.08, tail: "fan" },
     discus:  { len: 0.1,   h: 0.82, peak: 0.45, speed: 0.045, wave: 0.04, tail: "round", fins: "fringe" },
     sword:   { len: 0.09,  h: 0.27, peak: 0.33, speed: 0.1, wave: 0.07, tail: "sword" },
-    eel:     { len: 0.3,   h: 0.055, peak: 0.08, speed: 0.05, wave: 0.22, tail: "none", fins: "eel", bottom: true, hides: true, segs: 22 },
+    eel:     { len: 0.3,   h: 0.055, peak: 0.08, speed: 0.2, wave: 0.22, tail: "none", fins: "eel", bottom: true, hides: true, segs: 22 },
     catfish: { len: 0.07,  h: 0.2,  peak: 0.25, speed: 0.035, wave: 0.05, tail: "fork", bottom: true, top: 1.15, under: 0.55, whiskers: true }
   };
 
@@ -824,8 +824,8 @@
     if (now >= this.nextSwap && this.caves && this.caves.length) {
       this.nextSwap = now + 40000 + Math.random() * 80000;
       var cand = [];
-      for (i = 0; i < list.length; i++) if (list[i].mode === "wander" && !list[i].k.bottom && list[i].f.kind !== "discus" && list[i].f.kind !== "angel") cand.push(list[i]);
-      if (cand.length) { s = cand[Math.floor(Math.random() * cand.length)]; s.mode = "visit"; s.cave = this._cave(s); s.until = now + 30000; s.caveSince = now; }
+      for (i = 0; i < list.length; i++) if (list[i].mode === "wander" && !list[i].k.bottom && !list[i].k.school && list[i].f.kind !== "discus" && list[i].f.kind !== "angel") cand.push(list[i]);
+      if (cand.length) { s = cand[Math.floor(Math.random() * cand.length)]; s.mode = "visit"; s.cave = this._cave(s); s.until = now + 30000; s.caveSince = now; s.stay = 6000 + Math.random() * 6000; }
     }
     for (i = 0; i < list.length; i++) {
       s = list[i];
@@ -833,7 +833,7 @@
       s.L = Lf;
       var speed = k.speed * (s.mode === "chase" || s.mode === "flee" ? 2.4 : s.mode === "food" ? 1.6 : 1), tx = s.tx, ty = s.ty;
       if (k.whiskers && s.mode !== "visit") speed *= 0.15 + Math.max(0, Math.sin(now / 280 + s.ph)) * 1.8;  // chewing its way along
-      if (k.hides) speed *= SPEEDS[b.eel_speed] || 1;
+      if (k.hides) speed *= (SPEEDS[b.eel_speed] || 1) * (s.inCave ? 1 : 0.7 + 0.6 * (0.5 + 0.5 * Math.sin(now / 2300 + s.ph * 3)));
       if (k.whiskers) speed *= SPEEDS[b.catfish_speed] || 1;
       // Just dropped in: from the surface, with a splash.
       if (s.f.arrive && typeof s.f.arrive === "number" && now - s.f.arrive < 6000 && !s.dropped) { s.dropped = true; s.x = 0.3 + Math.random() * 0.4; s.y = -0.02; s.vy = 0.25; s.vx = 0; this.splash = { x: s.x, t: now }; }
@@ -897,9 +897,14 @@
             s.inCave = true;
             if (s.mode === "leave") { s.mode = "away"; s.awaySince = now; continue; }
             // Inside: small turns within the opening (only the opening shows), the eel's head looks out now and then.
-            if (now > s.until) { s.mode = "wander"; s.inCave = false; s.until = 0; }
+            if (!s.inAt) s.inAt = now;
+            if (now > s.until || (!k.hides && now - s.inAt > (s.stay || 8000))) {
+              // Out again: up and away from the opening, so it doesn't hang about in front of it.
+              s.mode = "wander"; s.inCave = false; s.inAt = 0; s.until = now + 6000;
+              s.tx = clamp(s.x + (Math.random() < 0.5 ? -1 : 1) * (0.15 + Math.random() * 0.15), 0.06, 0.94); s.ty = 0.25 + Math.random() * 0.3;
+            }
             else if (k.hides) {  // the eel: lies still in the opening, its head slowly in and out
-              tx = (cv.hx + (s.dir || 1) * Math.sin(now / 3000 + s.ph) * cv.hrx * 0.4) / W; ty = cv.hy / H; speed *= 0.2;
+              tx = (cv.hx + (s.dir || 1) * Math.sin(now / 3000 + s.ph) * cv.hrx * 0.4) / W; ty = cv.hy / H; speed *= 0.05;
             } else { tx = (cv.hx + Math.sin(now / 2500 + s.ph) * cv.hrx * 0.35) / W; ty = (cv.hy + Math.cos(now / 3100 + s.ph) * cv.hry * 0.3) / H; speed *= 0.3; }
           }
         }
@@ -933,7 +938,7 @@
         }
         if (nn && s.mode === "wander") { wx += ((cx / nn - s.x) * W) * 0.5 + ax2 / nn * 0.5; wy += ((cy / nn - s.y) * H) * 0.5 + ay2 / nn * 0.5; }
       }
-      var turn = Math.min(1, dt * (k.fins === "eel" ? 1.2 : 2.2));
+      var turn = Math.min(1, dt * (k.fins === "eel" ? 2 : 2.2));
       s.vx += (wx - s.vx) * turn; s.vy += (wy - s.vy) * turn;
       if (s.vy > 0.18 * U && s.dropped && now - s.f.arrive < 6000) s.vy *= 0.98;  // sinking in after the splash
       s.x += s.vx * dt / W; s.y += s.vy * dt / H;
