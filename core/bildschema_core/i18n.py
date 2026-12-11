@@ -62,6 +62,7 @@ EN: dict[str, str] = {
     "Tavlan finns inte": "The board does not exist",
     "Punkten finns inte": "The item does not exist",
     "Raden finns inte": "The row does not exist",
+    "Inte tillåtet": "Not allowed",
     "Fyll i ett användarnamn": "Fill in a user name",
     "Användarnamnet {name} är upptaget": "The user name {name} is taken",
     "Lösenordet måste ha minst 4 tecken": "The password must have at least 4 characters",

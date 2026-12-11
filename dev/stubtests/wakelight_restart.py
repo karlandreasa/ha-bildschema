@@ -82,9 +82,10 @@ async def main():
     for e in states: states[e].set("off")
     wl=W.WakeLight(H(),M()); await wl.async_load()
     await run(wl, 700)
-    dims=[c for c in calls if c[3]==20]
-    print("dimmed at step 3 (360 s):", dims)
-    assert len(dims)==2 and all(360<=c[0]<380 for c in dims), dims
+    steps=[c for c in calls if 360<=c[0]<480 and c[1]=="turn_on"]
+    dims=[c for c in steps if c[3]==20]
+    print("dimmed at step 3 (360 s, in steps over 30 s):", len(steps), "calls, at 20 %:", dims)
+    assert len(dims)==2 and all(380<=c[0]<=420 for c in dims) and min(c[0] for c in steps)>=360 and len(steps)>4, steps
     offs=[c for c in calls if c[1]=="turn_off"]
     print("off after the routine (480 s):", offs)
     assert offs and all(c[0]>=480 for c in offs), offs
@@ -95,4 +96,19 @@ async def main():
     await run(wl, 700)
     assert calls and not [c for c in calls if c[1]=="turn_off"], calls
     print("kept on:", states["light.a"].state, states["light.b"].state)
+    # Stopped in the middle of the dimming (the task is cancelled): it stays where it is, nothing more is sent.
+    calls.clear()
+    for e in states: states[e].set("on")
+    W.asyncio.sleep=lambda t: orig(0)
+    task=asyncio.ensure_future(wl._dim("k", {"at": NOW[0], "lights": ["light.a", "light.b"], "bri": 20, "minutes": 0.5}))
+    for _ in range(5):
+        NOW[0]+=dt.timedelta(seconds=2)
+        for _ in range(3): await orig(0)
+    task.cancel()
+    for _ in range(5): await orig(0)
+    n=len(calls); NOW[0]+=dt.timedelta(seconds=60)
+    for _ in range(10): await orig(0)
+    W.asyncio.sleep=fsleep
+    print("stopped at", calls[n-2:n])
+    assert len(calls)==n and calls[n-1][3]>20 and not [c for c in calls if c[3]==20], calls[-4:]
 asyncio.run(main())

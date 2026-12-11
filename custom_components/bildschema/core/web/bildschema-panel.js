@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.107";
+const VERSION = "0.0.108";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -583,12 +583,19 @@ const EN = {
   "Ta bort ämnet {0} (även dess pokaler)?": "Remove the subject {0} (and its trophies)?",
   "Töm {0} nu? Ingen pokal ges.": "Empty {0} now? No trophy is given.",
   "raden": "the row",
-  "Delarna fylls i och tas bort med + och − i Fjärrkontrollen. På vald veckodag och tid töms raden – var den full får ämnet en pokal (🏆, sedan x2, x3 …). Nollställ nu ger ingen pokal.": "Parts are filled in and removed with + and − in the Remote control. On the chosen weekday and time the row is emptied – if it was full, the subject gets a trophy (🏆, then x2, x3 …). Reset now gives no trophy.",
+  "Full pott! {0}": "Full house! {0}",
+  "Bocka av genom att trycka på skärmen (pekskärm)": "Tick off by tapping the screen (touch screen)",
+  "– aldrig på tv-apparater": "– never on TVs",
+  "Får styras från Fjärrkontrollen av": "May be used from the Remote control by",
+  "Fjärrkontrollens webbsida": "the remote control web page",
+  "Det finns inga konton som inte är administratörer.": "There are no accounts that aren't administrators.",
+  "Administratörer får alltid styra.": "Administrators always may.",
+  "Bocka av genom att trycka på skärmen (pekskärmar), här, i Fjärrkontrollen eller från automationer med tjänsten bildschema.check_item.": "Tick off by tapping the screen (touch screens), here, in the Remote control or from automations with the service bildschema.check_item.",
+  "Delarna fylls i och tas bort med + och − i Fjärrkontrollen. På vald veckodag och tid töms raden – var den full får ämnet en pokal (🏆, sedan x2, x3 …). Nollställ nu ger ingen pokal. Blir alla ämnen fulla samtidigt ges direkt en 👑 Full pott! – nästa först efter att något ämne tömts.": "Parts are filled in and removed with + and − in the Remote control. On the chosen weekday and time the row is emptied – if it was full, the subject gets a trophy (🏆, then x2, x3 …). Reset now gives no trophy. When every subject is full at the same time, a 👑 Full house! is given at once – the next one only after a subject has been emptied.",
   "Bocka ur alla nu": "Untick all now",
   "Nollställs": "Resets",
   "varje dag kl": "every day at",
   "bara för hand": "only by hand",
-  "Bocka av genom att trycka på skärmen (pekskärmar), här, eller från automationer med tjänsten bildschema.check_item.": "Tick off by tapping the screen (touch screens), here, or from automations with the bildschema.check_item service.",
   "– ingen mapp –": "– no folder –",
   "Bilder från en mapp i Media": "Pictures from a folder in Media",
   "Sekunder per bild": "Seconds per picture",
@@ -1811,7 +1818,9 @@ class BildschemaPanel extends HTMLElement {
             <option value="daily" ${b.reset !== "manual" ? "selected" : ""}>${esc(T("varje dag kl"))}</option>
             <option value="manual" ${b.reset === "manual" ? "selected" : ""}>${esc(T("bara för hand"))}</option></select></label>
           ${b.reset !== "manual" ? `<input type="time" data-bd="reset_time" data-b="${i}" value="${esc(b.reset_time || "03:00")}">` : ""}</div>
-        <p class="muted">${esc(T("Bocka av genom att trycka på skärmen (pekskärmar), här, eller från automationer med tjänsten bildschema.check_item."))}</p>`;
+        <label class="check"><input type="checkbox" data-bd="touch" data-b="${i}" ${b.touch !== false ? "checked" : ""}>${esc(T("Bocka av genom att trycka på skärmen (pekskärm)"))} <span class="muted">${esc(T("– aldrig på tv-apparater"))}</span></label>
+        ${this._remoteUsersHtml(b.remote_users, `data-bd="remote_users" data-b="${i}"`)}
+        <p class="muted">${esc(T("Bocka av genom att trycka på skärmen (pekskärmar), här, i Fjärrkontrollen eller från automationer med tjänsten bildschema.check_item."))}</p>`;
     } else if (b.type === "progress") {
       const rows = (b.rows ||= []);
       const loc = LANG === "sv" ? "sv-SE" : "en-GB";  // 2024-01-01 was a Monday
@@ -1835,7 +1844,11 @@ class BildschemaPanel extends HTMLElement {
               <button class="btn small" data-act="bdpg" data-op="trophy_add" data-b="${i}" data-r="${k}" ${(r.name || "").trim() ? "" : "disabled"}>+</button></div></div>`;
         }).join("")}
         <div class="actions"><button class="btn" data-act="bdaddrow" data-b="${i}">+ ${esc(T("Ämne"))}</button></div>
-        <p class="muted">${esc(T("Delarna fylls i och tas bort med + och − i Fjärrkontrollen. På vald veckodag och tid töms raden – var den full får ämnet en pokal (🏆, sedan x2, x3 …). Nollställ nu ger ingen pokal."))}</p>`;
+        <div class="row bdrow" style="margin-top:10px"><span>👑 ${esc(T("Full pott! {0}", Number(b.pot) || 0))}</span>
+          <button class="btn small" data-act="bdpg" data-op="pot_remove" data-b="${i}" ${b.pot ? "" : "disabled"}>−</button>
+          <button class="btn small" data-act="bdpg" data-op="pot_add" data-b="${i}">+</button></div>
+        ${this._remoteUsersHtml(b.remote_users, `data-bd="remote_users" data-b="${i}"`)}
+        <p class="muted">${esc(T("Delarna fylls i och tas bort med + och − i Fjärrkontrollen. På vald veckodag och tid töms raden – var den full får ämnet en pokal (🏆, sedan x2, x3 …). Nollställ nu ger ingen pokal. Blir alla ämnen fulla samtidigt ges direkt en 👑 Full pott! – nästa först efter att något ämne tömts."))}</p>`;
     } else if (b.type === "web") {
       const mixed = /^http:/i.test(b.url || "") && this._data.settings.https;
       body = `${fld("url", "Webbadress", 'type="url" inputmode="url" placeholder="https://…" autocapitalize="off" spellcheck="false"')}
@@ -1949,6 +1962,7 @@ class BildschemaPanel extends HTMLElement {
         const mine = (b.rows || []).find((x) => x.id === r.id);
         if (mine && (Number(mine.filled) !== r.filled || Number(mine.trophies) !== r.trophies)) { mine.filled = r.filled; mine.trophies = r.trophies; changed = true; }
       }
+      if (b.type === "progress" && Number(b.pot || 0) !== Number(sb.pot || 0)) { b.pot = sb.pot; changed = true; }
       if (b.type === "highscore") for (const r of sb.rows || []) {
         const mine = (b.rows || []).find((x) => x.id === r.id);
         if (!mine) { (b.rows ||= []).push(clone(r)); changed = true; }
@@ -2004,6 +2018,8 @@ class BildschemaPanel extends HTMLElement {
     }
     const b = bd.boards[Number(t.dataset.b)], k = t.dataset.bd, r = Number(t.dataset.r);
     if (!b) return;
+    if (k === "remote_users") { b.remote_users = this._remoteUsersFrom(b.remote_users, t); this._bdChanged(true); return; }
+    if (k === "touch") { b.touch = t.checked; this._bdChanged(true); return; }
     if (k === "rname" || k === "pname") b.rows[r].name = t.value;
     else if (k === "pparts") { const v = Math.round(Number(t.value)); if (!(v >= 1 && v <= 50)) return; b.rows[r].parts = v; b.rows[r].filled = Math.min(v, Number(b.rows[r].filled) || 0); }
     else if (k === "pday") { b.rows[r].reset_day = Number(t.value) < 0 ? null : Number(t.value); this._bdChanged(true); this._render(); return; }
@@ -2042,10 +2058,10 @@ class BildschemaPanel extends HTMLElement {
         const type = el.dataset.type;
         const nb = { id: uid(), type, title: "" };
         if (type === "highscore") Object.assign(nb, { unit: "p", order: "desc", top: 10, rows: [{ id: uid(), name: "", score: 0 }] });
-        if (type === "checklist") Object.assign(nb, { items: [{ id: uid(), text: "", done: false }], reset: "daily", reset_time: "03:00" });
+        if (type === "checklist") Object.assign(nb, { items: [{ id: uid(), text: "", done: false }], reset: "daily", reset_time: "03:00", touch: true, remote_users: [] });
         if (type === "photos") Object.assign(nb, { images: [], folder: null, seconds: 12, kenburns: true, shuffle: false, subfolders: true });
         if (type === "web") Object.assign(nb, { url: "", zoom: 100, reload: 0, clock: false });
-        if (type === "progress") Object.assign(nb, { title: T("Läxor"), rows: [{ id: uid(), name: "", parts: 5, filled: 0, trophies: 0, reset_day: null, reset_time: "03:00" }] });
+        if (type === "progress") Object.assign(nb, { title: T("Läxor"), remote_users: [], rows: [{ id: uid(), name: "", parts: 5, filled: 0, trophies: 0, reset_day: null, reset_time: "03:00" }] });
         bd.boards.push(nb); this._bdSel = nb.id; this._kind = "board";
         this._bdChanged(true); this._bdStart();
         requestAnimationFrame(() => this.shadowRoot.querySelector('[data-bd="title"]')?.focus());
@@ -2073,11 +2089,13 @@ class BildschemaPanel extends HTMLElement {
         (b.type === "checklist" ? b.items : b.rows).splice(r, 1); this._bdChanged(true); return;
       case "bdpg": {
         // Server-side (what is filled in and the trophies): save the board first so a new row exists there.
-        const row = b.rows[r], op = el.dataset.op;
+        const op = el.dataset.op, row = op.startsWith("pot") ? null : b.rows[r];
         if (op === "reset" && !confirm(T("Töm {0} nu? Ingen pokal ges.", row.name || T("raden")))) return;
-        const go = () => this._ws("board_progress", { board: b.id, row: row.id, action: op }).then((res) => {
-          const sr = (res.boards.find((x) => x.id === b.id)?.rows || []).find((x) => x.id === row.id);
+        const go = () => this._ws("board_progress", { board: b.id, ...(row ? { row: row.id } : {}), action: op }).then((res) => {
+          const sb = res.boards.find((x) => x.id === b.id);
+          const sr = (sb?.rows || []).find((x) => x.id === row?.id);
           if (sr) Object.assign(row, { filled: sr.filled, trophies: sr.trophies });
+          if (sb) b.pot = sb.pot;
           this._render(); this._pvSend();
         }, (err) => this._toast(errText(err), true));
         if (this._bdDirty) { clearTimeout(this._bdTimer); Promise.resolve(this._bdSave()).then(go); } else go();
@@ -2854,7 +2872,35 @@ class BildschemaPanel extends HTMLElement {
     if (!this._agViewOpen) return head;
     const opt = (val, text) => `<option value="${val}" ${String(v ?? "") === val ? "selected" : ""}>${esc(text)}</option>`;
     return `${head}<label class="field" style="max-width:420px;margin-top:6px">${esc(T("På skärmen"))}<select data-agview="1">
-      ${opt("", `${T("Som under Utseende")} (${label(def)})`)}${opt("true", T("Visa bara listan"))}${opt("false", T("Visa listan och stora rutan för pågående moment"))}</select></label>`;
+      ${opt("", `${T("Som under Utseende")} (${label(def)})`)}${opt("true", T("Visa bara listan"))}${opt("false", T("Visa listan och stora rutan för pågående moment"))}</select></label>
+      <label class="check"><input type="checkbox" data-agtouch="1" ${r.touch ? "checked" : ""}>${esc(T("Bocka av genom att trycka på skärmen (pekskärm)"))} <span class="muted">${esc(T("– aldrig på tv-apparater"))}</span></label>
+      ${this._remoteUsersHtml(r.remote_users, 'data-agru="1"')}`;
+  }
+
+  /** Which accounts may tick off / fill in from the remote control (null = everyone, from before 0.0.108). */
+  _remoteUsersHtml(list, attr) {
+    if (!this._remoteAccounts) {
+      if (!this._raLoading) {
+        this._raLoading = true;
+        this._ws("remote_accounts", {}).then((res) => { this._remoteAccounts = res.accounts || []; this._render(); },
+          () => { this._remoteAccounts = []; this._render(); });
+      }
+      return "";
+    }
+    const acc = this._remoteAccounts;
+    const boxes = acc.map((a) => `<label class="check inl2"><input type="checkbox" ${attr} value="${esc(a.id)}" ${list == null || list.includes(a.id) ? "checked" : ""}>${esc(a.name || a.id)}${
+      this._hass?.standalone || !acc.some((x) => x.kind === "ha") ? "" : ` <span class="muted">(${esc(a.kind === "ha" ? "Home Assistant" : T("Fjärrkontrollens webbsida"))})</span>`}</label>`).join("");
+    return `<div class="sublabel" style="margin-top:10px">${esc(T("Får styras från Fjärrkontrollen av"))}</div>
+      ${acc.length ? `<div class="row" style="flex-wrap:wrap">${boxes}</div>` : `<p class="muted" style="margin:4px 0">${esc(T("Det finns inga konton som inte är administratörer."))}</p>`}
+      <p class="muted" style="margin:4px 0">${esc(T("Administratörer får alltid styra."))}</p>`;
+  }
+
+  /** A checkbox in _remoteUsersHtml changed: the new list (everyone listed before, if it was null). */
+  _remoteUsersFrom(list, input) {
+    const all = (this._remoteAccounts || []).map((a) => a.id);
+    const set = new Set(list == null ? all : list);
+    input.checked ? set.add(input.value) : set.delete(input.value);
+    return [...set];
   }
 
   _missingNote() {
@@ -3091,7 +3137,7 @@ class BildschemaPanel extends HTMLElement {
       case "select": this._sel = el.dataset.id; this._kind = this._routine?.agenda ? "agenda" : "routine"; clearInterval(this._bdPoll); this._render(); this._refreshCal(); break;
       case "newagenda": {
         this._kind = "agenda";
-        const na = { id: uid(), name: T("Ny dagordning"), agenda: true, steps: [{ id: uid(), title: "", minutes: 0, image: null }] };
+        const na = { id: uid(), name: T("Ny dagordning"), agenda: true, touch: false, remote_users: [], steps: [{ id: uid(), title: "", minutes: 0, image: null }] };
         this._routines.push(na); this._sel = na.id; changed(); break;
       }
       case "newroutine": {
@@ -3308,6 +3354,8 @@ class BildschemaPanel extends HTMLElement {
       return;
     }
     if (t.dataset.rs !== undefined) { this._routineScreens(t); return; }
+    if (t.dataset.agtouch) { this._routine.touch = t.checked; this._dirty = true; this._render(); return; }
+    if (t.dataset.agru) { this._routine.remote_users = this._remoteUsersFrom(this._routine.remote_users, t); this._dirty = true; this._render(); return; }
     if (t.dataset.agview) { this._routine.list_only = t.value === "" ? null : t.value === "true"; this._dirty = true; this._render(); return; }
     if (t.dataset.sbon !== undefined || t.dataset.sbmin !== undefined) {
       const r = this._routine, id = t.dataset.sbon ?? t.dataset.sbmin, sb = { ...(r.show_before || {}) };
@@ -3994,7 +4042,7 @@ class BildschemaPanel extends HTMLElement {
         } : null,
       })),
       screens: Array.isArray(r.screens) ? r.screens : null,
-      ...(r.agenda ? { list_only: r.list_only ?? null } : {}),
+      ...(r.agenda ? { list_only: r.list_only ?? null, touch: !!r.touch, remote_users: r.remote_users ?? null } : {}),
       light: r.light && (r.light.on || r.light.lights?.length || r.light.dim?.on) ? cleanRoutineLight(r.light) : null,
       sound: r.sound ? {
         players: r.sound.players || [], browser: !!r.sound.browser, volume: r.sound.volume ?? null,
@@ -4656,11 +4704,11 @@ function cleanBoard(b) {
   const out = { id: b.id, type: b.type, title: b.title || "" };
   if (b.type === "highscore") Object.assign(out, { unit: b.unit || "", order: b.order || "desc", top: Number(b.top) || 10, sep: b.sep ?? ".",
     rows: (b.rows || []).filter((r) => (r.name || "").trim()).map((r) => ({ id: r.id, name: r.name.trim(), score: Number(r.score) || 0 })) });
-  if (b.type === "checklist") Object.assign(out, { reset: b.reset || "daily", reset_time: b.reset_time || "03:00",
+  if (b.type === "checklist") Object.assign(out, { reset: b.reset || "daily", reset_time: b.reset_time || "03:00", touch: b.touch !== false, remote_users: b.remote_users ?? null,
     items: (b.items || []).filter((x) => (x.text || "").trim()).map((x) => ({ id: x.id, text: x.text.trim(), image: x.image || null })) });
   if (b.type === "photos") Object.assign(out, { images: b.images || [], folder: b.folder || null, subfolders: b.subfolders !== false,
     seconds: Math.max(4, Number(b.seconds) || 12), kenburns: b.kenburns !== false, shuffle: !!b.shuffle });
-  if (b.type === "progress") Object.assign(out, {
+  if (b.type === "progress") Object.assign(out, { remote_users: b.remote_users ?? null,
     rows: (b.rows || []).filter((r) => (r.name || "").trim()).map((r) => ({ id: r.id, name: r.name.trim(), parts: Math.min(50, Math.max(1, Number(r.parts) || 1)),
       reset_day: r.reset_day == null ? null : Number(r.reset_day), reset_time: r.reset_time || "03:00" })) });
   if (b.type === "web") Object.assign(out, { url: (b.url || "").trim() || null, zoom: Math.min(400, Math.max(25, Number(b.zoom) || 100)),

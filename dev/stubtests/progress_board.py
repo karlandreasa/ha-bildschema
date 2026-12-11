@@ -66,6 +66,23 @@ async def main():
     assert (ma["filled"], ma["trophies"]) == (3, 2), ma
     st = await b._board_json(bd, lambda i: i, lambda *a: "")
     assert st["rows"][0] == {"id": ma["id"], "name": "Matte", "parts": 3, "filled": 3, "trophies": 2}, st
+    # "Full pott!": every row (also those without a weekday) full at once -> at once, only once until a row is emptied.
+    assert bd.get("pot", 0) == 0
+    await b.async_progress(bd["id"], sv["id"], 1)  # Svenska 2/2, Matte already 3/3
+    assert bd["pot"] == 1, bd
+    await b.async_progress(bd["id"], sv["id"], -1); await b.async_progress(bd["id"], sv["id"], 1)
+    assert bd["pot"] == 1
+    await run(admin, {"type": "bildschema/board_progress", "board": bd["id"], "row": sv["id"], "action": "reset"})
+    for _ in range(2):
+        await b.async_progress(bd["id"], sv["id"], 1)
+    assert bd["pot"] == 2
+    await run(admin, {"type": "bildschema/board_progress", "board": bd["id"], "action": "pot_remove"})
+    res = await run(user, {"type": "bildschema/remote", })
+    assert bd["pot"] == 1 and res["progress"][0]["pot"] == 1, res
+    await run(admin, {"type": "bildschema/save_boards", "places": {}, "night": {}, "boards": [dict(bd, pot=0)]})
+    bd = b.boards[0]
+    assert bd["pot"] == 1 and bd["pot_ready"] is False
+    st = await b._board_json(bd, lambda i: i, lambda *a: "")
     print("progress board ok:", [(r["name"], r["filled"], r["trophies"]) for r in st["rows"]])
 
 

@@ -255,6 +255,15 @@ Ordning (HA-versionen ska fungera efter varje steg):
    reset (ingen pokal) / trophy_add / trophy_remove. Visningssidan `.bd.pg` (namn vänster, pokal höger, stapel med
    delar under). Test `dev/stubtests/progress_board.py`. Dagordning "bara listan" = exakt som adressen med
    `view=timeline` (sidan byter `view` och body-klassen `v-timeline` när `list_only` är satt; egna listonly-regler borta).
+   0.0.108: Läxor "Full pott!" (👑, `board["pot"]`, `pot_ready`): direkt när alla rader (även utan veckodag) är fulla
+   samtidigt, nästa först efter att en rad tömts (veckovis/för hand); `board_progress` pot_add/pot_remove.
+   Pekskärm: checklista `touch` (förval på), dagordning `routine["touch"]` (förval av) → `POST /agenda_check`
+   (`key`, `step`); aldrig på tv (sidans TV-test + state `tv` = skärmtyp i TV_TYPES, servern nekar med `screen=`).
+   Fjärrkontrollen per konto: `remote_users` på dagordningar/checklistor/läxor (None = alla, som före 0.0.108; nya =
+   [] = ingen), `api.remote_ok`, `Caller.user` (Bildschema-kontots id eller "ha:<id>"), `remote_accounts`
+   (Bildschemas konton utan admin + HA:s icke-admin via `HaPlatform.async_other_users`). Administratörer alltid.
+   Ljus: dimning i steg (≤10 s) i stället för en lång övergång i lampan, och när rutinen stoppas (tasken avbryts)
+   stannar dimning/soluppgång där de är (ett anrop med nuvarande nivå, 0,5 s). Test `remote_users.py`, `wakelight_restart.py`.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

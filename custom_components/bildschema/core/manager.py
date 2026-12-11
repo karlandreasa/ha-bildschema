@@ -37,7 +37,7 @@ from .const import (
     STORAGE_VERSION,
 )
 from .i18n import tr
-from .screens import show_before
+from .screens import TV_TYPES, show_before
 from .sound_cues import cue_times, fill
 
 _LOGGER = logging.getLogger(__name__)
@@ -811,6 +811,9 @@ class BildschemaManager:
                     "cues": None,
                     # Only the list, without the big box for the current step: the agenda's own choice, else the default.
                     "list_only": bool(routine["list_only"] if routine.get("list_only") is not None else self.settings.get("agenda_list_only")),
+                    # Ticked off by tapping the display (a touch screen) – only if chosen for the agenda.
+                    "touch": bool(routine.get("touch")),
+                    "key": inst.get("key"),
                 }
             return {
                 "id": routine["id"],
@@ -876,7 +879,13 @@ class BildschemaManager:
             "animate_row": bool(self.settings.get("animate_row", True)),
             "blur_bg": bool(self.settings.get("blur_bg", True)),
             "error": self._events_error,
+            # A TV's remote can turn OK into a click: ticking off by touch never works on TV screens.
+            "tv": self.is_tv_screen(screen_id),
         }
+
+    def is_tv_screen(self, screen_id: str | None) -> bool:
+        sc = next((x for x in self.settings.get("screens") or [] if screen_id and x.get("id") == screen_id), None)
+        return bool(sc and sc.get("type") in TV_TYPES)
 
     async def async_start_now(self, routine_id: str) -> None:
         routine = self.routine(routine_id)

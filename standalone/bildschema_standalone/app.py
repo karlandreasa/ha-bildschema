@@ -209,7 +209,7 @@ class Server(DisplayServer):
             msg = api.validate(msg)
         except Exception as err:  # noqa: BLE001 – bad JSON or fields that don't fit the schema
             return web.json_response({"error": str(err) or "bad request"}, status=400)
-        caller = api.Caller(admin=admin, token=request.cookies.get(COOKIE), sign=lambda path, _ttl: path)
+        caller = api.Caller(admin=admin, token=request.cookies.get(COOKIE), sign=lambda path, _ttl: path, user=user.get("id"))
         try:
             result = await api.run(self.p, caller, msg)
         except BildschemaError as err:

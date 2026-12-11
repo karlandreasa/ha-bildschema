@@ -276,24 +276,63 @@ class WakeLight:
                     save()
             if not lights or p >= 1:
                 break
-            await asyncio.sleep(max(0.5, min(tick, (ch["full"] - now).total_seconds())))
+            try:
+                await asyncio.sleep(max(0.5, min(tick, (ch["full"] - now).total_seconds())))
+            except asyncio.CancelledError:
+                # The routine was stopped: stay where the sunrise is now (the lamp's own transition ends at once).
+                p = max(0.0, min(1.0, (dt_util.utcnow() - ch["begin"]).total_seconds() / total))
+                for entity in lights:
+                    if entity in rec["started"] and self._is_on(entity):
+                        await asyncio.shield(self._set(entity, self._values(c, self._caps(entity), p), 0.5))
+                raise
         rec["finished"] = True
         save()
 
+    def _bri_pct(self, entity: str) -> float:
+        st = self._light(entity)
+        b = (st or {}).get("attributes", {}).get("brightness")
+        return 100.0 if b is None else max(1.0, min(100.0, float(b) / 2.55))
+
     async def _dim(self, key: str, dim: dict[str, Any]) -> None:
-        """At the chosen step: lamps that are on go down to the chosen brightness (off ones are left off)."""
+        """At the chosen step: lamps that are on go down to the chosen brightness (off ones are left off).
+        In short steps (not one long transition in the lamp), so stopping the routine stops the dimming."""
         wait = (dim["at"] - dt_util.utcnow()).total_seconds()
         if wait > 0:
             await asyncio.sleep(wait)
         self._rec[key] = {"at": time.time(), "finished": True}
         self._save()
-        for entity in dim["lights"]:
-            if not self._is_on(entity):
-                continue
-            if dim["bri"] <= 0:
-                await self._fade([entity], dim["minutes"])
-            else:
-                await self._set(entity, {"brightness_pct": max(1, round(dim["bri"]))}, dim["minutes"] * 60)
+        lamps = {e: self._bri_pct(e) for e in dim["lights"] if self._is_on(e)}
+        if not lamps:
+            return
+        target = max(0.0, float(dim["bri"]))
+        total = max(1.0, float(dim["minutes"]) * 60)
+        tick = max(2.0, min(10.0, total / 150))
+        begin = dt_util.utcnow()
+
+        def level(frm: float, p: float) -> int:
+            return max(1, round(frm + (max(1.0, target) - frm) * p))
+
+        try:
+            while True:
+                p = min(1.0, (dt_util.utcnow() - begin).total_seconds() / total)
+                nxt = min(1.0, p + tick / total)
+                for entity, frm in list(lamps.items()):
+                    if not self._is_on(entity):
+                        lamps.pop(entity)  # someone turned it off: leave it
+                        continue
+                    await self._set(entity, {"brightness_pct": level(frm, nxt)}, tick if nxt > p else 0)
+                if not lamps or nxt >= 1:
+                    break  # the last step's own transition takes it the rest of the way
+                await asyncio.sleep(max(0.5, min(tick, total - (dt_util.utcnow() - begin).total_seconds())))
+        except asyncio.CancelledError:
+            # The routine was stopped: stay where the dimming is now (the lamp's own transition ends at once).
+            p = min(1.0, (dt_util.utcnow() - begin).total_seconds() / total)
+            for entity, frm in lamps.items():
+                if self._is_on(entity):
+                    await asyncio.shield(self._set(entity, {"brightness_pct": level(frm, p)}, 0.5))
+            raise
+        if target <= 0:
+            await self._fade(list(lamps), 0)
 
     async def _fade(self, lamps: list[str], minutes: float) -> None:
         """Down to off over the fade time (lamps someone has turned off are left alone)."""

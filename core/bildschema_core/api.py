@@ -63,6 +63,8 @@ BOARD = vol.Schema(
         vol.Optional("zoom"): vol.All(vol.Coerce(int), vol.Range(min=25, max=400)),
         vol.Optional("reload"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1440)),
         vol.Optional("clock"): bool,
+        vol.Optional("touch"): bool,  # checklists: tick off on a touch screen (on unless turned off)
+        vol.Optional("remote_users"): vol.Any(None, [vol.All(str, vol.Length(max=80))]),  # checklists, progress
     },
     extra=vol.REMOVE_EXTRA,
 )
@@ -165,6 +167,9 @@ ROUTINE = vol.Schema(
         vol.Optional("keep_light"): bool,  # before 0.0.100 (ignored)
         vol.Optional("agenda", default=False): bool,
         vol.Optional("list_only"): vol.Any(None, bool),  # agendas: only the list (None = as under Appearance)
+        vol.Optional("touch"): bool,  # agendas: tick off by tapping the display (off unless chosen)
+        # agendas: the accounts that may tick off from the remote control (None = everyone, as before 0.0.108)
+        vol.Optional("remote_users"): vol.Any(None, [vol.All(str, vol.Length(max=80))]),
     }
 )
 THEMES = ["dark", "light", "rand", "texttv", "win95", "win98", "pastel", "pasteldark"]  # the display page's themes (80s, 90s)
@@ -230,6 +235,17 @@ class Caller:
     admin: bool
     token: str | None
     sign: Callable[[str, timedelta], str]
+    # Who it is, for the remote control's per-account choice: a Bildschema account's id, or "ha:<id>" in HA.
+    user: str | None = None
+
+
+def remote_ok(caller: Caller, item: dict[str, Any] | None) -> bool:
+    """May this caller tick off / fill in this agenda or board from the remote control? Administrators always;
+    others if their account is chosen. Without a choice (from before 0.0.108) everyone, as before."""
+    if item is None:
+        return False
+    users = item.get("remote_users")
+    return caller.admin or users is None or (caller.user is not None and caller.user in users)
 
 
 @dataclass
@@ -534,15 +550,17 @@ async def board_reset(p, caller, msg):
     return _boards(p).export()
 
 
-@command("bildschema/board_progress", {vol.Required("board"): str, vol.Required("row"): str,
-                                       vol.Required("action"): vol.In(["reset", "trophy_add", "trophy_remove"])})
+@command("bildschema/board_progress", {vol.Required("board"): str, vol.Optional("row"): str,
+                                       vol.Required("action"): vol.In(["reset", "trophy_add", "trophy_remove", "pot_add", "pot_remove"])})
 async def board_progress(p, caller, msg):
-    """A progress row: empty it by hand, or add/remove a trophy."""
+    """A progress row: empty it by hand, or add/remove a trophy; or the board's "Full pott!"."""
     b = _boards(p)
-    if msg["action"] == "reset":
-        await b.async_progress_reset(msg["board"], msg["row"])
+    if msg["action"] in ("pot_add", "pot_remove"):
+        await b.async_pot(msg["board"], 1 if msg["action"] == "pot_add" else -1)
+    elif msg["action"] == "reset":
+        await b.async_progress_reset(msg["board"], msg.get("row", ""))
     else:
-        await b.async_trophies(msg["board"], msg["row"], 1 if msg["action"] == "trophy_add" else -1)
+        await b.async_trophies(msg["board"], msg.get("row", ""), 1 if msg["action"] == "trophy_add" else -1)
     return b.export()
 
 
@@ -604,6 +622,8 @@ async def _agenda_list(p: Platform, caller: Caller) -> list[dict[str, Any]]:
     out = []
     for inst in await mgr.async_agendas_now():
         r = inst["routine"]
+        if not remote_ok(caller, r):
+            continue
         steps = []
         for st in r.get("steps", []):
             img = st.get("image") if st.get("image") and mgr.image_path(st["image"]) else None
@@ -625,12 +645,16 @@ async def agenda(p, caller, msg):
 
 @command("bildschema/agenda_check", {vol.Required("key"): str, vol.Required("step"): str, vol.Required("done"): bool}, admin=False)
 async def agenda_check(p, caller, msg):
+    if not remote_ok(caller, _mgr(p).routine(msg["key"].split("|", 1)[0])):
+        raise error(tr(p.language, "Inte tillåtet"))
     await _mgr(p).async_agenda_check(msg["key"], msg["step"], msg["done"])
     return {"agendas": await _agenda_list(p, caller)}
 
 
 @command("bildschema/agenda_close", {vol.Required("key"): str}, admin=False)
 async def agenda_close(p, caller, msg):
+    if not remote_ok(caller, _mgr(p).routine(msg["key"].split("|", 1)[0])):
+        raise error(tr(p.language, "Inte tillåtet"))
     await _mgr(p).async_agenda_close(msg["key"])
     p.create_task(p.objects["screens"].async_after_stop())
     return {"agendas": await _agenda_list(p, caller)}
@@ -641,17 +665,17 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
     """What can be ticked off right now: the agendas that are on, and the checklists."""
     checklists = []
     for b in (p.objects["boards"].boards if p.objects.get("boards") else []):
-        if b.get("type") != "checklist":
+        if b.get("type") != "checklist" or not remote_ok(caller, b):
             continue
         mgr = _mgr(p)
         items = [{"id": it["id"], "text": it.get("text", ""), "done": bool(it.get("done")),
                   "image": caller.sign(f"{IMAGE_API}/{it['image']}", timedelta(hours=2)) if it.get("image") and mgr.image_path(it["image"]) else None}
                  for it in b.get("items", [])]
         checklists.append({"id": b["id"], "title": b.get("title", ""), "items": items})
-    progress = [{"id": b["id"], "title": b.get("title", ""),
+    progress = [{"id": b["id"], "title": b.get("title", ""), "pot": int(b.get("pot") or 0),
                  "rows": [{"id": r["id"], "name": r.get("name", ""), "parts": max(1, int(r.get("parts") or 1)), "filled": int(r.get("filled") or 0),
                            "trophies": int(r.get("trophies") or 0)} for r in b.get("rows") or []]}
-                for b in (p.objects["boards"].boards if p.objects.get("boards") else []) if b.get("type") == "progress"]
+                for b in (p.objects["boards"].boards if p.objects.get("boards") else []) if b.get("type") == "progress" and remote_ok(caller, b)]
     return {"agendas": await _agenda_list(p, caller), "checklists": checklists, "progress": progress}
 
 
@@ -664,6 +688,8 @@ async def remote(p, caller, msg):
          admin=False)
 async def remote_progress(p, caller, msg):
     """One part more or less on a progress row (e.g. a homework subject)."""
+    if not remote_ok(caller, next((b for b in _boards(p).boards if b["id"] == msg["board"]), None)):
+        raise error(tr(p.language, "Inte tillåtet"))
     await _boards(p).async_progress(msg["board"], msg["row"], msg["delta"])
     return await remote_data(p, caller)
 
@@ -671,8 +697,21 @@ async def remote_progress(p, caller, msg):
 @command("bildschema/remote_check", {vol.Required("board"): str, vol.Required("item"): str, vol.Required("done"): bool}, admin=False)
 async def remote_check(p, caller, msg):
     """Tick (or untick) an item of a checklist board."""
+    if not remote_ok(caller, next((b for b in _boards(p).boards if b["id"] == msg["board"]), None)):
+        raise error(tr(p.language, "Inte tillåtet"))
     await _boards(p).async_check(msg["board"], msg["item"], msg["done"])
     return await remote_data(p, caller)
+
+
+@command("bildschema/remote_accounts")
+async def remote_accounts(p, caller, msg):
+    """Who can be chosen per agenda/board for the remote control: the remote web page's accounts (not
+    administrators, who may always) and, in Home Assistant, its users who aren't administrators."""
+    users = p.objects.get("users")
+    own = [{"id": u["id"], "name": u.get("name") or u.get("username") or "", "kind": "bildschema"}
+           for u in (users.export() if users else []) if u.get("role") != "admin"]
+    other = getattr(p, "async_other_users", None)
+    return {"accounts": own + (await other() if other else [])}
 
 
 # ---------------------------------------------------------------- users of the remote control web page

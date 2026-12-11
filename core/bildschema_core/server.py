@@ -79,6 +79,7 @@ class DisplayServer:
             app.router.add_get("/still/{image_id}/{frame}", self._still)
             app.router.add_get("/glass/{image_id}", self._glass)
             app.router.add_post("/check", self._check)
+            app.router.add_post("/agenda_check", self._agenda_check)
             app.router.add_get("/manifest.webmanifest", self._manifest)
             app.router.add_get("/icon-{size:(180|192|512)}.png", self._icon)
             app.router.add_get("/photo/{board_id}/{key}", self._photo)
@@ -292,7 +293,7 @@ class DisplayServer:
             msg = api.validate(msg)
         except Exception:  # noqa: BLE001
             return web.json_response({"error": "bad request"}, status=400)
-        caller = api.Caller(admin=False, token=request.cookies.get(REMOTE_COOKIE), sign=_remote_sign)
+        caller = api.Caller(admin=False, token=request.cookies.get(REMOTE_COOKIE), sign=_remote_sign, user=user.get("id"))
         try:
             result = await api.run(self.p, caller, msg)
         except BildschemaError as err:
@@ -382,10 +383,27 @@ class DisplayServer:
         boards = self.p.objects.get("boards")
         try:
             data = await request.json()
+            if boards.board(str(data["board"])).get("touch", True) is False or self.manager.is_tv_screen(request.query.get("screen")):
+                raise ValueError("touch is off")
             await boards.async_check(str(data["board"]), str(data["item"]), data.get("done"))
         except Exception as err:  # noqa: BLE001
             return web.json_response({"ok": False, "error": str(err)}, status=400)
         return web.json_response({"ok": True, "rev": boards.rev}, headers={"Cache-Control": "no-store"})
+
+    async def _agenda_check(self, request: web.Request) -> web.Response:
+        """A tap on a step of an agenda on the display (if the agenda allows ticking off by touch)."""
+        if not self._allowed(request):
+            return self._forbidden()
+        try:
+            data = await request.json()
+            key, step = str(data["key"]), str(data["step"])
+            inst = next((i for i in await self.manager.async_agendas_now() if i["key"] == key), None)
+            if inst is None or not inst["routine"].get("touch") or self.manager.is_tv_screen(request.query.get("screen")):
+                raise ValueError("not allowed")
+            await self.manager.async_agenda_check(key, step, bool(data.get("done", True)))
+        except Exception as err:  # noqa: BLE001
+            return web.json_response({"ok": False, "error": str(err)}, status=400)
+        return web.json_response({"ok": True}, headers={"Cache-Control": "no-store"})
 
     async def _photo(self, request: web.Request) -> web.StreamResponse:
         if not self._allowed(request):

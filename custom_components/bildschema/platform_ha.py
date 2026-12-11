@@ -29,6 +29,11 @@ class HaPlatform:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
 
+    async def async_other_users(self) -> list[dict[str, str]]:
+        """Home Assistant's own people who may use the remote control (not administrators – they may always)."""
+        return [{"id": f"ha:{u.id}", "name": u.name or "", "kind": "ha"}
+                for u in await self.hass.auth.async_get_users() if u.is_active and not u.system_generated and not u.is_admin]
+
     @classmethod
     def of(cls, hass: HomeAssistant) -> HaPlatform:
         """One per Home Assistant (kept beside the integration's data, survives reloads)."""

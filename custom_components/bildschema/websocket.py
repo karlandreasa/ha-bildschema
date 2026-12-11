@@ -29,6 +29,7 @@ def _caller(hass: HomeAssistant, connection) -> api.Caller:
         admin=bool(connection.user and connection.user.is_admin),
         token=token,
         sign=lambda path, ttl: async_sign_path(hass, path, ttl, refresh_token_id=token),
+        user=f"ha:{connection.user.id}" if connection.user else None,
     )
 
 

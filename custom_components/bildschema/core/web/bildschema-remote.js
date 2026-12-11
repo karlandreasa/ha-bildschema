@@ -13,6 +13,7 @@
     agendas: "Dagordning",
     checklists: "Checklistor",
     progress: "Läxor",
+    fullPot: "Full pott!",
     less: "En del mindre",
     more: "En del till",
     error: "Något gick fel: {0}",
@@ -26,6 +27,7 @@
     agendas: "Agenda",
     checklists: "Checklists",
     progress: "Homework",
+    fullPot: "Full house!",
     less: "One part less",
     more: "One part more",
     error: "Something went wrong: {0}",
@@ -127,7 +129,7 @@
               <span class="box">${i.done ? "✓" : ""}</span>${i.image ? `<img src="${esc(i.image)}" alt="">` : ""}<span class="tx">${esc(i.text)}</span></button>`).join("")}</div>
           </section>`;
         }).join("");
-        const progress = (d.progress || []).filter((b) => b.rows.length).map((b) => `<section><h2>${esc(b.title || t.progress)}</h2>
+        const progress = (d.progress || []).filter((b) => b.rows.length).map((b) => `<section><h2>${esc(b.title || t.progress)}${b.pot ? ` <span class="pot">👑 ${esc(t.fullPot)}${b.pot > 1 ? ` x${b.pot}` : ""}</span>` : ""}</h2>
             ${b.rows.map((r) => `<div class="pgr">
               <div class="pgh"><span class="pgn">${esc(r.name)}</span>${r.trophies ? `<span class="pgt">🏆${r.trophies > 1 ? ` x${r.trophies}` : ""}</span>` : ""}</div>
               <div class="pgl"><button class="pm" data-a="pg" data-board="${esc(b.id)}" data-id="${esc(r.id)}" data-d="-1" title="${esc(t.less)}" ${r.filled ? "" : "disabled"}>−</button>
@@ -166,6 +168,7 @@
         .item.done .box { background: #2e7d32; border-color: #2e7d32; }
         .item.done .tx { text-decoration: line-through; opacity: .55; }
         .pgr { margin: 0 0 14px; }
+        h2 .pot { font-size: 15px; margin-left: 6px; white-space: nowrap; }
         .pgh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; font-size: 17px; font-weight: 600; }
         .pgn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
         .pgt { flex: 0 0 auto; }

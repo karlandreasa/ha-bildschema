@@ -180,6 +180,8 @@
   .cl .all { text-align: center; color: #4caf7a; font-weight: 800; font-size: 1.3em; margin-top: 0.3em; }
   /* progress (homework): name over the bar on the left, trophies on the right; the bar shows its parts */
   .pg .pr { margin-bottom: 0.55em; }
+  .pg h1 .pot { font-size: 0.55em; margin-left: 0.6em; color: #ffc94d; vertical-align: middle; white-space: nowrap; }
+  body.light .pg h1 .pot { color: #b87d00; } body.t-ttx .pg h1 .pot { color: #FFFF00; }
   .pg .hd { -webkit-box-align: baseline; -webkit-align-items: baseline; align-items: baseline; margin-bottom: 0.15em; }
   .pg .nm { -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pg .tr { -webkit-flex: 0 0 auto; flex: 0 0 auto; font-weight: 800; color: #ffc94d; margin-left: 0.5em; }
@@ -408,12 +410,12 @@
   var L = SV ? {
     next: "Nästa", nothing: "Inget inplanerat just nu", starts: "Börjar kl {0}", inn: "om {0}", left: "{0} kvar",
     done: "Klart!", tomorrow: "i morgon", fs: "Tryck för helskärm", ios: "Helskärm: Dela → Lägg till på hemskärmen, och öppna därifrån", manual: "startad för hand",
-    unlock: "Tryck på skärmen för att slå på ljudet", speech: "sv-SE", allDone: "Allt klart! 🎉", login: "Logga in på Bildschema",
+    unlock: "Tryck på skärmen för att slå på ljudet", speech: "sv-SE", allDone: "Allt klart! 🎉", fullPot: "Full pott!", login: "Logga in på Bildschema",
     days: ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"]
   } : {
     next: "Next", nothing: "Nothing scheduled right now", starts: "Starts at {0}", inn: "in {0}", left: "{0} left",
     done: "Done!", tomorrow: "tomorrow", fs: "Tap for full screen", ios: "Full screen: Share → Add to Home Screen, and open it from there", manual: "started by hand",
-    unlock: "Tap the screen to turn on sound", speech: "en-US", allDone: "All done! 🎉", login: "Log in to Bildschema",
+    unlock: "Tap the screen to turn on sound", speech: "en-US", allDone: "All done! 🎉", fullPot: "Full house!", login: "Log in to Bildschema",
     days: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
   };
 
@@ -687,7 +689,7 @@
       var size = r.agenda ? "-webkit-box-flex:0;-webkit-flex:0 0 auto;-ms-flex:0 0 auto;flex:0 0 auto;width:" + (100 / n).toFixed(4) + "%"
         : "-webkit-box-flex:" + g + ";-webkit-flex:" + g + " 1 0px;-ms-flex:" + g + " 1 0px;flex:" + g + " 1 0px";
       html += '<div class="col flex' + (i === 0 ? " first" : "") + (i === n - 1 ? " last" : "") + (r.agenda && s.done ? " gone" : "") +
-        '" style="' + size + '">' +
+        '" data-s="' + i + '" style="' + size + '">' +
         boxHtml(s, "row", false) +
         '<div class="timer"><div class="name">' + esc(s.title) + '</div><div class="bar"><i></i></div><div class="elapsed"></div></div></div>';
     }
@@ -888,7 +890,9 @@
         }
       } else if (b.type === "progress") {
         // One bar per row (e.g. a homework subject), filled part by part; the name above to the left, trophies to the right.
-        html = '<div class="bd pg">' + (b.title ? "<h1>" + esc(b.title) + "</h1>" : "");
+        // "Full pott!": every subject full at the same time (crown, x2 …) next to the title.
+        var pot = b.pot ? '<span class="pot">&#128081; ' + esc(L.fullPot) + (b.pot > 1 ? " x" + b.pot : "") + "</span>" : "";
+        html = '<div class="bd pg">' + (b.title || pot ? "<h1>" + esc(b.title) + pot + "</h1>" : "");
         for (var q = 0; q < b.rows.length; q++) {
           var pr = b.rows[q], cells = "";
           for (var c = 0; c < pr.parts; c++) cells += '<i class="' + (c < pr.filled ? "f" : "") + '"></i>';
@@ -1062,9 +1066,22 @@
     setClass(el, "done", done);
     if (PREVIEW) return;
     var xhr = new XMLHttpRequest();
-    xhr.open("POST", "check" + (BOOT.key ? "?k=" + encodeURIComponent(BOOT.key) : ""), true);
+    xhr.open("POST", "check" + qs(), true);
     xhr.setRequestHeader("Content-Type", "application/json");
     try { xhr.send(JSON.stringify({ board: b, item: id, done: done })); } catch (e) { /* the next poll shows the real state */ }
+  }
+
+  /** A tap on a step of an agenda (touch screens, if the agenda allows it): ticked off at once, then sent. */
+  function tapStep(r, i) {
+    var st = r.steps[i];
+    if (!st || st.done || Date.now() + offset < r.start) return;
+    st.done = true;
+    try { render(); } catch (e) { jsErrors++; }
+    if (PREVIEW) return;
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", "agenda_check" + qs(), true);
+    xhr.setRequestHeader("Content-Type", "application/json");
+    try { xhr.send(JSON.stringify({ key: r.key, step: st.id, done: true })); } catch (e) { /* the next poll shows the real state */ }
   }
 
   /* ---------------------------------------------------------- sound in the browser */
@@ -1161,7 +1178,16 @@
   function onClick(e) {
     var t = e && (e.target || e.srcElement);
     while (t && t !== document.body) {
-      if (t.getAttribute && t.getAttribute("data-i") && hasClass(t, "it")) { tapItem(t); unlockAudio(); return; }
+      // Never on a TV (its remote's OK can become a click): only touch screens, phones, tablets and computers.
+      var touchOk = !TV && !(state && state.tv);
+      if (t.getAttribute && t.getAttribute("data-i") && hasClass(t, "it")) { if (touchOk && board && board.touch !== false) tapItem(t); unlockAudio(); return; }
+      var ra = state && state.routine;
+      if (touchOk && ra && ra.agenda && ra.touch && t.getAttribute && (t.getAttribute("data-s") || t.id === "now")) {
+        var si = t.id === "now" ? -1 : +t.getAttribute("data-s");
+        if (si < 0) for (var q = 0; q < ra.steps.length; q++) if (!ra.steps[q].done) { si = q; break; }
+        if (si >= 0) tapStep(ra, si);
+        unlockAudio(); return;
+      }
       t = t.parentNode;
     }
     if (PREVIEW) return;

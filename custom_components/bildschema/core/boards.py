@@ -205,6 +205,9 @@ class BoardManager:
                     # A new reset day or time starts afresh (nothing is reset or awarded right away).
                     same = (was.get("reset_day"), was.get("reset_time")) == (row.get("reset_day"), row.get("reset_time"))
                     row["last_reset"] = was.get("last_reset") if same else None
+                # "Full pott!": every row full at the same time (counted once until a row is emptied again).
+                b["pot"] = int(old.get(b["id"], {}).get("pot") or 0)
+                b["pot_ready"] = old.get(b["id"], {}).get("pot_ready", True) is not False
             self._folders.pop(b["id"], None)
         self.boards = boards
         ids = {b["id"] for b in boards}
@@ -244,12 +247,27 @@ class BoardManager:
         _b, row = self._progress_row(board_id, row_id)
         parts = max(1, int(row.get("parts") or 1))
         row["filled"] = max(0, min(parts, int(row.get("filled") or 0) + delta))
+        self._full_pot(_b)
+        await self.async_save()
+
+    @staticmethod
+    def _full_pot(b: dict[str, Any]) -> None:
+        """Every row full at once: one "Full pott!" – the next one only after a row has been emptied (reset)."""
+        rows = b.get("rows") or []
+        if rows and b.get("pot_ready", True) is not False and all(int(r.get("filled") or 0) >= max(1, int(r.get("parts") or 1)) for r in rows):
+            b["pot"] = int(b.get("pot") or 0) + 1
+            b["pot_ready"] = False
+
+    async def async_pot(self, board_id: str, delta: int) -> None:
+        b = self.board(board_id)
+        b["pot"] = max(0, int(b.get("pot") or 0) + delta)
         await self.async_save()
 
     async def async_progress_reset(self, board_id: str, row_id: str) -> None:
         """Empty the row by hand (no trophy – trophies come only with the weekly reset)."""
-        _b, row = self._progress_row(board_id, row_id)
+        b, row = self._progress_row(board_id, row_id)
         row["filled"] = 0
+        b["pot_ready"] = True
         await self.async_save()
 
     async def async_trophies(self, board_id: str, row_id: str, delta: int) -> None:
@@ -285,6 +303,7 @@ class BoardManager:
                         if int(row.get("filled") or 0) >= max(1, int(row.get("parts") or 1)):
                             row["trophies"] = int(row.get("trophies") or 0) + 1
                         row["filled"] = 0
+                        b["pot_ready"] = True
                     row["last_reset"] = due.isoformat()
                     changed = True
         for b in self.boards:
@@ -477,6 +496,7 @@ class BoardManager:
         if b["type"] == "checklist":
             return {
                 **base,
+                "touch": b.get("touch", True) is not False,
                 "items": [
                     {"id": i["id"], "text": i.get("text", ""), "done": bool(i.get("done")),
                      "image": image_url(i["image"]) if i.get("image") and self.manager.image_path(i["image"]) else None}
@@ -484,8 +504,9 @@ class BoardManager:
                 ],
             }
         if b["type"] == "progress":
-            return {**base, "rows": [{"id": r.get("id"), "name": r.get("name", ""), "parts": max(1, int(r.get("parts") or 1)),
-                                      "filled": int(r.get("filled") or 0), "trophies": int(r.get("trophies") or 0)} for r in b.get("rows") or []]}
+            return {**base, "pot": int(b.get("pot") or 0),
+                    "rows": [{"id": r.get("id"), "name": r.get("name", ""), "parts": max(1, int(r.get("parts") or 1)),
+                              "filled": int(r.get("filled") or 0), "trophies": int(r.get("trophies") or 0)} for r in b.get("rows") or []]}
         if b["type"] == "web":
             return {**base, "url": b.get("url") or "", "zoom": int(b.get("zoom") or 100), "reload": int(b.get("reload") or 0), "clock": bool(b.get("clock"))}
         photos = [image_url(i) for i in b.get("images") or [] if self.manager.image_path(i)]
