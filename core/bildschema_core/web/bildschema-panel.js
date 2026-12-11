@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.115";
+const VERSION = "0.0.116";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -602,11 +602,16 @@ const EN = {
   "På skärmarna": "On the screens",
   "I DAKboard (inbäddade sidor)": "In DAKboard (embedded pages)",
   "Tavlor fyller redan skärmen: större text där gör att listan rullar sakta om den inte får plats. Fotovisare och webbsidor har egna inställningar.": "Boards already fill the screen: larger text there makes the list scroll slowly if it doesn't fit. Photo frames and web pages have settings of their own.",
-  "Storlek på skärmen": "Size on the screen",
-  "Ensam:": "On its own:",
-  "I delad skärm:": "In a split screen:",
-  "bredd": "width",
-  "höjd": "height",
+  "Storlek": "Size",
+  "hela skärmen": "the whole screen",
+  "ensam": "on its own",
+  "delad": "split",
+  "Bredd": "Width",
+  "Höjd": "Height",
+  "Bredd ensam": "Width on its own",
+  "Höjd ensam": "Height on its own",
+  "Bredd i delad skärm": "Width in a split screen",
+  "Höjd i delad skärm": "Height in a split screen",
   "100 % = hela skärmen (som förut). Mindre blir centrerat. Gäller inte på mobiler och andra små skärmar.": "100 % = the whole screen (as before). Smaller is centred. Not on phones and other small screens.",
   "Egen storlek till vänster": "Own size on the left",
   "Egen storlek till höger": "Own size on the right",
@@ -886,6 +891,8 @@ main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 .shownow .showing { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--success-color, #2e7d32) 12%, transparent); }
 .shownow .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success-color, #2e7d32); display: inline-block; }
 .help { margin: 0 0 10px; padding-left: 1.2em; } .help li { margin: 6px 0; }
+.sclrow { display: flex; align-items: center; gap: 10px; margin: 4px 0; max-width: 460px; }
+.sclrow .scllab { flex: 0 0 11em; } .sclrow input[type=range] { flex: 1; } .sclrow .sclval { flex: 0 0 3.5em; text-align: right; }
 .tstab { border-collapse: collapse; margin: 4px 0; } .tstab td, .tstab th { padding: 3px 10px 3px 0; text-align: left; font-weight: 400; }
 .tstab th { font-size: 13px; color: var(--secondary-text-color); }
 .newboard { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
@@ -1466,7 +1473,7 @@ class BildschemaPanel extends HTMLElement {
         ${ag ? this._agendaViewHtml(r) : this._soundHtml(r)}
         ${this._routineScreensHtml(r)}
         ${ag || this._standalone ? "" : this._lightHtml(r)}
-        ${scaleRows(r, "")}
+        ${scaleRows(r, "", this._sizeOpen)}
         <div class="actions">
           <button class="btn primary" data-act="save" ${this._dirty ? "" : "disabled"}>${esc(T("Spara"))}</button>
           <button class="btn" data-act="revert" ${this._dirty ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
@@ -1936,7 +1943,7 @@ class BildschemaPanel extends HTMLElement {
       <label class="field">${esc(T("Namn"))}<input data-bd="title" data-b="${i}" value="${esc(b.title || "")}" placeholder="${esc(T(BOARD_NAMES[b.type]))}"></label>
       <div class="muted" style="margin:-4px 0 14px">${esc(T("Namnet används också i kalendern: en händelse som heter likadant visar tavlan."))}</div>
       ${body}
-      ${b.type === "split" ? "" : scaleRows(b, `data-b="${i}"`)}
+      ${b.type === "split" ? "" : scaleRows(b, `data-b="${i}"`, this._sizeOpen)}
       <div class="actions" style="margin-top:14px"><button class="btn" data-act="bdpreview" data-id="${b.id}">${esc(T("Förhandsvisa"))} →</button>
         <span class="muted" id="bdstatus">${esc(status)}</span><span style="flex:1"></span>
         <button class="btn danger" data-act="bddel" data-b="${i}">${esc(T("Ta bort tavla"))}</button></div></div>`;
@@ -2050,7 +2057,9 @@ class BildschemaPanel extends HTMLElement {
 
   /** Width/height in % (routines, agendas, boards; and a split screen's sides). */
   _scaleInput(t) {
-    const [key] = t.dataset.scale.split(":"), box = t.closest(".inl");
+    const [key] = t.dataset.scale.split(":"), box = t.closest(".scl");
+    const out = t.parentNode.querySelector(".sclval");
+    if (out) out.textContent = `${t.value} %`;
     const val = (d) => box.querySelector(`[data-scale="${key}:${d}"]`).value;
     if (val("w") === "" || val("h") === "") return;
     const v = { w: Number(val("w")), h: Number(val("h")) };
@@ -3210,6 +3219,7 @@ class BildschemaPanel extends HTMLElement {
       case "backupundo": this._backupRestore(null, true); break;
       case "togglescreens": this._screensOpen = !this._screensOpen; this._render(); break;
       case "toggleagview": this._agViewOpen = !this._agViewOpen; this._render(); break;
+      case "togglesize": this._sizeOpen = !this._sizeOpen; this._render(); break;
       case "reloadpage": location.reload(); break;
       case "settings":
         this._settingsOpen = !this._settingsOpen;
@@ -4853,18 +4863,27 @@ function cleanScale(s) {
   const out = { w: c(s.w), h: c(s.h) };
   return out.w === 100 && out.h === 100 ? null : out;
 }
-function scaleInputs(key, v, attrs) {
-  const inp = (d) => `<input type="number" min="30" max="100" step="5" data-scale="${key}:${d}" ${attrs} value="${esc((v && v[d]) || 100)}" style="width:5em">`;
-  return `<span class="inl">${esc(T("bredd"))} ${inp("w")} % ${esc(T("höjd"))} ${inp("h")} %</span>`;
+/** Width and height as two sliders with three steps each (50, 75, 100 %). */
+const snapScale = (v) => (v >= 88 ? 100 : v >= 63 ? 75 : 50);
+function scaleInputs(key, v, attrs, labels = ["Bredd", "Höjd"]) {
+  const sl = (d, label) => {
+    const val = snapScale(Number((v && v[d]) || 100));
+    return `<label class="sclrow"><span class="scllab">${esc(T(label))}</span>
+      <input type="range" min="50" max="100" step="25" data-scale="${key}:${d}" ${attrs} value="${val}"><b class="sclval">${val} %</b></label>`;
+  };
+  return `<div class="scl">${sl("w", labels[0])}${sl("h", labels[1])}</div>`;
 }
-/** Size on its own and as half of a split screen (routines, agendas and boards). */
-function scaleRows(item, attrs) {
+/** The section "Size" (closed until opened): on its own and as half of a split screen. */
+function scaleRows(item, attrs, open) {
   const a = (k) => item[k] ?? oldSize(item[k === "scale" ? "size" : "size_split"]);
-  return `<div class="sublabel" style="margin-top:12px">${esc(T("Storlek på skärmen"))}</div>
-    <div class="row" style="flex-wrap:wrap;gap:14px;align-items:center">
-      <span>${esc(T("Ensam:"))} ${scaleInputs("scale", a("scale"), attrs)}</span>
-      <span>${esc(T("I delad skärm:"))} ${scaleInputs("scale_split", a("scale_split"), attrs)}</span></div>
-    <p class="muted" style="margin:4px 0">${esc(T("100 % = hela skärmen (som förut). Mindre blir centrerat. Gäller inte på mobiler och andra små skärmar."))}</p>`;
+  const pct = (x) => (x && x.w ? `${snapScale(x.w)} × ${snapScale(x.h || 100)} %` : T("hela skärmen"));
+  const summary = `${T("ensam")}: ${pct(a("scale"))} · ${T("delad")}: ${pct(a("scale_split"))}`;
+  const head = `<button class="collapse" data-act="togglesize"><span class="chev">${open ? "▾" : "▸"}</span> <b>${esc(T("Storlek"))}</b> <span class="muted">${esc(summary)}</span></button>`;
+  if (!open) return head;
+  return `${head}<div style="margin:6px 0 0 4px">
+    ${scaleInputs("scale", a("scale"), attrs, ["Bredd ensam", "Höjd ensam"])}
+    ${scaleInputs("scale_split", a("scale_split"), attrs, ["Bredd i delad skärm", "Höjd i delad skärm"])}
+    <p class="muted" style="margin:4px 0">${esc(T("100 % = hela skärmen (som förut). Mindre blir centrerat. Gäller inte på mobiler och andra små skärmar."))}</p></div>`;
 }
 
 /** What is sent for a board (the panel's own helper fields left out). */

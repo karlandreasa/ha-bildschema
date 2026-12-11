@@ -293,6 +293,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    Fjärrkontrollens webbsida: konton med rollen admin (fristående) får `REMOTE_ADMIN`-kommandona. Test `remote_admin.py`.
    0.0.115: "Stäng allt" längst ner i menyn och bara när något visas på en skärm (`menu["busy"]`: startad för hand,
    pågående rutin/bildordning eller en tavla som visas).
+   0.0.116: Storleken i en egen hopfälld avdelning "Storlek" (rutiner, bildordningar, tavlor; `_sizeOpen`), fyra
+   skjutreglage med tre lägen (50/75/100 %; äldre värden avrundas till närmaste i panelen, `snapScale`).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
