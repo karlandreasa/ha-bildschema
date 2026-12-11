@@ -275,6 +275,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    Fjärrkontrollen/kortet ritas bara om när något ändrats.
    0.0.110: Dimning "När momentet [börjar/slutar]" (`dim["when"]` = "start"|"end", saknas = start). Väckningsljus:
    "Fullt ljus [N] minuter [före/efter] rutinens start" – lagringen oförändrad (`offset` > 0 = före, < 0 = efter).
+   0.0.111: Storlek per tavla: `size` (helskärm) och `size_split` (i delad skärm), 1 = hela bredden, 2 = mellan (10 %
+   marginal runt om), 3 = liten (20 %) – `boardMargin()` i visningssidan, inte på skärmar under 500 px. Tavlan "Delad
+   skärm" kan ändra sidornas storlek (`left_size`/`right_size`, None = tavlans egen; skickas till halvan som `sz=`).
+   I delad skärm visar bara hela sidan klockan (halvorna `body.part` döljer sin).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

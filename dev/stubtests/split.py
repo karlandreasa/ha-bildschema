@@ -55,7 +55,7 @@ async def main():
     assert (await state())["split"]["parts"] == [f"r:{rid['Städa']}", f"r:{rid['Handla']}"]
     # An agenda + boards on a schedule (from 07:00): the boards on the left; "when no routine" boards don't split.
     await b.async_set([{"type": "checklist", "title": "Hem", "items": [{"text": "Jacka"}]},
-                       {"type": "split", "title": "Delad", "left": f"r:{rid['Städa']}", "right": "b:x", "ratio": 60}],
+                       {"type": "split", "title": "Delad", "left": f"r:{rid['Städa']}", "right": "b:x", "ratio": 60, "right_size": 2}],
                       {"screen:tv": {"mode": "schedule", "boards": [], "schedule": [{"days": [], "from": "07:00", "to": "09:00"}]}}, {})
     cl, sp = b.boards
     b.places["screen:tv"]["boards"] = [cl["id"]]
@@ -68,7 +68,8 @@ async def main():
     assert "split" not in await state("tv", key="screen:tv")
     # The split board.
     j = await b._board_json(sp, lambda i: i, lambda *a: "")
-    assert j == {"id": sp["id"], "type": "split", "title": "Delad", "parts": [f"r:{rid['Städa']}", "b:x"], "names": ["Städa", ""], "ratio": 60}, j
+    assert j == {"id": sp["id"], "type": "split", "title": "Delad", "parts": [f"r:{rid['Städa']}", "b:x"], "names": ["Städa", ""], "ratio": 60,
+                 "size": 1, "size_split": 1, "sizes": [None, 2]}, j
     one = await state(part=f"b:{cl['id']}")
     assert one["board"]["list"][0]["id"] == cl["id"] and one["routine"] is None
     print("split ok")

@@ -202,6 +202,7 @@
   body.photos #app, body.webfull #app { padding: 0; }
   body.webfull header { display: none; }
   .web { background: #fff; }
+  body.part #clock { display: none; }  /* half of a split screen: the whole page shows one clock */
   .split { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: -webkit-box; display: -webkit-flex; display: -ms-flexbox; display: flex; }
   .split .half { display: block; min-width: 0; min-height: 0; border: 0; width: 100%; height: 100%; background: transparent; }
   .split .half + .half { border-left: 0.3rem solid rgba(128, 128, 128, 0.35); }
@@ -456,6 +457,7 @@
   var IN_FRAME = (function () { try { return window.top !== window.self; } catch (e) { return true; } })();
   // One half of a split screen ("r:<routine>", "b:<board>" or "boards"): shown in a frame of the page itself.
   var PART = decodeURIComponent((/[?&]part=([^&#]+)/.exec(location.search) || [])[1] || "");
+  var PART_SIZE = +((/[?&]sz=([123])/.exec(location.search) || [])[1] || 0);  // a split screen board's size for this half
   var OUTER_IN_FRAME = PART ? (function () { try { return window.top !== window.parent; } catch (e) { return true; } })() : IN_FRAME;
   /** Text size (the setting "Text size": four steps, one for screens and one for pages embedded in e.g.
       DAKboard). Only text grows; pictures keep their size. */
@@ -880,7 +882,7 @@
     var b = bs.list[n > 1 ? Math.floor(now / rot) % n : 0];
     var key = JSON.stringify(b);
     setClass(document.body, "photos", b.type === "photos" || (b.type === "web" && b.clock));
-    setClass(document.body, "webfull", (b.type === "web" && !b.clock) || b.type === "split");
+    setClass(document.body, "webfull", b.type === "web" && !b.clock);
     if (key !== boardKey) {
       boardKey = key; board = b;
       buildBoard(b);
@@ -932,7 +934,7 @@
         var ref = (b.parts || [])[sp] || "", grow = sp === 0 ? r0 : 100 - r0;
         var fl = "-webkit-box-flex:" + grow + ";-webkit-flex:" + grow + " 1 0px;-ms-flex:" + grow + " 1 0px;flex:" + grow + " 1 0px";
         html += PREVIEW || !ref ? '<div class="half pv" style="' + fl + '"><span>' + esc((b.names || [])[sp] || "") + "</span></div>"
-          : '<iframe class="half" style="' + fl + '" src="' + esc(partUrl(ref)) + '" allow="autoplay; fullscreen"></iframe>';
+          : '<iframe class="half" style="' + fl + '" src="' + esc(partUrl(ref, (b.sizes || [])[sp])) + '" allow="autoplay; fullscreen"></iframe>';
       }
       html += "</div>";
     } else if (b.type === "web") {
@@ -952,10 +954,11 @@
   }
 
   /** This page again, showing only one part (for a half of a split screen). */
-  function partUrl(ref) {
+  function partUrl(ref, size) {
     var parts = location.search.replace(/^\?/, "").split("&"), keep = [];
-    for (var i = 0; i < parts.length; i++) if (parts[i] && !/^(part|r|qr)=/.test(parts[i])) keep.push(parts[i]);
+    for (var i = 0; i < parts.length; i++) if (parts[i] && !/^(part|r|qr|sz)=/.test(parts[i])) keep.push(parts[i]);
     keep.push("part=" + encodeURIComponent(ref));
+    if (size) keep.push("sz=" + size);
     return location.pathname + "?" + keep.join("&");
   }
   /** A tap in one of the halves: the whole page reacts as to a tap on itself (full screen, sound). */
@@ -1002,9 +1005,24 @@
     return size;
   }
 
+  /** A board's size (1 = the whole width, 2 = medium, 3 = small): smaller in every direction, centred – on its own
+      or as half of a split screen. Not on phones and other small screens. */
+  function boardMargin() {
+    var el = $("board"), size = !board || board.type === "split" ? 1 : PART ? PART_SIZE || board.size_split || 1 : board.size || 1;
+    var tw = window.innerWidth, th = window.innerHeight;
+    try { tw = window.top.innerWidth; th = window.top.innerHeight; } catch (e) { /* another site's frame */ }
+    if (Math.min(tw, th) < 500) size = 1;
+    var f = size === 3 ? 0.2 : size === 2 ? 0.1 : 0, key = size + ":" + window.innerWidth + "x" + window.innerHeight;
+    if (el._m === key) return;
+    el._m = key;
+    var app = $("app");
+    el.style.margin = f ? Math.round(app.clientHeight * f) + "px " + Math.round(app.clientWidth * f) + "px" : "";
+  }
+
   function fitBoard() {
     var el = $("board"), bd = el.firstChild;
     stopScroll();
+    boardMargin();
     if (bd && hasClass(bd, "split")) setClass(bd, "tall", el.offsetHeight > el.offsetWidth * 1.05);
     if (!bd || !board || board.type === "photos" || !byClass(bd, "vp")) return;
     var h = el.offsetHeight, w = el.offsetWidth;
@@ -1387,6 +1405,7 @@
 
   if (VIEW !== "full") setClass(document.body, "v-" + VIEW, true);
   if (CLEAR) setClass(document.body, "clear", true);
+  if (PART) setClass(document.body, "part", true);
   if (PREVIEW) {
     window.addEventListener("message", function (ev) {
       var d = ev.data;

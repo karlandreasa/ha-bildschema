@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.110";
+const VERSION = "0.0.111";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -591,6 +591,14 @@ const EN = {
   "Bocka av genom att trycka på skärmen (pekskärm)": "Tick off by tapping the screen (touch screen)",
   "– aldrig på tv-apparater": "– never on TVs",
   "Delad skärm": "Split screen",
+  "Storlek på helskärm": "Size on its own",
+  "i delad skärm": "in a split screen",
+  "Som tavlans inställning": "As set for the board",
+  "Hela bredden": "Whole width",
+  "Mellan": "Medium",
+  "Liten": "Small",
+  "Storlek till vänster": "Size on the left",
+  "Storlek till höger": "Size on the right",
   "– välj –": "– choose –",
   "Vänster (överst på en stående skärm)": "Left (top on an upright screen)",
   "Höger (underst)": "Right (bottom)",
@@ -1796,6 +1804,8 @@ class BildschemaPanel extends HTMLElement {
 
   _boardEditor(b, status = "") {
     const i = this._bd.boards.indexOf(b);
+    const sizeSel = (k, v, inherit = false) => `<select data-bd="${k}" data-b="${i}">${(inherit ? [["", "Som tavlans inställning"]] : []).concat([["1", "Hela bredden"], ["2", "Mellan"], ["3", "Liten"]])
+      .map(([val, l]) => `<option value="${val}" ${String(v ?? (inherit ? "" : 1)) === val ? "selected" : ""}>${esc(T(l))}</option>`).join("")}</select>`;
     const fld = (k, label, extra = "", val = b[k]) => `<label class="field">${esc(T(label))}<input data-bd="${k}" data-b="${i}" value="${esc(val ?? "")}" ${extra}></label>`;
     let body = "";
     if (b.type === "highscore") {
@@ -1871,6 +1881,8 @@ class BildschemaPanel extends HTMLElement {
       body = `<div class="grid2">
           <label class="field">${esc(T("Vänster (överst på en stående skärm)"))}<select data-bd="left" data-b="${i}">${opts(b.left || "")}</select></label>
           <label class="field">${esc(T("Höger (underst)"))}<select data-bd="right" data-b="${i}">${opts(b.right || "")}</select></label>
+          ${(b.left || "").startsWith("b:") ? `<label class="field">${esc(T("Storlek till vänster"))}${sizeSel("left_size", b.left_size, true)}</label>` : ""}
+          ${(b.right || "").startsWith("b:") ? `<label class="field">${esc(T("Storlek till höger"))}${sizeSel("right_size", b.right_size, true)}</label>` : ""}
           <label class="field">${esc(T("Fördelning"))}<select data-bd="ratio" data-b="${i}">${[50, 60, 40, 70, 30].map((v) => `<option value="${v}" ${Number(b.ratio || 50) === v ? "selected" : ""}>${v} / ${100 - v}</option>`).join("")}</select></label></div>
         ${routineIds.length === 2 && this._routines.filter((r) => routineIds.includes(r.id) && !r.agenda).length === 2 ? `<p class="muted" style="color:var(--warning-color,#e65100)">${esc(T("Bara en rutin åt gången kan visas – välj en bildordning eller tavla på andra sidan."))}</p>` : ""}
         <p class="muted">${esc(T("En rutin eller bildordning syns här när den pågår (annars klockan). Skärmen delas också av sig själv när två saker ska visas samtidigt – det går att stänga av per skärm under Inställningar → Skärmar."))}</p>`;
@@ -1907,6 +1919,9 @@ class BildschemaPanel extends HTMLElement {
       <label class="field">${esc(T("Namn"))}<input data-bd="title" data-b="${i}" value="${esc(b.title || "")}" placeholder="${esc(T(BOARD_NAMES[b.type]))}"></label>
       <div class="muted" style="margin:-4px 0 14px">${esc(T("Namnet används också i kalendern: en händelse som heter likadant visar tavlan."))}</div>
       ${body}
+      ${b.type === "split" ? "" : `<div class="row" style="margin-top:10px;flex-wrap:wrap;gap:12px">
+        <label class="inl">${esc(T("Storlek på helskärm"))} ${sizeSel("size", b.size)}</label>
+        <label class="inl">${esc(T("i delad skärm"))} ${sizeSel("size_split", b.size_split)}</label></div>`}
       <div class="actions" style="margin-top:14px"><button class="btn" data-act="bdpreview" data-id="${b.id}">${esc(T("Förhandsvisa"))} →</button>
         <span class="muted" id="bdstatus">${esc(status)}</span><span style="flex:1"></span>
         <button class="btn danger" data-act="bddel" data-b="${i}">${esc(T("Ta bort tavla"))}</button></div></div>`;
@@ -2045,6 +2060,9 @@ class BildschemaPanel extends HTMLElement {
     if (!b) return;
     if (k === "remote_users") { b.remote_users = this._remoteUsersFrom(b.remote_users, t); this._bdChanged(true); return; }
     if (k === "touch") { b.touch = t.checked; this._bdChanged(true); return; }
+    if (k === "size" || k === "size_split") { b[k] = Number(t.value) || 1; this._bdChanged(true); return; }
+    if (k === "left_size" || k === "right_size") { b[k] = t.value ? Number(t.value) : null; this._bdChanged(true); return; }
+    if (k === "left" || k === "right") { b[k] = t.value; this._bdChanged(true); this._render(); return; }
     if (k === "rname" || k === "pname") b.rows[r].name = t.value;
     else if (k === "pparts") { const v = Math.round(Number(t.value)); if (!(v >= 1 && v <= 50)) return; b.rows[r].parts = v; b.rows[r].filled = Math.min(v, Number(b.rows[r].filled) || 0); }
     else if (k === "pday") { b.rows[r].reset_day = Number(t.value) < 0 ? null : Number(t.value); this._bdChanged(true); this._render(); return; }
@@ -4738,6 +4756,7 @@ function cleanLight(l) {
 /** What is sent for a board (the panel's own helper fields left out). */
 function cleanBoard(b) {
   const out = { id: b.id, type: b.type, title: b.title || "" };
+  if (b.type !== "split") Object.assign(out, { size: [1, 2, 3].includes(Number(b.size)) ? Number(b.size) : 1, size_split: [1, 2, 3].includes(Number(b.size_split)) ? Number(b.size_split) : 1 });
   if (b.type === "highscore") Object.assign(out, { unit: b.unit || "", order: b.order || "desc", top: Number(b.top) || 10, sep: b.sep ?? ".",
     rows: (b.rows || []).filter((r) => (r.name || "").trim()).map((r) => ({ id: r.id, name: r.name.trim(), score: Number(r.score) || 0 })) });
   if (b.type === "checklist") Object.assign(out, { reset: b.reset || "daily", reset_time: b.reset_time || "03:00", touch: b.touch !== false, remote_users: b.remote_users ?? null,
@@ -4747,7 +4766,8 @@ function cleanBoard(b) {
   if (b.type === "progress") Object.assign(out, { remote_users: b.remote_users ?? null,
     rows: (b.rows || []).filter((r) => (r.name || "").trim()).map((r) => ({ id: r.id, name: r.name.trim(), parts: Math.min(50, Math.max(1, Number(r.parts) || 1)),
       reset_day: r.reset_day == null ? null : Number(r.reset_day), reset_time: r.reset_time || "03:00" })) });
-  if (b.type === "split") Object.assign(out, { left: b.left || null, right: b.right || null, ratio: [30, 40, 50, 60, 70].includes(Number(b.ratio)) ? Number(b.ratio) : 50 });
+  if (b.type === "split") Object.assign(out, { left_size: (b.left || "").startsWith("b:") ? b.left_size ?? null : null, right_size: (b.right || "").startsWith("b:") ? b.right_size ?? null : null,
+    left: b.left || null, right: b.right || null, ratio: [30, 40, 50, 60, 70].includes(Number(b.ratio)) ? Number(b.ratio) : 50 });
   if (b.type === "web") Object.assign(out, { url: (b.url || "").trim() || null, zoom: Math.min(400, Math.max(25, Number(b.zoom) || 100)),
     reload: Math.min(1440, Math.max(0, Number(b.reload) || 0)), clock: !!b.clock });
   return out;

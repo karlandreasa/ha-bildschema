@@ -539,7 +539,9 @@ class BoardManager:
         return {"rotate": int((place or {}).get("rotate") or 30), "list": out}
 
     async def _board_json(self, b: dict[str, Any], image_url, photo_url) -> dict[str, Any]:
-        base = {"id": b["id"], "type": b["type"], "title": b.get("title") or ""}
+        base = {"id": b["id"], "type": b["type"], "title": b.get("title") or "",
+                # 1 = whole width, 2 = medium, 3 = small: on its own, and as half of a split screen
+                "size": int(b.get("size") or 1), "size_split": int(b.get("size_split") or 1)}
         if b["type"] == "highscore":
             rows = sorted(b.get("rows") or [], key=lambda r: float(r.get("score") or 0), reverse=b.get("order", "desc") == "desc")
             return {**base, "unit": b.get("unit") or "", "sep": b.get("sep", "."), "rows": [{"name": r.get("name", ""), "score": r.get("score", 0)} for r in rows[: int(b.get("top") or 10)]]}
@@ -566,7 +568,7 @@ class BoardManager:
                     return x.get("title") or ""
                 return ""
             return {**base, "parts": [b.get("left") or "", b.get("right") or ""], "names": [name(b.get("left")), name(b.get("right"))],
-                    "ratio": int(b.get("ratio") or 50)}
+                    "ratio": int(b.get("ratio") or 50), "sizes": [b.get("left_size"), b.get("right_size")]}
         if b["type"] == "web":
             return {**base, "url": b.get("url") or "", "zoom": int(b.get("zoom") or 100), "reload": int(b.get("reload") or 0), "clock": bool(b.get("clock"))}
         photos = [image_url(i) for i in b.get("images") or [] if self.manager.image_path(i)]

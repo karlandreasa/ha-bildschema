@@ -68,6 +68,12 @@ BOARD = vol.Schema(
         vol.Optional("left"): vol.Any(None, vol.All(str, vol.Length(max=80))),
         vol.Optional("right"): vol.Any(None, vol.All(str, vol.Length(max=80))),
         vol.Optional("ratio"): vol.In([30, 40, 50, 60, 70]),
+        # Size: 1 = the whole width (as before), 2 = medium, 3 = small – full screen and in a split screen
+        vol.Optional("size"): vol.In([1, 2, 3]),
+        vol.Optional("size_split"): vol.In([1, 2, 3]),
+        # split: the sides' sizes (None = the board's own "in a split screen")
+        vol.Optional("left_size"): vol.Any(None, vol.In([1, 2, 3])),
+        vol.Optional("right_size"): vol.Any(None, vol.In([1, 2, 3])),
         vol.Optional("remote_users"): vol.Any(None, [vol.All(str, vol.Length(max=80))]),  # checklists, progress
     },
     extra=vol.REMOVE_EXTRA,
