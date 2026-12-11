@@ -394,6 +394,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    diskus: rund mun, `KINDS.mouth`); halväten kanelbulle (`bun`, av/på, egen slump i `layout` så inget annat flyttas),
    fiskar nafsar på den ibland (läget `nibble`, en åt gången); kräfta (`crayfish`, `crawl`): kryper, hoppar bakåt,
    gräver ner sig (sanden yr – `puffs`, sedan en sandhög med ett spröt), kommer upp igen. Mock: CRAY=1, DISCUS=1, DISP=.
+   0.0.141: akvariet – var tredje vanlig växt blir hög (55–70 %), och kelp (växtsort 4, `paintKelp`, 1–3 st efter
+   `plants`, egen slump). Dykare (`diver`, av/på; första gången 3–8 min efter start, sedan var 15–30 min) som simmar
+   tvärs över; hälften av gångerna en haj tätt bakom med öppet gap och tänder – dykaren 2–4 gånger så fort; fiskarna
+   flyr. `_spawnDiver(now, shark)` för test, `BildschemaAquarium.paint` (haj/dykare/kräfta) för förslagsbilder.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

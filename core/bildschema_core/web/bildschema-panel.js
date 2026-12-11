@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.140";
+const VERSION = "0.0.141";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -638,6 +638,7 @@ const EN = {
   "Gymnastiksko": "Trainer",
   "Sandslott": "Sand castle",
   "Kanelbulle": "Cinnamon bun",
+  "Dykare (och haj)": "Diver (and shark)",
   "Kräfta": "Crayfish",
   "Koraller": "Corals",
   "Stenar": "Stones",
@@ -2070,7 +2071,7 @@ class BildschemaPanel extends HTMLElement {
         <div class="actions" style="margin-top:6px"><button class="btn" data-act="bdfishadd" data-b="${i}">${esc(T("+ Lägg till fisk"))}</button>
           <span style="flex:1"></span><button class="btn" data-act="bdaqnew" data-b="${i}">🎲 ${esc(T("Slumpa nytt akvarium"))}</button></div>
         <div class="sublabel" style="margin-top:14px">${esc(T("Akvariet"))}</div>
-        <div class="row" style="flex-wrap:wrap;gap:4px 14px">${chk("cap", "Keps")}${chk("shoe", "Gymnastiksko")}${chk("castle", "Sandslott")}${chk("bun", "Kanelbulle")}${chk("corals", "Koraller")}${chk("stones", "Stenar")}</div>
+        <div class="row" style="flex-wrap:wrap;gap:4px 14px">${chk("cap", "Keps")}${chk("shoe", "Gymnastiksko")}${chk("castle", "Sandslott")}${chk("bun", "Kanelbulle")}${chk("diver", "Dykare (och haj)")}${chk("corals", "Koraller")}${chk("stones", "Stenar")}</div>
         <div class="grid2">
           ${sel("plants", "Växter", [["few", "Få"], ["normal", "Normalt"], ["many", "Många"]])}
           ${sel("pump", "Filter (pump)", [["left", "Vänster"], ["right", "Höger"], ["off", "Ingen"]])}
@@ -2310,7 +2311,7 @@ class BildschemaPanel extends HTMLElement {
       b.items[r].done = t.checked;
       this._ws("board_check", { board: b.id, item: b.items[r].id, done: t.checked }).then(() => this._pvSend(), (err) => this._toast(errText(err), true));
       return;
-    } else if (["subfolders", "kenburns", "shuffle", "clock", "cap", "shoe", "castle", "bun", "corals", "stones", "lamp"].includes(k)) b[k] = t.checked;
+    } else if (["subfolders", "kenburns", "shuffle", "clock", "cap", "shoe", "castle", "bun", "diver", "corals", "stones", "lamp"].includes(k)) b[k] = t.checked;
     else if (["feed", "grow_weeks", "max_visible", "water"].includes(k)) { if (t.value === "" || Number.isNaN(Number(t.value))) return; b[k] = Number(t.value); }
     else if (k === "top" || k === "seconds" || k === "zoom" || k === "ratio") b[k] = Number(t.value) || undefined;
     else if (k === "reload") b[k] = Math.max(0, Number(t.value) || 0);
@@ -5117,7 +5118,7 @@ const FISH_KINDS = [["tetra", "Stimfisk"], ["angel", "Skalär"], ["guppy", "Gupp
 const FISH_PALETTE = ["#e53935", "#ff7043", "#ffa726", "#ffd54f", "#fff176", "#9ccc65", "#43a047", "#1b5e20", "#26a69a", "#4fc3f7", "#1e88e5", "#283593",
   "#7e57c2", "#ab47bc", "#ec407a", "#f8bbd0", "#a1887f", "#6d4c41", "#4a3322", "#241810", "#000000", "#616161", "#bdbdbd", "#ffffff"];
 const FISH_PATTERNS = ["Enfärgad", "Ränder", "Längsrand", "Prickar", "Fläckar", "Toning", "Tigerränder", "Kantade fenor"];
-const AQ_DEFAULTS = { feed: 20, chase: "some", pump: "left", pump_text: "date", pump_label: "", cap: true, shoe: true, castle: true, bun: true, corals: true, stones: true, plants: "normal", water: 195, lamp: true, grow_weeks: 3, max_visible: 12, quality: "auto", eel_speed: "normal", catfish_speed: "normal", algae: "normal" };
+const AQ_DEFAULTS = { feed: 20, chase: "some", pump: "left", pump_text: "date", pump_label: "", cap: true, shoe: true, castle: true, bun: true, diver: true, corals: true, stones: true, plants: "normal", water: 195, lamp: true, grow_weeks: 3, max_visible: 12, quality: "auto", eel_speed: "normal", catfish_speed: "normal", algae: "normal" };
 /** Random looks for a fish (like the server's): body, pattern and fins that go together. */
 function randomFishLooks() {
   const hex = (h, s, l) => { h = ((h % 1) + 1) % 1; const f = (n) => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); }; return `#${f(0)}${f(8)}${f(4)}`; };

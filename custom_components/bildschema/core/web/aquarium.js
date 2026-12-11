@@ -377,6 +377,94 @@
     return { x: x, y: y, r: r, side: side, bx: x + side * r * 0.62, by: y - r * 0.02 };
   }
 
+  /** Kelp-like plant: a thin wavy stalk in segments, broad wavy leaves alternately to each side, a little bulb at
+      the base of each leaf. Up to 70 % of the tank's height. */
+  function paintKelp(ctx, p, W, H, L, t, grow, lamp) {
+    var x0 = p.x * W, y0 = sandY(L, x0, W, H) + H * 0.01, h = p.h * H * grow, n = Math.max(4, Math.round(h / (H * 0.045))), pts = [], i;
+    for (i = 0; i <= n; i++) {
+      var k = i / n, sw = Math.sin(t * 0.0006 + p.ph + k * 2.4) * H * 0.03 * k + Math.sin(t * 0.0011 + k * 4) * H * 0.006 * k;
+      pts.push([x0 + Math.sin(k * 3 + p.ph) * H * 0.02 * k + sw, y0 - k * h]);
+    }
+    ctx.strokeStyle = lamp ? hsl(p.hue, 55, 26) : hsl(p.hue, 25, 10); ctx.lineWidth = Math.max(1.5, H * 0.007); ctx.lineCap = "round";
+    ctx.beginPath(); for (i = 0; i <= n; i++) { if (i) ctx.lineTo(pts[i][0], pts[i][1]); else ctx.moveTo(pts[i][0], pts[i][1]); } ctx.stroke();
+    for (i = 1; i < n; i++) {
+      var px = pts[i][0], py = pts[i][1], s = i % 2 ? 1 : -1, kk = i / n, len = H * (0.055 + 0.012 * Math.sin(i * 1.7)) * (0.6 + 0.4 * grow);
+      var fl = Math.sin(t * 0.0012 + i + p.ph) * len * 0.15;
+      ctx.fillStyle = lamp ? hsl(p.hue + (i % 3) * 6, 60, 32 + kk * 14) : hsl(p.hue, 25, 11 + kk * 4);
+      ctx.beginPath(); ctx.moveTo(px, py);
+      ctx.bezierCurveTo(px + s * len * 0.4, py - len * 0.3, px + s * len * 0.9, py - len * 0.1 + fl, px + s * len, py - len * 0.4 + fl);
+      ctx.bezierCurveTo(px + s * len * 0.8, py + len * 0.1 + fl, px + s * len * 0.4, py + len * 0.2, px, py + len * 0.1); ctx.fill();
+      if (lamp) {
+        ctx.strokeStyle = hsl(p.hue, 50, 22, 0.6); ctx.lineWidth = Math.max(1, H * 0.002);
+        ctx.beginPath(); ctx.moveTo(px, py + 1); ctx.quadraticCurveTo(px + s * len * 0.5, py - len * 0.1, px + s * len * 0.95, py - len * 0.35 + fl); ctx.stroke();
+      }
+      ctx.fillStyle = lamp ? hsl(p.hue + 20, 70, 45 + kk * 10) : hsl(p.hue, 25, 14);
+      ctx.beginPath(); ctx.arc(px + s * H * 0.007, py - H * 0.003, H * 0.006, 0, TAU); ctx.fill();
+    }
+  }
+
+  /* ---------------------------------------------------------- the diver and the shark */
+  /** The diver facing right (centre at the origin, S his size): wetsuit with a red stripe, yellow tank, mask, kicking fins. */
+  function paintDiver(ctx, S, kick) {
+    var i, rr = function (x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r); ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath(); };
+    for (i = 0; i < 2; i++) {  // legs and fins, kicking in turn
+      ctx.save(); ctx.translate(-S * 0.2, i ? S * 0.02 : -S * 0.02); ctx.rotate(Math.sin(kick + i * Math.PI) * 0.25);
+      ctx.fillStyle = i ? "#1b1b22" : "#26262e"; rr(-S * 0.32, -S * 0.035, S * 0.33, S * 0.07, S * 0.03); ctx.fill();
+      ctx.fillStyle = i ? "#d9a400" : "#ffc400";
+      ctx.beginPath(); ctx.moveTo(-S * 0.3, -S * 0.03); ctx.lineTo(-S * 0.52, -S * 0.07); ctx.lineTo(-S * 0.55, S * 0.06); ctx.lineTo(-S * 0.3, S * 0.035); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = lgrad(ctx, 0, -S * 0.16, 0, -S * 0.06, "#ffd84a", "#c99400"); rr(-S * 0.22, -S * 0.16, S * 0.34, S * 0.08, S * 0.04); ctx.fill();
+    ctx.fillStyle = "#555"; ctx.fillRect(S * 0.11, -S * 0.14, S * 0.03, S * 0.04);
+    ctx.fillStyle = lgrad(ctx, 0, -S * 0.08, 0, S * 0.07, "#2b2f3a", "#111318"); rr(-S * 0.24, -S * 0.075, S * 0.42, S * 0.14, S * 0.07); ctx.fill();
+    ctx.fillStyle = "#e8442a"; ctx.fillRect(-S * 0.2, -S * 0.01, S * 0.36, S * 0.02);
+    ctx.strokeStyle = "#1d2029"; ctx.lineWidth = S * 0.045; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(S * 0.1, 0); ctx.lineTo(S * 0.22, S * 0.05 + Math.sin(kick * 0.5) * S * 0.01); ctx.lineTo(S * 0.3, S * 0.03); ctx.stroke();
+    ctx.fillStyle = "#1a1d25"; ctx.beginPath(); ctx.arc(S * 0.25, -S * 0.03, S * 0.07, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#ffb300"; rr(S * 0.27, -S * 0.075, S * 0.07, S * 0.055, S * 0.015); ctx.fill();
+    ctx.fillStyle = "#9fe3ff"; rr(S * 0.281, -S * 0.066, S * 0.05, S * 0.037, S * 0.01); ctx.fill();
+    ctx.fillStyle = "#f2c7a5"; ctx.beginPath(); ctx.arc(S * 0.3, -S * 0.048, S * 0.008, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#333"; ctx.beginPath(); ctx.arc(S * 0.31, 0, S * 0.018, 0, TAU); ctx.fill();
+    ctx.strokeStyle = "#333"; ctx.lineWidth = S * 0.012;
+    ctx.beginPath(); ctx.moveTo(S * 0.3, S * 0.01); ctx.quadraticCurveTo(S * 0.2, S * 0.05, S * 0.12, -S * 0.1); ctx.stroke();
+  }
+
+  /** The shark facing right (centre at the origin, S its length), the jaws open (0 … 1) with lots of teeth. */
+  function paintShark(ctx, S, jaw, wag) {
+    var top = "#6d7f8f", bot = "#e9eef2", i;
+    ctx.fillStyle = top;  // the tail, wagging
+    ctx.beginPath(); ctx.moveTo(-S * 0.42, 0); ctx.lineTo(-S * 0.62, -S * 0.2 + wag * S * 0.04); ctx.lineTo(-S * 0.55, wag * S * 0.02); ctx.lineTo(-S * 0.6, S * 0.12 + wag * S * 0.03); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = lgrad(ctx, 0, -S * 0.12, 0, S * 0.1, top, "#55636f");
+    ctx.beginPath(); ctx.moveTo(S * 0.5, S * 0.01); ctx.bezierCurveTo(S * 0.42, -S * 0.1, S * 0.15, -S * 0.13, -S * 0.1, -S * 0.08); ctx.bezierCurveTo(-S * 0.3, -S * 0.05, -S * 0.4, -S * 0.02, -S * 0.45, 0);
+    ctx.bezierCurveTo(-S * 0.35, S * 0.04, -S * 0.1, S * 0.08, S * 0.15, S * 0.08); ctx.bezierCurveTo(S * 0.35, S * 0.08, S * 0.46, S * 0.05, S * 0.5, S * 0.01); ctx.fill();
+    ctx.fillStyle = bot;
+    ctx.beginPath(); ctx.moveTo(S * 0.46, S * 0.03); ctx.bezierCurveTo(S * 0.3, S * 0.06, 0, S * 0.08, -S * 0.3, S * 0.03); ctx.bezierCurveTo(-S * 0.05, S * 0.085, S * 0.3, S * 0.085, S * 0.46, S * 0.03); ctx.fill();
+    ctx.fillStyle = top; ctx.beginPath(); ctx.moveTo(S * 0.08, -S * 0.11); ctx.lineTo(-S * 0.04, -S * 0.27); ctx.lineTo(-S * 0.1, -S * 0.085); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#5b6a77"; ctx.beginPath(); ctx.moveTo(S * 0.2, S * 0.06); ctx.lineTo(S * 0.05, S * 0.2); ctx.lineTo(S * 0.08, S * 0.07); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(30,40,50,0.6)"; ctx.lineWidth = Math.max(1, S * 0.005);
+    for (i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(S * (0.24 - i * 0.025), -S * 0.03); ctx.quadraticCurveTo(S * (0.23 - i * 0.025), S * 0.01, S * (0.24 - i * 0.025), S * 0.045); ctx.stroke(); }
+    ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(S * 0.4, -S * 0.035, S * 0.012, 0, TAU); ctx.fill();
+    // The jaws: the lower one swings down from the corner of the mouth; dark inside, rows of white teeth.
+    var cx = S * 0.29, cy = S * 0.045, a = 0.15 + jaw * 0.7, ux = S * 0.485, uy = S * 0.022, ll = S * 0.17;
+    var lx = cx + Math.cos(a) * ll, ly = cy + Math.sin(a) * ll;
+    ctx.fillStyle = "#3a1016";
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ux, uy); ctx.lineTo(lx + S * 0.01, ly); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#7a2630"; ctx.beginPath(); ctx.moveTo(cx + S * 0.03, cy + S * 0.01); ctx.lineTo(lx - S * 0.02, ly - S * 0.012); ctx.lineTo(ux - S * 0.05, uy + S * 0.02); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#fff";
+    var tooth = function (x0, y0, x1, y1, n, nx, ny) {  // a row of teeth from (x0, y0) to (x1, y1), pointing (nx, ny)
+      for (var j = 0; j < n; j++) {
+        var k0 = j / n, k1 = (j + 1) / n, ax = x0 + (x1 - x0) * k0, ay = y0 + (y1 - y0) * k0, bx = x0 + (x1 - x0) * k1, by = y0 + (y1 - y0) * k1;
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo((ax + bx) / 2 + nx * S * 0.022, (ay + by) / 2 + ny * S * 0.022); ctx.closePath(); ctx.fill();
+      }
+    };
+    tooth(cx + S * 0.01, cy - S * 0.002, ux - S * 0.005, uy, 9, Math.sin(a * 0.5), Math.cos(a * 0.5));
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
+    ctx.fillStyle = bot;  // the lower jaw
+    ctx.beginPath(); ctx.moveTo(S * 0.005, 0); ctx.lineTo(ll + S * 0.012, 0); ctx.quadraticCurveTo(ll + S * 0.01, S * 0.03, ll * 0.7, S * 0.04); ctx.quadraticCurveTo(ll * 0.3, S * 0.045, S * 0.005, S * 0.02); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#fff"; tooth(S * 0.01, 0, ll, 0, 8, 0, -1);
+    ctx.restore();
+  }
+
   /* ---------------------------------------------------------- the still parts */
   function layout(b) {
     var r = rng(b.seed || 1), items = [], i;
@@ -395,6 +483,10 @@
       plants.push({ x: (i + 0.2 + r() * 0.6) / np, kind: Math.floor(r() * 4), h: 0.3 + r() * 0.35, n: 4 + Math.floor(r() * 5),
         hue: 95 + r() * 40, ph: r() * TAU, front: r() < 0.25, seed: Math.floor(r() * 1e9) });
     }
+    // Some of them tall (up to 70 % of the tank), and kelp – with their own random numbers, so nothing else moves.
+    for (i = 0; i < plants.length; i++) if (plants[i].seed % 3 === 0) plants[i].h = 0.55 + (plants[i].seed % 1000) / 1000 * 0.15;
+    var kr = rng((b.seed || 1) + 13), nk = b.plants === "few" ? 1 : b.plants === "many" ? 3 : 2;
+    for (i = 0; i < nk; i++) plants.push({ x: (i + 0.15 + kr() * 0.7) / nk, kind: 4, h: 0.55 + kr() * 0.15, hue: 95 + kr() * 30, ph: kr() * TAU, front: false, seed: Math.floor(kr() * 1e9) });
     return { items: items, bun: bun, corals: corals, stones: stones, plants: plants, pumpX: pumpX, s1: r() * TAU, s2: r() * TAU };
   }
 
@@ -718,6 +810,7 @@
 
   /** Plants sway; they grow from small to full size over the weeks. */
   function paintPlant(ctx, p, W, H, L, t, grow, lamp) {
+    if (p.kind === 4) { paintKelp(ctx, p, W, H, L, t, grow, lamp); return; }
     var x = p.x * W, y = sandY(L, x, W, H) + H * 0.01, h = p.h * H * grow, r = rng(p.seed), i;
     var col = lamp ? hsl(p.kind === 3 ? 8 : p.hue, 55, 36) : hsl(p.hue, 25, 12), col2 = lamp ? hsl(p.kind === 3 ? 14 : p.hue + 10, 60, 46) : hsl(p.hue, 25, 16);
     for (i = 0; i < p.n; i++) {
@@ -762,6 +855,8 @@
     this.food = [];
     this.bubbles = [];
     this.puffs = [];  // sand whirled up by the crayfish
+    this.diver = null;  // a diver swimming past now and then (sometimes with a shark close behind)
+    this.dbub = [];
     this.last = 0;
     this.nextFeed = 0;
     this.nextChase = 0;
@@ -955,9 +1050,49 @@
     return false;
   };
 
+  /** A diver across the tank (from either side); half the time a shark close behind him – then he kicks 2–4 times as fast. */
+  Tank.prototype._spawnDiver = function (now, shark) {
+    var W = this.cv.width, H = this.cv.height, U = this._unit(), dir = Math.random() < 0.5 ? 1 : -1;
+    if (shark == null) shark = Math.random() < 0.5;
+    var d = { dir: dir, S: U * 0.33, y: H * (0.25 + Math.random() * 0.3), mult: shark ? 2 + Math.random() * 2 : 1, shark: shark ? { S: U * 0.5, y: 0 } : null, kick: 0, t0: now };
+    d.x = dir > 0 ? -d.S * 0.6 : W + d.S * 0.6;
+    d.gap = d.S * 0.55 + (shark ? d.shark.S * 0.5 + U * 0.06 : 0);
+    if (d.shark) d.shark.y = d.y;
+    this.diver = d;
+    return d;
+  };
+
+  Tank.prototype._stepDiver = function (dt, now, list) {
+    var W = this.cv.width, H = this.cv.height, b = this.b, d = this.diver, i;
+    if (!d) {
+      if (b.diver === false) return;
+      if (!this.nextDiver) this.nextDiver = now + 180000 + Math.random() * 300000;
+      if (now >= this.nextDiver) { this.nextDiver = now + 900000 + Math.random() * 900000; d = this._spawnDiver(now); } else return;
+    }
+    var v = W / 14 * d.mult;  // across in about 14 s (with the shark: much faster)
+    d.x += d.dir * v * dt; d.kick += dt * (5 + 4 * d.mult);
+    d.y += Math.sin(now / 900) * H * 0.01 * dt;
+    if (d.shark) {  // always a little behind, following the diver's depth with a lag; the jaws snapping
+      var sh = d.shark;
+      sh.x = d.x - d.dir * d.gap * (1 + 0.08 * Math.sin(now / 500)); sh.y += (d.y - sh.y) * Math.min(1, dt * 2);
+      sh.jaw = 0.65 + 0.35 * Math.sin(now / 220);
+    }
+    if (Math.random() < dt * 3) this.dbub.push({ x: d.x + d.dir * d.S * 0.31, y: d.y - d.S * 0.02, r: d.S * (0.008 + Math.random() * 0.012), ph: Math.random() * TAU });
+    for (i = this.dbub.length - 1; i >= 0; i--) { var bb = this.dbub[i]; bb.y -= H * 0.12 * dt; bb.x += Math.sin(bb.ph + bb.y / H * 30) * H * 0.003 * dt; if (bb.y < H * 0.012) this.dbub.splice(i, 1); }
+    // The fish keep out of the way.
+    for (i = 0; i < list.length; i++) {
+      var s = list[i], ex = d.shark ? d.shark.x : d.x, ey = d.shark ? d.shark.y : d.y;
+      if (s.k.bottom || s.inCave || (s.mode !== "wander" && s.mode !== "food" && s.mode !== "nibble")) continue;
+      if (Math.abs(s.x * W - ex) < d.S * 1.3 && Math.abs(s.y * H - ey) < d.S * 0.8) { s.mode = "flee"; s.until = now + 2500; s.from = { x: ex / W, y: ey / H }; s.nibAt = 0; }
+    }
+    var tail = d.x - d.dir * (d.gap + (d.shark ? d.shark.S * 0.65 : 0));
+    if ((d.dir > 0 && tail > W + d.S * 0.6) || (d.dir < 0 && tail < -d.S * 0.6)) this.diver = null;
+  };
+
   Tank.prototype._step = function (dt, now) {
     var W = this.cv.width, H = this.cv.height, U = this._unit(), L = this.L, b = this.b, i, j, s, list = this._visible(now);
     var sand = function (x) { return sandY(L, x * W, W, H) / H; };
+    this._stepDiver(dt, now, list);
     if (this.nibbler && (this.nibbler.mode !== "nibble" || this.fish[this.nibbler.f.id] !== this.nibbler)) this.nibbler = null;
     // The sand the crayfish whirls up: it drifts, sinks and settles.
     for (i = this.puffs.length - 1; i >= 0; i--) {
@@ -1243,6 +1378,14 @@
       ctx.fillStyle = lamp ? "rgba(218,196,148," + (0.55 * pa) + ")" : "rgba(70,64,50," + (0.55 * pa) + ")";
       ctx.beginPath(); ctx.arc(pf.x * W, pf.y * H, pf.r * H, 0, TAU); ctx.fill();
     }
+    // The diver (and the shark behind him), in front of the fish.
+    var dv = this.diver;
+    if (dv) {
+      if (dv.shark) { ctx.save(); ctx.translate(dv.shark.x, dv.shark.y); ctx.scale(dv.dir, 1); paintShark(ctx, dv.shark.S, dv.shark.jaw || 0, Math.sin(now / 150)); ctx.restore(); }
+      ctx.save(); ctx.translate(dv.x, dv.y); ctx.scale(dv.dir, 1); paintDiver(ctx, dv.S, dv.kick); ctx.restore();
+    }
+    ctx.strokeStyle = lamp ? "rgba(255,255,255,0.75)" : "rgba(200,220,230,0.35)"; ctx.lineWidth = Math.max(1, H * 0.0025);
+    for (i = 0; i < this.dbub.length; i++) { var db = this.dbub[i]; ctx.beginPath(); ctx.arc(db.x, db.y, db.r, 0, TAU); ctx.stroke(); }
     for (i = 0; i < L.plants.length; i++) if (L.plants[i].front) paintPlant(ctx, L.plants[i], W, H, L, t, plantGrow, lamp);
     // Bubbles.
     ctx.strokeStyle = lamp ? "rgba(255,255,255,0.7)" : "rgba(200,220,230,0.35)";
@@ -1283,6 +1426,7 @@
   /* ---------------------------------------------------------- outside */
   window.BildschemaAquarium = {
     kinds: KINDS,
+    paint: { shark: paintShark, diver: paintDiver, crayfish: paintCrayfish },  // (for tests and proposals)
     start: function (el, board, opts) { this.last = new Tank(el, board, opts); return this.last; },  // (last: for tests)
     /** One fish, still, filling the canvas (for the panel's list and editor). */
     drawFish: function (canvas, f, mouth, style) {

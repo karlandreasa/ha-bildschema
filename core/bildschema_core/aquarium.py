@@ -25,7 +25,8 @@ DEFAULTS = {
     "pump_text": "date",  # the red text on the filter: "none" | "date" (11DEC) | "clock" | "custom"
     "pump_label": "",     # (custom: up to 6 characters)
     "cap": True, "shoe": True, "castle": True, "corals": True, "stones": True,
-    "bun": True,         # a half-eaten cinnamon bun on the bottom that the fish nibble at
+    "bun": True,
+    "diver": True,       # a diver swims past now and then (half the time with a shark close behind)         # a half-eaten cinnamon bun on the bottom that the fish nibble at
     "plants": "normal",  # "few" | "normal" | "many"
     "water": 195,        # hue of the water
     "lamp": True,        # the light on (off: darker colours, simpler drawing – less work for the computer)
@@ -138,7 +139,7 @@ def clean_settings(b: dict[str, Any]) -> None:
                   ("catfish_speed", ("slow", "normal", "fast")), ("algae", ("off", "little", "normal", "much"))):
         if b[k] not in ok:
             b[k] = DEFAULTS[k]
-    for k in ("cap", "shoe", "castle", "corals", "stones", "bun", "lamp"):
+    for k in ("cap", "shoe", "castle", "corals", "stones", "bun", "diver", "lamp"):
         b[k] = b[k] is not False
 
 
