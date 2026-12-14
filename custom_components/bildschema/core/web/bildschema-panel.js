@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.150";
+const VERSION = "0.0.151";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -777,6 +777,7 @@ const EN = {
   "Mindre": "Smaller",
   "Mindre än hela bilden": "Smaller than the whole picture",
   "mellanslag": "space",
+  "Spara tavlan först.": "Save the board first.",
 };
 function T(sv, ...args) {
   const s = LANG === "sv" ? sv : (EN[sv] ?? sv);
@@ -2272,7 +2273,7 @@ class BildschemaPanel extends HTMLElement {
         <button class="btn danger" data-act="bddel" data-b="${i}">${esc(T("Ta bort tavla"))}</button></div></div>`;
   }
 
-  /** Night (under Appearance): boards are put out – saved at once, like before. */
+  /** Night (under Appearance): boards are put out – saved with "Save settings". */
   _nightHtml() {
     const n = this._bdData().night;
     return `<div class="row" style="margin-top:12px">
@@ -2287,33 +2288,44 @@ class BildschemaPanel extends HTMLElement {
     if (this._boardOpen()) this._render();
   }
 
-  /** A board was changed: saved when "Save" is pressed (like routines). The night, new/removed boards and high score
-      points are saved at once (`autosave`; "night" = only the night, unsaved board changes stay unsaved). */
-  _bdChanged(rerender, autosave = false) {
-    clearTimeout(this._bdTimer);
+  /** A board was changed: everything is saved when "Save" is pressed (like routines) – only ticks (checklists, untimed
+      routines) go at once. */
+  _bdChanged(rerender) {
     this._bdDirty = true;
-    if (autosave) this._bdTimer = setTimeout(() => this._bdSave(autosave === "night"), 600);
-    else this._bdUnsaved = true;
+    this._bdUnsaved = true;
     if (rerender) this._render();
     else this._bdSetStatus();
   }
 
-  async _bdSave(nightOnly = false) {
+  async _bdSave() {
     const bd = this._bdData();
-    // The night is saved at once – then unsaved changes to the boards themselves stay unsaved.
-    const keep = nightOnly && this._bdUnsaved;
     this._bdSaving = true; this._bdSetStatus();
     try {
-      const boards = keep ? (this._data.boards?.boards || []) : bd.boards;
-      const res = await this._ws("save_boards", { boards: boards.map(cleanBoard), night: bd.night });
-      if (keep) { this._data.boards = { ...res, boards: res.boards }; this._bdSaving = false; this._bdSetStatus(); return; }
-      this._bdDirty = false; this._bdUnsaved = false;
+      let res = await this._ws("save_boards", { boards: bd.boards.map(cleanBoard), night: this._data.boards?.night || bd.night });
       this._data.boards = res;
-      if (this._bdMergeTicks(res)) this._render();
+      // What the boards' own commands do (aquarium, homework): sent now, in order.
+      for (const b of bd.boards) {
+        if (b.type === "aquarium") await this._aqSend(b);
+        for (const op of b._pgOps || []) await this._ws("board_progress", { board: b.id, ...(op.row ? { row: op.row } : {}), action: op.action });
+      }
+      res = await this._ws("boards");
+      this._data.boards = res;
+      this._bdDirty = false; this._bdUnsaved = false;
+      // The server's boards as they are now (new fish get their ids there).
+      this._bd = { ...clone(res), night: bd.night };
       this._bdSavedAt = Date.now();
+      this._render();
     } catch (err) { this._toast(errText(err), true); }
     this._bdSaving = false; this._bdSetStatus();
     this._pvSend();
+  }
+
+  /** The night (under Appearance) is saved with "Save settings". */
+  async _nightSave() {
+    if (!this._nightDirty) return;
+    const res = await this._ws("save_boards", { night: this._bdData().night });
+    this._data.boards = { ...(this._data.boards || {}), ...res, boards: this._data.boards?.boards || res.boards };
+    this._nightDirty = false;
   }
 
   /** Ticks and scores also change on the displays and from automations: take those from the server. */
@@ -2327,13 +2339,13 @@ class BildschemaPanel extends HTMLElement {
         const si = (sb.items || []).find((x) => x.id === it.id);
         if (si && !!si.done !== !!it.done) { it.done = !!si.done; changed = true; }
       }
-      if (b.type === "progress") for (const r of sb.rows || []) {
+      if (b.type === "progress" && !b._pgOps?.length) for (const r of sb.rows || []) {
         const mine = (b.rows || []).find((x) => x.id === r.id);
         if (mine && (Number(mine.filled) !== r.filled || Number(mine.trophies) !== r.trophies)) { mine.filled = r.filled; mine.trophies = r.trophies; changed = true; }
       }
-      if (b.type === "progress" && Number(b.pot || 0) !== Number(sb.pot || 0)) { b.pot = sb.pot; changed = true; }
+      if (b.type === "progress" && !b._pgOps?.length && Number(b.pot || 0) !== Number(sb.pot || 0)) { b.pot = sb.pot; changed = true; }
       // The aquarium's fish and layout are the server's (they also change with "Full pott!").
-      if (b.type === "aquarium" && JSON.stringify([b.fish, b.seed]) !== JSON.stringify([sb.fish, sb.seed])) { b.fish = clone(sb.fish || []); b.seed = sb.seed; b.planted = sb.planted; changed = true; }
+      if (b.type === "aquarium" && !this._bdUnsaved && JSON.stringify([b.fish, b.seed]) !== JSON.stringify([sb.fish, sb.seed])) { b.fish = clone(sb.fish || []); b.seed = sb.seed; b.planted = sb.planted; changed = true; }
       if (b.type === "highscore") for (const r of sb.rows || []) {
         const mine = (b.rows || []).find((x) => x.id === r.id);
         if (!mine) { (b.rows ||= []).push(clone(r)); changed = true; }
@@ -2392,7 +2404,8 @@ class BildschemaPanel extends HTMLElement {
     const bd = this._bdData();
     if (t.dataset.nt) {
       bd.night[t.dataset.nt] = t.type === "checkbox" ? t.checked : t.value;
-      this._bdChanged(t.type === "checkbox", "night");
+      this._nightDirty = true;  // (saved with "Save settings")
+      if (t.type === "checkbox") this._render();
       return;
     }
     if (t.dataset.bdscr) {
@@ -2438,7 +2451,7 @@ class BildschemaPanel extends HTMLElement {
       case "bdshow": case "bdstop": {
         const msg = act === "bdshow" ? { type: "board_show", board: el.dataset.id, place: this._showTarget } : { type: "board_stop", place: el.dataset.place };
         const { type, ...data } = msg;
-        if (act === "bdshow" && this._bdDirty) { clearTimeout(this._bdTimer); this._bdSave(); }
+        if (act === "bdshow" && !(this._data.boards?.boards || []).some((x) => x.id === msg.board)) { this._toast(T("Spara tavlan först."), true); return; }
         this._ws(type, data).then((res) => { this._data.boards = res; this._render(); this._toast(act === "bdshow" ? T("Visas nu.") : T("Visas inte längre.")); },
           (err) => this._toast(errText(err), true));
         return;
@@ -2462,10 +2475,10 @@ class BildschemaPanel extends HTMLElement {
       case "bdhelpok":
         try { localStorage.setItem("bildschema.boardhelp", "hidden"); } catch (_e) { /* private mode: until reload */ }
         this._render(); return;
-      case "bdsave": clearTimeout(this._bdTimer); this._bdSave().then(() => this._render()); return;
+      case "bdsave": this._bdSave(); return;
       case "bdrevert":
         if (!confirm(T("Ångra ändringarna sedan du sparade senast?"))) return;
-        clearTimeout(this._bdTimer); this._bd = null; this._bdDirty = false; this._bdUnsaved = false;
+        { const night = this._bd?.night; this._bd = null; this._bdDirty = false; this._bdUnsaved = false; if (night && this._nightDirty) this._bdData().night = night; }
         if (!this._bdData().boards.some((x) => x.id === this._bdSel)) this._bdSel = this._bdData().boards[0]?.id || null;
         this._render(); this._pvSend(); return;
       case "bdsel": this._bdSel = el.dataset.id; this._kind = "board"; this._render(); this._bdStart(); this._pvSend(); this._refreshCal(); return;
@@ -2477,17 +2490,21 @@ class BildschemaPanel extends HTMLElement {
         if (type === "photos") Object.assign(nb, { images: [], folder: null, seconds: 12, kenburns: true, shuffle: false, subfolders: true });
         if (type === "web") Object.assign(nb, { url: "", zoom: 100, reload: 0, clock: false });
         if (type === "split") Object.assign(nb, { left: "", right: "", ratio: 50 });
-        if (type === "aquarium") Object.assign(nb, { title: T("Akvarium"), ...AQ_DEFAULTS });
+        if (type === "aquarium") {
+          Object.assign(nb, { title: T("Akvarium"), ...AQ_DEFAULTS, fish: [], _created: true });
+          // The new tank's fish, shown here until Save (then they replace the ones the server starts a tank with).
+          this._ws("fish_proposal", { tank: true }).then((res) => { nb.fish = [...(res.school || []).map((f) => ({ ...f, _new: true })), ...nb.fish]; this._render(); }, () => {});
+        }
         if (type === "progress") Object.assign(nb, { title: T("Läxor"), remote_users: [], rows: [{ id: uid(), name: "", parts: 5, filled: 0, trophies: 0, reset_day: null, reset_time: "03:00" }] });
         bd.boards.push(nb); this._bdSel = nb.id; this._kind = "board";
-        this._bdChanged(true, true); this._bdStart();
+        this._bdChanged(true); this._bdStart();
         requestAnimationFrame(() => this.shadowRoot.querySelector('[data-bd="title"]')?.focus());
         return;
       }
       case "bddel":
         if (!confirm(T("Ta bort tavlan?"))) return;
         bd.boards.splice(bd.boards.indexOf(b), 1);
-        this._bdChanged(true, true); return;
+        this._bdChanged(true); return;
       case "bdaddrow":
         if (b.type === "progress") {
           b.rows.push({ id: uid(), name: "", parts: 5, filled: 0, trophies: 0, reset_day: null, reset_time: "03:00" });
@@ -2504,18 +2521,16 @@ class BildschemaPanel extends HTMLElement {
         if (b.type === "progress" && (b.rows[r].name || "").trim() && !confirm(T("Ta bort ämnet {0} (även dess pokaler)?", b.rows[r].name))) return;
         (b.type === "checklist" ? b.items : b.rows).splice(r, 1); this._bdChanged(true); return;
       case "bdpg": {
-        // Server-side (what is filled in and the trophies): save the board first so a new row exists there.
+        // Emptied rows, trophies and "Full pott!" change here and are sent when Save is pressed.
         const op = el.dataset.op, row = op.startsWith("pot") ? null : b.rows[r];
         if (op === "reset" && !confirm(T("Töm {0} nu? Ingen pokal ges.", row.name || T("raden")))) return;
-        const go = () => this._ws("board_progress", { board: b.id, ...(row ? { row: row.id } : {}), action: op }).then((res) => {
-          const sb = res.boards.find((x) => x.id === b.id);
-          const sr = (sb?.rows || []).find((x) => x.id === row?.id);
-          if (sr) Object.assign(row, { filled: sr.filled, trophies: sr.trophies });
-          if (sb) b.pot = sb.pot;
-          this._render(); this._pvSend();
-        }, (err) => this._toast(errText(err), true));
-        if (this._bdDirty) { clearTimeout(this._bdTimer); Promise.resolve(this._bdSave()).then(go); } else go();
-        return;
+        if (op === "reset") row.filled = 0;
+        else if (op === "trophy_add") row.trophies = (Number(row.trophies) || 0) + 1;
+        else if (op === "trophy_remove") row.trophies = Math.max(0, (Number(row.trophies) || 0) - 1);
+        else if (op === "pot_add") b.pot = (Number(b.pot) || 0) + 1;
+        else if (op === "pot_remove") b.pot = Math.max(0, (Number(b.pot) || 0) - 1);
+        (b._pgOps ||= []).push({ row: row?.id || null, action: op });
+        this._bdChanged(true); return;
       }
       case "bdmove": { const d = Number(el.dataset.d), a = b.type === "progress" ? b.rows : b.items; [a[r], a[r + d]] = [a[r + d], a[r]]; this._bdChanged(true); return; }
       case "bdclear": {
@@ -2523,7 +2538,7 @@ class BildschemaPanel extends HTMLElement {
         if (inp) { inp.value = ""; inp.focus(); }
         return;
       }
-      case "bdpts": b.rows[r].score = Math.round((Number(b.rows[r].score) || 0) + Number(el.dataset.d)); this._bdChanged(true, true); return;
+      case "bdpts": b.rows[r].score = Math.round((Number(b.rows[r].score) || 0) + Number(el.dataset.d)); this._bdChanged(true); return;
       case "bdreset":
         this._ws("board_reset", { board: b.id }).then((res) => { for (const it of b.items) it.done = false; this._data.boards = res; this._render(); this._pvSend(); }, (err) => this._toast(errText(err), true));
         return;
@@ -2539,16 +2554,44 @@ class BildschemaPanel extends HTMLElement {
     }
   }
 
-  /** The aquarium's fish and layout are saved right away (board_aquarium); unsaved settings stay unsaved. */
-  _aqDo(b, action, fish, item) {
-    const go = () => this._ws("board_aquarium", { board: b.id, action, item: item || null, fish: fish ? { id: fish.id, kind: fish.kind, pattern: Number(fish.pattern), c1: fish.c1, c2: fish.c2,
-      c3: fish.c3, name: fish.name || "", size: Number(fish.size) || 1, count: Number(fish.count) || 1 } : null }).then((res) => {
-      const sb = res.boards.find((x) => x.id === b.id);
-      if (sb) Object.assign(b, { fish: sb.fish, seed: sb.seed, planted: sb.planted, moves: sb.moves });
-      this._render(); this._pvSend();
-    }, (err) => this._toast(errText(err), true));
-    // A new aquarium board must exist on the server first.
-    if (this._bdDirty && !(this._data.boards?.boards || []).some((x) => x.id === b.id)) { clearTimeout(this._bdTimer); Promise.resolve(this._bdSave()).then(go); } else go();
+  /** The aquarium's fish and layout change here and are sent when Save is pressed (see _aqSend). */
+  async _aqDo(b, action, fish, item) {
+    if (action === "add") {
+      try {
+        const res = await this._ws("fish_proposal", { taken: (b.fish || []).map((f) => ({ kind: f.kind, name: f.name })) });
+        (b.fish ||= []).push({ ...res.fish, _new: true });
+      } catch (err) { this._toast(errText(err), true); return; }
+    } else if (action === "remove") {
+      const f = (b.fish || []).find((x) => x.id === fish.id);
+      if (f && !f._new) (b._removed ||= []).push(f.id);
+      b.fish = (b.fish || []).filter((x) => x.id !== fish.id);
+    } else if (action === "move") {
+      b.moves = { ...(b.moves || {}), [item]: (Number(b.moves?.[item]) || 0) + 1 };
+    } else if (action === "new_tank") {
+      b._newTank = true; b.moves = {};
+    }
+    this._bdChanged(action !== "update");
+  }
+
+  /** On Save: the aquarium's changes as board_aquarium commands – what differs from the server's board. */
+  async _aqSend(b) {
+    const sb = (this._data.boards?.boards || []).find((x) => x.id === b.id);
+    if (!sb || b.type !== "aquarium") return;
+    const send = (action, fish, item) => this._ws("board_aquarium", { board: b.id, action, item: item || null, fish: fish ? { id: fish.id, kind: fish.kind,
+      pattern: Number(fish.pattern), c1: fish.c1, c2: fish.c2, c3: fish.c3, name: fish.name || "", size: Number(fish.size) || 1, count: Number(fish.count) || 1 } : null });
+    const KEYS = ["kind", "pattern", "c1", "c2", "c3", "name", "size", "count"];
+    // A new tank: the server started it with fish of its own – the ones shown here take their place.
+    const removed = [...(b._removed || []), ...(b._created ? (sb.fish || []).map((f) => f.id) : [])];
+    for (const id of removed) await send("remove", { id });
+    for (const f of b.fish || []) {
+      if (f._new) { await send("add", f); continue; }
+      const old = (sb.fish || []).find((x) => x.id === f.id);
+      if (old && KEYS.some((k) => String(old[k] ?? "") !== String(f[k] ?? ""))) await send("update", f);
+    }
+    if (b._newTank) await send("new_tank");
+    for (const [item, n] of Object.entries(b.moves || {})) {
+      for (let k = b._newTank ? 0 : Number(sb.moves?.[item]) || 0; k < n; k++) await send("move", null, item);
+    }
   }
 
   _fishInput(t) {
@@ -2559,8 +2602,7 @@ class BildschemaPanel extends HTMLElement {
     else if (k === "pattern") f.pattern = Number(t.value);
     else f[k] = t.value;
     this._drawFish();
-    clearTimeout(this._fishTimer);
-    this._fishTimer = setTimeout(() => this._aqDo(b, "update", f), k === "name" ? 800 : 300);
+    this._bdChanged(false);
   }
 
   /** The small pictures of the fish (aquarium.js draws them, loaded once). */
@@ -4711,7 +4753,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _settingsDirty() {
-    if (Object.keys(this._sysPending || {}).length) return true;
+    if (Object.keys(this._sysPending || {}).length || this._nightDirty) return true;
     if (!this._settings || !this._data?.settings) return false;
     try { return JSON.stringify(this._settingsPayload(this._settings)) !== JSON.stringify(this._settingsPayload(this._data.settings)); } catch (_e) { return false; }
   }
@@ -4727,6 +4769,7 @@ class BildschemaPanel extends HTMLElement {
     await this._do(async () => {
       this._screensSaved = true;
       this._apply(await this._ws("save_settings", { settings: send }), false);
+      await this._nightSave();
       await this._systemSave();
       this._savedAt = new Date().toLocaleTimeString(LANG === "sv" ? "sv-SE" : undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       this._toast(T("Inställningarna är sparade."));

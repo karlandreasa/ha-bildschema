@@ -576,10 +576,16 @@ async def tls_setup(p, caller, msg):
 
 
 # ---------------------------------------------------------------- boards
-@command("bildschema/save_boards", {vol.Required("boards"): [BOARD], vol.Required("night"): NIGHT})
+@command("bildschema/save_boards", {vol.Optional("boards"): vol.Any(None, [BOARD]), vol.Required("night"): NIGHT})
 async def save_boards(p, caller, msg):
-    await _boards(p).async_set(msg["boards"], msg["night"])
-    return _boards(p).export()
+    """The boards and the night; without boards only the night (saved with the settings)."""
+    b = _boards(p)
+    if msg.get("boards") is None:
+        b.night = msg["night"]
+        await b.async_save()
+    else:
+        await b.async_set(msg["boards"], msg["night"])
+    return b.export()
 
 
 @command("bildschema/board_check", {vol.Required("board"): str, vol.Required("item"): str, vol.Optional("done"): vol.Any(None, bool)})
@@ -623,10 +629,20 @@ FISH = vol.Schema({
                                        vol.Optional("fish"): vol.Any(None, FISH), vol.Optional("item"): vol.Any(None, vol.In(["castle", "cap", "shoe", "bun"]))})
 async def board_aquarium(p, caller, msg):
     """The aquarium: add a fish (random looks for what is not given), change or remove one, or a new layout
-    (the fish stay). Saved right away."""
+    (the fish stay). The panel sends these when Save is pressed."""
     b = _boards(p)
     await b.async_aquarium(msg["board"], msg["action"], msg.get("fish"), msg.get("item"))
     return b.export()
+
+
+@command("bildschema/fish_proposal", {vol.Optional("taken", default=list): [dict], vol.Optional("tank", default=False): bool})
+async def fish_proposal(p, caller, msg):
+    """A new fish with random looks for the panel – or a new tank's fish (`tank`). Nothing is saved: they are added
+    with board_aquarium on Save."""
+    from . import aquarium  # noqa: PLC0415
+    if msg.get("tank"):
+        return {"school": aquarium.default_fish()}
+    return {"fish": aquarium.new_fish(None, taken=msg.get("taken") or [])}
 
 
 @command("bildschema/media_folders")

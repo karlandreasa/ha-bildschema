@@ -322,9 +322,7 @@ Ordning (HA-versionen ska fungera efter varje steg):
    Webbsida-tavla: adress utan https:// får det (`_web_url`/`webUrl`). Fjärrkontrollens ljud: aldrig tv-apparater
    (`const.is_speaker` + skärmarnas mediaspelare), "Skärmarna (helskärmssidan)" = live cue med ref "*" (hela sidan,
    inte halvorna). Mobilmenyn: höjd 100dvh och "Stäng allt" fast längst ner (sticky).
-   0.0.124: Tavlor sparas med knappen Spara (och Ångra ändringar) som rutiner (`_bdChanged(rerender, autosave)`,
-   `_bdUnsaved`). Direkt sparas fortfarande: ny/borttagen tavla, highscore-poäng och platser/natt (`autosave =
-   "places"` skickar serverns tavlor, så osparade tavländringar förblir osparade). "Så visas tavlan" kan döljas för
+   0.0.124: Tavlor sparas med knappen Spara (och Ångra ändringar) som rutiner (`_bdUnsaved`; se 0.0.151). "Så visas tavlan" kan döljas för
    gott ("OK, dölj förklaringen", localStorage `bildschema.boardhelp`) – sedan en rad med var den visas.
    0.0.125: kalendern bredvid rutinredigeraren redan från 1140 px panelbredd (`WIDE_PX`, var 1760): kolumnerna
    minmax(490px) + minmax(600px), listan över rutiner/tavlor ligger då ovanför redigeraren som rader av knappar,
@@ -444,6 +442,12 @@ Ordning (HA-versionen ska fungera efter varje steg):
    förhandsvisning visar vald GIF-bildruta (`_stepBg`). Rutinkolumnen bredvid kalendern mäts efter de bredaste
    momentraderna (`_measureLeft` → `--lw`, minst 560 px) i stället för fasta 745 px; kalendern bredvid när
    bredden ≥ lw + 290 + 46.
+   0.0.151: Tavlor sparas BARA med Spara (utom avbockningar: checklistor, "Bocka ur alla nu", fjärrkontrollens +/−,
+   och rutiner utan tid): ny/borttagen tavla, highscore-poäng, akvariet (fiskar, ny plats, nytt utseende) och Läxor
+   (töm, pokaler, Full pott!) ändras i panelen och skickas vid Spara (`_bdSave`: save_boards, sedan `_aqSend` = skillnaden
+   mot serverns akvarium som board_aquarium-kommandon, och `b._pgOps` som board_progress, sist `boards`). Ny fisk =
+   `fish_proposal` (inget sparas; `tank: true` = ett nytt akvariums fiskar, som ersätter serverns vid första Spara).
+   "Visa nu" kräver att tavlan är sparad. Natten sparas med "Spara inställningar" (`save_boards` utan `boards` = bara natten).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
