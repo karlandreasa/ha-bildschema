@@ -225,7 +225,8 @@ class Showing:
         state["rev"] = b.rev if b else 0
         ids = [preview["board"]] if preview and preview.get("board") else d["boards"]
         if ids and b:
-            board = await b.async_board_state({"rotate": d["rotate"]}, image_url, photo_url, force=ids, draft=(preview or {}).get("board_draft"))
+            board = await b.async_board_state({"rotate": d["rotate"]}, image_url, photo_url, force=ids, draft=(preview or {}).get("board_draft"),
+                                                local=(preview or {}).get("board_local"))
             if board:
                 state["board"] = board
                 state["routine"] = None

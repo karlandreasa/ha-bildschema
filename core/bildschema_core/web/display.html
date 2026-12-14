@@ -1441,8 +1441,13 @@
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "visible") { wake(); poll(); }
     }, false);
-    var cursorTimer;
-    document.addEventListener("mousemove", function () {
+    var cursorTimer, cursorAt = "";
+    document.addEventListener("mousemove", function (ev) {
+      // Only when the pointer really moved: the browser also sends one (same place) when the page under a still
+      // pointer changes – every redraw showed the TV's pointer again.
+      var at = ev.screenX + "," + ev.screenY;
+      if (at === cursorAt) return;
+      cursorAt = at;
       setClass(document.body, "hide-cursor", false);
       clearTimeout(cursorTimer);
       cursorTimer = setTimeout(function () { setClass(document.body, "hide-cursor", true); }, 3000);
@@ -1485,96 +1490,7 @@
 
   /* ---------------------------------------------------------- timers (with a watchdog for sleeping devices) */
   var lastTick = Date.now(), lastPoll = 0;
-  /* ---------------------------------------------------------------- anti burn-in
-     Every 40 minutes the window is covered by pixels at random places that flash red, green, blue and
-     black and then show the page again – every pixel once, in about two minutes whatever the resolution.
-     Not on https pages and pages with a see-through background (they are inside another page), not in the halves
-     of a split screen (the whole page does it), and not while a routine (with or without times) is shown – then it
-     waits until after. Boards, the clock and the black screen get it.
-     The pixels are set in a buffer and put on the canvas at most ~20 times a second (one call), so a slow TV keeps up. */
-  var BURN_EVERY = 40 * 60000, BURN_TIME = 120000, BURN_PHASE = 90, BURN_PUT = 50;
-  var burnAt = Date.now() + BURN_EVERY, burn = null;
-  var BURN_COLORS = [0xff0000ff, 0xff00ff00, 0xffff0000, 0xff000000];  // red, green, blue, black (RGBA, little-endian)
-
-  function burnCheck() {
-    if (PREVIEW || PART || location.protocol === "https:") return;
-    if (CLEAR || (state && state.clear)) { burnStop(); return; }
-    var busy = !!(state && state.routine);
-    if (burn && busy) { burnStop(); burnAt = Date.now(); return; }   // a routine started: again after it
-    if (!burn && !busy && Date.now() >= burnAt) burnStart();
-  }
-
-  /** Pixel number i → a pixel somewhere else, each pixel exactly once, in an order that looks random
-      (a small Feistel shuffle with random keys; numbers outside the window are shuffled again). */
-  function burnPixel(i) {
-    var b = burn, x = i;
-    do {
-      var l = x >>> b.half, rr = x & b.mask;
-      for (var k = 0; k < 4; k++) {
-        var f = Math.imul(rr ^ b.keys[k], 0x9E3779B1);
-        f = (f ^ (f >>> 15)) & b.mask;
-        var t = l ^ f; l = rr; rr = t;
-      }
-      x = (l << b.half) | rr;
-    } while (x >= b.n);
-    return x;
-  }
-
-  function burnStart() {
-    var dpr = window.devicePixelRatio || 1;
-    var w = Math.max(1, Math.round(window.innerWidth * dpr)), h = Math.max(1, Math.round(window.innerHeight * dpr));
-    var c = document.createElement("canvas");
-    c.id = "burn"; c.width = w; c.height = h;
-    c.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;z-index:2147483647;pointer-events:none";
-    document.body.appendChild(c);
-    var n = w * h, bits = 2;
-    while ((1 << bits) < n) bits++;
-    if (bits % 2) bits++;
-    var keys = [];
-    for (var r = 0; r < 4; r++) keys.push((Math.random() * 4294967296) | 0);
-    var g = c.getContext("2d"), img = g.createImageData(w, h);
-    burn = { c: c, g: g, img: img, px: new Uint32Array(img.data.buffer), dirty: false, putAt: 0,
-      w: w, n: n, half: bits / 2, mask: (1 << (bits / 2)) - 1, keys: keys, t0: Date.now(), done: 0, batches: [] };
-    burnFrame();
-  }
-
-  function burnStop() {
-    if (!burn) return;
-    if (burn.c.parentNode) burn.c.parentNode.removeChild(burn.c);
-    burn = null;
-  }
-
-  function burnPaint(b, phase) {
-    var px = burn.px, col = phase < 4 ? BURN_COLORS[phase] : 0, i;
-    if (!b.ks) { b.ks = new Uint32Array(b.k); for (i = 0; i < b.k; i++) b.ks[i] = burnPixel(b.i + i); }  // (shuffled once)
-    for (i = 0; i < b.k; i++) px[b.ks[i]] = col;
-    burn.dirty = true;
-  }
-
-  function burnFrame() {
-    if (!burn) return;
-    var now = Date.now(), el = now - burn.t0;
-    var want = Math.min(burn.n, Math.floor(burn.n * el / BURN_TIME));
-    if (want > burn.done) {
-      var b = { i: burn.done, k: want - burn.done, t: now, phase: 0 };
-      burn.done = want;
-      burnPaint(b, 0);
-      burn.batches.push(b);
-    }
-    var keep = [];
-    for (var j = 0; j < burn.batches.length; j++) {
-      var bt = burn.batches[j], ph = Math.min(4, Math.floor((now - bt.t) / BURN_PHASE));
-      if (ph !== bt.phase) { bt.phase = ph; burnPaint(bt, ph); }
-      if (ph < 4) keep.push(bt);
-    }
-    burn.batches = keep;
-    if (burn.dirty && now - burn.putAt >= BURN_PUT) { burn.g.putImageData(burn.img, 0, 0); burn.dirty = false; burn.putAt = now; }
-    if (burn.done >= burn.n && !keep.length) { burnStop(); burnAt = Date.now() + BURN_EVERY; return; }
-    (window.requestAnimationFrame || function (f) { setTimeout(f, 33); })(burnFrame);
-  }
-
   function tick() {
-    burnCheck();
     var now = Date.now();
     // Timers stop while a TV or phone sleeps; catch up at once when they run again.
     if (now - lastPoll >= POLL_MS || now - lastTick > 5000) { lastPoll = now; poll(); }

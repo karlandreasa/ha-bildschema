@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.165";
+const VERSION = "0.0.166";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -1757,7 +1757,6 @@ class BildschemaPanel extends HTMLElement {
         <button class="btn small ${this._vMod === "y" ? "on" : ""}" data-vmod="y">↕ ${esc(T("Bara upp/ner"))} <span class="muted">(shift)</span></button>
         <button class="btn small ${this._vMod === "x" ? "on" : ""}" data-vmod="x">↔ ${esc(T("Bara i sidled"))} <span class="muted">(ctrl)</span></button>
         <button class="btn small" data-vcenter="1">⊕ ${esc(T("Centrera"))} <span class="muted">(${esc(T("mellanslag"))})</span></button>
-        <button class="btn small" data-act="viewundo" ${(this._vHist?.length || 0) < 2 ? "disabled" : ""}>↶ ${esc(T("Ångra"))} <span class="muted">(ctrl+Z)</span></button>
         <div class="muted" style="flex-basis:100%">${esc(T("Håll in en knapp (eller tangent) medan du drar. Centrera tillsammans med ↕ eller ↔ centrerar bara åt det hållet. Gäller rutan du senast rörde."))}</div>
       </div>
       ${(img.frames || 1) > 1 ? `<div class="stillbox">
@@ -1768,7 +1767,8 @@ class BildschemaPanel extends HTMLElement {
             <input type="range" min="0" max="${img.frames - 1}" step="1" data-still="1" value="${Math.min(step.still || 0, img.frames - 1)}" style="width:100%">
             <div class="muted" id="stilllabel">${esc(T("Bildruta {0} av {1}", (Math.min(step.still || 0, img.frames - 1)) + 1, img.frames))}</div>
           </div></div></div>` : ""}
-      <div class="actions"><button class="btn primary" data-act="closeview">${esc(T("Klar"))}</button></div>
+      <div class="actions"><button class="btn primary" data-act="closeview">${esc(T("Klar"))}</button>
+        <button class="btn" data-act="viewundo" ${(this._vHist?.length || 0) < 2 ? "disabled" : ""}>↶ ${esc(T("Ångra"))} <span class="muted">(ctrl+Z)</span></button></div>
     </div></div>`;
   }
 
@@ -2310,6 +2310,7 @@ class BildschemaPanel extends HTMLElement {
           <canvas class="fishpic" width="120" height="64" data-fish="${k}"></canvas>
           <div class="fishf">
             <div class="row" style="gap:6px;flex-wrap:wrap">
+              <button class="icon" data-act="bdfishrandom" data-b="${i}" data-r="${k}" title="${esc(T("Slumpa utseendet"))}">🎲</button>
               <input data-fish-k="name" data-r="${k}" value="${esc(f.name || "")}" placeholder="${esc(T("Fisk"))}" style="flex:0.5 1 0;min-width:90px">
               <select data-fish-k="kind" data-r="${k}">${FISH_KINDS.map(([id, name]) => `<option value="${id}" ${f.kind === id ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select>
               <select data-fish-k="pattern" data-r="${k}">${FISH_PATTERNS.map((name, p) => `<option value="${p}" ${Number(f.pattern) === p ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></div>
@@ -2318,7 +2319,6 @@ class BildschemaPanel extends HTMLElement {
                 style="background:${esc(f[c] || "#888888")}" title="${esc(T(["Kroppens färg", "Mönstrets färg", "Fenornas färg"][ci]))}"></button>`).join("")}
               <label class="muted" style="font-size:13px">${esc(T("Storlek (%)"))} <input type="number" min="60" max="140" step="5" data-fish-k="size" data-r="${k}" value="${Math.round((Number(f.size) || 1) * 100)}" style="width:64px"></label>
               <label class="muted" style="font-size:13px">${esc(T("Antal"))} <input type="number" min="1" max="30" data-fish-k="count" data-r="${k}" value="${Number(f.count) || 1}" style="width:56px"></label>
-              <button class="icon" data-act="bdfishrandom" data-b="${i}" data-r="${k}" title="${esc(T("Slumpa utseendet"))}">🎲</button>
               <span style="flex:1"></span>
               <button class="icon" data-act="bdfishdel" data-b="${i}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>
             ${this._fishPal?.r === k ? `<div class="fishpal">${FISH_PALETTE.map((v) => `<button class="sw ${(f[this._fishPal.c] || "").toLowerCase() === v ? "on" : ""}" data-act="bdfishpick" data-b="${i}" data-r="${k}" data-v="${v}" style="background:${v}"></button>`).join("")}
@@ -2862,7 +2862,11 @@ class BildschemaPanel extends HTMLElement {
         msg.board = pvb || this._bdSel || null;
         // The board being edited, as it is now (not saved): its settings; fish, trophies and such follow on Save.
         const bd = !pvb && this._bdData().boards.find((x) => x.id === this._bdSel);
-        if (bd?.id) msg.board_draft = cleanBoard(bd);
+        if (bd?.id) {
+          msg.board_draft = cleanBoard(bd);
+          // What Save sends with commands of its own: the aquarium's fish and look, emptied rows, trophies.
+          msg.board_local = Object.fromEntries(["fish", "seed", "moves", "planted", "rows", "pot"].filter((k) => k in bd).map((k) => [k, bd[k]]));
+        }
       } else if (this._routineOpen()) Object.assign(msg, this._pvDraft());
       else if (tab && this._pv.routine) {
         const { r } = this._pvCtx();

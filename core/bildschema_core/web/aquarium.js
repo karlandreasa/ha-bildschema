@@ -1127,6 +1127,8 @@
 
   Tank.prototype._stepDiver = function (dt, now, list) {
     var W = this.cv.width, H = this.cv.height, b = this.b, d = this.diver, i;
+    // The diver's bubbles rise to the surface also after he has gone (they stood still on the screen then).
+    for (i = this.dbub.length - 1; i >= 0; i--) { var bb = this.dbub[i]; bb.y -= H * 0.12 * dt; bb.x += Math.sin(bb.ph + bb.y / H * 30) * H * 0.003 * dt; if (bb.y < H * 0.012) this.dbub.splice(i, 1); }
     if (!d) {
       if (b.diver === false) return;
       if (!this.nextDiver) this.nextDiver = now + 180000 + Math.random() * 300000;
@@ -1141,7 +1143,6 @@
       sh.jaw = 0.65 + 0.35 * Math.sin(now / 220);
     }
     if (Math.random() < dt * 3) this.dbub.push({ x: d.x + d.dir * d.S * 0.31, y: d.y - d.S * 0.02, r: d.S * (0.008 + Math.random() * 0.012), ph: Math.random() * TAU });
-    for (i = this.dbub.length - 1; i >= 0; i--) { var bb = this.dbub[i]; bb.y -= H * 0.12 * dt; bb.x += Math.sin(bb.ph + bb.y / H * 30) * H * 0.003 * dt; if (bb.y < H * 0.012) this.dbub.splice(i, 1); }
     // The fish keep out of the way.
     for (i = 0; i < list.length; i++) {
       var s = list[i], ex = d.shark ? d.shark.x : d.x, ey = d.shark ? d.shark.y : d.y;

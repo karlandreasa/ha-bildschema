@@ -461,8 +461,17 @@
       ${this._error ? `<p class="err">${esc(f(t.error, this._error))}</p>` : ""}${body}`;
       // Asked every few seconds: only redrawn when something changed (else the pictures flicker).
       if (html === this._html) return;
+      // Not while a name is being typed (drawn at the next change after): a new page would close the phone's keyboard.
+      if (this.shadowRoot.activeElement?.dataset?.recname !== undefined) return;
       this._html = html;
-      this.shadowRoot.innerHTML = html;
+      // Drawn again (every few seconds when something changed): the open menu keeps where it was scrolled to, and the
+      // name being typed keeps the keyboard (it went back to the top / the keyboard closed).
+      const root = this.shadowRoot, scrolls = [...root.querySelectorAll(".drawer")].map((d) => d.scrollTop);
+      const act = root.activeElement, typing = act?.dataset?.recname !== undefined ? [act.selectionStart, act.selectionEnd] : null;
+      root.innerHTML = html;
+      root.querySelectorAll(".drawer").forEach((d, i) => { if (scrolls[i]) d.scrollTop = scrolls[i]; });
+      const inp = typing && root.querySelector("[data-recname]");
+      if (inp) { inp.focus({ preventScroll: true }); try { inp.setSelectionRange(typing[0], typing[1]); } catch (_e) { /* (not a text field) */ } }
     }
   }
 

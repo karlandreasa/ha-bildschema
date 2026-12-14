@@ -534,6 +534,13 @@ Ordning (HA-versionen ska fungera efter varje steg):
    0.0.165: Buggar från 0.0.161: förhandsvisningsfliken visade inga tavlor (`_pvSend`: tavelgrenen bröt else-if-kedjan,
    "b:<id>" skickades som rutin). Tavlor visar aldrig rubriken under klockan (`showing.clock_view`: title av) – en egen
    klockinställning tog annars med förvalets rubrik, och den tomma rubriken gav ett svart band överst (akvariet).
+   0.0.166: Tavlans förhandsvisning visar även det som Spara skickar med egna kommandon: `preview_state` tar
+   `board_local` (panelens fish/seed/moves/planted, rows/pot) → `boards.preview_board(draft, stored, local)`. Inbrännings-
+   skyddet borttaget helt (visningssidan). Muspekaren på tv:n visades vid varje omritning: webbläsaren skickar mousemove
+   när sidan under en stilla pekare ändras – nu bara när pekaren flyttats (`screenX/Y`). Dykarens bubblor stod still när
+   dykaren försvunnit (uppdaterades bara medan han fanns). Fjärrkontrollen: menyerna behåller sin rullning vid omritning,
+   och ingen omritning medan inspelningens namn skrivs (tangentbordet stängdes). Fiskens 🎲 först på övre raden.
+   Bildutsnittets "↶ Ångra" till höger om Klar.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

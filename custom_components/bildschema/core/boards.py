@@ -250,6 +250,26 @@ class BoardManager:
             aquarium.clean_settings(b)
         return b
 
+    def preview_board(self, draft: dict[str, Any], stored: dict[str, Any], local: dict[str, Any] | None) -> dict[str, Any]:
+        """The editor's preview of a board not saved yet: its settings (`draft`, as Save merges them) and what the panel
+        changed that Save sends with commands of their own (`local`): the aquarium's fish and look, emptied rows,
+        trophies and "Full pott!"."""
+        b = self.merged(copy.deepcopy(draft), stored)
+        local = local or {}
+        if b["type"] == "aquarium":
+            for k in ("seed", "fish", "moves", "planted"):
+                if k in local:
+                    b[k] = copy.deepcopy(local[k])
+        elif b["type"] == "progress":
+            mine = {r.get("id"): r for r in local.get("rows") or [] if isinstance(r, dict)}
+            for row in b.get("rows", []):
+                if row["id"] in mine:
+                    row["filled"] = min(row["parts"], max(0, int(mine[row["id"]].get("filled") or 0)))
+                    row["trophies"] = max(0, int(mine[row["id"]].get("trophies") or 0))
+            if "pot" in local:
+                b["pot"] = max(0, int(local.get("pot") or 0))
+        return b
+
     async def async_set(self, boards: list[dict[str, Any]], night: dict[str, Any]) -> None:
         old = {b["id"]: b for b in self.boards}
         for b in boards:
@@ -519,7 +539,7 @@ class BoardManager:
     # ------------------------------------------------------------------ for the display
     async def async_board_state(
         self, place: dict[str, Any] | None, image_url: Callable[[str], str], photo_url: Callable[[str, str], str], force: list[str] | None = None,
-        draft: dict[str, Any] | None = None,
+        draft: dict[str, Any] | None = None, local: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
         """`draft` = a board as edited in the panel (not saved): shown instead of the stored one with the same id."""
         ids = force if force is not None else (place or {}).get("boards") or []
@@ -527,7 +547,7 @@ class BoardManager:
         for board_id in ids:
             b = next((x for x in self.boards if x["id"] == board_id), None)
             if b and draft and draft.get("id") == board_id:
-                b = self.merged(copy.deepcopy(draft), b)
+                b = self.preview_board(draft, b, local)
             if b:
                 out.append(await self._board_json(b, image_url, photo_url))
         if not out:
