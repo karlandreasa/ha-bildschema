@@ -745,13 +745,14 @@ class BildschemaManager:
     ) -> dict[str, Any]:
         """The display page's state for a routine run (what is shown is decided by `showing`: `decision`). With
         preview={"routine": id, "position": seconds} a routine is shown as if it had started that many seconds ago
-        (for the panel's preview only)."""
+        (for the panel's preview only); "draft" = the routine as edited (not saved), "step" = an untimed routine's
+        step shown as the current one."""
         now = dt_util.utcnow()
         current = (decision or {}).get("routine")
         nxt = (decision or {}).get("next")
-        if preview and (routine := self.routine(preview.get("routine") or "")):
+        if preview and (routine := preview.get("draft") or self.routine(preview.get("routine") or "")):
             start = now - timedelta(seconds=float(preview.get("position") or 0))
-            current = {"routine": routine, "start": start, "manual": False,
+            current = {"routine": routine, "start": start, "manual": False, "focus": preview.get("step"),
                        "end": start + (timedelta(hours=1) if routine.get("agenda") else timedelta(minutes=self.total_minutes(routine)))}
             nxt = None
 
@@ -783,7 +784,9 @@ class BildschemaManager:
                 return {**out, "agenda": True, "end": _ms(inst["end"]), "key": inst.get("key"), "cues": None,
                         "steps": [{**step_json(s), "minutes": 1, "done": s.get("id") in done} for s in routine.get("steps", [])],
                         # Ticked off by tapping the display (a touch screen) – only if chosen for the agenda.
-                        "touch": bool(routine.get("touch"))}
+                        "touch": bool(routine.get("touch")),
+                        # The panel's preview: the step pointed at is shown as the current one.
+                        **({"focus": inst["focus"]} if inst.get("focus") is not None else {})}
             return {**out, "cues": browser_sound(inst),
                     "steps": [{**step_json(s), "minutes": float(s.get("minutes") or 0)} for s in routine.get("steps", []) if float(s.get("minutes") or 0) > 0]}
 

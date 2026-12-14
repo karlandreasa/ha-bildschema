@@ -898,6 +898,7 @@
   function renderAgenda(r, now) {
     var current = -1, i;
     for (i = 0; i < r.steps.length; i++) if (!r.steps[i].done) { current = i; break; }
+    if (r.focus != null && r.steps[r.focus]) current = r.focus;  // (the panel's preview: the step pointed at)
     for (i = 0; i < cols.length; i++) markCurrent(cols[i], i === current && now >= r.start);
     var mode = now < r.start ? "pending" : (current < 0 || now >= r.end ? "finished" : "running");
     showBig(mode, current, r.steps[mode === "pending" && current < 0 ? 0 : current]);

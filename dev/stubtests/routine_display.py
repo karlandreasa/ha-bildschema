@@ -15,6 +15,16 @@ async def main():
     assert d({"name": "R", "agenda": True, "display": "list"}) == "list"
     assert d({"name": "R", "display": "odd"}) == "both"
     assert d({"name": "R", "agenda": True, "display": "both"}) == "both"
+    # 0.0.159: the panel's editor previews the routine as edited (not saved), with a step pointed at.
+    img = lambda i: f"/img/{i}"
+    draft = {"id": "x", "name": "Utkast", "display": "now", "steps": [{"id": "a", "title": "A", "minutes": 5}, {"id": "b", "title": "B", "minutes": 3}]}
+    st = await m.async_display_state(img, preview={"routine": "x", "position": 301, "draft": draft})
+    assert st["routine"]["name"] == "Utkast" and [s["title"] for s in st["routine"]["steps"]] == ["A", "B"], st["routine"]
+    assert st["routine"]["display"] == "now" and "focus" not in st["routine"]
+    ag = {**draft, "agenda": True}
+    st = await m.async_display_state(img, preview={"routine": "x", "position": 0, "draft": ag, "step": 1})
+    assert st["routine"]["agenda"] and st["routine"]["focus"] == 1
+    assert not m.routine("x")  # nothing saved
     print("routine_display OK")
 
 asyncio.run(main())

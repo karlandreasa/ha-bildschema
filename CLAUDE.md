@@ -486,6 +486,14 @@ Ordning (HA-versionen ska fungera efter varje steg):
    DAKboard) fyller raden fönstret som förut. Panelens `_ratios` mätta på sidan i 1920×1080: stora rutan 2,467
    (both/list) resp. 2,046 ("now"), rutin utan tid 2,078 resp. 1,908 och rutor (1920−4u)/n−1,2u breda; `.pbig` får
    förhållandet inline (bildutsnitt, fillSize och defaultView följer).
+   0.0.159: Rutinredigerarnas förhandsvisning (med och utan tid) = visningssidan själv i en 16:9-ram (1920×1080, som
+   tavlans; `_pvFrameHtml`), på rutinens första skärm. Den egna raden/stora rutan i panelen är borta (`_previewHtml`,
+   `_pbigHtml`, `.preview/.pbig`-CSS). `preview_state` tar `draft` (rutinen som redigeras, `_clean()`-form, inte sparad)
+   och `step` (rutin utan tid: momentet visas som aktuellt, `focus` i state → `renderAgenda`); rutin med tid = `position`
+   strax efter momentets start. Peka på ett moment i momentlistan eller över ramens rad (`_pvHover`) → det momentet;
+   ändringar skickas efter 120 ms (`_pvSendSoon`), och var 15:e s (`_edPreviewTick`). Senaste svaret skickas direkt när
+   en ny ram laddats (`_pvLast` per `_pvKey`). Redigerarna visar alltid hela sidan (inte skärmens extra adresser);
+   förhandsvisningsfliken har kvar storleksvalet. `_ratios` används bara av bildutsnittet.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

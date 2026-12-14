@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.158";
+const VERSION = "0.0.159";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -776,6 +776,7 @@ const EN = {
   "Spara tavlan först.": "Save the board first.",
   "Pågår enligt kalendern": "Running by the calendar",
   "Så här visas den sparade tavlan på {0}.": "This is how the saved board is shown on {0}.",
+  "Så här visas rutinen på {0} (tv 16:9), med ändringarna som inte är sparade än. Peka på ett moment – här eller i listan ovan – för att se det som pågående.": "This is how the routine is shown on {0} (16:9 TV), including changes not saved yet. Point at a step – here or in the list above – to see it as the current one.",
   "Tavlan har inga skärmar – välj en skärm.": "The board has no screens – choose a screen.",
   "Visar rutinen utan tid här (inget avbockat) utan att skärmarna påverkas.": "Shows the untimed routine here (nothing ticked off) without affecting the screens.",
   "skärmen": "the screen",
@@ -1041,18 +1042,7 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .thumb.has { border-style: solid; }
 .thumb { position: relative; overflow: hidden; }
 .thumb .vimg { position: absolute; inset: 3px; background-position: center; background-size: contain; background-repeat: no-repeat; }
-.thumb .vglass { }
 .thumb:hover .vimg.anim { background-image: var(--anim); }
-.pbox .vglass { }
-.pbox span { z-index: 1; }
-/* Same proportions as the row on a 16:9 1080p screen: boxes 28 units high, 1.2 units apart, in 1877 units of width. */
-.preview { display: flex; gap: 4px; gap: 0.69cqw; margin-top: 8px; }
-.pwrap { container-type: inline-size; }
-.preview > div { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.preview .pbox { height: 64px; height: 15.7cqw; border-radius: 6px; border: 1px solid var(--divider-color); background: center / contain no-repeat; position: relative; }
-.preview .pbox span { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 700; }
-.preview .ptitle { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.preview .pbar { height: 6px; background: var(--divider-color); }
 .dirty { color: var(--warning-color, #f57c00); font-size: 14px; }
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; z-index: 30;
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
@@ -1082,14 +1072,9 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .vdur { position: absolute; left: 0; right: 0; bottom: 0; height: 9%; min-height: 14px; display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 12px; color: #f3f5f7; background: rgba(28, 35, 43, 0.75); pointer-events: none; }
 .vdot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #fff; background: var(--primary-color); box-shadow: 0 0 0 1px #000; pointer-events: none; }
-.pbox { overflow: hidden; }
-.pbox .vimg { position: absolute; inset: 2px; }
 .crop.on { color: var(--primary-color); }
 .anim { background-image: var(--still); }
 .thumb.anim:hover, .tile.anim:hover, .vprev:hover .vimg.anim { background-image: var(--anim); }
-.pbig { position: relative; overflow: hidden; margin-top: 8px; aspect-ratio: 2.47; border-radius: 10px; border: 1px solid var(--divider-color); background: #1c232b; }
-.pbig .vimg { position: absolute; }
-.pbigt { position: absolute; left: 4%; right: 4%; bottom: 3%; color: #fff; font-weight: 700; font-size: 15px; font-size: 2.6cqw; text-shadow: 0 1px 3px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile.folder { display: flex; align-items: center; justify-content: center; font-size: 40px; }
 .tile .del { position: absolute; top: 2px; right: 2px; background: var(--card-background-color); border-radius: 50%; }
 .tile .name { position: absolute; left: 4px; right: 4px; bottom: 2px; font-size: 11px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -1301,7 +1286,9 @@ class BildschemaPanel extends HTMLElement {
     this.shadowRoot.addEventListener("pointermove", (e) => { if (this._drag) { this._viewPointer(e); return; } if (e.pointerType === "mouse") this._hover(e); });
     for (const ev of ["pointerdown", "pointerup", "pointercancel"]) this.shadowRoot.addEventListener(ev, (e) => { if (this._viewModal != null) this._viewPointer(e); });
     this.shadowRoot.addEventListener("pointermove", (e) => { if (this._pinch) this._viewPointer(e); });
-    this.shadowRoot.addEventListener("mouseover", (e) => this._pbigHover(e));
+    this.shadowRoot.addEventListener("mouseover", (e) => this._pvHover(e));
+    this.shadowRoot.addEventListener("pointermove", (e) => { if (e.target.id === "pvwrap") this._pvHover(e); });
+    this.shadowRoot.addEventListener("focusin", (e) => this._pvHover(e));
     this.shadowRoot.addEventListener("wheel", (e) => this._viewWheel(e), { passive: false });
     window.addEventListener("keydown", (e) => this._viewKey(e));
     this.shadowRoot.addEventListener("pointerleave", () => this._hover({ target: null }), true);
@@ -1395,7 +1382,13 @@ class BildschemaPanel extends HTMLElement {
     this._ro?.observe(this);
     this._sizeCheck();
     if (!this._onMsg) {
-      this._onMsg = (ev) => { if (ev.data?.type === "bildschema-ready") this._pvSend(); };
+      this._onMsg = (ev) => {
+        if (ev.data?.type !== "bildschema-ready") return;
+        // A new frame (the panel drew again): the last answer at once, then a fresh one.
+        const fr = this.shadowRoot.getElementById("pvframe");
+        if (this._pvLast?.key === this._pvKey() && fr?.contentWindow === ev.source) fr.contentWindow.postMessage({ type: "bildschema-state", state: this._pvLast.state }, location.origin);
+        this._pvSend();
+      };
       this._onResize = () => this._pvLayout();
     }
     if (this._reloadPending && this._autoReload()) return;
@@ -1513,7 +1506,7 @@ class BildschemaPanel extends HTMLElement {
     this._afterCal(wkScroll);
     this._refocus(keep);
     lockScroll(this, !!this.shadowRoot.querySelector(".modal"));
-    if (this._boardOpen()) requestAnimationFrame(() => this._pvLayout());  // (the board's own preview)
+    if (this._boardOpen() || this._routineOpen()) { requestAnimationFrame(() => this._pvLayout()); this._edPreviewTick(); }  // (the editors' own preview)
     if (this._isOpen("light") && this._tab === "routines") this._mountLightPickers();
     this._mountRemote();
     this._mountAgendaCard();
@@ -1582,7 +1575,7 @@ class BildschemaPanel extends HTMLElement {
         const img = this._img(s.image);
         return `<div class="step" data-i="${i}">
           <div class="thumb ${img ? "has" : ""}" data-act="pick" data-i="${i}" title="${esc(T("Välj bild"))}">${img
-            ? `${this._glassFor(img, null, s.still)}<div class="vimg ${animCls(img)}" style="${this._stepBg(img, s.still)}"></div>` : "🖼"}</div>
+            ? `${this._glassFor(img, s.still)}<div class="vimg ${animCls(img)}" style="${this._stepBg(img, s.still)}"></div>` : "🖼"}</div>
           <input data-f="title" data-i="${i}" value="${esc(s.title)}" placeholder="${esc(T("Rubrik"))}">
           ${ag ? "<span></span>" : `<input data-f="minutes" data-i="${i}" type="number" min="0.5" step="0.5" value="${esc(s.minutes)}" title="${esc(T("Minuter"))}">`}
           <div class="row" style="flex-wrap:nowrap;gap:2px">
@@ -1607,7 +1600,8 @@ class BildschemaPanel extends HTMLElement {
         <div class="actions" style="margin-top:8px"><button class="btn" data-act="addstep">${esc(T("+ Lägg till moment"))}</button>
           ${ag ? "" : `<span class="muted" id="total">${esc(T("Totalt {0}", dur(this._total(r))))}</span>`}</div>
         <h2 style="margin-top:20px">${esc(T("Förhandsvisning"))}</h2>
-        <div class="pwrap" id="pwrapr">${this._previewHtml(r)}</div>
+        <p class="muted" style="margin-top:0">${esc(T("Så här visas rutinen på {0} (tv 16:9), med ändringarna som inte är sparade än. Peka på ett moment – här eller i listan ovan – för att se det som pågående.", this._pvTarget()?.[1] || T("skärmen")))}</p>
+        ${this._pvFrameHtml()}
         ${this._routineViewHtml(r)}
         ${ag ? this._eventSoundHtml(r, ["start", "done"], { start: "När den börjar", done: "När allt är avbockat" }) : this._soundHtml(r)}
         ${this._routineScreensHtml(r)}
@@ -1635,38 +1629,40 @@ class BildschemaPanel extends HTMLElement {
 
   _total(r) { return r.steps.reduce((a, s) => a + (Number(s.minutes) || 0), 0); }
 
-  /** The row as on the display page (still pictures, the chosen GIF frame), and under it the big box: the step the
-      pointer is over (else the first), moving, framed as in the big box. */
-  _previewHtml(r) {
-    const steps = r.steps.filter((s) => r.agenda || Number(s.minutes) > 0);
-    const row = steps.map((s, n) => {
-      const img = this._img(s.image);
-      return `<div data-pi="${n}" style="flex:${r.agenda ? 1 : Number(s.minutes)} 1 0"><div class="pbox">${img ? `${this._glassFor(img, s.view?.row, s.still)}<div class="vimg ${animCls(img)}" style="${this._stepBg(img, s.still)}${viewCss(s.view?.row)}"></div>` : ""}${r.agenda ? "" : `<span>${esc(dur(s.minutes))}</span>`}</div>
-        <div class="ptitle">${esc(s.title)}</div>${r.agenda ? "" : `<div class="pbar"></div>`}</div>`;
-    }).join("");
-    if (!steps.length) return row;
-    // Only what the routine shows (Display): all steps = the row, only the current step = the big box, else both.
-    const show = this._routineDisplay(r);
-    const big = `<div class="pbig" id="pbig" style="aspect-ratio:${this._ratios(r, 0).big}">${this._pbigHtml(steps[Math.min(this._pbigIdx || 0, steps.length - 1)])}</div>`;
-    return `${show === "now" ? "" : `<div class="preview" id="preview">${row}</div>`}${show === "list" ? "" : big}`;
+  /** The editor's preview (a routine or a board): the display page itself, as on a 16:9 TV. */
+  _pvFrameHtml() {
+    return `<div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div>`;
   }
 
-  _pbigHtml(s) {
-    const img = this._img(s.image), v = { fit: "contain", x: 50, y: 50, zoom: 1, ...(s.view?.big || {}) };
-    return `${img ? `${this._glassFor(img, v)}<div class="vimg" style="background-image:url('${esc(img.url)}');${previewInset("big", v)}${viewCss(v)}"></div>` : ""}
-      <div class="pbigt">${esc(s.title || "")}</div>`;
+  /** The routine being edited, as sent to the preview (not saved). */
+  _routineOpen() { return !this._settingsOpen && this._tab === "routines" && this._kind !== "board" && !!this._routine; }
+
+  /** The pointer over a step (in the list of steps, or over the preview's row): the preview shows it as current. */
+  _pvHover(e) {
+    if (!this._routineOpen()) return;
+    const r = this._routine;
+    let i = null;
+    const row = e.target.closest?.(".steps .step[data-i]");
+    if (row) i = Number(row.dataset.i);
+    else if (e.target.id === "pvwrap" || e.target.id === "pvframe") {
+      if (this._routineDisplay(r) === "now") return;
+      // Where on the page (1920 px wide, 2 rem = 21.6 px margins) – the steps' widths as on the page.
+      const fr = this.shadowRoot.getElementById("pvframe"), rect = fr.getBoundingClientRect();
+      const f = ((e.clientX - rect.left) / (rect.width || 1) * 1920 - 21.6) / (1920 - 43.2);
+      const shown = r.steps.map((s, n) => [n, r.agenda ? 1 : Number(s.minutes) || 0]).filter(([, w]) => w > 0);
+      const total = shown.reduce((a2, [, w]) => a2 + w, 0) || 1;
+      let acc = 0;
+      for (const [n, w] of shown) { acc += w / total; i = n; if (f < acc) break; }
+    }
+    if (i == null || (i === this._pvStep && this._pvStepFor === r)) return;
+    this._pvStep = i; this._pvStepFor = r;
+    this._pvSendSoon();
   }
 
-  /** The pointer over a step in the row: the big box below shows it. */
-  _pbigHover(e) {
-    const cell = e.target.closest?.("#preview [data-pi]");
-    if (!cell || !this._routine) return;
-    const n = Number(cell.dataset.pi);
-    if (n === this._pbigIdx) return;
-    this._pbigIdx = n;
-    const r = this._routine, steps = r.steps.filter((s) => r.agenda || Number(s.minutes) > 0), box = this.shadowRoot.getElementById("pbig");
-    if (box && steps[n]) { box.innerHTML = this._pbigHtml(steps[n]); requestAnimationFrame(() => this._paintGlass()); }
-  }
+  /** What the preview shows (its last answer is reused only for the same). */
+  _pvKey() { return [this._tab, this._kind, this._bdSel, this._routine?.id, this._pv.routine, this._pv.place].join("|"); }
+
+  _pvSendSoon() { clearTimeout(this._pvSoonT); this._pvSoonT = setTimeout(() => this._pvSend(), 120); }
 
   // ------------------------------------------------------------ picture framing per step
   /** Width/height of a step's box in the row and of the big box, on a 1080p TV. */
@@ -1745,8 +1741,7 @@ class BildschemaPanel extends HTMLElement {
     const r = this._routine, s = r?.steps[this._viewModal];
     if (!s) return;
     this.shadowRoot.querySelector(`[data-act="stepview"][data-i="${this._viewModal}"]`)?.classList.toggle("on", ownView(s));
-    const prev = this.shadowRoot.getElementById("pwrapr");
-    if (prev) prev.innerHTML = this._previewHtml(r);
+    this._pvSend();
   }
 
   _stillPreview() {
@@ -1785,9 +1780,7 @@ class BildschemaPanel extends HTMLElement {
       const bw = box.clientWidth, bh = box.clientHeight;
       if (!fg || !bw || !bh || !c.dataset.img) continue;
       const where = box.dataset.vt;
-      let v = {};
-      if (where && step) v = step.view?.[where] || {};
-      else try { v = JSON.parse(c.dataset.v || "{}"); } catch (_e) { v = {}; }
+      const v = (where && step && step.view?.[where]) || {};
       const q = { ar: r2(bh / bw), ex: r2(fg.offsetLeft / bw), ey: r2(fg.offsetTop / bh), ew: r2(fg.offsetWidth / bw), eh: r2(fg.offsetHeight / bh),
         x: Math.round(v.x ?? 50), y: Math.round(v.y ?? 50), z: r2(v.zoom || 1),
         b: Math.round(Math.min(0.05, 5 / (bw * 1.06)) * 1000) / 1000, w: Math.max(16, Math.min(240, Math.round(bw / 80) * 8)) };
@@ -1804,11 +1797,11 @@ class BildschemaPanel extends HTMLElement {
     }
   }
 
-  /** Glass behind a picture on the routines page (thumbnails and the routine preview). */
-  _glassFor(img, view, frame = 0) {
-    if (!img || this._data.settings.blur_bg === false || img.transparent || view?.fit === "cover") return "";
+  /** Glass behind a step's thumbnail (the whole picture). */
+  _glassFor(img, frame = 0) {
+    if (!img || this._data.settings.blur_bg === false || img.transparent) return "";
     const fr = (img.frames || 1) > 1 ? Math.min(Number(frame) || 0, img.frames - 1) : 0;
-    return `<div class="vglass" data-img="${esc(img.id)}" data-frame="${fr}" data-v="${esc(JSON.stringify(view || {}))}"></div>`;
+    return `<div class="vglass" data-img="${esc(img.id)}" data-frame="${fr}"></div>`;
   }
 
   /** A step's picture as a background: a moving picture shows the step's chosen frame when still (as on the display
@@ -2120,7 +2113,7 @@ class BildschemaPanel extends HTMLElement {
     return `${this._showRowHtml("board", b)}${this._boardEditor(b, status)}
       <div class="card"><h2>${esc(T("Förhandsvisning"))}</h2>
         <p class="muted" style="margin-top:0">${esc(T("Så här visas den sparade tavlan på {0}.", this._pvTarget()?.[1] || T("skärmen")))}</p>
-        <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div></div>
+        ${this._pvFrameHtml()}</div>
       <div class="card"><h2>${esc(T("Var tavlan visas"))}</h2>
         ${help}
         ${whereLine}
@@ -2777,6 +2770,13 @@ class BildschemaPanel extends HTMLElement {
 
   _pvTarget() {
     const targets = this._pvTargets();
+    // The routine editor: the first of the routine's screens (its theme and text size).
+    if (this._routineOpen()) {
+      const r = this._routine, def = this._data.settings.default_screens;
+      const ids = Array.isArray(r.screens) ? r.screens : def == null ? null : def;
+      const own = ids && targets.find(([k, , sc, v]) => !v && ids.includes(sc.id));
+      if (own) return own;
+    }
     // Not chosen yet (or gone): the first screen.
     return targets.find(([k]) => k === this._pv.place) || targets[0] || null;
   }
@@ -2813,14 +2813,15 @@ class BildschemaPanel extends HTMLElement {
       </div>` : r ? `<p class="muted" style="margin-bottom:0">${esc(T("Visar rutinen utan tid här (inget avbockat) utan att skärmarna påverkas."))}</p>`
         : pvBoard ? `<p class="muted" style="margin-bottom:0">${esc(T("Visar tavlan här utan att skärmarna påverkas."))}</p>`
         : `<p class="muted" style="margin-bottom:0">${esc(T("Visar exakt det som skärmens sida visar just nu (även när tv:n är avstängd) – rutin, tavla, delad skärm eller svart. Välj en rutin eller tavla för att prova den här utan att skärmarna påverkas."))}</p>`}
-      <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div>
+      ${this._pvFrameHtml()}
     </div>`;
   }
 
   _pvLayout() {
     const wrap = this.shadowRoot.getElementById("pvwrap"), fr = this.shadowRoot.getElementById("pvframe");
     if (!wrap || !fr) return;
-    const [w, h] = (PREVIEW_SIZES.find(([k]) => k === this._pv.size) || PREVIEW_SIZES[0])[2];
+    // The preview tab: the chosen size; the editors: a 16:9 TV.
+    const [w, h] = (this._tab === "preview" && PREVIEW_SIZES.find(([k]) => k === this._pv.size) || PREVIEW_SIZES[0])[2];
     const avail = wrap.clientWidth, maxH = Math.max(240, window.innerHeight * 0.62);
     const k = Math.min(avail / w, maxH / h);
     fr.style.width = `${w}px`; fr.style.height = `${h}px`; fr.style.transform = `scale(${k})`;
@@ -2833,14 +2834,37 @@ class BildschemaPanel extends HTMLElement {
     if (!fr?.contentWindow) return;
     try {
       // Asked the same way as the screen's page (the same answer), or something tried out on that screen.
-      const target = this._pvTarget();
-      const msg = { screen: target?.[2].id || null, view: target?.[3] || null };
-      const pvb = this._tab === "preview" && String(this._pv.routine || "").startsWith("b:") ? this._pv.routine.slice(2) : null;
+      // The editors show the whole page (as on the screen's first address).
+      const target = this._pvTarget(), tab = this._tab === "preview";
+      const msg = { screen: target?.[2].id || null, view: tab ? target?.[3] || null : null };
+      const pvb = tab && String(this._pv.routine || "").startsWith("b:") ? this._pv.routine.slice(2) : null;
       if (this._boardOpen() || pvb) msg.board = pvb || this._bdSel || null;
-      else if (this._pv.routine) Object.assign(msg, { routine: this._pv.routine, position: this._pv.position });
+      else if (this._routineOpen()) Object.assign(msg, this._pvDraft());
+      else if (tab && this._pv.routine) Object.assign(msg, { routine: this._pv.routine, position: this._pv.position });
+      else if (!tab) return;
       const state = await this._ws("preview_state", msg);
+      this._pvLast = { key: this._pvKey(), state };
       fr.contentWindow.postMessage({ type: "bildschema-state", state }, location.origin);
     } catch (_e) { /* next tick tries again */ }
+  }
+
+  /** The routine being edited (not saved), with the step pointed at as the current one: an untimed routine's
+      step, or a timed one as if started just before that step began. */
+  _pvDraft() {
+    const r = this._routine, i = this._pvStepFor === r ? Math.min(this._pvStep || 0, Math.max(0, r.steps.length - 1)) : 0;
+    const draft = this._clean()[this._routines.indexOf(r)];
+    if (r.agenda) return { draft: { ...draft, name: draft.name || "…" }, step: i };
+    const before = r.steps.slice(0, i).reduce((a, s) => a + (Number(s.minutes) || 0), 0);
+    return { draft: { ...draft, name: draft.name || "…" }, position: Number(r.steps[i]?.minutes) > 0 ? before * 60 + 1 : 0 };
+  }
+
+  /** The editors' preview: sent again now and then, so a timed routine stays at the step pointed at. */
+  _edPreviewTick() {
+    if (this._edTimer) return;
+    this._edTimer = setInterval(() => {
+      if (!this._routineOpen() && !this._boardOpen()) { clearInterval(this._edTimer); this._edTimer = null; return; }
+      if (this._routineOpen()) this._pvSend();
+    }, 15000);
   }
 
   _startPreview() {
@@ -3986,8 +4010,7 @@ class BildschemaPanel extends HTMLElement {
     }
     const total = this.shadowRoot.getElementById("total");
     if (total) total.textContent = T("Totalt {0}", dur(this._total(r)));
-    const prev = this.shadowRoot.getElementById("pwrapr");
-    if (prev) { prev.innerHTML = this._previewHtml(r); requestAnimationFrame(() => this._paintGlass()); }
+    this._pvSendSoon();
     if (f === "minutes" || f === "name") this._refreshCal();
   }
 
