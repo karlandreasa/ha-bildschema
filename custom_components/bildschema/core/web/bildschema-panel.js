@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.149";
+const VERSION = "0.0.150";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -219,7 +219,6 @@ const EN = {
   "Försök nu": "Try now",
   "Anslutningen till Home Assistant bröts": "The connection to Home Assistant was lost",
   "Bildutsnitt": "Picture framing",
-  "Centrerad i sidled (dra bara upp och ner)": "Centred sideways (drag only up and down)",
   "Starta om Home Assistant för att slutföra uppdateringen.": "Restart Home Assistant to finish the update.",
   "Bildschema {0} är installerat.": "Bildschema {0} is installed.",
   "Spara dina ändringar och ladda om sidan för att få den nya versionen.": "Save your changes and reload the page to get the new version.",
@@ -228,12 +227,9 @@ const EN = {
   "Rörlig bild: den rör sig bara när momentet är aktivt. Övrig tid visas den här bildrutan:": "Moving picture: it only moves while the step is active. The rest of the time this frame is shown:",
   "Bildruta {0} av {1}": "Frame {0} of {1}",
   "Bildutsnitt för \"{0}\"": "Picture framing for \"{0}\"",
-  "Klicka eller dra i bilden för att välja vilken del som ska synas. Proportionerna gäller en liggande 1080p-skärm.": "Click or drag in the picture to choose which part shows. The proportions are those of a landscape 1080p screen.",
   "I raden": "In the row",
   "Stora bilden längst ner": "The big picture at the bottom",
   "Hela bilden": "Whole picture",
-  "Fyll rutan": "Fill the box",
-  "Zoom": "Zoom",
   "Återställ": "Reset",
   "Tillbaka": "Back",
   "Media": "Media",
@@ -770,6 +766,17 @@ const EN = {
   "Webbsida (öppnas i valfri webbläsare)": "Web page (opened in any browser)",
   "Öppna skärmens sida": "Open the screen's page",
   "Https-sida": "Https page",
+  "Bara i sidled": "Only sideways",
+  "Bara upp/ner": "Only up/down",
+  "Centrera": "Centre",
+  "Fyller rutan": "Fills the box",
+  "Håll in en knapp (eller tangent) medan du drar. Centrera tillsammans med ↕ eller ↔ centrerar bara åt det hållet. Gäller rutan du senast rörde.": "Hold a button (or key) while you drag. Centre together with ↕ or ↔ centres only that way. Applies to the box you touched last.",
+  "Inzoomad": "Zoomed in",
+  "Klicka eller dra i bilden för att välja vilken del som ska synas, och ändra storleken med reglaget (eller nyp/zooma i bilden). Proportionerna gäller en liggande 1080p-skärm.": "Click or drag in the picture to choose which part shows, and change the size with the slider (or pinch/zoom in the picture). The proportions are those of a landscape 1080p screen.",
+  "Mellan hela bilden och fylld ruta": "Between the whole picture and a filled box",
+  "Mindre": "Smaller",
+  "Mindre än hela bilden": "Smaller than the whole picture",
+  "mellanslag": "space",
 };
 function T(sv, ...args) {
   const s = LANG === "sv" ? sv : (EN[sv] ?? sv);
@@ -799,8 +806,9 @@ function previewInset(where, v) {
   return where === "big" ? "top:5%;left:5%;right:5%;bottom:15%;" : "top:6%;left:6%;right:6%;bottom:6%;";
 }
 
-/** New pictures start centred and filling the box (cropped, proportions kept). */
-const DEFAULT_VIEW = { fit: "cover", x: 50, y: 50, zoom: 1, lock_x: true };
+/** New pictures start centred and filling the box (cropped, proportions kept) – or whole, see defaultView. */
+const DEFAULT_VIEW = { fit: "cover", x: 50, y: 50, zoom: 1 };
+const WHOLE_VIEW = { fit: "contain", x: 50, y: 50, zoom: 1 };
 function setStepImage(step, id) {
   if (step.image !== id && id) {
     step.view = { row: { ...DEFAULT_VIEW }, big: { ...DEFAULT_VIEW } };
@@ -808,11 +816,36 @@ function setStepImage(step, id) {
   }
   step.image = id;
 }
+/** The default for a box: filling it, unless most of the picture would be cut away – then the whole picture.
+    ratio = the box's width / height, ir = the picture's. */
+function defaultView(ratio, ir) {
+  const kept = Math.min(ratio / ir, ir / ratio);
+  return { ...(kept >= 0.5 ? DEFAULT_VIEW : WHOLE_VIEW) };
+}
 /** The framing differs from the default (shown by a blue ⛶). */
 function ownView(step) {
-  const diff = (v) => v && (v.fit !== DEFAULT_VIEW.fit || v.x !== 50 || v.y !== 50 || Number(v.zoom) !== 1 || !v.lock_x);
+  // (whole picture or filling the box are both defaults – which one depends on the picture's shape)
+  const diff = (v) => v && (v.x !== 50 || v.y !== 50 || Number(v.zoom) !== 1);
   return !!(step.still || diff(step.view?.row) || diff(step.view?.big));
 }
+/** Where the picture sits on the display page, in parts of the box: whole picture = a margin (in the big box also
+    room for the time at the bottom), fill = the whole box. Same as previewInset. */
+const INSET = { row: [0.06, 0.06, 0.06, 0.06], big: [0.05, 0.05, 0.05, 0.15] };  // left, top, right, bottom
+/** One size for the slider: how big the picture is compared with "whole picture" (1). `fill` = the size where it
+    covers the whole box (ratio = the box's width / height, ir = the picture's). Below 1 the picture is smaller
+    (the glass fills round it), above `fill` it is cropped more. Stored as before: fit "contain" + zoom, and from
+    `fill` on fit "cover" + zoom (so it keeps filling the box when the box changes shape). */
+function fillSize(where, ratio, ir) {
+  const [l, t, r, b] = INSET[where], iw = (1 - l - r) * ratio, ih = 1 - t - b;  // the inset in box heights
+  const s = Math.min(iw / ir, ih);  // the whole picture's size in the inset
+  return Math.max(ratio / (ir * s), 1 / s);
+}
+function viewSize(v, fill) { return v.fit === "cover" ? fill * (Number(v.zoom) || 1) : Number(v.zoom) || 1; }
+function sizeToView(v, k, fill) {
+  if (k >= fill * 0.985) { v.fit = "cover"; v.zoom = Math.round(k / fill * 100) / 100; if (v.zoom < 1.02) v.zoom = 1; }
+  else { v.fit = "contain"; v.zoom = Math.round(k * 100) / 100; if (Math.abs(v.zoom - 1) < 0.02) v.zoom = 1; }
+}
+const SIZE_MIN = 0.5;
 
 /** Picture as a background. Moving pictures show their still frame and move only while the
     pointer is over them (the CSS swaps --still for --anim on hover). */
@@ -828,7 +861,7 @@ function viewCss(v) {
   v = v || {};
   const x = v.x ?? 50, y = v.y ?? 50, z = v.zoom || 1, fit = v.fit === "cover" ? "cover" : "contain";
   return `background-size:${fit};background-position:${x}% ${y}%;background-repeat:no-repeat;` +
-    (z > 1 ? `transform:scale(${z});transform-origin:${x}% ${y}%;` : "");
+    (z !== 1 ? `transform:scale(${z});transform-origin:${x}% ${y}%;` : "");
 }
 /** Compare versions like 0.0.25: >0 if a is newer than b. */
 function newer(a, b) {
@@ -1027,6 +1060,12 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .vblock { display: flex; flex-direction: column; align-items: center; }
 .vprev { position: relative; overflow: hidden; border-radius: 10px; border: 2px solid var(--divider-color); background: #1c232b; cursor: crosshair; touch-action: none; max-width: 100%; }
 .vimg { position: absolute; pointer-events: none; }
+.vsize { display: flex; align-items: center; gap: 8px; margin-top: 8px; width: 100%; max-width: 420px; }
+.vsize input[type=range] { flex: 1; }
+.vsizel { font-size: 12px; margin-top: 2px; }
+.vkeys { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+.vkeys .btn { touch-action: none; user-select: none; -webkit-user-select: none; }
+.vkeys .btn.on { background: var(--primary-color); color: #fff; border-color: var(--primary-color); }
 /* The glass is made blurred by Bildschema (the same picture as on the display page): only shown here. */
 .vglass { position: absolute; left: -3%; top: -3%; width: 106%; height: 106%; background-size: 100% 100%; background-repeat: no-repeat; pointer-events: none; }
 .vdur { position: absolute; left: 0; right: 0; bottom: 0; height: 9%; min-height: 14px; display: flex; align-items: center; justify-content: center;
@@ -1147,7 +1186,7 @@ code { font-size: 13px; padding: 1px 4px; border-radius: 4px; background: color-
 footer { text-align: center; padding: 8px 0 24px; }
 /* calendar beside the editor on very wide screens */
 main.wide { max-width: none; }
-.merged { display: grid; grid-template-columns: minmax(745px, 1fr) minmax(290px, 1.1fr); gap: 16px; align-items: start; }
+.merged { display: grid; grid-template-columns: var(--lw, 745px) minmax(290px, 1fr); gap: 16px; align-items: start; }
 .merged > div { min-width: 0; }
 .merged .dhrow, .merged .adrow, .merged .wkbody, .merged .wkhead { min-width: 0; grid-template-columns: 44px repeat(7, minmax(0, 1fr)); }
 .merged .calcard { position: sticky; top: 8px; }
@@ -1243,6 +1282,9 @@ class BildschemaPanel extends HTMLElement {
     this.shadowRoot.addEventListener("change", (e) => { this._change(e); this._setStatusLater(); });
     this.shadowRoot.addEventListener("pointermove", (e) => { if (this._drag) { this._viewPointer(e); return; } if (e.pointerType === "mouse") this._hover(e); });
     for (const ev of ["pointerdown", "pointerup", "pointercancel"]) this.shadowRoot.addEventListener(ev, (e) => { if (this._viewModal != null) this._viewPointer(e); });
+    this.shadowRoot.addEventListener("pointermove", (e) => { if (this._pinch) this._viewPointer(e); });
+    this.shadowRoot.addEventListener("wheel", (e) => this._viewWheel(e), { passive: false });
+    window.addEventListener("keydown", (e) => this._viewKey(e));
     this.shadowRoot.addEventListener("pointerleave", () => this._hover({ target: null }), true);
   }
 
@@ -1317,7 +1359,9 @@ class BildschemaPanel extends HTMLElement {
   /** Phone: tabs at the bottom. Wide screen: the calendar sits beside the routine editor. */
   _sizeCheck() {
     const w = this.clientWidth || window.innerWidth;
-    const mobile = w < 700, wide = w >= WIDE_PX && !(this._narrowAt && w <= this._narrowAt);
+    // The calendar beside the routine when both fit: the routine's column as wide as its steps need (measured).
+    const wide = w >= (this._leftW || LEFT_PX) + CAL_PX + 46 && !(this._narrowAt && w <= this._narrowAt);
+    const mobile = w < 700;
     if (mobile === this._mobile && wide === this._wide) return;
     const wasWide = this._wide;
     this._mobile = mobile; this._wide = wide;
@@ -1451,8 +1495,33 @@ class BildschemaPanel extends HTMLElement {
     if (this._isOpen("light") && this._tab === "routines") this._mountLightPickers();
     this._mountRemote();
     this._mountAgendaCard();
+    if (this._tab === "routines" && !this._settingsOpen) requestAnimationFrame(() => this._measureLeft());
     if (this._wide) requestAnimationFrame(() => this._mergedFits());
     if (this._kind === "board") this._drawFish();
+  }
+
+  /** How wide the routines' column must be: the list, and the editor as wide as its widest step row (title, minutes,
+      buttons) – nothing more, so the calendar gets the rest. */
+  _measureLeft() {
+    const cols = this.shadowRoot?.querySelector(".cols"), rows = this.shadowRoot?.querySelectorAll(".cols .step");
+    if (!cols || !rows?.length || this._mobile) return;
+    let right = 0, squeezed = false;
+    for (const row of rows) {
+      const last = row.lastElementChild;
+      if (!last) continue;
+      const r = last.getBoundingClientRect().right;
+      right = Math.max(right, r);
+      if (r > row.getBoundingClientRect().right - 2) squeezed = true;  // (the titles are narrower than they want)
+    }
+    const card = rows[0].closest(".card");
+    const pad = card ? parseFloat(getComputedStyle(card).paddingRight) + parseFloat(getComputedStyle(card).borderRightWidth || 0) : 16;
+    let lw = Math.max(560, Math.ceil(right - cols.getBoundingClientRect().left + pad + 4));
+    if (squeezed) lw = Math.max(lw, this._leftW || LEFT_PX) + 40;  // grow until the steps fit (measured again after)
+    if (Math.abs(lw - (this._leftW || 0)) < 4) return;
+    this._leftW = lw;
+    this.style.setProperty("--lw", `${lw}px`);
+    this._narrowAt = null;  // (measured again)
+    this._sizeCheck();
   }
 
   /** The calendar beside the routine only if the routine's column fits its contents: otherwise (a narrow window,
@@ -1498,7 +1567,7 @@ class BildschemaPanel extends HTMLElement {
         const img = this._img(s.image);
         return `<div class="step" data-i="${i}">
           <div class="thumb ${img ? "has" : ""}" data-act="pick" data-i="${i}" title="${esc(T("Välj bild"))}">${img
-            ? `${this._glassFor(img, null)}<div class="vimg ${animCls(img)}" style="${bgCss(img)}"></div>` : "🖼"}</div>
+            ? `${this._glassFor(img, null, s.still)}<div class="vimg ${animCls(img)}" style="${this._stepBg(img, s.still)}"></div>` : "🖼"}</div>
           <input data-f="title" data-i="${i}" value="${esc(s.title)}" placeholder="${esc(T("Rubrik"))}">
           ${ag ? "<span></span>" : `<input data-f="minutes" data-i="${i}" type="number" min="0.5" step="0.5" value="${esc(s.minutes)}" title="${esc(T("Minuter"))}">`}
           <div class="row" style="flex-wrap:nowrap;gap:2px">
@@ -1558,7 +1627,7 @@ class BildschemaPanel extends HTMLElement {
   _previewHtml(r) {
     return r.steps.filter((s) => r.agenda || Number(s.minutes) > 0).map((s) => {
       const img = this._img(s.image);
-      return `<div style="flex:${r.agenda ? 1 : Number(s.minutes)} 1 0"><div class="pbox">${img ? `${this._glassFor(img, s.view?.row)}<div class="vimg ${animCls(img)}" style="${bgCss(img)}${viewCss(s.view?.row)}"></div>` : ""}${r.agenda ? "" : `<span>${esc(dur(s.minutes))}</span>`}</div>
+      return `<div style="flex:${r.agenda ? 1 : Number(s.minutes)} 1 0"><div class="pbox">${img ? `${this._glassFor(img, s.view?.row, s.still)}<div class="vimg ${animCls(img)}" style="${this._stepBg(img, s.still)}${viewCss(s.view?.row)}"></div>` : ""}${r.agenda ? "" : `<span>${esc(dur(s.minutes))}</span>`}</div>
         <div class="ptitle">${esc(s.title)}</div>${r.agenda ? "" : `<div class="pbar"></div>`}</div>`;
     }).join("");
   }
@@ -1585,6 +1654,10 @@ class BildschemaPanel extends HTMLElement {
     const srcFor = (where) => (where === "row" ? frameUrl : img.url);
     const block = (where, label) => {
       const v = { fit: "contain", x: 50, y: 50, zoom: 1, ...(step.view?.[where] || {}) };
+      const ir = this._imgRatio(img), fill = ir ? fillSize(where, ratios[where], ir) : null;
+      const kmax = Math.max(4, (fill || 1) * 3), k = fill ? viewSize(v, fill) : 1;
+      // A logarithmic slider (the same step zooming out as in); marks at "whole picture" and "fills the box".
+      const pos = (x) => Math.round(Math.log(x / SIZE_MIN) / Math.log(kmax / SIZE_MIN) * 1000);
       // On a phone the boxes are made to fit the window (and lower, so there is room to scroll beside them).
       const room = this._mobile ? Math.max(160, Math.min(window.innerWidth, this.clientWidth || window.innerWidth) - 60) : 560;
       const h = this._mobile ? 150 : 220, w = Math.round(Math.min(room, h * ratios[where]));
@@ -1594,17 +1667,23 @@ class BildschemaPanel extends HTMLElement {
           <div class="vimg" style="background-image:url('${esc(srcFor(where))}');${previewInset(where, v)}${viewCss(v)}"></div>
           <div class="vdur">${esc(dur(step.minutes))}</div>
           <div class="vdot" style="left:${v.x}%;top:${v.y}%"></div></div>
-        <div class="row" style="margin-top:8px;flex-wrap:wrap">
-          <select data-view="${where}" data-k="fit"><option value="contain" ${v.fit !== "cover" ? "selected" : ""}>${esc(T("Hela bilden"))}</option>
-            <option value="cover" ${v.fit === "cover" ? "selected" : ""}>${esc(T("Fyll rutan"))}</option></select>
-          <label class="inl">${esc(T("Zoom"))} <input type="range" min="1" max="4" step="0.05" data-view="${where}" data-k="zoom" value="${v.zoom}"></label>
+        <div class="vsize">${fill ? `<span title="${esc(T("Mindre"))}">−</span>
+          <input type="range" min="0" max="1000" step="1" data-vsize="${where}" data-fill="${fill}" data-kmax="${kmax}" value="${pos(k)}" list="vmarks-${where}">
+          <datalist id="vmarks-${where}"><option value="${pos(1)}" label="${esc(T("Hela bilden"))}"></option><option value="${pos(fill)}" label="${esc(T("Fyller rutan"))}"></option></datalist>
+          <span title="${esc(T("Större"))}">+</span>` : `<span class="muted">…</span>`}
           <button class="btn small" data-act="viewreset" data-vt="${where}">${esc(T("Återställ"))}</button></div>
-        <label class="check" style="margin:8px 0 0"><input type="checkbox" data-view="${where}" data-k="lock_x" ${v.lock_x ? "checked" : ""}>${esc(T("Centrerad i sidled (dra bara upp och ner)"))}</label></div>`;
+        ${fill ? `<div class="muted vsizel" data-vsizel="${where}">${esc(this._sizeLabel(k, fill))}</div>` : ""}</div>`;
     };
     return `<div class="modal" data-act="closeview"><div class="card" data-stop="1" style="width:min(820px,100%)">
       <h2>⛶ ${esc(T("Bildutsnitt för \"{0}\"", step.title || T("moment {0}", i + 1)))}</h2>
-      <p class="muted" style="margin-top:0">${esc(T("Klicka eller dra i bilden för att välja vilken del som ska synas. Proportionerna gäller en liggande 1080p-skärm."))}</p>
+      <p class="muted" style="margin-top:0">${esc(T("Klicka eller dra i bilden för att välja vilken del som ska synas, och ändra storleken med reglaget (eller nyp/zooma i bilden). Proportionerna gäller en liggande 1080p-skärm."))}</p>
       <div class="vblocks">${block("row", "I raden")}${block("big", "Stora bilden längst ner")}</div>
+      <div class="vkeys">
+        <button class="btn small ${this._vMod === "y" ? "on" : ""}" data-vmod="y">↕ ${esc(T("Bara upp/ner"))} <span class="muted">(shift)</span></button>
+        <button class="btn small ${this._vMod === "x" ? "on" : ""}" data-vmod="x">↔ ${esc(T("Bara i sidled"))} <span class="muted">(ctrl)</span></button>
+        <button class="btn small" data-vcenter="1">⊕ ${esc(T("Centrera"))} <span class="muted">(${esc(T("mellanslag"))})</span></button>
+        <div class="muted" style="flex-basis:100%">${esc(T("Håll in en knapp (eller tangent) medan du drar. Centrera tillsammans med ↕ eller ↔ centrerar bara åt det hållet. Gäller rutan du senast rörde."))}</div>
+      </div>
       ${(img.frames || 1) > 1 ? `<div class="stillbox">
         <div class="sublabel">${esc(T("Rörlig bild: den rör sig bara när momentet är aktivt. Övrig tid visas den här bildrutan:"))}</div>
         <div class="row" style="align-items:center;gap:14px">
@@ -1674,9 +1753,23 @@ class BildschemaPanel extends HTMLElement {
   }
 
   /** Glass behind a picture on the routines page (thumbnails and the routine preview). */
-  _glassFor(img, view) {
+  _glassFor(img, view, frame = 0) {
     if (!img || this._data.settings.blur_bg === false || img.transparent || view?.fit === "cover") return "";
-    return `<div class="vglass" data-img="${esc(img.id)}" data-frame="0" data-v="${esc(JSON.stringify(view || {}))}"></div>`;
+    const fr = (img.frames || 1) > 1 ? Math.min(Number(frame) || 0, img.frames - 1) : 0;
+    return `<div class="vglass" data-img="${esc(img.id)}" data-frame="${fr}" data-v="${esc(JSON.stringify(view || {}))}"></div>`;
+  }
+
+  /** A step's picture as a background: a moving picture shows the step's chosen frame when still (as on the display
+      page), and moves under the pointer. The frame is fetched once (the page is drawn again when it has come). */
+  _stepBg(img, frame) {
+    const fr = (img.frames || 1) > 1 ? Math.min(Number(frame) || 0, img.frames - 1) : 0;
+    if (!fr || !img.still_url) return bgCss(img);
+    const key = `${img.id}:${fr}`, c = (this._frameUrls ||= {});
+    if (!c[key] && !(this._frameWant ||= new Set()).has(key)) {
+      this._frameWant.add(key);
+      this._ws("frame", { image_id: img.id, frame: fr }).then((res) => { c[key] = res.url; this._render(); }, () => {});
+    }
+    return c[key] ? `--still:url('${esc(c[key])}');--anim:url('${esc(img.url)}');` : bgCss(img);
   }
 
   _viewObj(where) {
@@ -1704,16 +1797,133 @@ class BildschemaPanel extends HTMLElement {
     for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
   }
 
+  /** Which way a drag may move the picture now: "y" (shift or the ↕ button held), "x" (ctrl or ↔), or both. */
+  _vAxis(e) {
+    if (e.shiftKey || this._vMod === "y") return "y";
+    if (e.ctrlKey || e.metaKey || this._vMod === "x") return "x";
+    return null;
+  }
+
   _viewPointer(e) {
+    // The hold buttons (↕ ↔): held while pressed (with a finger on the picture at the same time on a phone).
+    const mod = e.target.closest?.("[data-vmod]");
+    if (mod && e.type === "pointerdown") { this._vMod = mod.dataset.vmod; mod.classList.add("on"); mod.setPointerCapture?.(e.pointerId); this._vModPtr = e.pointerId; return; }
+    if (this._vModPtr === e.pointerId && (e.type === "pointerup" || e.type === "pointercancel")) {
+      this._vMod = null; this._vModPtr = null; this.shadowRoot.querySelectorAll("[data-vmod].on").forEach((b) => b.classList.remove("on")); return;
+    }
     const prev = e.target.closest?.(".vprev");
-    if (e.type === "pointerdown" && prev) { this._drag = prev.dataset.vt; prev.setPointerCapture?.(e.pointerId); }
-    if (e.type === "pointerup" || e.type === "pointercancel") { if (this._drag) { this._drag = null; this._render(); this._stillPreview(); this._paintGlass(); } return; }
+    const pts = (this._vPts ||= new Map());
+    if (e.type === "pointerdown" && prev) {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this._vLast = prev.dataset.vt;
+      if (pts.size === 2) { this._drag = null; this._pinch = { where: prev.dataset.vt, d: this._ptsDist(), k: this._vSize(prev.dataset.vt) }; }
+      else { this._drag = prev.dataset.vt; prev.setPointerCapture?.(e.pointerId); }
+    }
+    if (e.type === "pointerup" || e.type === "pointercancel") {
+      pts.delete(e.pointerId);
+      if (this._pinch && pts.size < 2) { this._pinch = null; this._render(); this._paintGlass(); return; }
+      if (this._drag) { this._drag = null; this._render(); this._stillPreview(); this._paintGlass(); }
+      return;
+    }
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this._pinch && pts.size === 2 && e.type === "pointermove") {  // two fingers: zoom
+      const d = this._ptsDist();
+      if (d > 10 && this._pinch.d > 10) this._vSetSize(this._pinch.where, this._pinch.k * d / this._pinch.d);
+      return;
+    }
     if (!this._drag) return;
     const box = this.shadowRoot.querySelector(`.vprev[data-vt="${this._drag}"]`).getBoundingClientRect();
-    const v = this._viewObj(this._drag);
-    v.x = v.lock_x ? 50 : Math.round(Math.max(0, Math.min(100, (e.clientX - box.left) / box.width * 100)));
-    v.y = Math.round(Math.max(0, Math.min(100, (e.clientY - box.top) / box.height * 100)));
+    const v = this._viewObj(this._drag), axis = this._vAxis(e);
+    if (axis !== "y") v.x = Math.round(Math.max(0, Math.min(100, (e.clientX - box.left) / box.width * 100)));
+    if (axis !== "x") v.y = Math.round(Math.max(0, Math.min(100, (e.clientY - box.top) / box.height * 100)));
     this._viewPaint(this._drag);
+  }
+
+  _ptsDist() {
+    const [a, b] = [...this._vPts.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  }
+
+  /** A new picture in a step: each box fills, unless most of the picture would be cut away there (then the whole
+      picture). Only while the step still has the untouched default. */
+  async _newImageView(step) {
+    const img = step && this._img(step.image);
+    if (!img) return;
+    for (let n = 0; n < 50 && !this._imgRatio(img); n++) await new Promise((res) => setTimeout(res, 100));
+    const ir = this._imgRatio(img), r = this._routine, i = r?.steps.indexOf(step);
+    if (!ir || i == null || i < 0 || step.image !== img.id) return;
+    const ratios = this._ratios(r, i);
+    let changed = false;
+    for (const where of ["row", "big"]) {
+      const v = step.view?.[where];
+      if (v && JSON.stringify(v) !== JSON.stringify(DEFAULT_VIEW)) continue;
+      const nv = defaultView(ratios[where], ir);
+      if (nv.fit !== "cover") { step.view = { ...(step.view || {}), [where]: nv }; changed = true; }
+    }
+    if (changed) { this._dirty = true; this._render(); }
+  }
+
+  /** The picture's width / height (fetched once per picture; the modal is drawn again when it is known). */
+  _imgRatio(img) {
+    const c = (this._imgRatios ||= {});
+    if (c[img.id]) return c[img.id];
+    if (c[img.id] === undefined) {
+      c[img.id] = 0;
+      const im = new Image();
+      im.onload = () => { if (im.naturalWidth && im.naturalHeight) { c[img.id] = im.naturalWidth / im.naturalHeight; if (this._viewModal != null) this._render(); } };
+      im.src = img.still_url || img.url;
+    }
+    return 0;
+  }
+
+  /** The slider's size for a box (1 = whole picture), and setting it. */
+  _vInfo(where) {
+    const step = this._routine.steps[this._viewModal], img = this._img(step.image), ir = img && this._imgRatio(img);
+    return ir ? fillSize(where, this._ratios(this._routine, this._viewModal)[where], ir) : null;
+  }
+  _vSize(where) { const fill = this._vInfo(where); return fill ? viewSize(this._viewObj(where), fill) : 1; }
+  _vSetSize(where, k) {
+    const fill = this._vInfo(where);
+    if (!fill) return;
+    const kmax = Math.max(4, fill * 3);
+    k = Math.max(SIZE_MIN, Math.min(kmax, k));
+    sizeToView(this._viewObj(where), k, fill);
+    const sl = this.shadowRoot.querySelector(`[data-vsize="${where}"]`);
+    if (sl) sl.value = Math.round(Math.log(k / SIZE_MIN) / Math.log(kmax / SIZE_MIN) * 1000);
+    const lb = this.shadowRoot.querySelector(`[data-vsizel="${where}"]`);
+    if (lb) lb.textContent = this._sizeLabel(k, fill);
+    this._viewPaint(where);
+  }
+  _sizeLabel(k, fill) {
+    if (Math.abs(k - 1) < 0.02) return T("Hela bilden");
+    if (k >= fill * 0.985 && k <= fill * 1.02) return T("Fyller rutan");
+    return k < 1 ? T("Mindre än hela bilden") : k < fill ? T("Mellan hela bilden och fylld ruta") : T("Inzoomad");
+  }
+
+  /** Centre the picture in the box last touched: both ways, or only one (with ↕ = up/down, ↔ = sideways). */
+  _vCenter(axis) {
+    const where = this._vLast || "row";
+    const v = this._viewObj(where);
+    if (axis !== "x") v.y = 50;
+    if (axis !== "y") v.x = 50;
+    this._viewPaint(where);
+  }
+
+  /** Space (with shift/ctrl) centres; a touchpad pinch (wheel with ctrl) zooms. */
+  _viewKey(e) {
+    if (this._viewModal == null || e.key !== " " || /INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target?.tagName || "")) return;
+    e.preventDefault();
+    this._vCenter(e.shiftKey ? "y" : (e.ctrlKey || e.metaKey) ? "x" : null);
+  }
+  _viewWheel(e) {
+    // A touchpad pinch comes as a wheel with ctrl (an ordinary wheel scrolls the page as usual).
+    const prev = e.composedPath?.().find?.((x) => x.classList?.contains("vprev"));
+    if (this._viewModal == null || !prev || !e.ctrlKey) return;
+    e.preventDefault();  // (also keeps the page from scrolling)
+    this._vLast = prev.dataset.vt;
+    const k = this._vSize(prev.dataset.vt) * Math.exp(-e.deltaY * 0.01);
+    this._vSetSize(prev.dataset.vt, k);
+    clearTimeout(this._wheelT); this._wheelT = setTimeout(() => this._paintGlass(), 200);
   }
 
   _renderPicker() {
@@ -1784,7 +1994,7 @@ class BildschemaPanel extends HTMLElement {
       const res = await this._ws("import_media", { media_content_id: child.media_content_id, name: (child.title || "").replace(/\.[^.]+$/, "") });
       this._apply(res, false);
       const r = this._routine;
-      if (r?.steps[step]) { setStepImage(r.steps[step], res.image.id); this._dirty = true; }
+      if (r?.steps[step]) { setStepImage(r.steps[step], res.image.id); this._newImageView(r.steps[step]); this._dirty = true; }
       this._picker = null;
     } catch (err) {
       m.importing = false;
@@ -3305,6 +3515,8 @@ class BildschemaPanel extends HTMLElement {
 
   // ------------------------------------------------------------ events
   _click(e) {
+    if (e.target.closest?.("[data-vcenter]")) { this._vCenter(this._vMod); return; }  // (the framing: centre)
+    if (e.target.closest?.("[data-vmod]")) return;  // (held: see _viewPointer)
     const el = e.target.closest("[data-act]");
     if (!el) {
       // A click on an empty spot in the week view places the chosen routine there.
@@ -3457,7 +3669,7 @@ class BildschemaPanel extends HTMLElement {
       case "choose": {
         e.stopPropagation();
         if (e.target.closest(".del")) return;
-        setStepImage(r.steps[this._picker.step], el.dataset.id || null);
+        setStepImage(r.steps[this._picker.step], el.dataset.id || null); this._newImageView(r.steps[this._picker.step]);
         this._picker = null; changed(); break;
       }
       case "delimg":
@@ -3494,7 +3706,7 @@ class BildschemaPanel extends HTMLElement {
       case "delev": this._deleteEvent(el.dataset.range); break;
       case "moveev": this._moveEvent(el.dataset.range); break;
       case "copy": this._copy(el.dataset.url); break;
-      case "scrdelview": { const sc = this._settings.screens[i]; if (sc) { sc.views = (sc.views || []).filter((v) => v !== el.dataset.view); this._render(); } break; }
+      case "scrdelview": { const sc = this._settings.screens[i]; if (sc) { sc.views = (sc.views || []).filter((v) => v !== el.dataset.addr); this._render(); } break; }
       case "tlssetup": this._tlsSetup(); break;
       case "tlsprobe": this._tlsProbe(true); break;
       case "tlsredo": this._tlsRedo = !this._tlsRedo; this._render(); break;
@@ -3508,7 +3720,10 @@ class BildschemaPanel extends HTMLElement {
       case "stepsound": this._stepModal = i; this._render(); break;
       case "stepview": this._viewModal = i; this._render(); this._stillPreview(); this._paintGlass(); break;
       case "closeview": this._viewModal = null; this._render(); break;
-      case "viewreset": { const st = r.steps[this._viewModal]; st.view = { ...(st.view || {}), [el.dataset.vt]: { ...DEFAULT_VIEW } }; this._dirty = true; this._render(); this._stillPreview(); this._paintGlass(); break; }
+      case "viewreset": {
+        const st = r.steps[this._viewModal], img = this._img(st.image), ir = img && this._imgRatio(img);
+        const nv = ir ? defaultView(this._ratios(r, this._viewModal)[el.dataset.vt], ir) : { ...DEFAULT_VIEW };
+        st.view = { ...(st.view || {}), [el.dataset.vt]: nv }; this._dirty = true; this._render(); this._stillPreview(); this._paintGlass(); break; }
       case "closestep": this._stepModal = null; this._render(); break;
       case "lighttest": {
         const l = r.light;
@@ -3556,8 +3771,15 @@ class BildschemaPanel extends HTMLElement {
       const b = this.shadowRoot.querySelector('[data-act="pvplay"]'); if (b) b.textContent = "▶";
       this._pvSend(); return;
     }
-    if (t.dataset.view && t.dataset.k === "lock_x") return;  // handled on change
-    if (t.dataset.view) { const v = this._viewObj(t.dataset.view); v[t.dataset.k] = t.dataset.k === "zoom" ? Number(t.value) : t.value; this._viewPaint(t.dataset.view); return; }
+    if (t.dataset.vsize) {
+      const fill = Number(t.dataset.fill), kmax = Number(t.dataset.kmax);
+      let k = SIZE_MIN * Math.pow(kmax / SIZE_MIN, Number(t.value) / 1000);
+      // Snap to "whole picture" and "fills the box" near them.
+      for (const m of [1, fill]) if (Math.abs(Math.log(k / m)) < 0.04) k = m;
+      this._vLast = t.dataset.vsize;
+      this._vSetSize(t.dataset.vsize, k);
+      return;
+    }
     if (t.dataset.still) {
       const step = this._routine.steps[this._viewModal], img = this._img(step.image);
       step.still = Number(t.value);
@@ -3650,14 +3872,7 @@ class BildschemaPanel extends HTMLElement {
     }
     if (t.dataset.dim) { this._dimChange(t); return; }
     if (t.dataset.lt) { this._lightChange(t, t.type === "checkbox"); return; }
-    if (t.dataset.view && t.dataset.k === "lock_x") {
-      const v = this._viewObj(t.dataset.view);
-      v.lock_x = t.checked;
-      if (t.checked) v.x = 50;
-      this._dirty = true;
-      this._render(); this._stillPreview(); this._paintGlass(); return;
-    }
-    if (t.dataset.view) { this._render(); this._stillPreview(); this._paintGlass(); return; }
+    if (t.dataset.vsize) { this._paintGlass(); return; }
     if (t.dataset.pv === "routine") { this._pv.routine = t.value; this._pv.position = 0; this._pv.playing = !!t.value && !t.value.startsWith("b:"); this._render(); this._startPreview(); return; }
     if (t.dataset.pv === "place") { this._pv.place = t.value; this._render(); this._startPreview(); return; }
     if (t.dataset.pv === "size") { this._pv.size = t.value; this._render(); this._startPreview(); return; }
@@ -4314,7 +4529,7 @@ class BildschemaPanel extends HTMLElement {
         <div class="row" style="flex-wrap:nowrap"><div class="url small" style="flex:1">${esc(u)}</div>
           <a class="btn small" href="${esc(u)}" target="_blank" rel="noreferrer" title="${esc(T("Öppna"))}">↗</a>
           <button class="btn small" data-act="copy" data-url="${esc(u)}" title="${esc(T("Kopiera adress"))}">⧉</button>
-          ${view ? `<button class="icon" data-act="scrdelview" data-i="${i}" data-view="${view}" title="${esc(T("Ta bort"))}">✕</button>` : ""}</div>`;
+          ${view ? `<button class="icon" data-act="scrdelview" data-i="${i}" data-addr="${view}" title="${esc(T("Ta bort"))}">✕</button>` : ""}</div>`;
     };
     const views = (sc.views || []).filter((v) => NAMES[v]);
     const more = ["timeline", "now"].filter((v) => !views.includes(v));
@@ -4557,7 +4772,7 @@ class BildschemaPanel extends HTMLElement {
     this._uploading = false;
     // A single upload goes straight onto the step.
     if (files.length === 1 && last && this._picker && this._routine) {
-      setStepImage(this._routine.steps[this._picker.step], last);
+      setStepImage(this._routine.steps[this._picker.step], last); this._newImageView(this._routine.steps[this._picker.step]);
       this._picker = null; this._dirty = true;
     }
     this._render();
@@ -5037,7 +5252,8 @@ const sameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() 
 /** Colours of the extra calendars, in the order they were turned on. */
 const XCOLORS = ["#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#d81b60", "#795548", "#039be5", "#7cb342"];
 // The calendar beside the routine editor only when both fit (list + editor ~1000 px, calendar ~700 px).
-const WIDE_PX = 1080;
+const LEFT_PX = 745;  // the routines' column beside the calendar, until the steps have been measured
+const CAL_PX = 290;  // the calendar's least width
 /** Screen types (the server's SCREEN_TYPES): names. Pages ("web", "https") are only an address – nothing to turn on. */
 const SCREEN_NAMES = { webos: "LG webOS", android: "Android TV", samsung: "Samsung", pi: "Raspberry Pi", local: "Den här datorn", web: "Webbsida", https: "Https-sida" };
 const PAGE_TYPES = ["web", "https"];

@@ -432,7 +432,18 @@ Ordning (HA-versionen ska fungera efter varje steg):
    signering). Panelen: ett kort per skärm (adresser, "+ Lägg till adress", tavla, natt, genomskinlig), natten under
    Utseende, tavlans "Var tavlan visas" (kalenderskärmar), förhandsvisningen väljer skärm/adress, en hopfällningsmekanism
    (`data-act="fold"`, `_isOpen`), `lists` (teman, skärmtyper, tavelsorter) från kärnan. Kalendern bredvid från 1080 px
-   (kalenderkolumnen minst 290 px). Tester: `migration.py`, `day_scenario.py` (sida == förhandsvisning en hel dag).
+   (kalenderkolumnen minst 290 px; 0.0.150: rutinkolumnen mäts). Tester: `migration.py`, `day_scenario.py` (sida == förhandsvisning en hel dag).
+   0.0.150: Bildutsnittet: "Hela bilden"/"Fyll rutan" och "Centrerad i sidled" borta. Ett logaritmiskt reglage per ruta
+   (storlek k jämfört med hela bilden, 0,5–max(4, fill·3); märken vid hela bilden och "fyller rutan" = `fillSize`,
+   snäpper där); lagras som förut: under fill `fit: contain` + zoom (nu även < 1, glaset fyller runt; VIEW-schemat
+   0,5–4, visningssidan skalar även < 1), från fill `fit: cover` + zoom (fortsätter fylla när rutan ändrar form).
+   Nyp (två fingrar) och styrplattans zoom (wheel med ctrl) i rutan. Dra: shift/↕ = bara upp/ner, ctrl/↔ = bara i sidled
+   (knapparna hålls in, även med ett finger på bilden); mellanslag/⊕ centrerar (shift = höjdled, ctrl = sidled) rutan
+   man senast rörde. Ny bild: varje ruta fyller, utom när mer än hälften av bilden skulle skäras bort (då hela bilden,
+   `defaultView`; Återställ följer samma regel). `lock_x` används inte längre. Momentens miniatyrer och rutinens
+   förhandsvisning visar vald GIF-bildruta (`_stepBg`). Rutinkolumnen bredvid kalendern mäts efter de bredaste
+   momentraderna (`_measureLeft` → `--lw`, minst 560 px) i stället för fasta 745 px; kalendern bredvid när
+   bredden ≥ lw + 290 + 46.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

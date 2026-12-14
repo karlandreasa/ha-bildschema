@@ -710,7 +710,7 @@
     var x = v.x == null ? 50 : v.x, y = v.y == null ? 50 : v.y, z = v.zoom || 1, pos = x + "% " + y + "%";
     var st = "background-size:" + (v.fit === "cover" ? "cover" : "contain") + ";-webkit-background-size:" + (v.fit === "cover" ? "cover" : "contain") +
       ";background-position:" + pos + ";";
-    if (z > 1) {
+    if (z !== 1) {
       st += "-webkit-transform:scale(" + z + ");transform:scale(" + z + ");-webkit-transform-origin:" + pos + ";transform-origin:" + pos + ";";
     }
     return st;

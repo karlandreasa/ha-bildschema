@@ -132,8 +132,9 @@ VIEW = vol.Schema(
         vol.Optional("fit", default="contain"): vol.In(["contain", "cover"]),
         vol.Optional("x", default=50): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
         vol.Optional("y", default=50): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
-        vol.Optional("zoom", default=1): vol.All(vol.Coerce(float), vol.Range(min=1, max=4)),
-        vol.Optional("lock_x", default=False): bool,
+        # (below 1: smaller than the whole picture – the glass fills round it)
+        vol.Optional("zoom", default=1): vol.All(vol.Coerce(float), vol.Range(min=0.5, max=4)),
+        vol.Optional("lock_x", default=False): bool,  # (no longer used: shift/ctrl while dragging)
     }
 )
 LIGHT_FIELDS = {
