@@ -225,7 +225,7 @@ class Showing:
         state["rev"] = b.rev if b else 0
         ids = [preview["board"]] if preview and preview.get("board") else d["boards"]
         if ids and b:
-            board = await b.async_board_state({"rotate": d["rotate"]}, image_url, photo_url, force=ids)
+            board = await b.async_board_state({"rotate": d["rotate"]}, image_url, photo_url, force=ids, draft=(preview or {}).get("board_draft"))
             if board:
                 state["board"] = board
                 state["routine"] = None
@@ -259,8 +259,7 @@ class Showing:
         lst = (state.get("board") or {}).get("list") or []
         if not lst:
             return None
-        bid = lst[0].get("id")
-        b = next((x for x in (self.b.boards if self.b else []) if x.get("id") == bid), None) or {}
+        b = lst[0]
         if not b.get("clock_view") and b.get("type") in self.FULL_BOARDS:
             return {"clock": {"on": b.get("type") != "web" or bool(b.get("clock")), "pos": "br", "size": 100, "mode": "overlay"},
                     "title": {**self.CLOCK_BASE, "on": False}}

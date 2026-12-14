@@ -8,6 +8,7 @@ screen shows in the end is decided in `showing`.
 from __future__ import annotations
 
 import asyncio
+import copy
 from datetime import date, datetime, time as dtime, timedelta
 import hashlib
 import logging
@@ -209,44 +210,51 @@ class BoardManager:
                 return b
         raise error(tr(self.p.language, "Tavlan finns inte"))
 
+    def merged(self, b: dict[str, Any], stored: dict[str, Any] | None) -> dict[str, Any]:
+        """A board from the panel (`b`, changed in place) with what is the server's taken from the stored one (`stored`):
+        ticks, progress, trophies, the aquarium's fish and layout. Also for the editor's preview of an unsaved board."""
+        stored = stored or {}
+        if b["type"] == "checklist":
+            prev = {i["id"]: i for i in (stored.get("items") or [])}
+            for item in b.get("items", []):
+                item["id"] = item.get("id") or _new_id()
+                # Ticks come from the display and from automations too: the server's state wins.
+                if item["id"] in prev:
+                    item["done"] = prev[item["id"]].get("done", False)
+            b["last_reset"] = stored.get("last_reset")
+        elif b["type"] == "highscore":
+            for row in b.get("rows", []):
+                row["id"] = row.get("id") or _new_id()
+        elif b["type"] == "progress":
+            # How far each row has come, its trophies and last reset are the server's (they change from the
+            # remote control and at the weekly reset); the panel sends names, parts and reset day/time.
+            prev = {r["id"]: r for r in (stored.get("rows") or []) if r.get("id")}
+            for row in b.get("rows", []):
+                row["id"] = row.get("id") or _new_id()
+                was = prev.get(row["id"], {})
+                row["parts"] = max(1, int(row.get("parts") or 1))
+                row["filled"] = min(row["parts"], int(was.get("filled") or 0))
+                row["trophies"] = int(was.get("trophies") or 0)
+                # A new reset day or time starts afresh (nothing is reset or awarded right away).
+                same = (was.get("reset_day"), was.get("reset_time")) == (row.get("reset_day"), row.get("reset_time"))
+                row["last_reset"] = was.get("last_reset") if same else None
+            # "Full pott!": every row full at the same time (counted once until a row is emptied again).
+            b["pot"] = int(stored.get("pot") or 0)
+            b["pot_ready"] = stored.get("pot_ready", True) is not False
+        elif b["type"] == "aquarium":
+            # The fish, the layout and when the plants were planted are the server's (changed with
+            # board_aquarium and by "Full pott!"); the panel sends the settings.
+            was = stored or aquarium.new_tank()
+            for k in ("seed", "fish", "planted", "last_week", "moves"):
+                b[k] = was.get(k)
+            aquarium.clean_settings(b)
+        return b
+
     async def async_set(self, boards: list[dict[str, Any]], night: dict[str, Any]) -> None:
         old = {b["id"]: b for b in self.boards}
         for b in boards:
             b["id"] = b.get("id") or _new_id()
-            if b["type"] == "checklist":
-                prev = {i["id"]: i for i in (old.get(b["id"], {}).get("items") or [])}
-                for item in b.get("items", []):
-                    item["id"] = item.get("id") or _new_id()
-                    # Ticks come from the display and from automations too: the server's state wins.
-                    if item["id"] in prev:
-                        item["done"] = prev[item["id"]].get("done", False)
-                b["last_reset"] = old.get(b["id"], {}).get("last_reset")
-            elif b["type"] == "highscore":
-                for row in b.get("rows", []):
-                    row["id"] = row.get("id") or _new_id()
-            elif b["type"] == "progress":
-                # How far each row has come, its trophies and last reset are the server's (they change from the
-                # remote control and at the weekly reset); the panel sends names, parts and reset day/time.
-                prev = {r["id"]: r for r in (old.get(b["id"], {}).get("rows") or []) if r.get("id")}
-                for row in b.get("rows", []):
-                    row["id"] = row.get("id") or _new_id()
-                    was = prev.get(row["id"], {})
-                    row["parts"] = max(1, int(row.get("parts") or 1))
-                    row["filled"] = min(row["parts"], int(was.get("filled") or 0))
-                    row["trophies"] = int(was.get("trophies") or 0)
-                    # A new reset day or time starts afresh (nothing is reset or awarded right away).
-                    same = (was.get("reset_day"), was.get("reset_time")) == (row.get("reset_day"), row.get("reset_time"))
-                    row["last_reset"] = was.get("last_reset") if same else None
-                # "Full pott!": every row full at the same time (counted once until a row is emptied again).
-                b["pot"] = int(old.get(b["id"], {}).get("pot") or 0)
-                b["pot_ready"] = old.get(b["id"], {}).get("pot_ready", True) is not False
-            elif b["type"] == "aquarium":
-                # The fish, the layout and when the plants were planted are the server's (changed with
-                # board_aquarium and by "Full pott!"); the panel sends the settings.
-                was = old.get(b["id"]) or aquarium.new_tank()
-                for k in ("seed", "fish", "planted", "last_week", "moves"):
-                    b[k] = was.get(k)
-                aquarium.clean_settings(b)
+            self.merged(b, old.get(b["id"]))
             self._folders.pop(b["id"], None)
         self.boards = boards
         ids = {b["id"] for b in boards}
@@ -510,12 +518,16 @@ class BoardManager:
 
     # ------------------------------------------------------------------ for the display
     async def async_board_state(
-        self, place: dict[str, Any] | None, image_url: Callable[[str], str], photo_url: Callable[[str, str], str], force: list[str] | None = None
+        self, place: dict[str, Any] | None, image_url: Callable[[str], str], photo_url: Callable[[str, str], str], force: list[str] | None = None,
+        draft: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
+        """`draft` = a board as edited in the panel (not saved): shown instead of the stored one with the same id."""
         ids = force if force is not None else (place or {}).get("boards") or []
         out = []
         for board_id in ids:
             b = next((x for x in self.boards if x["id"] == board_id), None)
+            if b and draft and draft.get("id") == board_id:
+                b = self.merged(copy.deepcopy(draft), b)
             if b:
                 out.append(await self._board_json(b, image_url, photo_url))
         if not out:
@@ -525,7 +537,8 @@ class BoardManager:
     async def _board_json(self, b: dict[str, Any], image_url, photo_url) -> dict[str, Any]:
         base = {"id": b["id"], "type": b["type"], "title": b.get("title") or "",
                 # How much of the screen it uses ({"w", "h"} in %): on its own, and as half of a split screen
-                "scale": b.get("scale"), "scale_split": b.get("scale_split")}
+                "scale": b.get("scale"), "scale_split": b.get("scale_split"),
+                "clock_view": b.get("clock_view")}  # the clock with it (None = the default)
         if b["type"] == "highscore":
             rows = sorted(b.get("rows") or [], key=lambda r: float(r.get("score") or 0), reverse=b.get("order", "desc") == "desc")
             return {**base, "unit": b.get("unit") or "", "sep": b.get("sep", "."), "rows": [{"name": r.get("name", ""), "score": r.get("score", 0)} for r in rows[: int(b.get("top") or 10)]]}
@@ -557,7 +570,7 @@ class BoardManager:
         if b["type"] == "aquarium":
             return {**base, **aquarium.board_json(b)}
         if b["type"] == "web":
-            return {**base, "url": _web_url(b.get("url")), "zoom": int(b.get("zoom") or 100), "reload": int(b.get("reload") or 0), "clock": bool(b.get("clock"))}
+            return {**base, "url": _web_url(b.get("url")), "zoom": int(b.get("zoom") or 100), "reload": int(b.get("reload") or 0), "clock": bool(b.get("clock"))}  # (clock: before 0.0.160, the default)
         photos = [image_url(i) for i in b.get("images") or [] if self.manager.image_path(i)]
         if b.get("folder"):
             photos += [photo_url(b["id"], key) for key, _ in await self._folder(b)]

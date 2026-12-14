@@ -533,6 +533,7 @@ async def frame(p, caller, msg):
     vol.Optional("draft"): vol.Any(None, ROUTINE),  # … or the routine as edited in the panel (not saved)
     vol.Optional("step"): vol.Any(None, vol.All(int, vol.Range(min=0, max=500))),  # (untimed: the step shown as current)
     vol.Optional("board"): vol.Any(None, str),  # … or a board – shown here only, the screens don't change
+    vol.Optional("board_draft"): vol.Any(None, BOARD),  # (the board as edited in the panel, not saved)
 })
 async def preview_state(p, caller, msg):
     """The panel's preview: exactly what the screen's page shows now (asked the same way), or something tried out."""
@@ -542,7 +543,7 @@ async def preview_state(p, caller, msg):
                  "steps": [{**s, "id": s.get("id") or f"d{n}"} for n, s in enumerate(draft.get("steps") or [])]}
     preview = ({"routine": (draft or {}).get("id") or msg.get("routine"), "position": msg.get("position") or 0,
                 "draft": draft, "step": msg.get("step")} if msg.get("routine") or draft
-               else {"board": msg["board"]} if msg.get("board") else None)
+               else {"board": msg["board"], "board_draft": msg.get("board_draft")} if msg.get("board") else None)
     state = await _preview(p, signed, msg.get("screen"), preview=preview, url_view=msg.get("view"))
     halves = (state.get("split") or {}).get("parts") or next(
         (b.get("parts") for b in (state.get("board") or {}).get("list") or [] if b.get("type") == "split"), None)

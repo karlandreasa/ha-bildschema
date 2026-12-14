@@ -11,7 +11,7 @@ settings = {"clock_view": {"clock": {"pos": "tl", "size": 80}, "title": {"on": F
 mgr = types.SimpleNamespace(settings=settings)
 plat = types.SimpleNamespace(objects={"manager": mgr, "boards": types.SimpleNamespace(boards=boards, manager=mgr)})
 s = Showing(plat)
-board = lambda i: {"board": {"list": [{"id": i}]}}  # noqa: E731
+board = lambda i: {"board": {"list": [next(x for x in boards if x["id"] == i)]}}  # noqa: E731 (as _board_json gives them)
 
 assert s.clock_view({}) is None  # the idle page
 cv = s.clock_view({"routine": {"clock_view": None}})

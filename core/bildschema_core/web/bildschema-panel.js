@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.160";
+const VERSION = "0.0.161";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -790,7 +790,7 @@ const EN = {
   "mellanslag": "space",
   "Spara tavlan först.": "Save the board first.",
   "Pågår enligt kalendern": "Running by the calendar",
-  "Så här visas den sparade tavlan på {0}.": "This is how the saved board is shown on {0}.",
+  "Så här visas tavlan på {0} (tv 16:9), med ändringarna som inte är sparade än. Det som ändras med egna knappar (t.ex. fiskar och pokaler) syns när du sparat.": "This is how the board is shown on {0} (16:9 TV), including changes not saved yet. What is changed with buttons of its own (e.g. fish and trophies) shows once you save.",
   "Så här visas rutinen på {0} (tv 16:9), med ändringarna som inte är sparade än. Peka på ett moment – här eller i listan ovan – för att se det som pågående.": "This is how the routine is shown on {0} (16:9 TV), including changes not saved yet. Point at a step – here or in the list above – to see it as the current one.",
   "Tavlan har inga skärmar – välj en skärm.": "The board has no screens – choose a screen.",
   "Visar rutinen utan tid här (inget avbockat) utan att skärmarna påverkas.": "Shows the untimed routine here (nothing ticked off) without affecting the screens.",
@@ -2160,7 +2160,7 @@ class BildschemaPanel extends HTMLElement {
       </ul>`;
     return `${this._showRowHtml("board", b)}${this._boardEditor(b, status)}
       <div class="card"><h2>${esc(T("Förhandsvisning"))}</h2>
-        <p class="muted" style="margin-top:0">${esc(T("Så här visas den sparade tavlan på {0}.", this._pvTarget()?.[1] || T("skärmen")))}</p>
+        <p class="muted" style="margin-top:0">${esc(T("Så här visas tavlan på {0} (tv 16:9), med ändringarna som inte är sparade än. Det som ändras med egna knappar (t.ex. fiskar och pokaler) syns när du sparat.", this._pvTarget()?.[1] || T("skärmen")))}</p>
         ${this._pvFrameHtml()}</div>
       <div class="card"><h2>${esc(T("Var tavlan visas"))}</h2>
         ${help}
@@ -2433,6 +2433,7 @@ class BildschemaPanel extends HTMLElement {
   _bdChanged(rerender) {
     this._bdDirty = true;
     this._bdUnsaved = true;
+    this._pvSendSoon();
     if (rerender) this._render();
     else this._bdSetStatus();
   }
@@ -2887,6 +2888,9 @@ class BildschemaPanel extends HTMLElement {
       const msg = { screen: target?.[2].id || null, view: tab ? target?.[3] || null : null };
       const pvb = tab && String(this._pv.routine || "").startsWith("b:") ? this._pv.routine.slice(2) : null;
       if (this._boardOpen() || pvb) msg.board = pvb || this._bdSel || null;
+      // The board being edited, as it is now (not saved): its settings; fish, trophies and such follow on Save.
+      const bd = !pvb && this._boardOpen() && this._bdData().boards.find((x) => x.id === this._bdSel);
+      if (bd?.id) msg.board_draft = cleanBoard(bd);
       else if (this._routineOpen()) Object.assign(msg, this._pvDraft());
       else if (tab && this._pv.routine) Object.assign(msg, { routine: this._pv.routine, position: this._pv.position });
       else if (!tab) return;

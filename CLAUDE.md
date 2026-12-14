@@ -503,6 +503,11 @@ Ordning (HA-versionen ska fungera efter varje steg):
    `clockRows` (Visning för rutiner, ny hopfälld "Visning" för tavlor, Utseende), `cleanClock`. Test `clock_view.py`,
    mock `CLOCK=<json>`. Bildutsnittet: "↶ Ångra" (+ ctrl/cmd+Z): `_vHist` (ögonblicksbilder av stegets utsnitt och
    stillbild, `_vCommitSoon` 350 ms efter ändring).
+   0.0.161: Tavlans förhandsvisning visar osparade ändringar: `preview_state` tar `board_draft` (`cleanBoard`, bara
+   tavlor med id) → `async_board_state(draft=)` → `boards.merged(draft, stored)` – samma sammanslagning som Spara
+   (`async_set` använder den): serverns delar (avbockningar, Läxornas fyllda/pokaler, akvariets fiskar/utseende) från
+   den sparade. Det som skickas med egna kommandon vid Spara (fiskar, ny plats, pokaler) syns först efter Spara.
+   `_board_json` har `clock_view` (webbsidan även `clock`), så `showing.clock_view` läser tavlan ur svaret (ingen uppslagning).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
