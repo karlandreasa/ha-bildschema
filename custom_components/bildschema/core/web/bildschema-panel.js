@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.157";
+const VERSION = "0.0.158";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -1049,7 +1049,7 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .preview { display: flex; gap: 4px; gap: 0.69cqw; margin-top: 8px; }
 .pwrap { container-type: inline-size; }
 .preview > div { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.preview .pbox { height: 64px; height: 16.1cqw; border-radius: 6px; border: 1px solid var(--divider-color); background: center / contain no-repeat; position: relative; }
+.preview .pbox { height: 64px; height: 15.7cqw; border-radius: 6px; border: 1px solid var(--divider-color); background: center / contain no-repeat; position: relative; }
 .preview .pbox span { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 700; }
 .preview .ptitle { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .preview .pbar { height: 6px; background: var(--divider-color); }
@@ -1647,7 +1647,7 @@ class BildschemaPanel extends HTMLElement {
     if (!steps.length) return row;
     // Only what the routine shows (Display): all steps = the row, only the current step = the big box, else both.
     const show = this._routineDisplay(r);
-    const big = `<div class="pbig" id="pbig">${this._pbigHtml(steps[Math.min(this._pbigIdx || 0, steps.length - 1)])}</div>`;
+    const big = `<div class="pbig" id="pbig" style="aspect-ratio:${this._ratios(r, 0).big}">${this._pbigHtml(steps[Math.min(this._pbigIdx || 0, steps.length - 1)])}</div>`;
     return `${show === "now" ? "" : `<div class="preview" id="preview">${row}</div>`}${show === "list" ? "" : big}`;
   }
 
@@ -1671,11 +1671,18 @@ class BildschemaPanel extends HTMLElement {
   // ------------------------------------------------------------ picture framing per step
   /** Width/height of a step's box in the row and of the big box, on a 1080p TV. */
   _ratios(r, i) {
+    // Measured on the page at 1920×1080 (u = 1 rem = 10.8 px); the big box depends on the routine's Display.
+    const u = 10.8, now = this._routineDisplay(r) === "now";
+    if (r.agenda) {
+      // An untimed routine: every step as wide as with all of them shown (padding 0.6 rem on both sides).
+      const n = Math.max(1, r.steps.length);
+      return { row: ((1920 - 4 * u) / n - 1.2 * u) / (28 * u), big: now ? 1.908 : 2.078 };
+    }
     const steps = r.steps.filter((s) => Number(s.minutes) > 0);
     const total = steps.reduce((a, s) => a + Number(s.minutes), 0) || 1;
-    const u = 10.8, avail = 1920 - 4 * u - 1.2 * u * Math.max(0, steps.length - 1);
+    const avail = 1920 - 4 * u - 1.2 * u * Math.max(0, steps.length - 1);
     const w = Math.max(8, (Number(r.steps[i].minutes) || 0) / total * avail);
-    return { row: w / (28 * u), big: 2.47 };
+    return { row: w / (28 * u), big: now ? 2.046 : 2.467 };
   }
 
   _renderView() {

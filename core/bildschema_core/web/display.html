@@ -140,8 +140,13 @@
   body.v-timeline #app, body.v-now #app { padding: 1rem; }
   body.v-timeline #app, body.v-now #app { padding: calc(1rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right)) calc(1rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
     padding: calc(1rem + var(--st, 0px)) calc(1rem + var(--sr, 0px)) calc(1rem + var(--sb, 0px)) calc(1rem + var(--sl, 0px)); }
+  /* Only the timeline, embedded in another page: the row fills the window. */
   body.v-timeline #row { -webkit-box-flex: 1; -webkit-flex: 1 1 0px; -ms-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; margin-bottom: 0; }
   body.v-timeline .col .box { height: auto; -webkit-box-flex: 1; -webkit-flex: 1 1 0px; -ms-flex: 1 1 0px; flex: 1 1 0px; min-height: 0; }
+  /* … on a screen of its own (and in the panel's preview): the row as tall as on the whole page, centred. */
+  body.v-timeline.tlsame #app { -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
+  body.v-timeline.tlsame #row { -webkit-box-flex: 0; -webkit-flex: 0 1 auto; -ms-flex: 0 1 auto; flex: 0 1 auto; }
+  body.v-timeline.tlsame .col .box { height: 28rem; -webkit-box-flex: 0; -webkit-flex: 0 1 auto; -ms-flex: 0 1 auto; flex: 0 1 auto; }
   body.v-timeline .timer { -webkit-box-flex: 0; -webkit-flex: 0 0 auto; -ms-flex: 0 0 auto; flex: 0 0 auto; }
   body.v-timeline.idle #app, body.v-now.idle #app { visibility: hidden; }
   body.clear, body.clear.light, body.clear.idle.black { background: transparent; }
@@ -648,8 +653,11 @@
     w -= ins.l + ins.r;
     h -= ins.t + ins.b;
     // In the part views the content fills the window, so sizes follow its height more closely.
-    var hDiv = view === "timeline" ? 36 : view === "now" ? 55 : 100;
-    unit = Math.max(2, Math.min(h / hDiv, w * (view === "full" && !PART ? 0.006 : 0.01)));  // (half a split screen: as wide as it gets)
+    // Only the timeline on a screen of its own: the same sizes as on the whole page (the row keeps its height).
+    var same = view === "timeline" && !PART && (!OUTER_IN_FRAME || PREVIEW);
+    setClass(document.body, "tlsame", same);
+    var hDiv = view === "timeline" && !same ? 36 : view === "now" ? 55 : 100;
+    unit = Math.max(2, Math.min(h / hDiv, w * ((view === "full" || same) && !PART ? 0.006 : 0.01)));  // (half a split screen: as wide as it gets)
     document.documentElement.style.fontSize = unit + "px";
     // A phone in landscape is at most ~430 px high; anything larger counts as a big screen.
     setClass(document.body, "large", Math.min(w, h) >= 500);

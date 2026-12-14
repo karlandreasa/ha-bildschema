@@ -481,6 +481,11 @@ Ordning (HA-versionen ska fungera efter varje steg):
    0.0.156: Rutinens förhandsvisning i redigeraren följer Visning: "list" = bara raden, "now" = bara stora rutan
    (det moment som senast pekades på, annars det första), "both" = båda.
    0.0.157: akvariet – den ljusa randen överst (vattenytan när lampan är på) är borttagen.
+   0.0.158: Bara tidslinjen (view=timeline / Visning "list") på en egen skärm och i förhandsvisningen: raden lika hög
+   som på hela sidan (28rem, samma rem), centrerad i höjdled (`tlsame`); inbäddad i en annan sida (iframe, t.ex.
+   DAKboard) fyller raden fönstret som förut. Panelens `_ratios` mätta på sidan i 1920×1080: stora rutan 2,467
+   (both/list) resp. 2,046 ("now"), rutin utan tid 2,078 resp. 1,908 och rutor (1920−4u)/n−1,2u breda; `.pbig` får
+   förhållandet inline (bildutsnitt, fillSize och defaultView följer).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
