@@ -102,6 +102,22 @@
       : t.includes("mpeg") ? "mp3" : "webm";
   };
 
+  /** While a pop-up (menu, sound box, framing window) is open, the page behind it can't scroll – else a finger on the
+      pop-up often scrolled the page instead. Every element that scrolls, from `el` up through Home Assistant's own
+      pages (past shadow roots), is held still and let go again when the pop-up closes. */
+  function lockScroll(el, on) {
+    const held = (lockScroll.held ||= []);
+    if (!on) { for (const [x, o] of held.splice(0)) x.style.overflow = o; return; }
+    if (held.length) return;
+    for (let x = el; x; x = x.parentElement || x.getRootNode?.().host) {
+      const cs = getComputedStyle(x);
+      if (x === document.documentElement || x === document.body || (/(auto|scroll)/.test(cs.overflowY) && x.scrollHeight > x.clientHeight)) {
+        held.push([x, x.style.overflow]);
+        x.style.overflow = "hidden";
+      }
+    }
+  }
+
   class BildschemaRemote extends HTMLElement {
     constructor() {
       super();
@@ -138,7 +154,7 @@
       this._render();
     }
 
-    disconnectedCallback() { clearInterval(this._timer); this._recStop(); }
+    disconnectedCallback() { clearInterval(this._timer); this._recStop(); lockScroll(this, false); }
 
     /** Recording with the microphone (administrators, in the sound box). */
     async _recStart() {
@@ -323,6 +339,8 @@
     }
 
     _render() {
+      // A menu from the side (phones): the page behind stays still (a box under the button on big screens doesn't).
+      lockScroll(this, !!this._pop && !matchMedia("(min-width: 700px) and (orientation: landscape)").matches);
       const t = this._t, d = this._data;
       let body = "";
       if (d) {
@@ -386,10 +404,11 @@
         .note { padding: 8px 12px; border-radius: 10px; background: rgba(46, 125, 50, .15); }
         .menubtn { display: block; margin: 0 0 14px auto; padding: 10px 16px; border-radius: 10px; border: 0; font-weight: 600;
           background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); }
-        .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
+        /* Above the panel's bar of tabs at the bottom on a phone (z-index 15). */
+        .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; touch-action: none; }
         .scrim.open { opacity: 1; pointer-events: auto; }
         /* From the right: Home Assistant's own menu is on the left. */
-        .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(320px, 85vw); overflow-y: auto; z-index: 11; padding: 14px;
+        .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(320px, 85vw); overflow-y: auto; overscroll-behavior: contain; z-index: 21; padding: 14px;
           box-sizing: border-box; background: var(--card-background-color, #fff); box-shadow: -4px 0 16px rgba(0, 0, 0, .25);
           transform: translateX(105%); transition: transform .2s; display: flex; flex-direction: column; gap: 6px; }
         .drawer.open { transform: none; }
@@ -422,7 +441,6 @@
         .recname { font: inherit; font-size: 16px; padding: 9px 10px; border-radius: 10px; border: 2px solid var(--divider-color, #ddd);
           background: var(--card-background-color, #fff); color: inherit; }
         .recrow { display: flex; flex-wrap: wrap; gap: 6px; } .recrow .mi { flex: 1 1 auto; text-align: center; padding: 8px 10px; }
-        .drawer .mi.close { position: sticky; bottom: 0; box-shadow: 0 -8px 12px var(--card-background-color, #fff); }
         .mi.close { margin-top: auto; background: #c62828; color: #fff; border-color: #c62828; font-weight: 700; }
         h2 .pot { font-size: 15px; margin-left: 6px; white-space: nowrap; }
         .pgh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; font-size: 17px; font-weight: 600; }

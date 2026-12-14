@@ -451,6 +451,18 @@ Ordning (HA-versionen ska fungera efter varje steg):
    0.0.152: Rutinens förhandsvisning (raden i rutininställningen): bilderna i raden är stilla (vald GIF-bildruta, ingen
    animering vid hovring); under raden den stora rutan (`.pbig`, 2,47:1, `previewInset("big")` + stora rutans utsnitt +
    glas, rubriken) med det moment pekaren är över (`_pbigHover`, annars det första), animerad.
+   0.0.153: Buggar. Fjärrkontrollens inställningar (skärmar/fästa) använde `data-rs` som rutinens skärmval också
+   (rutinens hanterare tog klicket) – nu `data-rmt`. Fjärrkontrollens meny/ljudruta på mobil: z-index 20/21 (över panelens
+   flikrad, 15), "Stäng allt" sist i listan (inget eget lager). Popup-fönster låser sidan bakom (`lockScroll` i panelen och
+   fjärrkontrollen: alla rullande förfäder genom shadow roots får overflow hidden medan .modal/menyn är öppen).
+   Kalendern bredvid: `_measureLeft` räknar momentradens naturliga bredd (bild + `--tw` via en prob + minuter + knappar)
+   i stället för att mäta den ritade (som krympte) – ingen återkoppling; `_mergedFits`/`_narrowAt` borta (de gjorde att
+   det aldrig blev delat och flimrade); tavlor/rutiner utan moment = `LEFT_PX` 760; kolumnerna minmax(--lw, 1fr) +
+   minmax(290px, 1.6fr); redigeraren rullar i sidled om något ändå är för brett. Förhandsvisningen (iframe) är dold tills
+   panelen skickat läget (klockan blinkade förbi när ramen laddades om). Bildutsnittet: glaset hämtas först när bilden
+   stannat (inte vid varje steg i en dragning), och ingen omritning av hela panelen när man släpper (ryckte på mobil).
+   Inbränningsskyddet: inte i halvor (`PART`) eller på genomskinliga sidor; pixlarna sätts i en ImageData-buffert och
+   läggs ut med ett putImageData högst var 50:e ms (förut fillRect per pixel – tv:n hackade).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

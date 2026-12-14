@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.152";
+const VERSION = "0.0.153";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -1190,8 +1190,12 @@ code { font-size: 13px; padding: 1px 4px; border-radius: 4px; background: color-
 footer { text-align: center; padding: 8px 0 24px; }
 /* calendar beside the editor on very wide screens */
 main.wide { max-width: none; }
-.merged { display: grid; grid-template-columns: var(--lw, 745px) minmax(290px, 1fr); gap: 16px; align-items: start; }
-.merged > div { min-width: 0; }
+/* Beside the calendar: the routines' column at least as wide as its steps need (--lw, measured), both grow on big screens. */
+.merged { display: grid; grid-template-columns: minmax(var(--lw, 760px), 1fr) minmax(290px, 1.6fr); gap: 16px; align-items: start; }
+.merged > div, .merged .cols > div { min-width: 0; }
+.merged .cols > div > .card { overflow-x: auto; }
+.merged .step { grid-template-columns: 56px minmax(120px, var(--tw, 30ch)) 90px auto auto; }
+.merged .ag .step, .merged .step.ag { grid-template-columns: 56px minmax(120px, var(--tw, 30ch)) 0 auto auto; }
 .merged .dhrow, .merged .adrow, .merged .wkbody, .merged .wkhead { min-width: 0; grid-template-columns: 44px repeat(7, minmax(0, 1fr)); }
 .merged .calcard { position: sticky; top: 8px; }
 .merged .wk { max-height: calc(100vh - 260px); }
@@ -1365,7 +1369,7 @@ class BildschemaPanel extends HTMLElement {
   _sizeCheck() {
     const w = this.clientWidth || window.innerWidth;
     // The calendar beside the routine when both fit: the routine's column as wide as its steps need (measured).
-    const wide = w >= (this._leftW || LEFT_PX) + CAL_PX + 46 && !(this._narrowAt && w <= this._narrowAt);
+    const wide = w >= (this._leftW || LEFT_PX) + CAL_PX + 46;
     const mobile = w < 700;
     if (mobile === this._mobile && wide === this._wide) return;
     const wasWide = this._wide;
@@ -1400,6 +1404,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   disconnectedCallback() {
+    lockScroll(this, false);
     window.removeEventListener("message", this._onMsg);
     window.removeEventListener("resize", this._onResize);
     this._ro?.disconnect();
@@ -1497,44 +1502,38 @@ class BildschemaPanel extends HTMLElement {
     if (this._tab === "routines" && !this._settingsOpen) requestAnimationFrame(() => this._paintGlass());
     this._afterCal(wkScroll);
     this._refocus(keep);
+    lockScroll(this, !!this.shadowRoot.querySelector(".modal"));
     if (this._isOpen("light") && this._tab === "routines") this._mountLightPickers();
     this._mountRemote();
     this._mountAgendaCard();
     if (this._tab === "routines" && !this._settingsOpen) requestAnimationFrame(() => this._measureLeft());
-    if (this._wide) requestAnimationFrame(() => this._mergedFits());
     if (this._kind === "board") this._drawFish();
   }
 
-  /** How wide the routines' column must be: the list, and the editor as wide as its widest step row (title, minutes,
-      buttons) – nothing more, so the calendar gets the rest. */
+  /** How wide the routines' column must be beside the calendar: the list, and the editor as wide as its widest step
+      row wants to be (picture, the longest title, minutes, buttons) – worked out from the row's parts, not from how
+      wide it happens to be drawn, so the answer doesn't depend on the layout it changes (no flicker). Boards and
+      routines without steps: LEFT_PX. */
   _measureLeft() {
-    const cols = this.shadowRoot?.querySelector(".cols"), rows = this.shadowRoot?.querySelectorAll(".cols .step");
-    if (!cols || !rows?.length || this._mobile) return;
-    let right = 0, squeezed = false;
-    for (const row of rows) {
-      const last = row.lastElementChild;
-      if (!last) continue;
-      const r = last.getBoundingClientRect().right;
-      right = Math.max(right, r);
-      if (r > row.getBoundingClientRect().right - 2) squeezed = true;  // (the titles are narrower than they want)
+    const cols = this.shadowRoot?.querySelector(".cols"), steps = this.shadowRoot?.querySelector(".cols .steps");
+    if (!cols || this._mobile) return;
+    let lw = LEFT_PX;
+    const row = steps?.querySelector(".step");
+    if (row && row.children.length >= 5) {
+      const probe = document.createElement("span");
+      probe.style.cssText = "position:absolute;visibility:hidden;width:var(--tw, 30ch)";
+      row.appendChild(probe);
+      const tw = Math.max(120, probe.offsetWidth);
+      row.removeChild(probe);
+      const k = row.children, gap = parseFloat(getComputedStyle(row).columnGap) || 8;
+      const natural = k[0].offsetWidth + tw + (steps.classList.contains("ag") ? 0 : 90) + k[3].offsetWidth + k[4].offsetWidth + 4 * gap;
+      const card = row.closest(".card"), cs = card ? getComputedStyle(card) : null;
+      const pad = cs ? parseFloat(cs.paddingRight) + (parseFloat(cs.borderRightWidth) || 0) : 16;
+      lw = Math.max(560, Math.ceil(row.getBoundingClientRect().left - cols.getBoundingClientRect().left + natural + pad + 4));
     }
-    const card = rows[0].closest(".card");
-    const pad = card ? parseFloat(getComputedStyle(card).paddingRight) + parseFloat(getComputedStyle(card).borderRightWidth || 0) : 16;
-    let lw = Math.max(560, Math.ceil(right - cols.getBoundingClientRect().left + pad + 4));
-    if (squeezed) lw = Math.max(lw, this._leftW || LEFT_PX) + 40;  // grow until the steps fit (measured again after)
     if (Math.abs(lw - (this._leftW || 0)) < 4) return;
     this._leftW = lw;
     this.style.setProperty("--lw", `${lw}px`);
-    this._narrowAt = null;  // (measured again)
-    this._sizeCheck();
-  }
-
-  /** The calendar beside the routine only if the routine's column fits its contents: otherwise (a narrow window,
-   *  long rows) the calendar goes back under its own tab, until the window gets wider than now. */
-  _mergedFits() {
-    const left = this.shadowRoot?.querySelector(".merged > div");
-    if (!this._wide || !left || left.scrollWidth <= left.clientWidth + 2) return;
-    this._narrowAt = this.clientWidth || window.innerWidth;
     this._sizeCheck();
   }
 
@@ -1724,6 +1723,15 @@ class BildschemaPanel extends HTMLElement {
   }
 
   /** Show the chosen still frame (fetched from HA, small) – debounced while dragging the slider. */
+  /** After a drag in the framing: the step's ⛶ mark and the routine's preview behind the window. */
+  _viewMarks() {
+    const r = this._routine, s = r?.steps[this._viewModal];
+    if (!s) return;
+    this.shadowRoot.querySelector(`[data-act="stepview"][data-i="${this._viewModal}"]`)?.classList.toggle("on", ownView(s));
+    const prev = this.shadowRoot.getElementById("pwrapr");
+    if (prev) prev.innerHTML = this._previewHtml(r);
+  }
+
   _stillPreview() {
     const r = this._routine, step = r?.steps[this._viewModal];
     const img = step && this._img(step.image);
@@ -1817,7 +1825,9 @@ class BildschemaPanel extends HTMLElement {
     const bg = im.style.backgroundImage || `url('${pic.url}')`;
     im.setAttribute("style", `${previewInset(where, v)}${viewCss(v)}`);
     im.style.backgroundImage = bg;
-    this._paintGlass();
+    // The glass (fetched from the server for each framing) only when the picture has stopped moving – during a drag
+    // or a pinch it would be fetched for every step and swapped in out of order (flicker).
+    if (!this._drag && !this._pinch) { clearTimeout(this._glassT); this._glassT = setTimeout(() => this._paintGlass(), 150); }
     const dot = prev.querySelector(".vdot");
     dot.style.left = `${v.x}%`; dot.style.top = `${v.y}%`;
     this._dirty = true;
@@ -1848,8 +1858,9 @@ class BildschemaPanel extends HTMLElement {
     }
     if (e.type === "pointerup" || e.type === "pointercancel") {
       pts.delete(e.pointerId);
-      if (this._pinch && pts.size < 2) { this._pinch = null; this._render(); this._paintGlass(); return; }
-      if (this._drag) { this._drag = null; this._render(); this._stillPreview(); this._paintGlass(); }
+      // Only what changed is drawn again (a whole new page made the boxes jump on a phone).
+      if (this._pinch && pts.size < 2) { this._pinch = null; this._paintGlass(); return; }
+      if (this._drag) { this._drag = null; this._stillPreview(); this._paintGlass(); this._viewMarks(); }
       return;
     }
     if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1934,6 +1945,7 @@ class BildschemaPanel extends HTMLElement {
     if (axis !== "x") v.y = 50;
     if (axis !== "y") v.x = 50;
     this._viewPaint(where);
+    this._viewMarks();
   }
 
   /** Space (with shift/ctrl) centres; a touchpad pinch (wheel with ctrl) zooms. */
@@ -3191,11 +3203,11 @@ class BildschemaPanel extends HTMLElement {
     const boards = (this._data.boards?.boards || []).filter((b) => b.type === "checklist" || b.type === "progress");
     return `<div class="card" id="remoteset"><h2>📱 ${esc(T("Fjärrkontroll – vad som visas"))}</h2>
       <div class="sublabel">${esc(T("Administratörens val visas på"))}</div>
-      ${screens.length ? `<div class="row" style="flex-wrap:wrap">${screens.map((x) => `<label class="check inl2"><input type="checkbox" data-rs="screen" value="${esc(x.id)}" ${chosen == null || chosen.includes(x.id) ? "checked" : ""}>${esc(x.name || x.id)}</label>`).join("")}</div>`
+      ${screens.length ? `<div class="row" style="flex-wrap:wrap">${screens.map((x) => `<label class="check inl2"><input type="checkbox" data-rmt="screen" value="${esc(x.id)}" ${chosen == null || chosen.includes(x.id) ? "checked" : ""}>${esc(x.name || x.id)}</label>`).join("")}</div>`
         : `<p class="muted">${esc(T("Inga skärmar ännu."))}</p>`}
       <p class="muted" style="margin:4px 0 12px">${esc(T("Tavlor och delade skärmar som en administratör väljer i Fjärrkontrollens meny visas på de här skärmarna. Rutiner (med och utan tid) visas på sina egna skärmar."))}</p>
       <div class="sublabel">${esc(T("Alltid i Fjärrkontrollen"))}</div>
-      ${boards.length ? `<div class="row" style="flex-wrap:wrap">${boards.map((b) => `<label class="check inl2"><input type="checkbox" data-rs="pin" value="b:${esc(b.id)}" ${pinned.has(`b:${b.id}`) ? "checked" : ""}>${BOARD_ICONS[b.type]} ${esc(b.title || T(BOARD_NAMES[b.type]))}</label>`).join("")}</div>`
+      ${boards.length ? `<div class="row" style="flex-wrap:wrap">${boards.map((b) => `<label class="check inl2"><input type="checkbox" data-rmt="pin" value="b:${esc(b.id)}" ${pinned.has(`b:${b.id}`) ? "checked" : ""}>${BOARD_ICONS[b.type]} ${esc(b.title || T(BOARD_NAMES[b.type]))}</label>`).join("")}</div>`
         : `<p class="muted">${esc(T("Inga checklistor eller läxtavlor ännu."))}</p>`}
       <p class="muted" style="margin:4px 0 0">${esc(T("Annars visar Fjärrkontrollen bara det som visas på en skärm just nu (rutiner utan tid som pågår, checklistor och läxor som visas)."))}</p></div>`;
   }
@@ -3994,8 +4006,8 @@ class BildschemaPanel extends HTMLElement {
       if (btn) btn.disabled = !this._tlsReady();
       return;
     }
-    if (t.dataset.rs) {
-      if (t.dataset.rs === "screen") {
+    if (t.dataset.rmt) {  // Settings → Remote control: what is shown (not data-rs: that is a routine's screens)
+      if (t.dataset.rmt === "screen") {
         const all = (this._settings.screens || []).filter((x) => x.enabled !== false).map((x) => x.id);
         const set = new Set(this._settings.remote_screens ?? all);
         t.checked ? set.add(t.value) : set.delete(t.value);
@@ -5321,7 +5333,7 @@ const sameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() 
 /** Colours of the extra calendars, in the order they were turned on. */
 const XCOLORS = ["#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#d81b60", "#795548", "#039be5", "#7cb342"];
 // The calendar beside the routine editor only when both fit (list + editor ~1000 px, calendar ~700 px).
-const LEFT_PX = 745;  // the routines' column beside the calendar, until the steps have been measured
+const LEFT_PX = 760;  // the routines' column beside the calendar for boards (and until the steps have been measured)
 const CAL_PX = 290;  // the calendar's least width
 /** Screen types (the server's SCREEN_TYPES): names. Pages ("web", "https") are only an address – nothing to turn on. */
 const SCREEN_NAMES = { webos: "LG webOS", android: "Android TV", samsung: "Samsung", pi: "Raspberry Pi", local: "Den här datorn", web: "Webbsida", https: "Https-sida" };
@@ -5427,6 +5439,21 @@ function soundSummary(snd, kinds, labels) {
   const on = kinds.filter((k) => ["sound", "tts"].includes(snd.cues[k].mode)).map((k) => T(labels[k]).toLowerCase());
   const where = [...(snd.browser ? [T("skärmarnas sidor")] : []), ...(snd.players.length ? [T("{0} högtalare", snd.players.length)] : [])];
   return on.length ? `${on.join(", ")}${where.length ? " · " + where.join(", ") : ""}` : T("av");
+}
+/** While a pop-up window is open (framing, pictures …), the page behind it can't scroll – else a finger on the
+    window often scrolled the page instead. Every element that scrolls, from `el` up through Home Assistant's own
+    pages (past shadow roots), is held still and let go again when it closes. (The remote control has the same.) */
+function lockScroll(el, on) {
+  const held = (lockScroll.held ||= []);
+  if (!on) { for (const [x, o] of held.splice(0)) x.style.overflow = o; return; }
+  if (held.length) return;
+  for (let x = el; x; x = x.parentElement || x.getRootNode?.().host) {
+    const cs = getComputedStyle(x);
+    if (x === document.documentElement || x === document.body || (/(auto|scroll)/.test(cs.overflowY) && x.scrollHeight > x.clientHeight)) {
+      held.push([x, x.style.overflow]);
+      x.style.overflow = "hidden";
+    }
+  }
 }
 /** The head of a folded section: a button with the title and a short summary of what is inside. */
 function foldHead(key, title, summary, open) {

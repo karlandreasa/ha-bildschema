@@ -1422,13 +1422,17 @@
   /* ---------------------------------------------------------------- anti burn-in
      Every 40 minutes the window is covered by pixels at random places that flash red, green, blue and
      black and then show the page again – every pixel once, in about two minutes whatever the resolution.
-     Not on the https (DAKboard) addresses, and not while a routine is running (then it waits until after). */
-  var BURN_EVERY = 40 * 60000, BURN_TIME = 120000, BURN_PHASE = 90;
+     Not on https pages and pages with a see-through background (they are inside another page), not in the halves
+     of a split screen (the whole page does it), and not while a routine (with or without times) is shown – then it
+     waits until after. Boards, the clock and the black screen get it.
+     The pixels are set in a buffer and put on the canvas at most ~20 times a second (one call), so a slow TV keeps up. */
+  var BURN_EVERY = 40 * 60000, BURN_TIME = 120000, BURN_PHASE = 90, BURN_PUT = 50;
   var burnAt = Date.now() + BURN_EVERY, burn = null;
-  var BURN_COLORS = ["#f00", "#0f0", "#00f", "#000"];
+  var BURN_COLORS = [0xff0000ff, 0xff00ff00, 0xffff0000, 0xff000000];  // red, green, blue, black (RGBA, little-endian)
 
   function burnCheck() {
-    if (PREVIEW || location.protocol === "https:") return;
+    if (PREVIEW || PART || location.protocol === "https:") return;
+    if (CLEAR || (state && state.clear)) { burnStop(); return; }
     var busy = !!(state && state.routine);
     if (burn && busy) { burnStop(); burnAt = Date.now(); return; }   // a routine started: again after it
     if (!burn && !busy && Date.now() >= burnAt) burnStart();
@@ -1462,7 +1466,9 @@
     if (bits % 2) bits++;
     var keys = [];
     for (var r = 0; r < 4; r++) keys.push((Math.random() * 4294967296) | 0);
-    burn = { c: c, g: c.getContext("2d"), w: w, n: n, half: bits / 2, mask: (1 << (bits / 2)) - 1, keys: keys, t0: Date.now(), done: 0, batches: [] };
+    var g = c.getContext("2d"), img = g.createImageData(w, h);
+    burn = { c: c, g: g, img: img, px: new Uint32Array(img.data.buffer), dirty: false, putAt: 0,
+      w: w, n: n, half: bits / 2, mask: (1 << (bits / 2)) - 1, keys: keys, t0: Date.now(), done: 0, batches: [] };
     burnFrame();
   }
 
@@ -1473,13 +1479,10 @@
   }
 
   function burnPaint(b, phase) {
-    var g = burn.g, i, k;
-    if (phase < 4) g.fillStyle = BURN_COLORS[phase];
-    for (i = b.i; i < b.i + b.k; i++) {
-      k = burnPixel(i);
-      if (phase < 4) g.fillRect(k % burn.w, (k / burn.w) | 0, 1, 1);
-      else g.clearRect(k % burn.w, (k / burn.w) | 0, 1, 1);
-    }
+    var px = burn.px, col = phase < 4 ? BURN_COLORS[phase] : 0, i;
+    if (!b.ks) { b.ks = new Uint32Array(b.k); for (i = 0; i < b.k; i++) b.ks[i] = burnPixel(b.i + i); }  // (shuffled once)
+    for (i = 0; i < b.k; i++) px[b.ks[i]] = col;
+    burn.dirty = true;
   }
 
   function burnFrame() {
@@ -1499,6 +1502,7 @@
       if (ph < 4) keep.push(bt);
     }
     burn.batches = keep;
+    if (burn.dirty && now - burn.putAt >= BURN_PUT) { burn.g.putImageData(burn.img, 0, 0); burn.dirty = false; burn.putAt = now; }
     if (burn.done >= burn.n && !keep.length) { burnStop(); burnAt = Date.now() + BURN_EVERY; return; }
     (window.requestAnimationFrame || function (f) { setTimeout(f, 33); })(burnFrame);
   }
@@ -1516,6 +1520,9 @@
   if (CLEAR) setClass(document.body, "clear", true);
   if (PART) setClass(document.body, "part", true);
   if (PREVIEW) {
+    // Nothing until the panel has sent what to show (else the empty page – the clock – flashes by while the
+    // preview is loaded again).
+    document.documentElement.style.visibility = "hidden";
     window.addEventListener("message", function (ev) {
       var d = ev.data;
       if (d && d.type === "bildschema-ready" && ev.source !== window.parent) { sendHalves(); return; }  // a half has loaded
@@ -1526,6 +1533,7 @@
       setClass(document.body, "nodim", state.dim_done === false);
       setTextSize(state);
       render();
+      document.documentElement.style.visibility = "";
     }, false);
     if (window.parent && window.parent !== window) window.parent.postMessage({ type: "bildschema-ready" }, "*");
   } else {
