@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.159";
+const VERSION = "0.0.160";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -77,6 +77,22 @@ const EN = {
   "Ny nyckel": "New key",
   "Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera.": "Make a new key? Displays with the old address stop working.",
   "Utseende": "Appearance",
+  "Ångra": "Undo",
+  "Egen inställning": "Own setting",
+  "Klocka och rubrik": "Clock and title",
+  "Klocka och rubrik med rutiner och tavlor (förval – kan ändras per rutin och tavla)": "Clock and title with routines and boards (default – can be changed per routine and board)",
+  "Klockan": "Clock",
+  "Rubriken": "Title",
+  "Som förvalet": "As the default",
+  "för den här sortens tavla": "for this kind of board",
+  "ovanpå": "on top",
+  "Uppe i mitten": "Top centre",
+  "Uppe till vänster": "Top left",
+  "Uppe till höger": "Top right",
+  "Nere till vänster": "Bottom left",
+  "Nere till höger": "Bottom right",
+  "Egen plats (resten krymper)": "Own space (the rest gets smaller)",
+  "Ovanpå": "On top",
   "Tema": "Theme",
   "Mörkt": "Dark",
   "Ljust": "Light",
@@ -565,7 +581,6 @@ const EN = {
   "Webbadress": "Web address",
   "Förstoring (%)": "Zoom (%)",
   "Ladda om var … minut (0 = aldrig)": "Reload every … minutes (0 = never)",
-  "Visa klockan i hörnet": "Show the clock in the corner",
   "Sidan fyller hela skärmen. Vissa webbplatser (t.ex. Google och YouTube:s vanliga sidor) tillåter inte att de visas inuti en annan sida och blir då tomma – använd i så fall en inbäddningsadress om webbplatsen har en. Sidor i Home Assistant kräver inloggning och fungerar sällan.": "The page fills the whole screen. Some websites (e.g. Google's and YouTube's normal pages) don't allow being shown inside another page and stay empty – use an embed address if the site has one. Pages in Home Assistant need a sign-in and rarely work.",
   "Enhet (t.ex. p, min, böcker)": "Unit (e.g. pts, min, books)",
   "Ordning": "Order",
@@ -1043,6 +1058,7 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .thumb { position: relative; overflow: hidden; }
 .thumb .vimg { position: absolute; inset: 3px; background-position: center; background-size: contain; background-repeat: no-repeat; }
 .thumb:hover .vimg.anim { background-image: var(--anim); }
+.ckrow select { width: auto; min-width: 0; margin: 0; }
 .dirty { color: var(--warning-color, #f57c00); font-size: 14px; }
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; z-index: 30;
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
@@ -1721,6 +1737,7 @@ class BildschemaPanel extends HTMLElement {
         <button class="btn small ${this._vMod === "y" ? "on" : ""}" data-vmod="y">↕ ${esc(T("Bara upp/ner"))} <span class="muted">(shift)</span></button>
         <button class="btn small ${this._vMod === "x" ? "on" : ""}" data-vmod="x">↔ ${esc(T("Bara i sidled"))} <span class="muted">(ctrl)</span></button>
         <button class="btn small" data-vcenter="1">⊕ ${esc(T("Centrera"))} <span class="muted">(${esc(T("mellanslag"))})</span></button>
+        <button class="btn small" data-act="viewundo" ${(this._vHist?.length || 0) < 2 ? "disabled" : ""}>↶ ${esc(T("Ångra"))} <span class="muted">(ctrl+Z)</span></button>
         <div class="muted" style="flex-basis:100%">${esc(T("Håll in en knapp (eller tangent) medan du drar. Centrera tillsammans med ↕ eller ↔ centrerar bara åt det hållet. Gäller rutan du senast rörde."))}</div>
       </div>
       ${(img.frames || 1) > 1 ? `<div class="stillbox">
@@ -1825,7 +1842,37 @@ class BildschemaPanel extends HTMLElement {
   }
 
   /** Update one preview without redrawing (so dragging stays smooth). */
+  /** Undo in the framing window: the step's framing (both boxes) and still frame after each change. */
+  _vSnap() {
+    const s = this._routine?.steps[this._viewModal];
+    if (!s) return null;
+    const d = { fit: "contain", x: 50, y: 50, zoom: 1 };
+    return { key: JSON.stringify([{ ...d, ...(s.view?.row || {}) }, { ...d, ...(s.view?.big || {}) }, s.still || 0]),
+      view: s.view ? JSON.parse(JSON.stringify(s.view)) : null, still: s.still || 0 };
+  }
+  _vCommit() {
+    clearTimeout(this._vCommitT);
+    const snap = this._vSnap(), h = this._vHist;
+    if (!snap || !h) return;
+    if (h[h.length - 1]?.key !== snap.key) h.push(snap);
+    const btn = this.shadowRoot.querySelector('[data-act="viewundo"]');
+    if (btn) btn.disabled = h.length < 2;
+  }
+  _vCommitSoon() { clearTimeout(this._vCommitT); this._vCommitT = setTimeout(() => this._vCommit(), 350); }
+  _vUndo() {
+    this._vCommit();
+    const h = this._vHist, s = this._routine?.steps[this._viewModal];
+    if (!h || h.length < 2 || !s) return;
+    h.pop();
+    const back = h[h.length - 1];
+    s.view = back.view ? JSON.parse(JSON.stringify(back.view)) : null;
+    if (back.still) s.still = back.still; else delete s.still;
+    this._dirty = true;
+    this._render(); this._stillPreview(); this._paintGlass(); this._viewMarks();
+  }
+
   _viewPaint(where) {
+    this._vCommitSoon();
     const prev = this.shadowRoot.querySelector(`.vprev[data-vt="${where}"]`);
     if (!prev) return;
     const v = this._viewObj(where);
@@ -1960,6 +2007,7 @@ class BildschemaPanel extends HTMLElement {
 
   /** Space (with shift/ctrl) centres; a touchpad pinch (wheel with ctrl) zooms. */
   _viewKey(e) {
+    if (this._viewModal != null && (e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === "z" || e.key === "Z")) { e.preventDefault(); this._vUndo(); return; }
     if (this._viewModal == null || e.key !== " " || /INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target?.tagName || "")) return;
     e.preventDefault();
     this._vCenter(e.shiftKey ? "y" : (e.ctrlKey || e.metaKey) ? "x" : null);
@@ -2328,7 +2376,6 @@ class BildschemaPanel extends HTMLElement {
       body = `${fld("url", "Webbadress", 'type="url" inputmode="url" placeholder="https://…" autocapitalize="off" spellcheck="false"')}
         <div class="grid2">${fld("zoom", "Förstoring (%)", 'type="number" min="25" max="400" step="5"', b.zoom ?? 100)}
           ${fld("reload", "Ladda om var … minut (0 = aldrig)", 'type="number" min="0" max="1440"', b.reload ?? 0)}</div>
-        <label class="check"><input type="checkbox" data-bd="clock" data-b="${i}" ${b.clock ? "checked" : ""}>${esc(T("Visa klockan i hörnet"))}</label>
         <p class="muted">${esc(T("Sidan fyller hela skärmen. Vissa webbplatser (t.ex. Google och YouTube:s vanliga sidor) tillåter inte att de visas inuti en annan sida och blir då tomma – använd i så fall en inbäddningsadress om webbplatsen har en. Sidor i Home Assistant kräver inloggning och fungerar sällan."))}</p>
         ${mixed ? `<p class="muted" style="color:var(--warning-color,#e65100)">${esc(T("På https-sidor visas bara webbsidor som börjar med https://."))}</p>` : ""}`;
     } else {
@@ -2358,6 +2405,7 @@ class BildschemaPanel extends HTMLElement {
       ${body}
       ${b.type === "split" ? "" : this._eventSoundHtml(b, evKinds(b), { start: "När tavlan börjar visas", done: b.type === "progress" ? "Full pott!" : "När allt är avbockat", row: "När ett ämne blir fullt" })}
       ${b.type === "split" ? "" : scaleRows(b, `data-b="${i}"`, this._isOpen("size"))}
+      ${this._boardViewHtml(b, i)}
       <div class="actions" style="margin-top:14px">
         <button class="btn primary" data-act="bdsave" ${this._bdUnsaved && !this._bdSaving ? "" : "disabled"}>${esc(T("Spara"))}</button>
         <button class="btn" data-act="bdrevert" ${this._bdUnsaved ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
@@ -3557,7 +3605,53 @@ class BildschemaPanel extends HTMLElement {
     return `${head}<label class="field" style="max-width:420px;margin-top:6px">${esc(T("På skärmen"))}<select data-agview="1">
       ${opt("both", T("Visa båda (standard)"))}${opt("list", T(names.list))}${opt("now", T(names.now))}</select></label>
       ${r.agenda ? `<label class="check"><input type="checkbox" data-agtouch="1" ${r.touch ? "checked" : ""}>${esc(T("Bocka av genom att trycka på skärmen (pekskärm)"))} <span class="muted">${esc(T("– aldrig på tv-apparater"))}</span></label>
-      ${this._remoteUsersHtml(r.remote_users, 'data-agru="1"')}` : ""}`;
+      ${this._remoteUsersHtml(r.remote_users, 'data-agru="1"')}` : ""}
+      <div class="sublabel" style="margin-top:12px">${esc(T("Klocka och rubrik"))}</div>
+      ${clockRows(r.clock_view, 'data-cko="r"', { title: true, dflt: this._clockDefault() })}`;
+  }
+
+  /** The default for the clock and the name (under Appearance), filled in. */
+  _clockDefault() {
+    const d = this._settings?.clock_view || this._data.settings.clock_view || {};
+    return { clock: { ...CLOCK_BASE, ...(d.clock || {}) }, title: { ...CLOCK_BASE, ...(d.title || {}) } };
+  }
+
+  /** A board's section "Display": where the clock is (boards filling the screen have their own default). */
+  _boardViewHtml(b, i) {
+    const full = ["photos", "aquarium", "web"].includes(b.type);
+    const dflt = full ? { clock: { on: b.type !== "web" || !!b.clock, pos: "br", size: 100, mode: "overlay" } } : this._clockDefault();
+    const head = foldHead("bview", T("Visning"), clockSummary(b.clock_view || dflt, false), this._isOpen("bview"));
+    if (!this._isOpen("bview")) return head;
+    return `${head}<div style="margin:6px 0 0 4px">${clockRows(b.clock_view, `data-cko="b" data-b="${i}"`, { title: false, dflt, full })}</div>`;
+  }
+
+  /** A change in clockRows: routine (r), board (b) or the default under Appearance (s). */
+  _clockInput(t) {
+    const [part, field] = t.dataset.ck.split(":"), scope = t.dataset.cko;
+    let obj, dflt;
+    if (scope === "s") { obj = this._settings; dflt = { clock: { ...CLOCK_BASE }, title: { ...CLOCK_BASE } }; }
+    else if (scope === "b") {
+      obj = this._bdData().boards[Number(t.dataset.b)];
+      const full = ["photos", "aquarium", "web"].includes(obj.type);
+      dflt = full ? { clock: { on: obj.type !== "web" || !!obj.clock, pos: "br", size: 100, mode: "overlay" }, title: { ...CLOCK_BASE, on: false } } : this._clockDefault();
+    } else { obj = this._routine; dflt = this._clockDefault(); }
+    if (part === "own") {
+      obj.clock_view = t.value === "own" ? JSON.parse(JSON.stringify(dflt)) : null;
+    } else {
+      const cv = (obj.clock_view ||= JSON.parse(JSON.stringify(dflt)));
+      const p = (cv[part] ||= { ...CLOCK_BASE });
+      p[field] = t.type === "checkbox" ? t.checked : field === "size" ? Number(t.value) : t.value;
+      const out = t.type === "range" && t.parentNode.querySelector(".sclval");
+      if (out) out.textContent = `${t.value} %`;
+    }
+    if (scope === "s") { this._setStatusLater(); if (part === "own" || t.type !== "range") this._render(); return; }
+    if (scope === "b") this._bdChanged(part === "own");
+    else {
+      this._dirty = true;
+      for (const btn of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) btn.disabled = false;
+      if (part === "own") this._render();
+      this._pvSendSoon();
+    }
   }
 
   /** Which accounts may tick off / fill in from the remote control. */
@@ -3663,6 +3757,8 @@ class BildschemaPanel extends HTMLElement {
         <label class="field">${esc(T("Tema"))}<select data-s="theme">${this._themes().map(([v, name]) => `<option value="${v}" ${(s.theme || "dark") === v ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></label>
         ${chk("idle_black", "Svart skärm när ingen rutin visas")}
         ${chk("show_seconds", "Visa sekunder på klockan")}
+        <div class="sublabel" style="margin-top:8px">${esc(T("Klocka och rubrik med rutiner och tavlor (förval – kan ändras per rutin och tavla)"))}</div>
+        ${clockRows(this._clockDefault(), 'data-cko="s"', { title: true, base: true })}
         <div class="sublabel" style="margin-top:8px">${esc(T("Textstorlek"))}</div>
         <table class="tstab"><tr><th></th><th>${esc(T("På skärmarna"))}</th><th>${esc(T("Inbäddade sidor"))}</th></tr>
           ${[["routine", "Rutiner"], ["agenda", "Rutiner utan tid"], ["highscore", "Highscore"], ["checklist", "Checklista"], ["progress", "Läxor"]].map(([kind, label]) => `<tr><td>${esc(T(label))}</td>${[0, 1].map((e) => {
@@ -3907,12 +4003,13 @@ class BildschemaPanel extends HTMLElement {
       case "remap": this._remap(); break;
       case "preview": this._previewSound(el.dataset.scope, el.dataset.cue); break;
       case "stepsound": this._stepModal = i; this._render(); break;
-      case "stepview": this._viewModal = i; this._render(); this._stillPreview(); this._paintGlass(); break;
-      case "closeview": this._viewModal = null; this._render(); break;
+      case "viewundo": this._vUndo(); break;
+      case "stepview": this._viewModal = i; this._vHist = []; this._vHist.push(this._vSnap()); this._render(); this._stillPreview(); this._paintGlass(); break;
+      case "closeview": this._vCommit(); this._viewModal = null; this._vHist = null; this._render(); break;
       case "viewreset": {
         const st = r.steps[this._viewModal], img = this._img(st.image), ir = img && this._imgRatio(img);
         const nv = ir ? defaultView(this._ratios(r, this._viewModal)[el.dataset.vt], ir) : { ...DEFAULT_VIEW };
-        st.view = { ...(st.view || {}), [el.dataset.vt]: nv }; this._dirty = true; this._render(); this._stillPreview(); this._paintGlass(); break; }
+        st.view = { ...(st.view || {}), [el.dataset.vt]: nv }; this._dirty = true; this._render(); this._stillPreview(); this._paintGlass(); this._vCommit(); break; }
       case "closestep": this._stepModal = null; this._render(); break;
       case "lighttest": {
         const l = r.light;
@@ -3953,6 +4050,7 @@ class BildschemaPanel extends HTMLElement {
     }
     if (t.dataset.s && t.type !== "checkbox" && t.tagName !== "SELECT") { this._settings[t.dataset.s] = t.type === "number" ? Number(t.value) : t.value; return; }
     if (t.dataset.scale) { this._scaleInput(t); return; }
+    if (t.dataset.ck && t.type === "range") { this._clockInput(t); return; }
     if (t.dataset.fishK && t.tagName !== "SELECT") { this._fishInput(t); return; }
     if ((t.dataset.bd || t.dataset.nt) && t.type !== "checkbox" && t.tagName !== "SELECT") { this._bdInput(t, false); return; }
     if (t.dataset.pv === "position") {
@@ -3974,6 +4072,7 @@ class BildschemaPanel extends HTMLElement {
       step.still = Number(t.value);
       const lbl = this.shadowRoot.getElementById("stilllabel");
       if (lbl) lbl.textContent = T("Bildruta {0} av {1}", step.still + 1, img.frames);
+      this._vCommitSoon();
       this._dirty = true;
       for (const b of this.shadowRoot.querySelectorAll('[data-act="save"],[data-act="revert"]')) b.disabled = false;
       this._stillPreview();
@@ -4050,6 +4149,7 @@ class BildschemaPanel extends HTMLElement {
     if (t.dataset.agtouch) { this._routine.touch = t.checked; this._dirty = true; this._render(); return; }
     if (t.dataset.agru) { this._routine.remote_users = this._remoteUsersFrom(this._routine.remote_users, t); this._dirty = true; this._render(); return; }
     if (t.dataset.agview) { this._routine.display = t.value; this._dirty = true; this._render(); return; }
+    if (t.dataset.ck) { if (t.type !== "range") this._clockInput(t); return; }
     if (t.dataset.sbon !== undefined || t.dataset.sbmin !== undefined) {
       const r = this._routine, id = t.dataset.sbon ?? t.dataset.sbmin, sb = { ...(r.show_before || {}) };
       if (t.dataset.sbon !== undefined) {
@@ -4837,7 +4937,7 @@ class BildschemaPanel extends HTMLElement {
       screens: Array.isArray(r.screens) ? r.screens : null,
       display: this._routineDisplay(r),
       ...(r.agenda ? { touch: !!r.touch, remote_users: r.remote_users || [] } : {}),
-      scale: cleanScale(r.scale), scale_split: cleanScale(r.scale_split),
+      scale: cleanScale(r.scale), scale_split: cleanScale(r.scale_split), clock_view: cleanClock(r.clock_view),
       light: r.light && (r.light.on || r.light.lights?.length || r.light.dim?.on) ? cleanRoutineLight(r.light) : null,
       sound: r.sound ? {
         players: r.sound.players || [], browser: !!r.sound.browser, volume: r.sound.volume ?? null,
@@ -4919,7 +5019,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _settingsPayload(s) {
-    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, remote_screens: s.remote_screens ?? null, remote_pinned: s.remote_pinned || [], show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, linger_minutes: Number(s.linger_minutes) || 0,
+    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, remote_screens: s.remote_screens ?? null, remote_pinned: s.remote_pinned || [], show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, clock_view: cleanClock(s.clock_view), linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
   }
 
@@ -5558,6 +5658,36 @@ function lockScroll(el, on) {
     }
   }
 }
+/** The clock and the routine's name (clock_view): shown, where, how large, on top of what is shown or in a band. */
+const CLOCK_BASE = { on: true, pos: "tc", size: 100, mode: "room" };
+const CLOCK_POS = [["tc", "Uppe i mitten"], ["tl", "Uppe till vänster"], ["tr", "Uppe till höger"], ["bl", "Nere till vänster"], ["br", "Nere till höger"]];
+function cleanClock(cv, noTitle) {
+  if (!cv) return null;
+  const part = (p) => ({ on: p?.on !== false, pos: CLOCK_POS.some(([k]) => k === p?.pos) ? p.pos : "tc",
+    size: Math.min(200, Math.max(50, Math.round((Number(p?.size) || 100) / 10) * 10)), mode: p?.mode === "overlay" ? "overlay" : "room" });
+  return noTitle ? { clock: part(cv.clock) } : { clock: part(cv.clock), title: part(cv.title) };
+}
+function clockSummary(cv, title) {
+  const one = (p) => (p.on === false ? T("av") : `${T(CLOCK_POS.find(([k]) => k === p.pos)?.[1] || "Uppe i mitten").toLowerCase()}${p.mode === "overlay" ? `, ${T("ovanpå")}` : ""}${Number(p.size) !== 100 ? `, ${p.size} %` : ""}`);
+  return `${T("Klockan")}: ${one({ ...CLOCK_BASE, ...(cv.clock || {}) })}${title ? ` · ${T("Rubriken")}: ${one({ ...CLOCK_BASE, ...(cv.title || {}) })}` : ""}`;
+}
+/** The rows for the clock (and the name): "as the default" or own values; `opts.base` = the default itself. */
+function clockRows(cv, attrs, opts) {
+  const own = !!cv || opts.base;
+  const v = cv || opts.dflt;
+  const row = (part, label) => {
+    const p = { ...CLOCK_BASE, ...(v[part] || {}) }, dis = own ? "" : "disabled";
+    const sel = (field, list) => `<select data-ck="${part}:${field}" ${attrs} ${dis}>${list.map(([k, n]) => `<option value="${k}" ${p[field] === k ? "selected" : ""}>${esc(T(n))}</option>`).join("")}</select>`;
+    return `<div class="row ckrow" style="flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0">
+      <label class="check inl2" style="min-width:110px"><input type="checkbox" data-ck="${part}:on" ${attrs} ${p.on ? "checked" : ""} ${dis}>${esc(T(label))}</label>
+      ${sel("pos", CLOCK_POS)}${sel("mode", [["room", "Egen plats (resten krymper)"], ["overlay", "Ovanpå"]])}
+      <label class="inl">${esc(T("Storlek"))} <input type="range" min="50" max="200" step="10" data-ck="${part}:size" ${attrs} value="${p.size}" ${dis}><b class="sclval">${p.size} %</b></label></div>`;
+  };
+  return `${opts.base ? "" : `<select data-ck="own:own" ${attrs} style="margin:4px 0">
+      <option value="" ${own ? "" : "selected"}>${esc(T("Som förvalet"))}${opts.full ? ` (${esc(T("för den här sortens tavla"))})` : ""}</option>
+      <option value="own" ${own ? "selected" : ""}>${esc(T("Egen inställning"))}</option></select>`}
+    ${row("clock", "Klockan")}${opts.title ? row("title", "Rubriken") : ""}`;
+}
 /** The head of a folded section: a button with the title and a short summary of what is inside. */
 function foldHead(key, title, summary, open) {
   return `<button class="collapse" data-act="fold" data-key="${key}"><span class="chev">${open ? "▾" : "▸"}</span> <b>${esc(title)}</b> <span class="muted">${esc(summary)}</span></button>`;
@@ -5580,6 +5710,7 @@ function cleanBoard(b) {
   const out = { id: b.id, type: b.type, title: b.title || "" };
   if (b.type !== "split") out.sound = cleanEvSound(b.sound, evKinds(b));
   if (b.type !== "split") Object.assign(out, { scale: cleanScale(b.scale), scale_split: cleanScale(b.scale_split) });
+  out.clock_view = cleanClock(b.clock_view, true);
   out.screens = b.screens ?? null;  // by the calendar: on these screens (null = all)
   if (b.type === "highscore") Object.assign(out, { unit: b.unit || "", order: b.order || "desc", top: Number(b.top) || 10, sep: b.sep ?? ".",
     rows: (b.rows || []).filter((r) => (r.name || "").trim()).map((r) => ({ id: r.id, name: r.name.trim(), score: Number(r.score) || 0 })) });
@@ -5594,7 +5725,7 @@ function cleanBoard(b) {
     left: b.left || null, right: b.right || null, ratio: [30, 40, 50, 60, 70].includes(Number(b.ratio)) ? Number(b.ratio) : 50 });
   if (b.type === "aquarium") for (const [k, v] of Object.entries(AQ_DEFAULTS)) out[k] = b[k] ?? v;
   if (b.type === "web") Object.assign(out, { url: webUrl(b.url) || null, zoom: Math.min(400, Math.max(25, Number(b.zoom) || 100)),
-    reload: Math.min(1440, Math.max(0, Number(b.reload) || 0)), clock: !!b.clock });
+    reload: Math.min(1440, Math.max(0, Number(b.reload) || 0)), clock: !!b.clock });  // (clock: before 0.0.160 – the default)
   return out;
 }
 const PREFS_KEY = "bildschema.ui";

@@ -47,16 +47,16 @@
 
   /* ---------------- clock */
   header { text-align: center; line-height: 1; -webkit-flex: 0 0 auto; -ms-flex: 0 0 auto; flex: 0 0 auto; margin-bottom: 1.5rem; }
-  #clock { font-size: 13rem; font-size: calc(13rem * var(--tsc, var(--ts, 1))); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #clock { font-size: 13rem; font-size: calc(13rem * var(--tsc, var(--ts, 1)) * var(--cks, 1)); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   /* Hours:minutes sit in the middle; the seconds hang outside on the right so they don't push them off centre. */
   #clock .hm { position: relative; display: inline-block; }
   #clock .sec { position: absolute; left: 100%; top: 0.08em; font-size: 0.45em; color: #9aa4ae; margin-left: 0.15em; line-height: 1; }
-  #title { font-size: 3rem; font-size: calc(3rem * var(--tsc, var(--ts, 1))); color: #9aa4ae; margin-top: 0.4rem; line-height: 1.3; padding: 0 1em; min-height: 1.3em;
+  #title { font-size: 3rem; font-size: calc(3rem * var(--tsc, var(--ts, 1)) * var(--tts, 1)); color: #9aa4ae; margin-top: 0.4rem; line-height: 1.3; padding: 0 1em; min-height: 1.3em;
     text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   body.idle #clock { font-size: 26rem; font-size: calc(26rem * var(--tsc, var(--ts, 1))); margin-top: 12rem; }
   /* Bigger than a phone: half-size clock during a routine, more room for the pictures. */
-  body.large #clock { font-size: 6.5rem; font-size: calc(6.5rem * var(--tsc, var(--ts, 1))); }
-  body.large #title { font-size: 2.4rem; font-size: calc(2.4rem * var(--tsc, var(--ts, 1))); margin-top: 0.3rem; }
+  body.large #clock { font-size: 6.5rem; font-size: calc(6.5rem * var(--tsc, var(--ts, 1)) * var(--cks, 1)); }
+  body.large #title { font-size: 2.4rem; font-size: calc(2.4rem * var(--tsc, var(--ts, 1)) * var(--tts, 1)); margin-top: 0.3rem; }
   body.large .box { height: 28rem; }
   body.large.idle #clock { font-size: 26rem; font-size: calc(26rem * var(--tsc, var(--ts, 1))); }
   body.large.idle #title { font-size: 4.5rem; font-size: calc(4.5rem * var(--tsc, var(--ts, 1))); }
@@ -217,9 +217,26 @@
   .split .pv { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
     -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; font-size: 2rem; font-weight: 700; background: rgba(128, 128, 128, 0.15); }
   .web iframe { position: absolute; left: 0; top: 0; border: 0; -webkit-transform-origin: 0 0; transform-origin: 0 0; background: #fff; }
-  body.photos header { position: absolute; right: 5rem; bottom: 1.5rem; z-index: 2; margin: 0; text-shadow: 0 0 1rem rgba(0, 0, 0, 0.8); }
+  /* The clock and the routine's name (clock_view): each in the band above (header) or below (#foot) what is shown –
+     which then gets smaller – or on top of it (#ov) in a corner or at the top; left/centre/right. */
+  #foot { -webkit-flex: 0 0 auto; -ms-flex: 0 0 auto; flex: 0 0 auto; line-height: 1; text-align: center; margin-top: 1.5rem; }
+  header:empty, #foot:empty { display: none; }
+  #clock.al-l, #title.al-l { text-align: left; } #clock.al-r, #title.al-r { text-align: right; }
+  #clock.al-r, .ovp.p-tr #clock, .ovp.p-br #clock { padding-right: 0.7em; }  /* (room for the seconds beside it) */
+  body.photos .ovp.p-tr #clock, body.photos .ovp.p-br #clock { padding-right: 0; }
+  #ov { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; z-index: 3; }
+  .ovp { position: absolute; line-height: 1; text-shadow: 0 0 1rem rgba(0, 0, 0, 0.8); }
+  .ovp #title { text-align: inherit; padding: 0; overflow: visible; max-width: 60vw; }
+  .ovp.p-tc { left: 0; right: 0; top: 1.5rem; text-align: center; }
+  .ovp.p-tl, .ovp.p-bl { left: 2.5rem; text-align: left; }
+  .ovp.p-tr, .ovp.p-br { right: 2.5rem; text-align: right; }
+  .ovp.p-tl, .ovp.p-tr { top: 1.5rem; }
+  .ovp.p-bl, .ovp.p-br { bottom: 1.5rem; }
+  body.photos .ovp.p-tr, body.photos .ovp.p-br { right: 5rem; }
+  body.photos header, body.photos #foot { padding: 1.5rem 2.5rem 1rem; margin: 0; }
+  body.v-timeline #foot, body.v-timeline #ov, body.v-now #foot, body.v-now #ov { display: none; }
   body.boarding { --tsc: 1; }  /* a board's text is already as large as fits the screen: neither it nor the clock grows */
-  body.photos #clock { font-size: 6rem; font-size: calc(6rem * var(--tsc, var(--ts, 1))); }
+  body.photos #clock { font-size: 6rem; font-size: calc(6rem * var(--tsc, var(--ts, 1)) * var(--cks, 1)); }
   body.photos #title { display: none; }
   .ph .cap { position: absolute; left: 0; right: 0; top: 0; padding: 0.4em; text-align: center; font-weight: 700; font-size: 3rem; font-size: calc(3rem * var(--ts, 1));
     background: rgba(0, 0, 0, 0.35); color: #fff; }
@@ -320,7 +337,7 @@
   body.t-w98 { --wf: #D4D0C8; --wt1: #0A246A; --wt2: #A6CAF0; --wcur: #FFFFE1; --wdesk: #0A246A; }
   body.t-w95, body.t-w98 { background: var(--wdesk); color: #000; font-family: Tahoma, "MS Sans Serif", Verdana, Geneva, sans-serif; }
   body.t-w95 #app, body.t-w98 #app { background: var(--wf); border: 0.4rem solid; border-color: #fff #404040 #404040 #fff; }
-  body.t-w95 header, body.t-w98 header { background: linear-gradient(90deg, var(--wt1), var(--wt2)); color: #fff; padding: 0.6rem 1rem 0.8rem; }
+  body.t-w95 header, body.t-w98 header, body.t-w95 #foot, body.t-w98 #foot { background: linear-gradient(90deg, var(--wt1), var(--wt2)); color: #fff; padding: 0.6rem 1rem 0.8rem; }
   body.t-w95 #clock .sec, body.t-w98 #clock .sec, body.t-w95 #title, body.t-w98 #title { color: #fff; }
   body.t-w95 #title, body.t-w98 #title { font-weight: 700; }
   body.t-w95 .box, body.t-w98 .box, body.t-w95 .big .box, body.t-w98 .big .box { background: #fff; border-radius: 0; border: 0.35rem solid; border-color: #404040 #fff #fff #404040; -webkit-box-shadow: none; box-shadow: none; }
@@ -344,7 +361,7 @@
   body.t-w95 .pg .pgb i.f, body.t-w98 .pg .pgb i.f, body.t-w95 .pg .pr.full .pgb i.f, body.t-w98 .pg .pr.full .pgb i.f { background: var(--wt1); }
   body.t-w95 .pg .tr, body.t-w98 .pg .tr { color: var(--wt1); }
   body.t-w95.photos #app, body.t-w98.photos #app, body.t-w95.webfull #app, body.t-w98.webfull #app { border: 0; }
-  body.t-w95.photos header, body.t-w98.photos header { background: none; padding: 0; }
+  body.t-w95.photos header, body.t-w98.photos header, body.t-w95.photos #foot, body.t-w98.photos #foot { background: none; padding: 0; }
 
   /* ---------------- 90s: pastel scribbles (light and dark) */
   body.t-pa { --pbg: #E8F6F3; --pfg: #2B2140; --pcard: #fff; --pline: #2B2140; --pcur: #FFF4C9; --pshadow: #7A5CC7; --pacc: #7A5CC7; --pbar: #cfe9e3; --pfill: #FF7F6E; --pz: #FF7F6E; --pw: #7A5CC7; }
@@ -400,6 +417,8 @@
   <section id="row" class="flex"></section>
   <section id="now"></section>
   <section id="board"></section>
+  <div id="foot"></div>
+  <div id="ov"></div>
 </div>
 <div id="status"></div>
 <div id="safe"></div>
@@ -460,6 +479,33 @@
   /** The theme: dark (no class), light, two from the 80s (rainbow stripes, teletext) and four from the 90s. */
   var THEME_CLASSES = { light: "light", rand: "t-rand", texttv: "t-ttx", win95: "t-w95", win98: "t-w98", pastel: "t-pa", pasteldark: "t-pad" };
   function applyTheme(t) { for (var k in THEME_CLASSES) setClass(document.body, THEME_CLASSES[k], t === k); }
+  /** The clock and the routine's name with a routine or board (null = the idle page: both at the top, as always):
+      each shown or not, where, how large, on top of what is shown or in a band of its own above/below it. */
+  var clockKey = "";
+  function applyClock(c) {
+    var key = JSON.stringify(c || null);
+    if (key === clockKey) return;
+    clockKey = key;
+    var head = document.querySelector("header"), foot = $("foot"), ov = $("ov");
+    var parts = [["clock", "--cks"], ["title", "--tts"]];
+    for (var i = 0; i < parts.length; i++) {
+      var el = $(parts[i][0]), p = c && c[parts[i][0]], pos = (p && p.pos) || "tc";
+      el.className = "";
+      el.style.display = p && !p.on ? "none" : "";
+      document.body.style.setProperty(parts[i][1], p ? String((Number(p.size) || 100) / 100) : "1");
+      var to = head;
+      if (p && p.mode === "overlay") {
+        to = ov.querySelector(".p-" + pos);
+        if (!to) { to = document.createElement("div"); to.className = "ovp p-" + pos; ov.appendChild(to); }
+      } else if (p) {
+        if (pos.charAt(0) === "b") to = foot;
+        if (pos.charAt(1) !== "c") el.className = pos.charAt(1) === "l" ? "al-l" : "al-r";
+      }
+      if (el.parentNode !== to) to.appendChild(el);  // (the clock first: it is placed first)
+    }
+    var ps = ov.querySelectorAll(".ovp");
+    for (var k = 0; k < ps.length; k++) if (!ps[k].firstChild) ov.removeChild(ps[k]);
+  }
   var IN_FRAME = (function () { try { return window.top !== window.self; } catch (e) { return true; } })();
   // One half of a split screen ("r:<routine>", "b:<board>" or "boards"): shown in a frame of the page itself.
   var PART = decodeURIComponent((/[?&]part=([^&#]+)/.exec(location.search) || [])[1] || "");
@@ -541,6 +587,7 @@
     if (s.rev) setTimeout(poll, 300);  // the next long poll
     setClass(document.body, "offline", false);
     applyTheme(s.theme);
+    applyClock(s.clock_view);
     setClass(document.body, "nodim", s.dim_done === false);
     setTextSize(s);
     render();
@@ -941,8 +988,9 @@
     pvHalves = halves || null;
     sendHalves();
     var key = JSON.stringify(b);
-    setClass(document.body, "photos", b.type === "photos" || b.type === "aquarium" || (b.type === "web" && b.clock));
-    setClass(document.body, "webfull", b.type === "web" && !b.clock);
+    var clockOn = !!(state && state.clock_view && state.clock_view.clock.on);
+    setClass(document.body, "photos", b.type === "photos" || b.type === "aquarium" || (b.type === "web" && clockOn));
+    setClass(document.body, "webfull", b.type === "web" && !clockOn);
     if (key !== boardKey) {
       boardKey = key; board = b;
       if (state) setTextSize(state, b.type);
@@ -1539,6 +1587,7 @@
       offset = d.state.now - Date.now();
       state = d.state;
       applyTheme(state.theme);
+      applyClock(state.clock_view);
       setClass(document.body, "nodim", state.dim_done === false);
       setTextSize(state);
       render();

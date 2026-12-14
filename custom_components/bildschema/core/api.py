@@ -33,6 +33,15 @@ HM = vol.Match(r"^\d{1,2}:\d{2}$")
 # How much of the screen something uses: width and height in percent (100 = all, as before 0.0.111).
 SCALE = vol.Any(None, vol.Schema({vol.Required("w"): vol.All(vol.Coerce(int), vol.Range(min=30, max=100)),
                                   vol.Required("h"): vol.All(vol.Coerce(int), vol.Range(min=30, max=100))}))
+# The clock and the routine's name with a routine or board (None = as the default under Appearance / the board
+# kind's own): shown, where, how large, and on top of what is shown ("overlay") or in a band of its own ("room").
+CLOCK_PART = vol.Schema({
+    vol.Optional("on", default=True): bool,
+    vol.Optional("pos", default="tc"): vol.In(["tc", "tl", "tr", "bl", "br"]),
+    vol.Optional("size", default=100): vol.All(vol.Coerce(int), vol.Range(min=50, max=200)),
+    vol.Optional("mode", default="room"): vol.In(["room", "overlay"]),
+})
+CLOCK_VIEW = vol.Any(None, vol.Schema({vol.Optional("clock"): CLOCK_PART, vol.Optional("title"): CLOCK_PART}))
 CUE = vol.Schema(
     {
         vol.Optional("mode", default="off"): vol.In(["off", "sound", "tts", "inherit"]),
@@ -83,7 +92,8 @@ BOARD = vol.Schema(
         vol.Optional("url"): vol.Any(None, vol.All(str, vol.Length(max=2000))),
         vol.Optional("zoom"): vol.All(vol.Coerce(int), vol.Range(min=25, max=400)),
         vol.Optional("reload"): vol.All(vol.Coerce(int), vol.Range(min=0, max=1440)),
-        vol.Optional("clock"): bool,
+        vol.Optional("clock"): bool,  # web page before 0.0.160: the clock in the corner (now clock_view)
+        vol.Optional("clock_view"): CLOCK_VIEW,
         vol.Optional("touch"): bool,  # checklists: tick off on a touch screen (on unless turned off)
         vol.Optional("sound"): vol.Any(None, BOARD_SOUND),
         # split: what is shown on the left (above) and the right (below): "r:<routine/agenda id>" or "b:<board id>"
@@ -199,6 +209,7 @@ ROUTINE = vol.Schema(
         vol.Optional("touch"): bool,  # agendas: tick off by tapping the display (off unless chosen)
         vol.Optional("scale"): SCALE,  # how much of the screen it uses, on its own
         vol.Optional("scale_split"): SCALE,  # … and as half of a split screen
+        vol.Optional("clock_view"): CLOCK_VIEW,
         # agendas: the accounts that may tick off from the remote control
         vol.Optional("remote_users"): [vol.All(str, vol.Length(max=80))],
     }
@@ -265,6 +276,7 @@ SETTINGS = vol.Schema(
         vol.Optional("dim_done"): bool,
         vol.Optional("animate_row"): bool,
         vol.Optional("blur_bg"): bool,
+        vol.Optional("clock_view"): CLOCK_VIEW,  # the default for routines and boards
         vol.Optional("linger_minutes"): vol.All(vol.Coerce(float), vol.Range(min=0, max=24 * 60)),
     }
 )

@@ -494,6 +494,15 @@ Ordning (HA-versionen ska fungera efter varje steg):
    ändringar skickas efter 120 ms (`_pvSendSoon`), och var 15:e s (`_edPreviewTick`). Senaste svaret skickas direkt när
    en ny ram laddats (`_pvLast` per `_pvKey`). Redigerarna visar alltid hela sidan (inte skärmens extra adresser);
    förhandsvisningsfliken har kvar storleksvalet. `_ratios` används bara av bildutsnittet.
+   0.0.160: Klocka och rubrik per rutin/tavla: `clock_view` = {clock, title: {on, pos tc|tl|tr|bl|br, size 50–200 %,
+   mode room|overlay}} (None = förvalet). Förval `settings["clock_view"]` under Utseende (saknas: på, uppe i mitten,
+   100 %, room); tavlor som fyller skärmen (foto/akvarium/webbsida) har eget förval: klockan ovanpå nere till höger,
+   ingen rubrik, webbsidan bara med det gamla `clock: true` (kryssrutan "Visa klockan i hörnet" borta, värdet läses
+   som förval). `showing.clock_view(state)` → `state["clock_view"]`; visningssidan `applyClock` flyttar #clock/#title
+   till header (övre bandet), #foot (nedre) eller #ov (ovanpå, `.ovp.p-<pos>`), `--cks`/`--tts` = storlek. Panelen:
+   `clockRows` (Visning för rutiner, ny hopfälld "Visning" för tavlor, Utseende), `cleanClock`. Test `clock_view.py`,
+   mock `CLOCK=<json>`. Bildutsnittet: "↶ Ångra" (+ ctrl/cmd+Z): `_vHist` (ögonblicksbilder av stegets utsnitt och
+   stillbild, `_vCommitSoon` 350 ms efter ändring).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

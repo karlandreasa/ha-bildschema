@@ -778,6 +778,7 @@ class BildschemaManager:
                 # What the display shows: both parts, only the list of steps, or only the big box for the current step.
                 "display": self.routine_display(routine),
                 "scale": routine.get("scale"), "scale_split": routine.get("scale_split"),
+                "clock_view": routine.get("clock_view"),
             }
             if routine.get("agenda"):
                 done = set(self.agenda_done.get(inst.get("key") or "", []))

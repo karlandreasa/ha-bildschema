@@ -234,10 +234,37 @@ class Showing:
             state["routine"] = None
         if d["night"]:
             state["night"] = True
+        state["clock_view"] = self.clock_view(state)
         sc = screen_of(self.m.settings, screen_id) or {}
         state["layout"] = self.layout(url_view, state.get("routine"))
         state["clear"] = bool(sc.get("clear"))
         return state
+
+    # Boards that fill the whole screen: the clock is on top of them, in the corner (the web page: none) unless set.
+    FULL_BOARDS = ("photos", "aquarium", "web")
+    CLOCK_BASE = {"on": True, "pos": "tc", "size": 100, "mode": "room"}
+
+    def clock_view(self, state: dict[str, Any]) -> dict[str, Any] | None:
+        """The clock and the routine's name with what is shown: the routine's or board's own setting, else the default
+        (under Appearance; boards filling the screen: the clock on top in the bottom right corner – a web page only if
+        chosen – and no name). None = nothing shown (the idle page)."""
+        dflt = self.m.settings.get("clock_view") or {}
+
+        def view(own: dict[str, Any] | None) -> dict[str, Any]:
+            return {k: {**self.CLOCK_BASE, **(dflt.get(k) or {}), **((own or {}).get(k) or {})} for k in ("clock", "title")}
+        if state.get("split"):
+            return view(None)
+        if r := state.get("routine"):
+            return view(r.get("clock_view"))
+        lst = (state.get("board") or {}).get("list") or []
+        if not lst:
+            return None
+        bid = lst[0].get("id")
+        b = next((x for x in (self.b.boards if self.b else []) if x.get("id") == bid), None) or {}
+        if not b.get("clock_view") and b.get("type") in self.FULL_BOARDS:
+            return {"clock": {"on": b.get("type") != "web" or bool(b.get("clock")), "pos": "br", "size": 100, "mode": "overlay"},
+                    "title": {**self.CLOCK_BASE, "on": False}}
+        return view(b.get("clock_view"))
 
     def split(self, screen_id: str | None, runs: list[dict[str, Any]], now: datetime) -> list[str] | None:
         """Two things at once: [left, right], the one that began first on the left. At most one routine (the one the
