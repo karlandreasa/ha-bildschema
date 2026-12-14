@@ -448,6 +448,9 @@ Ordning (HA-versionen ska fungera efter varje steg):
    mot serverns akvarium som board_aquarium-kommandon, och `b._pgOps` som board_progress, sist `boards`). Ny fisk =
    `fish_proposal` (inget sparas; `tank: true` = ett nytt akvariums fiskar, som ersätter serverns vid första Spara).
    "Visa nu" kräver att tavlan är sparad. Natten sparas med "Spara inställningar" (`save_boards` utan `boards` = bara natten).
+   0.0.152: Rutinens förhandsvisning (raden i rutininställningen): bilderna i raden är stilla (vald GIF-bildruta, ingen
+   animering vid hovring); under raden den stora rutan (`.pbig`, 2,47:1, `previewInset("big")` + stora rutans utsnitt +
+   glas, rubriken) med det moment pekaren är över (`_pbigHover`, annars det första), animerad.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
@@ -493,7 +496,7 @@ B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid pus
 
 ## Storstädning av vad som visas (beslutad 2026-12-14; release 1 = 0.0.149 ✅)
 Kvar: (release 2) allt via två kommandon "visa"/"sluta visa" + skärmstyrningen som önskat läge per skärm med kö (ett steg
-i taget); bildutsnittet (zoomsidan, nedan – fråga om det oklara först). Agenda-kortet och fjärrkontrollen använder redan
+i taget); bildutsnittet ✅ (0.0.150, 0.0.152). Agenda-kortet och fjärrkontrollen använder redan
 samma kommandon (agenda_check/agenda_close).
 - **Motor** `showing.py`: EN funktion avgör vad en skärm visar (tv-sida, förhandsgranskning, fjärrkontroll, skärmstyrning,
   HA-entiteter använder den). Inga sidoeffekter vid läsning; utgånget städas av en timer (`tidy`).

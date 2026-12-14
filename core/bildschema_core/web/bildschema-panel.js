@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.151";
+const VERSION = "0.0.152";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -1076,7 +1076,10 @@ label.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
 .pbox .vimg { position: absolute; inset: 2px; }
 .crop.on { color: var(--primary-color); }
 .anim { background-image: var(--still); }
-.thumb.anim:hover, .tile.anim:hover, .pbox:hover .vimg.anim, .vprev:hover .vimg.anim { background-image: var(--anim); }
+.thumb.anim:hover, .tile.anim:hover, .vprev:hover .vimg.anim { background-image: var(--anim); }
+.pbig { position: relative; overflow: hidden; margin-top: 8px; aspect-ratio: 2.47; border-radius: 10px; border: 1px solid var(--divider-color); background: #1c232b; }
+.pbig .vimg { position: absolute; }
+.pbigt { position: absolute; left: 4%; right: 4%; bottom: 3%; color: #fff; font-weight: 700; font-size: 15px; font-size: 2.6cqw; text-shadow: 0 1px 3px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile.folder { display: flex; align-items: center; justify-content: center; font-size: 40px; }
 .tile .del { position: absolute; top: 2px; right: 2px; background: var(--card-background-color); border-radius: 50%; }
 .tile .name { position: absolute; left: 4px; right: 4px; bottom: 2px; font-size: 11px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -1284,6 +1287,7 @@ class BildschemaPanel extends HTMLElement {
     this.shadowRoot.addEventListener("pointermove", (e) => { if (this._drag) { this._viewPointer(e); return; } if (e.pointerType === "mouse") this._hover(e); });
     for (const ev of ["pointerdown", "pointerup", "pointercancel"]) this.shadowRoot.addEventListener(ev, (e) => { if (this._viewModal != null) this._viewPointer(e); });
     this.shadowRoot.addEventListener("pointermove", (e) => { if (this._pinch) this._viewPointer(e); });
+    this.shadowRoot.addEventListener("mouseover", (e) => this._pbigHover(e));
     this.shadowRoot.addEventListener("wheel", (e) => this._viewWheel(e), { passive: false });
     window.addEventListener("keydown", (e) => this._viewKey(e));
     this.shadowRoot.addEventListener("pointerleave", () => this._hover({ target: null }), true);
@@ -1595,7 +1599,7 @@ class BildschemaPanel extends HTMLElement {
         <div class="actions" style="margin-top:8px"><button class="btn" data-act="addstep">${esc(T("+ Lägg till moment"))}</button>
           ${ag ? "" : `<span class="muted" id="total">${esc(T("Totalt {0}", dur(this._total(r))))}</span>`}</div>
         <h2 style="margin-top:20px">${esc(T("Förhandsvisning"))}</h2>
-        <div class="pwrap"><div class="preview" id="preview">${this._previewHtml(r)}</div></div>
+        <div class="pwrap" id="pwrapr">${this._previewHtml(r)}</div>
         ${this._routineViewHtml(r)}
         ${ag ? this._eventSoundHtml(r, ["start", "done"], { start: "När den börjar", done: "När allt är avbockat" }) : this._soundHtml(r)}
         ${this._routineScreensHtml(r)}
@@ -1625,12 +1629,34 @@ class BildschemaPanel extends HTMLElement {
 
   _total(r) { return r.steps.reduce((a, s) => a + (Number(s.minutes) || 0), 0); }
 
+  /** The row as on the display page (still pictures, the chosen GIF frame), and under it the big box: the step the
+      pointer is over (else the first), moving, framed as in the big box. */
   _previewHtml(r) {
-    return r.steps.filter((s) => r.agenda || Number(s.minutes) > 0).map((s) => {
+    const steps = r.steps.filter((s) => r.agenda || Number(s.minutes) > 0);
+    const row = steps.map((s, n) => {
       const img = this._img(s.image);
-      return `<div style="flex:${r.agenda ? 1 : Number(s.minutes)} 1 0"><div class="pbox">${img ? `${this._glassFor(img, s.view?.row, s.still)}<div class="vimg ${animCls(img)}" style="${this._stepBg(img, s.still)}${viewCss(s.view?.row)}"></div>` : ""}${r.agenda ? "" : `<span>${esc(dur(s.minutes))}</span>`}</div>
+      return `<div data-pi="${n}" style="flex:${r.agenda ? 1 : Number(s.minutes)} 1 0"><div class="pbox">${img ? `${this._glassFor(img, s.view?.row, s.still)}<div class="vimg ${animCls(img)}" style="${this._stepBg(img, s.still)}${viewCss(s.view?.row)}"></div>` : ""}${r.agenda ? "" : `<span>${esc(dur(s.minutes))}</span>`}</div>
         <div class="ptitle">${esc(s.title)}</div>${r.agenda ? "" : `<div class="pbar"></div>`}</div>`;
     }).join("");
+    if (!steps.length) return row;
+    return `<div class="preview" id="preview">${row}</div><div class="pbig" id="pbig">${this._pbigHtml(steps[Math.min(this._pbigIdx || 0, steps.length - 1)])}</div>`;
+  }
+
+  _pbigHtml(s) {
+    const img = this._img(s.image), v = { fit: "contain", x: 50, y: 50, zoom: 1, ...(s.view?.big || {}) };
+    return `${img ? `${this._glassFor(img, v)}<div class="vimg" style="background-image:url('${esc(img.url)}');${previewInset("big", v)}${viewCss(v)}"></div>` : ""}
+      <div class="pbigt">${esc(s.title || "")}</div>`;
+  }
+
+  /** The pointer over a step in the row: the big box below shows it. */
+  _pbigHover(e) {
+    const cell = e.target.closest?.("#preview [data-pi]");
+    if (!cell || !this._routine) return;
+    const n = Number(cell.dataset.pi);
+    if (n === this._pbigIdx) return;
+    this._pbigIdx = n;
+    const r = this._routine, steps = r.steps.filter((s) => r.agenda || Number(s.minutes) > 0), box = this.shadowRoot.getElementById("pbig");
+    if (box && steps[n]) { box.innerHTML = this._pbigHtml(steps[n]); requestAnimationFrame(() => this._paintGlass()); }
   }
 
   // ------------------------------------------------------------ picture framing per step
@@ -3863,7 +3889,7 @@ class BildschemaPanel extends HTMLElement {
     }
     const total = this.shadowRoot.getElementById("total");
     if (total) total.textContent = T("Totalt {0}", dur(this._total(r)));
-    const prev = this.shadowRoot.getElementById("preview");
+    const prev = this.shadowRoot.getElementById("pwrapr");
     if (prev) { prev.innerHTML = this._previewHtml(r); requestAnimationFrame(() => this._paintGlass()); }
     if (f === "minutes" || f === "name") this._refreshCal();
   }
