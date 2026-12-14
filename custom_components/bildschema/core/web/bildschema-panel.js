@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.164";
+const VERSION = "0.0.165";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -2858,11 +2858,12 @@ class BildschemaPanel extends HTMLElement {
       const target = this._pvTarget(), tab = this._tab === "preview";
       const msg = { screen: target?.[2].id || null, view: tab ? target?.[3] || null : null };
       const pvb = tab && String(this._pv.routine || "").startsWith("b:") ? this._pv.routine.slice(2) : null;
-      if (this._boardOpen() || pvb) msg.board = pvb || this._bdSel || null;
-      // The board being edited, as it is now (not saved): its settings; fish, trophies and such follow on Save.
-      const bd = !pvb && this._boardOpen() && this._bdData().boards.find((x) => x.id === this._bdSel);
-      if (bd?.id) msg.board_draft = cleanBoard(bd);
-      else if (this._routineOpen()) Object.assign(msg, this._pvDraft());
+      if (this._boardOpen() || pvb) {
+        msg.board = pvb || this._bdSel || null;
+        // The board being edited, as it is now (not saved): its settings; fish, trophies and such follow on Save.
+        const bd = !pvb && this._bdData().boards.find((x) => x.id === this._bdSel);
+        if (bd?.id) msg.board_draft = cleanBoard(bd);
+      } else if (this._routineOpen()) Object.assign(msg, this._pvDraft());
       else if (tab && this._pv.routine) {
         const { r } = this._pvCtx();
         Object.assign(msg, { routine: this._pv.routine }, r?.agenda ? { step: this._pvStepAt(r, this._pv.position) } : { position: this._pv.position });

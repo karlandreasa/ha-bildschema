@@ -531,6 +531,9 @@ Ordning (HA-versionen ska fungera efter varje steg):
    `remote_ok` alla. Klocka/rubrik när bara en del av rutinen visas (Visning list/now): dolda som förval, rutinens egen
    inställning visar dem (`showing.clock_view(state, url_view)`; skärmens extra adresser alltid utan; visningssidan visar
    banden när klockan/rubriken är på även i v-timeline/v-now).
+   0.0.165: Buggar från 0.0.161: förhandsvisningsfliken visade inga tavlor (`_pvSend`: tavelgrenen bröt else-if-kedjan,
+   "b:<id>" skickades som rutin). Tavlor visar aldrig rubriken under klockan (`showing.clock_view`: title av) – en egen
+   klockinställning tog annars med förvalets rubrik, och den tomma rubriken gav ett svart band överst (akvariet).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

@@ -269,7 +269,8 @@ class Showing:
         if not b.get("clock_view") and b.get("type") in self.FULL_BOARDS:
             return {"clock": {"on": b.get("type") != "web" or bool(b.get("clock")), "pos": "br", "size": 100, "mode": "overlay"},
                     "title": {**self.CLOCK_BASE, "on": False}}
-        return view(b.get("clock_view"))
+        # (a board has no name under the clock – an empty one took a band of its own, black above the board)
+        return {**view(b.get("clock_view")), "title": {**self.CLOCK_BASE, "on": False}}
 
     def split(self, screen_id: str | None, runs: list[dict[str, Any]], now: datetime) -> list[str] | None:
         """Two things at once: [left, right], the one that began first on the left. At most one routine (the one the
