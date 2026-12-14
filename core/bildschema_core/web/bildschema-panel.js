@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.155";
+const VERSION = "0.0.156";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -1645,7 +1645,10 @@ class BildschemaPanel extends HTMLElement {
         <div class="ptitle">${esc(s.title)}</div>${r.agenda ? "" : `<div class="pbar"></div>`}</div>`;
     }).join("");
     if (!steps.length) return row;
-    return `<div class="preview" id="preview">${row}</div><div class="pbig" id="pbig">${this._pbigHtml(steps[Math.min(this._pbigIdx || 0, steps.length - 1)])}</div>`;
+    // Only what the routine shows (Display): all steps = the row, only the current step = the big box, else both.
+    const show = this._routineDisplay(r);
+    const big = `<div class="pbig" id="pbig">${this._pbigHtml(steps[Math.min(this._pbigIdx || 0, steps.length - 1)])}</div>`;
+    return `${show === "now" ? "" : `<div class="preview" id="preview">${row}</div>`}${show === "list" ? "" : big}`;
   }
 
   _pbigHtml(s) {
