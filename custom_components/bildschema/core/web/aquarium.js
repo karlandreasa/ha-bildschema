@@ -545,7 +545,6 @@
         ctx.fillStyle = lg;
         ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + w, 0); ctx.lineTo(x + w + sl, H * 0.85); ctx.lineTo(x + sl - w * 0.5, H * 0.85); ctx.fill();
       }
-      ctx.fillStyle = "rgba(255,255,255,0.18)"; ctx.fillRect(0, 0, W, Math.max(2, H * 0.012));  // the surface
     }
     // Far-away hills of sand and dark water at the back.
     ctx.fillStyle = lamp ? hsl(hue, 40, 22, 0.5) : hsl(hue, 30, 8, 0.6);

@@ -480,6 +480,7 @@ Ordning (HA-versionen ska fungera efter varje steg):
    `board_aquarium_restore {board, data: {fish, seed, moves, planted}}`; inställningarna följer tavlan).
    0.0.156: Rutinens förhandsvisning i redigeraren följer Visning: "list" = bara raden, "now" = bara stora rutan
    (det moment som senast pekades på, annars det första), "both" = båda.
+   0.0.157: akvariet – den ljusa randen överst (vattenytan när lampan är på) är borttagen.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
