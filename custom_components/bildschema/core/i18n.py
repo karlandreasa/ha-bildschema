@@ -71,6 +71,8 @@ EN: dict[str, str] = {
     "Välj tv:n från integrationen Android Debug Bridge eller Android TV Remote": "Choose the TV from the Android Debug Bridge or Android TV Remote integration",
     "Webbläsaren öppnad (den visar sin startsida, som ska vara {url})": "Browser opened (it shows its start page, which should be {url})",
     "Tavlan finns inte": "The board does not exist",
+    "Tavlan har inga skärmar – välj en skärm.": "The board has no screens – choose a screen.",
+    "Okänt: {name}": "Unknown: {name}",
     "Punkten finns inte": "The item does not exist",
     "Raden finns inte": "The row does not exist",
     "Inte tillåtet": "Not allowed",

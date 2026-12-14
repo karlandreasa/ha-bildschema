@@ -7,10 +7,10 @@ from bildschema_core import api, manager as M, boards as B, screens as S
 from bildschema_core.errors import BildschemaError
 M.time.time = lambda: NOW[0].timestamp()  # the test runs on its own clock
 
-EXPECTED = {"glass", "fish_proposal", "board_aquarium_restore", "remote_sound", "remote_record", "board_aquarium", "remote_accounts", "remote_show", "remote_close_all", "replace_entities", "board_progress", "remote_progress", "backup_info", "backup_undo", "agenda", "agenda_check", "agenda_close", "get", "save_routines", "save_settings",
-            "new_key", "upload_image", "delete_image", "start_now", "stop_now", "delete_sound", "test_sound", "light_test",
+EXPECTED = {"glass", "fish_proposal", "board_aquarium_restore", "remote_sound", "remote_record", "board_aquarium", "remote_accounts", "remote_show", "remote_close_all", "show", "stop", "replace_entities", "board_progress", "remote_progress", "backup_info", "backup_undo", "agenda", "agenda_check", "agenda_close", "get", "save_routines", "save_settings",
+            "new_key", "upload_image", "delete_image", "delete_sound", "test_sound", "light_test",
             "test_screen", "import_media", "frame", "preview_state", "ssh_key", "tls_status", "tls_setup", "save_boards",
-            "board_check", "board_reset", "media_folders", "boards", "board_show", "board_stop",
+            "board_check", "board_reset", "media_folders", "boards",
             "remote", "remote_check", "users", "user_save", "user_delete"}
 names = {t.split("/", 1)[1] for t in api.COMMANDS}
 assert names == EXPECTED, (names ^ EXPECTED)
@@ -47,7 +47,7 @@ async def main():
     except BildschemaError as e: print("test_screen error:", e)
     try: await run(admin, {"type": "bildschema/tls_status"})
     except BildschemaError as e: print("tls:", e)
-    await run(admin, {"type": "bildschema/start_now", "routine_id": m.routines[0]["id"]})
+    await run(admin, {"type": "bildschema/show", "ref": f"r:{m.routines[0]['id']}"})
     ag = await run(user, {"type": "bildschema/agenda"}); a = ag["agendas"][0]
     ag = await run(user, {"type": "bildschema/agenda_check", "key": a["key"], "step": a["steps"][0]["id"], "done": True})
     print("ticked:", [s["done"] for s in ag["agendas"][0]["steps"]])

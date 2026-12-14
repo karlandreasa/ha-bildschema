@@ -77,11 +77,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         routine = next((r for r in manager.routines if r["id"] == call.data["routine"] or _norm(r["name"]) == wanted), None)
         if not routine:
             raise HomeAssistantError(tr(hass, "Rutinen finns inte"))
-        await manager.async_start_now(routine["id"])
+        await control.async_show(hass, f"r:{routine['id']}")
 
     async def _stop(_call: ServiceCall) -> None:
-        await manager.async_stop_now()
-        hass.async_create_task(screens.async_after_stop())
+        await control.async_stop(hass, "r:")
 
     # Boards: tick off checklist items and give points from automations (boards by title or id).
     async def _check(call: ServiceCall) -> None:
@@ -97,10 +96,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Boards and screens from automations and scripts (places and screens by name or id).
     async def _show(call: ServiceCall) -> None:
-        await control.async_show(hass, control.find_place(hass, call.data["place"]), boards.find(call.data["board"])["id"])
+        sid = control.find_place(hass, call.data["place"]).split(":", 1)[1]
+        await control.async_show(hass, f"b:{boards.find(call.data['board'])['id']}", [sid])
 
     async def _unshow(call: ServiceCall) -> None:
-        await control.async_stop(hass, control.find_place(hass, call.data["place"]))
+        await control.async_stop(hass, "b:", [control.find_place(hass, call.data["place"]).split(":", 1)[1]])
 
     async def _screen(call: ServiceCall) -> None:
         await control.async_screen(hass, control.find_screen(hass, call.data["screen"]), call.service == "screen_on")

@@ -447,16 +447,19 @@ async def delete_image(p, caller, msg):
     await _mgr(p).async_delete_image(msg["image_id"])
 
 
-@command("bildschema/start_now", {vol.Required("routine_id"): str, vol.Optional("screens"): vol.Any(None, [str])})
-async def start_now(p, caller, msg):
-    """Show a routine now: on its own screens, or on the screens given."""
-    await _mgr(p).async_start_now(msg["routine_id"], msg.get("screens"))
+REF = vol.All(str, vol.Match(r"^[rb]:"))  # "r:<routine id>" / "b:<board id>" ("r:" / "b:" = any)
 
 
-@command("bildschema/stop_now", {vol.Optional("routine_id"): str})
-async def stop_now(p, caller, msg):
-    await _mgr(p).async_stop_now(msg.get("routine_id"))
-    p.create_task(p.objects["screens"].async_after_stop())
+@command("bildschema/show", {vol.Required("ref"): REF, vol.Optional("screens"): vol.Any(None, [str])})
+async def show(p, caller, msg):
+    """Show a routine or board now: on its own screens, or on the screens given (see control.async_show)."""
+    await control.async_show(p, msg["ref"], msg.get("screens"))
+
+
+@command("bildschema/stop", {vol.Optional("ref"): vol.Any(None, REF), vol.Optional("screens"): vol.Any(None, [str])})
+async def stop(p, caller, msg):
+    """Stop showing a routine or board (this time), or everything (see control.async_stop)."""
+    await control.async_stop(p, msg.get("ref"), msg.get("screens"))
 
 
 @command("bildschema/delete_sound", {vol.Required("sound_id"): str})
@@ -683,20 +686,6 @@ async def boards_get(p, caller, msg):
     return _boards(p).export()
 
 
-@command("bildschema/board_show", {vol.Required("board"): str, vol.Required("place"): str})
-async def board_show(p, caller, msg):
-    """Show a board now on a screen ("screen:<id>"; one that is off is turned on)."""
-    await control.async_show(p, msg["place"], msg["board"])
-    return _boards(p).export()
-
-
-@command("bildschema/board_stop", {vol.Required("place"): str})
-async def board_stop(p, caller, msg):
-    """Stop "show now"; a screen is put back (and turned off if it was off before)."""
-    await control.async_stop(p, msg["place"])
-    return _boards(p).export()
-
-
 # ---------------------------------------------------------------- backup
 @command("bildschema/backup_info")
 async def backup_info(p, caller, msg):
@@ -815,24 +804,13 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
     return out
 
 
-def _remote_places(p: Platform) -> list[str]:
-    """Where an administrator's board from the remote control is shown: the chosen screens (all if none chosen)."""
-    ids = [s["id"] for s in _mgr(p).settings.get("screens") or [] if s.get("enabled", True) is not False]
-    chosen = _mgr(p).settings.get("remote_screens")
-    return [f"screen:{i}" for i in ids if chosen is None or i in chosen]
-
-
-@command("bildschema/remote_show", {vol.Required("ref"): str})
+@command("bildschema/remote_show", {vol.Required("ref"): REF})
 async def remote_show(p, caller, msg):
     """The remote control (administrators): show a routine or agenda now (on its screens), or a board (also a split
-    screen) on the screens chosen for the remote control."""
-    ref = msg["ref"]
-    if ref.startswith("r:"):
-        await _mgr(p).async_start_now(ref[2:])
-    elif ref.startswith("b:"):
-        _boards(p).board(ref[2:])
-        for place in _remote_places(p):
-            await control.async_show(p, place, ref[2:])
+    screen) on the screens chosen for the remote control (all if none chosen). Answers with the remote's data."""
+    ids = [s["id"] for s in _mgr(p).settings.get("screens") or [] if s.get("enabled", True) is not False]
+    chosen = _mgr(p).settings.get("remote_screens")
+    await control.async_show(p, msg["ref"], None if msg["ref"].startswith("r:") else [i for i in ids if chosen is None or i in chosen])
     return await remote_data(p, caller)
 
 
@@ -902,11 +880,8 @@ async def remote_record(p, caller, msg):
 
 @command("bildschema/remote_close_all")
 async def remote_close_all(p, caller, msg):
-    """The remote control (administrators): stop everything started by hand – routines, agendas, boards."""
-    await _mgr(p).async_stop_now(None)
-    p.create_task(p.objects["screens"].async_after_stop())
-    for place in list(_boards(p).overrides):
-        await control.async_stop(p, place)
+    """The remote control (administrators): stop everything shown now – routines, agendas, boards."""
+    await control.async_stop(p, None)
     return await remote_data(p, caller)
 
 

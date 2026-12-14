@@ -513,6 +513,12 @@ Ordning (HA-versionen ska fungera efter varje steg):
    rutinen + läget: fliken `this._pv`, redigeraren `this._edPv`, `_pvSetPos`, `_pvStepPos` när man pekar på ett moment).
    En timer (`_startPreview`) för fliken och redigeraren: ▶ flyttar fram, fliken frågar varje sekund, redigeraren var 15:e
    (eller varje sekund när ▶ spelar); `_pvStep`/`_edPreviewTick` borta.
+   0.0.163: Storstädningen steg 2, del A: allt visa/sluta visa via `control.async_show(p, ref, screens)` och
+   `control.async_stop(p, ref, screens)` (ref "r:<id>"/"b:<id>", "r:"/"b:" = vilken som helst, None = allt; screens None =
+   egna: rutinens skärmar / tavlans kalenderskärmar, annars alla). Panelens kommandon `show {ref, screens?}` och
+   `stop {ref?, screens?}` ersätter start_now/stop_now/board_show/board_stop; remote_show/remote_close_all (fjärrkontrollens
+   behörighet + svar) och HA:s tjänster/väljare är tunna omslag. agenda_close (avbockningens "Stäng", användare) kvar.
+   45 kommandon. Test `start_on.py`. Kvar: del B (skärmstyrningen som önskat läge per skärm med kö).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
@@ -557,7 +563,7 @@ B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid pus
   (Broadcom/Cypress) får spridas binärt, oförändrat, för Raspberry Pi – licenstexterna ska ligga kvar.
 
 ## Storstädning av vad som visas (beslutad 2026-12-14; release 1 = 0.0.149 ✅)
-Kvar: (release 2) allt via två kommandon "visa"/"sluta visa" + skärmstyrningen som önskat läge per skärm med kö (ett steg
+Kvar: (release 2) ~~allt via två kommandon "visa"/"sluta visa"~~ ✅ 0.0.163 + skärmstyrningen som önskat läge per skärm med kö (ett steg
 i taget); bildutsnittet ✅ (0.0.150, 0.0.152). Agenda-kortet och fjärrkontrollen använder redan
 samma kommandon (agenda_check/agenda_close).
 - **Motor** `showing.py`: EN funktion avgör vad en skärm visar (tv-sida, förhandsgranskning, fjärrkontroll, skärmstyrning,

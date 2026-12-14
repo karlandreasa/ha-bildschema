@@ -33,8 +33,8 @@ const hass = { user: { is_admin: !location.search.includes('user') }, standalone
    if (m.type==="bildschema/agenda_close") { window.AG=window.AG.filter(a=>a.key!==m.key); return {agendas:window.AG}; }
    if (m.type==="bildschema/save_boards") { data.boards={boards:JSON.parse(JSON.stringify(m.boards)),night:m.night,overrides:(data.boards||{}).overrides||{}}; return data.boards; }
    if (m.type==="bildschema/boards") return data.boards;
-   if (m.type==="bildschema/board_show") { data.boards.overrides={...(data.boards.overrides||{}),[m.place]:m.board}; return data.boards; }
-   if (m.type==="bildschema/board_stop") { const o={...(data.boards.overrides||{})}; delete o[m.place]; data.boards.overrides=o; return data.boards; }
+   if (m.type==="bildschema/show" && m.ref.startsWith("b:")) { const o={...(data.boards.overrides||{})}; for (const s of (m.screens||(data.settings.screens||[]).map(x=>x.id))) o["screen:"+s]=m.ref.slice(2); data.boards.overrides=o; return data; }
+   if (m.type==="bildschema/stop") { const o={...(data.boards.overrides||{})}; for (const k of Object.keys(o)) if (!m.ref || m.ref==="b:" || m.ref==="b:"+o[k]) delete o[k]; data.boards.overrides=o; return data; }
    if (m.type==="bildschema/media_folders") return {folders:["local/","local/Foton","local/Foton/Semester 2024"]};
    if (m.type==="bildschema/board_check"||m.type==="bildschema/board_reset") return data.boards;
    if (m.type==="bildschema/preview_state" && m.board) { m.boards=[m.board]; const b=data.boards.boards.find(x=>x.id===m.boards[0]); if(!b) return {now:Date.now(),routine:null}; let bj=JSON.parse(JSON.stringify(b)); if(b.type==="photos") bj.photos=[svg("🌅"),svg("🏖️")]; if(b.type==="highscore") bj.rows=[...bj.rows].sort((a,c)=>c.score-a.score); return {now:Date.now(),utc_offset:3600,routine:null,theme:"dark",show_seconds:true,board:{rotate:30,list:[bj]}}; }

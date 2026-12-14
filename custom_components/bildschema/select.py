@@ -80,10 +80,11 @@ class PlaceSelect(BildschemaEntity, SelectEntity):
         return next((label for i, label in self._labels() if i == bid), self._none)
 
     async def async_select_option(self, option: str) -> None:
+        sid = self.key.split(":", 1)[1]
         if option == self._none:
-            await control.async_stop(self.hass, self.key)
+            await control.async_stop(self.hass, "b:", [sid])
             return
         bid = next((i for i, label in self._labels() if label == option), None)
         if bid is None:
             raise HomeAssistantError(tr(self.hass, "Tavlan finns inte"))
-        await control.async_show(self.hass, self.key, bid)
+        await control.async_show(self.hass, f"b:{bid}", [sid])

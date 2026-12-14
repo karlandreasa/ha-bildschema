@@ -26,12 +26,12 @@ def find_screen(hass: HomeAssistant, wanted: str) -> dict[str, Any]:
     return _c.find_screen(HaPlatform.of(hass), wanted)
 
 
-async def async_show(hass: HomeAssistant, place: str, board_id: str) -> None:
-    await _c.async_show(HaPlatform.of(hass), place, board_id)
+async def async_show(hass: HomeAssistant, ref: str, screens: list[str] | None = None) -> None:
+    await _c.async_show(HaPlatform.of(hass), ref, screens)
 
 
-async def async_stop(hass: HomeAssistant, place: str) -> None:
-    await _c.async_stop(HaPlatform.of(hass), place)
+async def async_stop(hass: HomeAssistant, ref: str | None = None, screens: list[str] | None = None) -> None:
+    await _c.async_stop(HaPlatform.of(hass), ref, screens)
 
 
 async def async_screen(hass: HomeAssistant, sc: dict[str, Any], on: bool) -> None:

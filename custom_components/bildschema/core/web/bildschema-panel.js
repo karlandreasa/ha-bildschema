@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.162";
+const VERSION = "0.0.163";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -793,7 +793,6 @@ const EN = {
   "Pågår enligt kalendern": "Running by the calendar",
   "Så här visas tavlan på {0} (tv 16:9), med ändringarna som inte är sparade än. Det som ändras med egna knappar (t.ex. fiskar och pokaler) syns när du sparat.": "This is how the board is shown on {0} (16:9 TV), including changes not saved yet. What is changed with buttons of its own (e.g. fish and trophies) shows once you save.",
   "Så här visas rutinen på {0} (tv 16:9), med ändringarna som inte är sparade än. Peka på ett moment – här eller i listan ovan – för att se det som pågående.": "This is how the routine is shown on {0} (16:9 TV), including changes not saved yet. Point at a step – here or in the list above – to see it as the current one.",
-  "Tavlan har inga skärmar – välj en skärm.": "The board has no screens – choose a screen.",
   "skärmen": "the screen",
   "Tavlans skärmar": "The board's screens",
   "Rutinens skärmar": "The routine's screens",
@@ -2248,30 +2247,16 @@ class BildschemaPanel extends HTMLElement {
     </div>`;
   }
 
-  /** "Show now" / "Stop showing" for a routine or a board (saved first). */
+  /** "Show now" / "Stop showing" for a routine or a board (saved first): the server's "show" / "stop". */
   async _showNow(kind, id, stop) {
     const ids = (this._data.settings.screens || []).filter((sc) => sc.enabled !== false).map((sc) => sc.id);
     try {
       if (kind === "board") {
         if (!(this._data.boards?.boards || []).some((x) => x.id === id)) { this._toast(T("Spara tavlan först."), true); return; }
-        const b = this._data.boards.boards.find((x) => x.id === id);
-        let res;
-        if (stop) {
-          for (const [k, v] of Object.entries(this._data.boards.overrides || {})) if (v === id) res = await this._ws("board_stop", { place: k });
-        } else {
-          const screens = this._showOn === "all" ? ids : this._showOn === "own" ? (b.screens ?? ids).filter((s) => ids.includes(s)) : [this._showOn.slice(7)];
-          if (!screens.length) { this._toast(T("Tavlan har inga skärmar – välj en skärm."), true); return; }
-          for (const s of screens) res = await this._ws("board_show", { board: id, place: `screen:${s}` });
-        }
-        if (res) this._data.boards = res;
-      } else {
-        if (this._dirty && !(await this._saveRoutines())) return;
-        if (stop) this._apply(await this._ws("stop_now", { routine_id: id }), false);
-        else {
-          const screens = this._showOn === "all" ? ids : this._showOn === "own" ? null : [this._showOn.slice(7)];
-          this._apply(await this._ws("start_now", { routine_id: id, ...(screens ? { screens } : {}) }), false);
-        }
-      }
+      } else if (this._dirty && !(await this._saveRoutines())) return;
+      const ref = `${kind === "board" ? "b" : "r"}:${id}`;
+      const screens = this._showOn === "all" ? ids : this._showOn === "own" ? null : [this._showOn.slice(7)];
+      this._apply(await this._ws(stop ? "stop" : "show", stop ? { ref } : { ref, screens }), false);
       this._toast(stop ? T("Visas inte längre.") : T("Visas nu."));
       this._render();
     } catch (err) { this._toast(errText(err), true); }
@@ -3970,7 +3955,7 @@ class BildschemaPanel extends HTMLElement {
       case "save": this._saveRoutines(); break;
       case "shownow": case "showstop": this._showNow(el.dataset.kind, el.dataset.id, act === "showstop"); break;
       case "stopnow": this._do(async () => {
-        this._apply(await this._ws("stop_now", el.dataset.rid ? { routine_id: el.dataset.rid } : {}), false); this._render();
+        this._apply(await this._ws("stop", { ref: `r:${el.dataset.rid || ""}` }), false); this._render();
       }); break;
       case "pick": this._picker = { step: i }; this._render(); break;
       case "mediabrowse":
