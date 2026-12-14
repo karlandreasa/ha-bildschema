@@ -55,12 +55,12 @@ def routine_on(settings: dict[str, Any], routine: dict[str, Any], screen_id: str
 
 
 def inst_on(settings: dict[str, Any], inst: dict[str, Any], screen_id: str | None) -> bool:
-    """A run of a routine on this screen: the routine's screens, and for one started by hand the screens it was
-    started on (a later start on some of them took those over)."""
-    if not routine_on(settings, inst["routine"], screen_id):
-        return False
+    """A run of a routine on this screen: by the calendar the routine's screens; started by hand the screens it was
+    started on (its own, or the ones chosen with "Show now on"; a later start on some of them took those over)."""
     screens = inst.get("screens")
-    return screens is None or not screen_id or screen_id in screens
+    if screens is not None:
+        return not screen_id or screen_id in screens
+    return routine_on(settings, inst["routine"], screen_id)
 
 
 def board_on(board: dict[str, Any], screen_id: str | None) -> bool:

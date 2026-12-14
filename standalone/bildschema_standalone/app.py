@@ -41,7 +41,7 @@ _LOGGER = logging.getLogger("bildschema")
 CORE_WEB = Path(api.__file__).parent / "web"
 OWN_WEB = Path(__file__).parent / "web"
 COOKIE = "bildschema_session"
-STATIC_NAME = re.compile(r"^[\w.-]+\.(js|png|svg|css|json)$")
+STATIC_NAME = re.compile(r"^[\w.-]+\.(js|png|svg|css|json|html)$")
 
 
 class Server(DisplayServer):

@@ -838,16 +838,16 @@ class BildschemaManager:
         sc = next((x for x in self.settings.get("screens") or [] if screen_id and x.get("id") == screen_id), None)
         return bool(sc and sc.get("type") in TV_TYPES)
 
-    async def async_start_now(self, routine_id: str) -> None:
-        """Start a routine by hand on its screens: it takes over those screens from one started by hand before
-        (which goes on where it still is)."""
+    async def async_start_now(self, routine_id: str, screens: list[str] | None = None) -> None:
+        """Start a routine by hand on its screens (or on `screens`): it takes over those screens from one started by
+        hand before (which goes on where it still is)."""
         from .showing import routine_screens  # noqa: PLC0415 – showing imports this module's neighbours
         routine = self.routine(routine_id)
         if not routine:
             raise error(tr(self.p.language, "Rutinen finns inte"))
         if (not routine.get("steps")) if routine.get("agenda") else self.total_minutes(routine) <= 0:
             raise error(tr(self.p.language, "Rutinen har inga moment"))
-        mine = routine_screens(self.settings, routine)
+        mine = list(screens) if screens is not None else routine_screens(self.settings, routine)
         all_ids = [sc["id"] for sc in self.settings.get("screens") or []]
         kept = []
         for m in self.manual:

@@ -463,6 +463,14 @@ Ordning (HA-versionen ska fungera efter varje steg):
    stannat (inte vid varje steg i en dragning), och ingen omritning av hela panelen när man släpper (ryckte på mobil).
    Inbränningsskyddet: inte i halvor (`PART`) eller på genomskinliga sidor; pixlarna sätts i en ImageData-buffert och
    läggs ut med ett putImageData högst var 50:e ms (förut fillRect per pixel – tv:n hackade).
+   0.0.154: "Visa nu på [Rutinens/Tavlans skärmar | en skärm | Alla skärmar]" + "Sluta visa" (+ "Stoppa den här
+   gången" när en rutin går enligt kalendern) – samma rad överst för rutiner, rutiner utan tid och tavlor
+   (`_showRowHtml`, `_showNow`; `_showOn`). `start_now {routine_id, screens?}` → `manager.manual[...]["screens"]`;
+   en körning startad för hand visas på SINA skärmar även om rutinen inte är vald där (`showing.inst_on`). Tavlor:
+   board_show per skärm. Tavlans redigerare har en egen förhandsvisning (iframe som fliken, den sparade tavlan, på
+   förhandsvisningens valda skärm); "Förhandsvisa →" borta. Förhandsvisningsfliken listar rutiner utan tid (ingen
+   tidsreglage). Fristående: `/bildschema_static/` släppte inte igenom .html – förhandsvisningen var alltid svart där.
+   Test `dev/stubtests/start_on.py`.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

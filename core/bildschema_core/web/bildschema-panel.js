@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.153";
+const VERSION = "0.0.154";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -38,7 +38,6 @@ const EN = {
   "Totalt {0}": "Total {0}",
   "Spara": "Save",
   "Ångra ändringar": "Undo changes",
-  "Visa på skärmen nu": "Show on the display now",
   "Ta bort rutin": "Delete routine",
   "Ta bort rutinen \"{0}\"?": "Delete the routine \"{0}\"?",
   "Sparat.": "Saved.",
@@ -266,11 +265,9 @@ const EN = {
   "Annat": "Other",
   "Inga fler tv-apparater hittades. Lägg till tv:n i Home Assistant först (LG webOS TV, Android TV Remote/Android Debug Bridge eller Samsung Smart TV).": "No more TVs found. Add the TV to Home Assistant first (LG webOS TV, Android TV Remote/Android Debug Bridge or Samsung Smart TV).",
   "Tv": "TV",
-  "Förhandsvisa": "Preview",
   "Som det ser ut just nu": "As it looks right now",
   "på": "on",
   "Visar tavlan här utan att skärmarna påverkas.": "Shows the board here without affecting the screens.",
-  "Starta om på skärmen": "Restart on the screen",
   "senaste knapp: {0}": "last key: {0}",
   "Sidan på skärmen hördes senast av för {0} min sedan.": "The page on the screen was last heard from {0} min ago.",
   "helskärm ✓": "full screen ✓",
@@ -286,7 +283,6 @@ const EN = {
   "Sidan på skärmen just nu": "The page on the screen now",
   "Visa nu på": "Show now on",
   "Visa nu": "Show now",
-  "visar {0}": "showing {0}",
   "Visas nu på {0}": "Showing now on {0}",
   "Sluta visa": "Stop showing",
   "Stoppa den här gången": "Stop this time",
@@ -778,6 +774,15 @@ const EN = {
   "Mindre än hela bilden": "Smaller than the whole picture",
   "mellanslag": "space",
   "Spara tavlan först.": "Save the board first.",
+  "Pågår enligt kalendern": "Running by the calendar",
+  "Så här visas den sparade tavlan på {0}.": "This is how the saved board is shown on {0}.",
+  "Tavlan har inga skärmar – välj en skärm.": "The board has no screens – choose a screen.",
+  "Visar rutinen utan tid här (inget avbockat) utan att skärmarna påverkas.": "Shows the untimed routine here (nothing ticked off) without affecting the screens.",
+  "skärmen": "the screen",
+  "Tavlans skärmar": "The board's screens",
+  "Rutinens skärmar": "The routine's screens",
+  "Alla skärmar": "All screens",
+  "Startar rutinen nu. En skärm som är avstängd slås på.": "Starts the routine now. A screen that is off is turned on.",
 };
 function T(sv, ...args) {
   const s = LANG === "sv" ? sv : (EN[sv] ?? sv);
@@ -1503,6 +1508,7 @@ class BildschemaPanel extends HTMLElement {
     this._afterCal(wkScroll);
     this._refocus(keep);
     lockScroll(this, !!this.shadowRoot.querySelector(".modal"));
+    if (this._boardOpen()) requestAnimationFrame(() => this._pvLayout());  // (the board's own preview)
     if (this._isOpen("light") && this._tab === "routines") this._mountLightPickers();
     this._mountRemote();
     this._mountAgendaCard();
@@ -1584,9 +1590,7 @@ class BildschemaPanel extends HTMLElement {
             <button class="icon" data-act="remove" data-i="${i}" title="${esc(T("Ta bort"))}">✕</button>
           </div></div>`;
       }).join("");
-      const running = (this._data.manual || []).some((x) => x.routine === r.id);
-      const scheduled = this._runsNow().some((x) => !x.manual && x.routine === r.id);
-      editor = `<div class="card">
+      editor = `${this._showRowHtml("routine", r)}<div class="card">
         <label class="field">${esc(T("Namn"))}<input data-f="name" value="${esc(r.name)}"></label>
         <div class="muted" id="hintname" style="margin:-4px 0 14px">${ag
           ? T("Rutinen utan tid visas när en händelse i kalendern som heter <b>{0}</b> börjar, och ligger kvar tills händelsen slutar.", esc(r.name))
@@ -1607,8 +1611,6 @@ class BildschemaPanel extends HTMLElement {
         <div class="actions">
           <button class="btn primary" data-act="save" ${this._dirty ? "" : "disabled"}>${esc(T("Spara"))}</button>
           <button class="btn" data-act="revert" ${this._dirty ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
-          <button class="btn" data-act="startnow">${esc(running ? "▶ " : "")}${esc(T(running ? "Starta om på skärmen" : "Visa på skärmen nu"))}</button>
-          ${running || scheduled ? `<button class="btn" data-act="stopnow" data-rid="${esc(r.id)}">■ ${esc(T(running ? "Sluta visa" : "Stoppa den här gången"))}</button>` : ""}
           <span style="flex:1"></span>
           <button class="btn danger" data-act="delroutine">${esc(T(ag ? "Ta bort rutin utan tid" : "Ta bort rutin"))}</button>
         </div>
@@ -2100,7 +2102,10 @@ class BildschemaPanel extends HTMLElement {
         <li>${T("<b>Visa nu</b> gäller tills du slutar visa den eller en rutin börjar på skärmen.")}</li>
         <li>${T("<b>Från resten av Home Assistant</b>: varje skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu och en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.")}</li>
       </ul>`;
-    return `${this._showNowHtml(b)}${this._boardEditor(b, status)}
+    return `${this._showRowHtml("board", b)}${this._boardEditor(b, status)}
+      <div class="card"><h2>${esc(T("Förhandsvisning"))}</h2>
+        <p class="muted" style="margin-top:0">${esc(T("Så här visas den sparade tavlan på {0}.", this._pvTarget()?.[1] || T("skärmen")))}</p>
+        <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div></div>
       <div class="card"><h2>${esc(T("Var tavlan visas"))}</h2>
         ${help}
         ${whereLine}
@@ -2111,21 +2116,59 @@ class BildschemaPanel extends HTMLElement {
   }
 
   /** "Show now" on one address or screen at a time; each place has its own, independent of the others. */
-  _showNowHtml(b) {
-    const ov = this._data.boards?.overrides || {};
-    const targets = this._bdTargets();
-    if (!targets.find(([k]) => k === this._showTarget)) this._showTarget = targets[0]?.[0];
-    const names = Object.fromEntries(this._bdData().boards.map((x) => [x.id, x.title || T(BOARD_NAMES[x.type])]));
-    const opts = targets.map(([k, label]) => `<option value="${esc(k)}" ${k === this._showTarget ? "selected" : ""}>${esc(label)}${ov[k] ? ` · ${esc(T("visar {0}", names[ov[k]] || "?"))}` : ""}</option>`).join("");
-    const mine = targets.filter(([k]) => ov[k] === b.id);
+  /** "Show now on …" – the same for routines (timed and untimed) and boards: on its own screens (the default), one
+      screen or every screen; "Stop showing" when it is shown by hand; for a routine that runs by the calendar also
+      "Stop this time". */
+  _showRowHtml(kind, x) {
+    const targets = this._bdTargets(), ov = this._data.boards?.overrides || {};
+    const opts = [["own", kind === "board" ? "Tavlans skärmar" : "Rutinens skärmar"], ...targets.map(([k, label]) => [k, label]), ["all", "Alla skärmar"]];
+    if (!opts.some(([k]) => k === this._showOn)) this._showOn = "own";
+    const names = Object.fromEntries(targets.map(([k, label]) => [k, label]));
+    let on = [];
+    if (kind === "board") on = Object.keys(ov).filter((k) => ov[k] === x.id).map((k) => names[k] || k);
+    else for (const m of (this._data.manual || []).filter((mm) => mm.routine === x.id)) {
+      on.push(...(m.screens || targets.map(([k]) => k.slice(7))).map((id) => names[`screen:${id}`] || id));
+    }
+    const scheduled = kind !== "board" && this._runsNow().some((r) => !r.manual && r.routine === x.id);
     return `<div class="card shownow">
       <div class="row"><b>${esc(T("Visa nu på"))}</b>
-        <select data-shownow="1" style="flex:1;min-width:180px">${opts}</select>
-        <button class="btn primary" data-act="bdshow" data-id="${b.id}">▶ ${esc(T("Visa nu"))}</button></div>
-      ${mine.map(([k, label]) => `<div class="row showing"><span class="dot"></span><span style="flex:1">${esc(T("Visas nu på {0}", label))}</span>
-        <button class="btn" data-act="bdstop" data-place="${esc(k)}">■ ${esc(T("Sluta visa"))}</button></div>`).join("")}
-      <p class="muted" style="margin:6px 0 0">${esc(T("Visas tills du slutar visa den eller en rutin börjar på skärmen. En skärm som är avstängd slås på."))}</p>
+        <select data-showon="1" style="flex:1;min-width:180px">${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === this._showOn ? "selected" : ""}>${esc(T(l))}</option>`).join("")}</select>
+        <button class="btn primary" data-act="shownow" data-kind="${kind}" data-id="${esc(x.id)}">▶ ${esc(T("Visa nu"))}</button></div>
+      ${on.length ? `<div class="row showing"><span class="dot"></span><span style="flex:1">${esc(T("Visas nu på {0}", [...new Set(on)].join(", ")))}</span>
+        <button class="btn" data-act="showstop" data-kind="${kind}" data-id="${esc(x.id)}">■ ${esc(T("Sluta visa"))}</button></div>` : ""}
+      ${scheduled ? `<div class="row showing"><span class="dot"></span><span style="flex:1">${esc(T("Pågår enligt kalendern"))}</span>
+        <button class="btn" data-act="stopnow" data-rid="${esc(x.id)}">■ ${esc(T("Stoppa den här gången"))}</button></div>` : ""}
+      <p class="muted" style="margin:6px 0 0">${esc(T(kind === "board" ? "Visas tills du slutar visa den eller en rutin börjar på skärmen. En skärm som är avstängd slås på." : "Startar rutinen nu. En skärm som är avstängd slås på."))}</p>
     </div>`;
+  }
+
+  /** "Show now" / "Stop showing" for a routine or a board (saved first). */
+  async _showNow(kind, id, stop) {
+    const ids = (this._data.settings.screens || []).filter((sc) => sc.enabled !== false).map((sc) => sc.id);
+    try {
+      if (kind === "board") {
+        if (!(this._data.boards?.boards || []).some((x) => x.id === id)) { this._toast(T("Spara tavlan först."), true); return; }
+        const b = this._data.boards.boards.find((x) => x.id === id);
+        let res;
+        if (stop) {
+          for (const [k, v] of Object.entries(this._data.boards.overrides || {})) if (v === id) res = await this._ws("board_stop", { place: k });
+        } else {
+          const screens = this._showOn === "all" ? ids : this._showOn === "own" ? (b.screens ?? ids).filter((s) => ids.includes(s)) : [this._showOn.slice(7)];
+          if (!screens.length) { this._toast(T("Tavlan har inga skärmar – välj en skärm."), true); return; }
+          for (const s of screens) res = await this._ws("board_show", { board: id, place: `screen:${s}` });
+        }
+        if (res) this._data.boards = res;
+      } else {
+        if (this._dirty && !(await this._saveRoutines())) return;
+        if (stop) this._apply(await this._ws("stop_now", { routine_id: id }), false);
+        else {
+          const screens = this._showOn === "all" ? ids : this._showOn === "own" ? null : [this._showOn.slice(7)];
+          this._apply(await this._ws("start_now", { routine_id: id, ...(screens ? { screens } : {}) }), false);
+        }
+      }
+      this._toast(stop ? T("Visas inte längre.") : T("Visas nu."));
+      this._render();
+    } catch (err) { this._toast(errText(err), true); }
   }
 
   /** The screens that show a board when nothing else is shown (names). */
@@ -2304,7 +2347,7 @@ class BildschemaPanel extends HTMLElement {
       ${body}
       ${b.type === "split" ? "" : this._eventSoundHtml(b, evKinds(b), { start: "När tavlan börjar visas", done: b.type === "progress" ? "Full pott!" : "När allt är avbockat", row: "När ett ämne blir fullt" })}
       ${b.type === "split" ? "" : scaleRows(b, `data-b="${i}"`, this._isOpen("size"))}
-      <div class="actions" style="margin-top:14px"><button class="btn" data-act="bdpreview" data-id="${b.id}">${esc(T("Förhandsvisa"))} →</button>
+      <div class="actions" style="margin-top:14px">
         <button class="btn primary" data-act="bdsave" ${this._bdUnsaved && !this._bdSaving ? "" : "disabled"}>${esc(T("Spara"))}</button>
         <button class="btn" data-act="bdrevert" ${this._bdUnsaved ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
         <span class="${this._bdUnsaved ? "unsaved" : "muted"}" id="bdstatus">${esc(status)}</span><span style="flex:1"></span>
@@ -2483,17 +2526,6 @@ class BildschemaPanel extends HTMLElement {
     const bd = this._bdData();
     const b = bd.boards[Number(el.dataset.b)], r = Number(el.dataset.r);
     switch (act) {
-      case "bdpreview":
-        this._pv.routine = `b:${el.dataset.id}`; this._pv.playing = false; this._tab = "preview"; clearInterval(this._bdPoll);
-        this._render(); this._startPreview(); return;
-      case "bdshow": case "bdstop": {
-        const msg = act === "bdshow" ? { type: "board_show", board: el.dataset.id, place: this._showTarget } : { type: "board_stop", place: el.dataset.place };
-        const { type, ...data } = msg;
-        if (act === "bdshow" && !(this._data.boards?.boards || []).some((x) => x.id === msg.board)) { this._toast(T("Spara tavlan först."), true); return; }
-        this._ws(type, data).then((res) => { this._data.boards = res; this._render(); this._toast(act === "bdshow" ? T("Visas nu.") : T("Visas inte längre.")); },
-          (err) => this._toast(errText(err), true));
-        return;
-      }
       case "bdfishadd": this._aqDo(b, "add", null); return;
       case "bdfishcol": {  // the colour box under the fish: tap the same colour again to close it
         const same = this._fishPal?.r === r && this._fishPal?.c === el.dataset.c;
@@ -2708,7 +2740,9 @@ class BildschemaPanel extends HTMLElement {
     const pos = Math.min(this._pv.position, total);
     const sizes = PREVIEW_SIZES.map(([k, label]) => `<option value="${k}" ${this._pv.size === k ? "selected" : ""}>${esc(T(label))}</option>`).join("");
     const opts = [`<option value="">${esc(T("Som det ser ut just nu"))}</option>`,
-      `<optgroup label="${esc(T("Rutiner"))}">`, ...this._data.routines.filter((x) => this._total(x) > 0).map((x) => `<option value="${x.id}" ${x.id === this._pv.routine ? "selected" : ""}>${esc(x.name)}</option>`), "</optgroup>",
+      `<optgroup label="${esc(T("Rutiner"))}">`, ...this._data.routines.filter((x) => !x.agenda && this._total(x) > 0).map((x) => `<option value="${x.id}" ${x.id === this._pv.routine ? "selected" : ""}>${esc(x.name)}</option>`), "</optgroup>",
+      ...(this._data.routines.some((x) => x.agenda && x.steps?.length) ? [`<optgroup label="${esc(T("Rutiner utan tid"))}">`,
+        ...this._data.routines.filter((x) => x.agenda && x.steps?.length).map((x) => `<option value="${x.id}" ${x.id === this._pv.routine ? "selected" : ""}>${esc(x.name)}</option>`), "</optgroup>"] : []),
       ...(this._bdData().boards.length ? [`<optgroup label="${esc(T("Tavlor"))}">`, ...this._bdData().boards.map((b) => `<option value="b:${b.id}" ${`b:${b.id}` === this._pv.routine ? "selected" : ""}>${esc(b.title || T(BOARD_NAMES[b.type]))}</option>`), "</optgroup>"] : [])].join("");
     const places = this._pvTargets().map(([k, label]) => `<option value="${esc(k)}" ${k === this._pv.place ? "selected" : ""}>${esc(label)}</option>`).join("");
     const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
@@ -2722,11 +2756,12 @@ class BildschemaPanel extends HTMLElement {
         <span style="flex:1"></span>
         <a class="btn" href="${esc(url)}" target="_blank" rel="noreferrer">${esc(T("Öppna skärmens sida"))} ↗</a>
       </div>
-      ${r ? `<div class="row" style="margin-top:12px">
+      ${r && !r.agenda ? `<div class="row" style="margin-top:12px">
         <button class="btn small" data-act="pvplay">${this._pv.playing ? "⏸" : "▶"}</button>
         <input type="range" min="0" max="${total}" step="1" value="${pos}" data-pv="position" style="flex:1;min-width:180px">
         <span class="muted" id="pvtime" style="font-variant-numeric:tabular-nums">${mmss(pos)} / ${mmss(total)}</span>
-      </div>` : pvBoard ? `<p class="muted" style="margin-bottom:0">${esc(T("Visar tavlan här utan att skärmarna påverkas."))}</p>`
+      </div>` : r ? `<p class="muted" style="margin-bottom:0">${esc(T("Visar rutinen utan tid här (inget avbockat) utan att skärmarna påverkas."))}</p>`
+        : pvBoard ? `<p class="muted" style="margin-bottom:0">${esc(T("Visar tavlan här utan att skärmarna påverkas."))}</p>`
         : `<p class="muted" style="margin-bottom:0">${esc(T("Visar exakt det som skärmens sida visar just nu (även när tv:n är avstängd) – rutin, tavla, delad skärm eller svart. Välj en rutin eller tavla för att prova den här utan att skärmarna påverkas."))}</p>`}
       <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div>
     </div>`;
@@ -3727,7 +3762,7 @@ class BildschemaPanel extends HTMLElement {
       case "revert": this._routines = clone(this._data.routines); this._dirty = false;
         if (!this._routine) this._sel = this._routines[0]?.id ?? null; this._render(); break;
       case "save": this._saveRoutines(); break;
-      case "startnow": this._startNow(); break;
+      case "shownow": case "showstop": this._showNow(el.dataset.kind, el.dataset.id, act === "showstop"); break;
       case "stopnow": this._do(async () => {
         this._apply(await this._ws("stop_now", el.dataset.rid ? { routine_id: el.dataset.rid } : {}), false); this._render();
       }); break;
@@ -3921,7 +3956,7 @@ class BildschemaPanel extends HTMLElement {
     if (t.dataset.f === "bksecrets") { this._bkSecrets = t.checked; this._render(); return; }
     if (t.dataset.bdup !== undefined) { this._bdUpload(t); return; }
     if (t.dataset.addscreen) { if (t.value) this._addScreen(t.value); return; }
-    if (t.dataset.shownow) { this._showTarget = t.value; return; }
+    if (t.dataset.showon) { this._showOn = t.value; return; }
     if (t.dataset.scown) {
       const b = this._bdData().boards[Number(t.dataset.b)];
       b[t.dataset.scown] = t.checked ? { w: 90, h: 90 } : null;
@@ -4747,12 +4782,6 @@ class BildschemaPanel extends HTMLElement {
       this._toast(T("Sparat.")); this._render();
       return true;
     });
-  }
-
-  async _startNow() {
-    if (this._dirty && !(await this._saveRoutines())) return;
-    const id = this._sel;
-    this._do(async () => { this._apply(await this._ws("start_now", { routine_id: id }), false); this._toast(T("Sparat.")); this._render(); });
   }
 
   /** Copies exactly the text. The clipboard API only exists on https (or localhost); on plain http

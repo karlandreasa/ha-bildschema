@@ -435,9 +435,10 @@ async def delete_image(p, caller, msg):
     await _mgr(p).async_delete_image(msg["image_id"])
 
 
-@command("bildschema/start_now", {vol.Required("routine_id"): str})
+@command("bildschema/start_now", {vol.Required("routine_id"): str, vol.Optional("screens"): vol.Any(None, [str])})
 async def start_now(p, caller, msg):
-    await _mgr(p).async_start_now(msg["routine_id"])
+    """Show a routine now: on its own screens, or on the screens given."""
+    await _mgr(p).async_start_now(msg["routine_id"], msg.get("screens"))
 
 
 @command("bildschema/stop_now", {vol.Optional("routine_id"): str})
@@ -522,7 +523,7 @@ async def frame(p, caller, msg):
 async def preview_state(p, caller, msg):
     """The panel's preview: exactly what the screen's page shows now (asked the same way), or something tried out."""
     signed = _signed_cached(caller)
-    preview = ({"routine": msg["routine"], "position": msg["position"]} if msg.get("routine")
+    preview = ({"routine": msg["routine"], "position": msg.get("position") or 0} if msg.get("routine")
                else {"board": msg["board"]} if msg.get("board") else None)
     state = await _preview(p, signed, msg.get("screen"), preview=preview, url_view=msg.get("view"))
     halves = (state.get("split") or {}).get("parts") or next(
