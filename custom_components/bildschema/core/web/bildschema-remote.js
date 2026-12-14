@@ -413,7 +413,8 @@
           transform: translateX(105%); transition: transform .2s; display: flex; flex-direction: column; gap: 6px; }
         .drawer.open { transform: none; }
         /* Phones: as tall as what is visible (the browser's bars come and go), with room at the bottom. */
-        .drawer { bottom: auto; height: 100vh; height: 100dvh; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+        .drawer { bottom: auto; height: 100vh; height: 100dvh; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+          padding-top: calc(14px + env(safe-area-inset-top, 0px)); }  /* (the status bar / notch covered the first heading) */
         .mg { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color, #666); margin: 12px 0 2px; }
         .mi { text-align: left; padding: 10px 12px; border-radius: 10px; font-size: 16px; border: 2px solid var(--divider-color, #ddd);
           background: var(--card-background-color, #fff); }

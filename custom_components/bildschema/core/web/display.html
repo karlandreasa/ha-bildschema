@@ -505,6 +505,15 @@
     }
     var ps = ov.querySelectorAll(".ovp");
     for (var k = 0; k < ps.length; k++) if (!ps[k].firstChild) ov.removeChild(ps[k]);
+    // Shown or hidden by the setting (also when only a part of the routine is shown – the page's own rules hide them
+    // there otherwise); the idle page as always.
+    var bands = [head, foot];
+    for (var b = 0; b < bands.length; b++) {
+      var vis = false, ch = bands[b].children;
+      for (var m = 0; m < ch.length; m++) if (ch[m].style.display !== "none") vis = true;
+      bands[b].style.display = c ? (vis ? "block" : "none") : "";
+    }
+    ov.style.display = c ? "block" : "";
   }
   var IN_FRAME = (function () { try { return window.top !== window.self; } catch (e) { return true; } })();
   // One half of a split screen ("r:<routine>", "b:<board>" or "boards"): shown in a frame of the page itself.

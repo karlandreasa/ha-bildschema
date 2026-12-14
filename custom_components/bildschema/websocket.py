@@ -44,7 +44,8 @@ def _ha_command(cmd: api.Command):
         connection.send_result(msg["id"], result)
 
     handler = websocket_api.websocket_command(_schema(cmd))(websocket_api.async_response(handle))
-    return websocket_api.require_admin(handler) if cmd.admin else handler
+    # (the remote control's menu: also for users chosen as "remote control admin" – api.run checks)
+    return websocket_api.require_admin(handler) if cmd.admin and cmd.type not in api.REMOTE_ADMIN else handler
 
 
 def _schema(cmd: api.Command) -> dict:

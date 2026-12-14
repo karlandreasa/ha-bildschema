@@ -234,9 +234,9 @@ class Showing:
             state["routine"] = None
         if d["night"]:
             state["night"] = True
-        state["clock_view"] = self.clock_view(state)
         sc = screen_of(self.m.settings, screen_id) or {}
         state["layout"] = self.layout(url_view, state.get("routine"))
+        state["clock_view"] = self.clock_view(state, url_view)
         state["clear"] = bool(sc.get("clear"))
         return state
 
@@ -244,17 +244,23 @@ class Showing:
     FULL_BOARDS = ("photos", "aquarium", "web")
     CLOCK_BASE = {"on": True, "pos": "tc", "size": 100, "mode": "room"}
 
-    def clock_view(self, state: dict[str, Any]) -> dict[str, Any] | None:
+    def clock_view(self, state: dict[str, Any], url_view: str | None = None) -> dict[str, Any] | None:
         """The clock and the routine's name with what is shown: the routine's or board's own setting, else the default
         (under Appearance; boards filling the screen: the clock on top in the bottom right corner – a web page only if
-        chosen – and no name). None = nothing shown (the idle page)."""
+        chosen – and no name). Only a part of a routine (its Display, unless it has its own setting) and the screen's
+        extra addresses: none. None = nothing shown (the idle page)."""
         dflt = self.m.settings.get("clock_view") or {}
+        hidden = {k: {**self.CLOCK_BASE, "on": False} for k in ("clock", "title")}
 
         def view(own: dict[str, Any] | None) -> dict[str, Any]:
             return {k: {**self.CLOCK_BASE, **(dflt.get(k) or {}), **((own or {}).get(k) or {})} for k in ("clock", "title")}
         if state.get("split"):
             return view(None)
         if r := state.get("routine"):
+            if url_view in ("timeline", "now"):
+                return hidden
+            if state.get("layout", "full") != "full" and not r.get("clock_view"):
+                return hidden
             return view(r.get("clock_view"))
         lst = (state.get("board") or {}).get("list") or []
         if not lst:

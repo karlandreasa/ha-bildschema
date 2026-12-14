@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.163";
+const VERSION = "0.0.164";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -78,6 +78,11 @@ const EN = {
   "Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera.": "Make a new key? Displays with the old address stop working.",
   "Utseende": "Appearance",
   "Ångra": "Undo",
+  "Admin-fjärrkontroll": "Remote control admin",
+  "Får visa och stänga rutiner och tavlor och spela ljud i Fjärrkontrollen, som en administratör – men inte ändra något i panelen.": "May show and close routines and boards and play sounds in the remote control, like an administrator – but not change anything in the panel.",
+  "OK": "OK",
+  "alla": "all",
+  "Skärmarna där tavlan visas enligt kalendern och med \"Visa nu\".": "The screens the board is shown on by the calendar and with \"Show now\".",
   "Moment {0} av {1}": "Step {0} of {1}",
   "Egen inställning": "Own setting",
   "Klocka och rubrik": "Clock and title",
@@ -608,7 +613,6 @@ const EN = {
   "Bocka av genom att trycka på skärmen (pekskärm)": "Tick off by tapping the screen (touch screen)",
   "– aldrig på tv-apparater": "– never on TVs",
   "Delad skärm": "Split screen",
-  "OK, dölj förklaringen": "OK, hide the explanation",
   "Ångra ändringarna sedan du sparade senast?": "Undo the changes since you last saved?",
   "När den börjar": "When it starts",
   "När allt är avbockat": "When everything is ticked off",
@@ -739,25 +743,18 @@ const EN = {
   "Tryck på knappen. Bildschema installerar och ställer in DuckDNS-appen, hämtar certifikatet och startar HTTPS.": "Press the button. Bildschema installs and configures the DuckDNS app, fetches the certificate and starts HTTPS.",
   "Ställ in allt automatiskt": "Set it all up automatically",
   "Byt namn eller ställ in på nytt": "Change the name or set up again",
-  "<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, på skärmarna nedan – precis som en rutin. Pågår en rutin samtidigt delas skärmen.": "<b>By the calendar</b>: the board is shown while an event called <b>{0}</b> is on, on the screens below – just like a routine. If a routine runs at the same time, the screen is split.",
-  "<b>Från resten av Home Assistant</b>: varje skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu och en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.": "<b>From the rest of Home Assistant</b>: every screen has a select (<i>select.bildschema_…</i>) for the board shown now and a switch (<i>switch.bildschema_…</i>). The services <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> and <i>screen_off</i> work in automations.",
-  "<b>När inget annat visas</b>: välj tavlan för en skärm under ⚙ Inställningar → <i>Skärmar</i>. Skärmen slås på och hålls på – på natten släcks den, om inte \"Även på natten\" är ikryssat.": "<b>When nothing else is shown</b>: choose the board for a screen under ⚙ Settings → <i>Screens</i>. The screen is turned on and kept on – at night it is put out, unless \"Also at night\" is ticked.",
-  "<b>Visa nu</b> gäller tills du slutar visa den eller en rutin börjar på skärmen.": "<b>Show now</b> lasts until you stop showing it or a routine begins on the screen.",
   "Då kan bara https-sidorna påverkas. Gardera dig genom att lägga in en lokal DNS-post i routern: {0} → {1}. Ge också Home Assistant en fast adress i routern (DHCP-reservation). Ändras adressen ändå uppdaterar Bildschema DuckDNS själv.": "Then only the https pages can be affected. Guard against it with a local DNS entry in the router: {0} → {1}. Also give Home Assistant a fixed address in the router (DHCP reservation). If the address changes anyway, Bildschema updates DuckDNS by itself.",
   "En sida som öppnas i valfri webbläsare (surfplatta, mobil, tv). Inget slås på eller av – öppna adressen och tryck en gång för helskärm.": "A page opened in any browser (tablet, phone, TV). Nothing is turned on or off – open the address and tap once for full screen.",
-  "Enligt kalendern på": "By the calendar on",
   "Ersätta rutiner, tavlor, inställningar, bilder och ljud med innehållet i \"{0}\"? Konton, inloggningar och nycklar som finns här behålls, och nya i filen läggs till. Det som finns nu sparas först, så att du kan ångra.": "Replace routines, boards, settings, pictures and sounds with the contents of \"{0}\"? Accounts, logins and keys that are here are kept, and new ones in the file are added. What is here now is saved first, so you can undo.",
   "Fyll i ett lösenord.": "Fill in a password.",
   "HTTPS med DuckDNS (för https-sidor)": "HTTPS with DuckDNS (for https pages)",
   "Https-sida (för inbäddning, t.ex. i DAKboard)": "Https page (for embedding, e.g. in DAKboard)",
   "Inbäddade sidor": "Embedded pages",
-  "Ingen skärm visar den när inget annat visas.": "No screen shows it when nothing else is shown.",
   "Inkludera användarkonton och inloggningar": "Include user accounts and logins",
   "Klart. Adresserna finns under Skärmar → din https-sida (lägg till en med \"+ Lägg till skärm\" om den saknas).": "Done. The addresses are under Screens → your https page (add one with \"+ Add screen\" if it is missing).",
   "Lägg till adress …": "Add address …",
   "Lägg till en skärm under ⚙ Inställningar → Skärmar först.": "Add a screen under ⚙ Settings → Screens first.",
   "Lösenorden är inte lika.": "The passwords are not the same.",
-  "När inget annat visas på: {0}": "When nothing else is shown on: {0}",
   "På https-sidor visas bara webbsidor som börjar med https://.": "On https pages only web pages starting with https:// are shown.",
   "Påslagen": "On",
   "Rutiner (med och utan tid), tavlor (med poäng och avbockningar), inställningar, uppladdade bilder och ljudklipp i en zip-fil.": "Routines (timed and untimed), boards (with scores and ticks), settings, uploaded pictures and sound clips in a zip file.",
@@ -770,7 +767,6 @@ const EN = {
   "Sparat": "Saved",
   "Tavla när inget annat visas": "Board when nothing else is shown",
   "Utan dem är filen inte krypterad. Vid återställning behålls kontona, inloggningarna och nycklarna som finns här.": "Without them the file is not encrypted. On restore the accounts, logins and keys that are here are kept.",
-  "Var tavlan visas": "Where the board is shown",
   "Varje skärm har en egen sida. Tv-apparater och Raspberry Pi slås på och öppnar sidan när något ska visas; webbsidor och https-sidor öppnar du själv. Glöm inte att spara inställningarna.": "Every screen has a page of its own. TVs and Raspberry Pis are turned on and open the page when something is to be shown; web pages and https pages you open yourself. Don't forget to save the settings.",
   "Visar exakt det som skärmens sida visar just nu (även när tv:n är avstängd) – rutin, tavla, delad skärm eller svart. Välj en rutin eller tavla för att prova den här utan att skärmarna påverkas.": "Shows exactly what the screen's page shows right now (also when the TV is off) – routine, board, split screen or black. Choose a routine or board to try it here without the screens being affected.",
   "Visas tills du slutar visa den eller en rutin börjar på skärmen. En skärm som är avstängd slås på.": "Shown until you stop showing it or a routine begins on the screen. A screen that is off is turned on.",
@@ -972,7 +968,8 @@ const CSS = `
   border-top: 1px solid var(--divider-color); color: inherit; font: inherit; font-size: 16px; cursor: pointer; text-align: left; }
 .collapse .muted { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
 .chev { display: inline-block; width: 1em; }
-.pvwrap { position: relative; margin-top: 14px; overflow: hidden; border-radius: 10px; background: #000; }
+.pvbox { margin-top: 14px; }
+.pvwrap { position: relative; margin: 0 auto; overflow: hidden; border-radius: 10px; background: #000; }
 .pvwrap iframe { position: absolute; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
 .cog { background: none; border: 0; color: inherit; font-size: 24px; cursor: pointer; padding: 6px 10px; border-radius: 50%; opacity: .85; }
 .cog.on, .cog:hover { opacity: 1; background: rgba(255,255,255,.15); }
@@ -1200,8 +1197,10 @@ code { font-size: 13px; padding: 1px 4px; border-radius: 4px; background: color-
 footer { text-align: center; padding: 8px 0 24px; }
 /* calendar beside the editor on very wide screens */
 main.wide { max-width: none; }
-/* Beside the calendar: the routines' column at least as wide as its steps need (--lw, measured), both grow on big screens. */
-.merged { display: grid; grid-template-columns: minmax(var(--lw, 760px), 1fr) minmax(290px, 1.6fr); gap: 16px; align-items: start; }
+/* Beside the calendar: the list keeps its width, the editor gets 44 % and the calendar 56 % of the rest – the same
+   for every routine and board (a step row that wants more scrolls in the editor). (256 = the list + its gap, 272 =
+   that + this gap) */
+.merged { display: grid; grid-template-columns: calc(256px + (100% - 272px) * 0.44) 1fr; gap: 16px; align-items: start; }
 .merged > div, .merged .cols > div { min-width: 0; }
 .merged .cols > div > .card { overflow-x: auto; }
 .merged .step { grid-template-columns: 56px minmax(120px, var(--tw, 30ch)) 90px auto auto; }
@@ -1380,8 +1379,8 @@ class BildschemaPanel extends HTMLElement {
   /** Phone: tabs at the bottom. Wide screen: the calendar sits beside the routine editor. */
   _sizeCheck() {
     const w = this.clientWidth || window.innerWidth;
-    // The calendar beside the routine when both fit: the routine's column as wide as its steps need (measured).
-    const wide = w >= (this._leftW || LEFT_PX) + CAL_PX + 46;
+    // The calendar beside the routine when both fit: the editor 44 % and the calendar 56 % of what the list leaves.
+    const wide = (w - 272) * 0.44 >= EDITOR_PX && (w - 272) * 0.56 >= CAL_PX;
     const mobile = w < 700;
     if (mobile === this._mobile && wide === this._wide) return;
     const wasWide = this._wide;
@@ -1525,35 +1524,7 @@ class BildschemaPanel extends HTMLElement {
     if (this._isOpen("light") && this._tab === "routines") this._mountLightPickers();
     this._mountRemote();
     this._mountAgendaCard();
-    if (this._tab === "routines" && !this._settingsOpen) requestAnimationFrame(() => this._measureLeft());
     if (this._kind === "board") this._drawFish();
-  }
-
-  /** How wide the routines' column must be beside the calendar: the list, and the editor as wide as its widest step
-      row wants to be (picture, the longest title, minutes, buttons) – worked out from the row's parts, not from how
-      wide it happens to be drawn, so the answer doesn't depend on the layout it changes (no flicker). Boards and
-      routines without steps: LEFT_PX. */
-  _measureLeft() {
-    const cols = this.shadowRoot?.querySelector(".cols"), steps = this.shadowRoot?.querySelector(".cols .steps");
-    if (!cols || this._mobile) return;
-    let lw = LEFT_PX;
-    const row = steps?.querySelector(".step");
-    if (row && row.children.length >= 5) {
-      const probe = document.createElement("span");
-      probe.style.cssText = "position:absolute;visibility:hidden;width:var(--tw, 30ch)";
-      row.appendChild(probe);
-      const tw = Math.max(120, probe.offsetWidth);
-      row.removeChild(probe);
-      const k = row.children, gap = parseFloat(getComputedStyle(row).columnGap) || 8;
-      const natural = k[0].offsetWidth + tw + (steps.classList.contains("ag") ? 0 : 90) + k[3].offsetWidth + k[4].offsetWidth + 4 * gap;
-      const card = row.closest(".card"), cs = card ? getComputedStyle(card) : null;
-      const pad = cs ? parseFloat(cs.paddingRight) + (parseFloat(cs.borderRightWidth) || 0) : 16;
-      lw = Math.max(560, Math.ceil(row.getBoundingClientRect().left - cols.getBoundingClientRect().left + natural + pad + 4));
-    }
-    if (Math.abs(lw - (this._leftW || 0)) < 4) return;
-    this._leftW = lw;
-    this.style.setProperty("--lw", `${lw}px`);
-    this._sizeCheck();
   }
 
   /** A field you are typing in keeps focus (and the phone keyboard stays up) if the page is redrawn. */
@@ -1620,7 +1591,7 @@ class BildschemaPanel extends HTMLElement {
         ${this._pvFrameHtml()}
         ${this._routineViewHtml(r)}
         ${ag ? this._eventSoundHtml(r, ["start", "done"], { start: "När den börjar", done: "När allt är avbockat" }) : this._soundHtml(r)}
-        ${this._routineScreensHtml(r)}
+        ${this._showOnHtml(r)}
         ${ag || this._standalone ? "" : this._lightHtml(r)}
         ${scaleRows(r, "", this._isOpen("size"))}
         <div class="actions">
@@ -1647,7 +1618,7 @@ class BildschemaPanel extends HTMLElement {
 
   /** The editor's preview (a routine or a board): the display page itself, as on a 16:9 TV. */
   _pvFrameHtml() {
-    return `<div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div>`;
+    return `<div class="pvbox" id="pvbox"><div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div></div>`;
   }
 
   /** The routine being edited, as sent to the preview (not saved). */
@@ -2197,27 +2168,10 @@ class BildschemaPanel extends HTMLElement {
     const b = this._bdCur();
     if (!b) return `<div class="card muted">${esc(T("Skapa en tavla till vänster."))}</div>`;
     const status = this._bdStatusText();
-    const idle = this._bdWhere(b);
-    let helpHidden = false;
-    try { helpHidden = localStorage.getItem("bildschema.boardhelp") === "hidden"; } catch (_e) { /* private mode */ }
-    const whereLine = `<p class="muted" style="margin:0">${idle.length ? esc(T("När inget annat visas på: {0}", idle.join(", "))) : esc(T("Ingen skärm visar den när inget annat visas."))}</p>`;
-    const help = helpHidden ? "" : `<ul class="help">
-        <li>${T("<b>När inget annat visas</b>: välj tavlan för en skärm under ⚙ Inställningar → <i>Skärmar</i>. Skärmen slås på och hålls på – på natten släcks den, om inte \"Även på natten\" är ikryssat.")}</li>
-        <li>${T("<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, på skärmarna nedan – precis som en rutin. Pågår en rutin samtidigt delas skärmen.", esc(b.title || "…"))}</li>
-        <li>${T("<b>Visa nu</b> gäller tills du slutar visa den eller en rutin börjar på skärmen.")}</li>
-        <li>${T("<b>Från resten av Home Assistant</b>: varje skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu och en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.")}</li>
-      </ul>`;
     return `${this._showRowHtml("board", b)}${this._boardEditor(b, status)}
       <div class="card"><h2>${esc(T("Förhandsvisning"))}</h2>
         <p class="muted" style="margin-top:0">${esc(T("Så här visas tavlan på {0} (tv 16:9), med ändringarna som inte är sparade än. Det som ändras med egna knappar (t.ex. fiskar och pokaler) syns när du sparat.", this._pvTarget()?.[1] || T("skärmen")))}</p>
-        ${this._pvFrameHtml()}</div>
-      <div class="card"><h2>${esc(T("Var tavlan visas"))}</h2>
-        ${help}
-        ${whereLine}
-        <div class="sublabel" style="margin-top:10px">${esc(T("Enligt kalendern på"))}</div>
-        <div class="row">${this._bdTargets().map(([, label, sc]) => `<label class="check inl2"><input type="checkbox" data-bdscr="${esc(sc.id)}" ${b.screens == null || b.screens.includes(sc.id) ? "checked" : ""}>${esc(label)}</label>`).join("") || `<span class="muted">${esc(T("Inga skärmar ännu."))}</span>`}</div>
-        <div class="actions"><button class="btn" data-act="settings" data-scroll="screens">⚙ ${esc(T("Skärmar"))}</button>
-          ${helpHidden ? "" : `<span style="flex:1"></span><button class="btn primary" data-act="bdhelpok">${esc(T("OK, dölj förklaringen"))}</button>`}</div></div>`;
+        ${this._pvFrameHtml()}</div>`;
   }
 
   /** "Show now" on one address or screen at a time; each place has its own, independent of the others. */
@@ -2260,11 +2214,6 @@ class BildschemaPanel extends HTMLElement {
       this._toast(stop ? T("Visas inte längre.") : T("Visas nu."));
       this._render();
     } catch (err) { this._toast(errText(err), true); }
-  }
-
-  /** The screens that show a board when nothing else is shown (names). */
-  _bdWhere(b) {
-    return this._bdTargets().filter(([, , sc]) => sc.board === b.id).map(([, label]) => label);
   }
 
   _boardEditor(b, status = "") {
@@ -2361,7 +2310,7 @@ class BildschemaPanel extends HTMLElement {
           <canvas class="fishpic" width="120" height="64" data-fish="${k}"></canvas>
           <div class="fishf">
             <div class="row" style="gap:6px;flex-wrap:wrap">
-              <input data-fish-k="name" data-r="${k}" value="${esc(f.name || "")}" placeholder="${esc(T("Fisk"))}" style="flex:1;min-width:110px">
+              <input data-fish-k="name" data-r="${k}" value="${esc(f.name || "")}" placeholder="${esc(T("Fisk"))}" style="flex:0.5 1 0;min-width:90px">
               <select data-fish-k="kind" data-r="${k}">${FISH_KINDS.map(([id, name]) => `<option value="${id}" ${f.kind === id ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select>
               <select data-fish-k="pattern" data-r="${k}">${FISH_PATTERNS.map((name, p) => `<option value="${p}" ${Number(f.pattern) === p ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></div>
             <div class="row" style="gap:6px;align-items:center;margin-top:4px">
@@ -2439,6 +2388,7 @@ class BildschemaPanel extends HTMLElement {
       <div class="muted" style="margin:-4px 0 14px">${esc(T("Namnet används också i kalendern: en händelse som heter likadant visar tavlan."))}</div>
       ${body}
       ${b.type === "split" ? "" : this._eventSoundHtml(b, evKinds(b), { start: "När tavlan börjar visas", done: b.type === "progress" ? "Full pott!" : "När allt är avbockat", row: "När ett ämne blir fullt" })}
+      ${this._showOnHtml(b, { i })}
       ${b.type === "split" ? "" : scaleRows(b, `data-b="${i}"`, this._isOpen("size"))}
       ${this._boardViewHtml(b, i)}
       <div class="actions" style="margin-top:14px">
@@ -2584,15 +2534,6 @@ class BildschemaPanel extends HTMLElement {
       if (t.type === "checkbox") this._render();
       return;
     }
-    if (t.dataset.bdscr) {
-      // The screens a board by the calendar is shown on (none chosen before = all).
-      const b = this._bdCur(), id = t.dataset.bdscr;
-      if (!b) return;
-      const cur = b.screens ?? this._bdTargets().map(([, , sc]) => sc.id);
-      b.screens = t.checked ? [...new Set([...cur, id])] : cur.filter((x) => x !== id);
-      this._bdChanged(false);
-      return;
-    }
     const b = bd.boards[Number(t.dataset.b)], k = t.dataset.bd, r = Number(t.dataset.r);
     if (!b) return;
     if (k === "remote_users") { b.remote_users = this._remoteUsersFrom(b.remote_users, t); this._bdChanged(true); return; }
@@ -2617,7 +2558,7 @@ class BildschemaPanel extends HTMLElement {
     this._bdChanged(commit && (t.tagName === "SELECT" || t.type === "checkbox"));
   }
 
-  _bdAction(act, el) {
+  async _bdAction(act, el) {
     const bd = this._bdData();
     const b = bd.boards[Number(el.dataset.b)], r = Number(el.dataset.r);
     switch (act) {
@@ -2629,21 +2570,18 @@ class BildschemaPanel extends HTMLElement {
       case "bdfishpick": { const f = b.fish[r]; f[this._fishPal.c] = el.dataset.v; this._fishPal = null; this._render(); this._aqDo(b, "update", f); return; }
       case "bdfishdel": {
         const f = b.fish[r];
-        if (!confirm(T("Ta bort fisken {0}?", f.name || T("Fisk")))) return;
+        if (!await this._ask(T("Ta bort fisken {0}?", f.name || T("Fisk")), T("Ta bort"))) return;
         this._aqDo(b, "remove", { id: f.id }); return;
       }
       case "bdfishrandom": { const f = b.fish[r]; Object.assign(f, randomFishLooks()); this._render(); this._aqDo(b, "update", f); return; }
       case "bdaqmove": this._aqDo(b, "move", null, el.dataset.item); return;
       case "bdaqdl": this._aqDownload(b); return;
       case "bdaqnew":
-        if (!confirm(T("Nytt utseende på akvariet (växter, stenar, keps, sko, slott)? Fiskarna är kvar."))) return;
+        if (!await this._ask(T("Nytt utseende på akvariet (växter, stenar, keps, sko, slott)? Fiskarna är kvar."))) return;
         this._aqDo(b, "new_tank", null); return;
-      case "bdhelpok":
-        try { localStorage.setItem("bildschema.boardhelp", "hidden"); } catch (_e) { /* private mode: until reload */ }
-        this._render(); return;
       case "bdsave": this._bdSave(); return;
       case "bdrevert":
-        if (!confirm(T("Ångra ändringarna sedan du sparade senast?"))) return;
+        if (!await this._ask(T("Ångra ändringarna sedan du sparade senast?"), T("Ångra ändringar"))) return;
         { const night = this._bd?.night; this._bd = null; this._bdDirty = false; this._bdUnsaved = false; if (night && this._nightDirty) this._bdData().night = night; }
         if (!this._bdData().boards.some((x) => x.id === this._bdSel)) this._bdSel = this._bdData().boards[0]?.id || null;
         this._render(); this._pvSend(); return;
@@ -2668,7 +2606,7 @@ class BildschemaPanel extends HTMLElement {
         return;
       }
       case "bddel":
-        if (!confirm(T("Ta bort tavlan?"))) return;
+        if (!await this._ask(T("Ta bort tavlan?"), T("Ta bort"))) return;
         bd.boards.splice(bd.boards.indexOf(b), 1);
         this._bdChanged(true); return;
       case "bdaddrow":
@@ -2684,12 +2622,12 @@ class BildschemaPanel extends HTMLElement {
         requestAnimationFrame(() => { const all = this.shadowRoot.querySelectorAll(`[data-bd="${b.type === "highscore" ? "rname" : "itext"}"]`); all[all.length - 1]?.focus(); });
         return;
       case "bddelrow":
-        if (b.type === "progress" && (b.rows[r].name || "").trim() && !confirm(T("Ta bort ämnet {0} (även dess pokaler)?", b.rows[r].name))) return;
+        if (b.type === "progress" && (b.rows[r].name || "").trim() && !await this._ask(T("Ta bort ämnet {0} (även dess pokaler)?", b.rows[r].name), T("Ta bort"))) return;
         (b.type === "checklist" ? b.items : b.rows).splice(r, 1); this._bdChanged(true); return;
       case "bdpg": {
         // Emptied rows, trophies and "Full pott!" change here and are sent when Save is pressed.
         const op = el.dataset.op, row = op.startsWith("pot") ? null : b.rows[r];
-        if (op === "reset" && !confirm(T("Töm {0} nu? Ingen pokal ges.", row.name || T("raden")))) return;
+        if (op === "reset" && !await this._ask(T("Töm {0} nu? Ingen pokal ges.", row.name || T("raden")))) return;
         if (op === "reset") row.filled = 0;
         else if (op === "trophy_add") row.trophies = (Number(row.trophies) || 0) + 1;
         else if (op === "trophy_remove") row.trophies = Math.max(0, (Number(row.trophies) || 0) - 1);
@@ -2758,7 +2696,7 @@ class BildschemaPanel extends HTMLElement {
     try { data = JSON.parse(await file.text()); } catch (_e) { data = null; }
     const aq = data?.bildschema_aquarium ? data.aquarium : null;
     if (!aq || !Array.isArray(aq.fish)) { this._toast(T("Filen är ingen säkerhetskopia av ett akvarium."), true); return; }
-    if (!confirm(T("Ersätta akvariet (fiskar, utseende och inställningar) med det i \"{0}\"? Det sparas när du trycker Spara.", file.name))) return;
+    if (!await this._ask(T("Ersätta akvariet (fiskar, utseende och inställningar) med det i \"{0}\"? Det sparas när du trycker Spara.", file.name))) return;
     for (const [k, v] of Object.entries(aq)) if (k !== "type") b[k] = v;
     b.fish = aq.fish.map((f) => ({ ...f }));
     b._restore = { planted: aq.planted };
@@ -2894,16 +2832,21 @@ class BildschemaPanel extends HTMLElement {
     </div>`;
   }
 
+  /** The preview's black box exactly as large as the page in it (the chosen size – a 16:9 TV in the editors),
+      centred, as large as the column and 62 % of the window's height allow; again whenever the column changes. */
   _pvLayout() {
-    const wrap = this.shadowRoot.getElementById("pvwrap"), fr = this.shadowRoot.getElementById("pvframe");
-    if (!wrap || !fr) return;
-    // The preview tab: the chosen size; the editors: a 16:9 TV.
+    const box = this.shadowRoot.getElementById("pvbox"), wrap = this.shadowRoot.getElementById("pvwrap"), fr = this.shadowRoot.getElementById("pvframe");
+    if (!box || !wrap || !fr) return;
+    if (this._pvBox !== box) {
+      this._pvBox = box;
+      this._pvRo ||= typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => this._pvLayout()) : null;
+      this._pvRo?.disconnect(); this._pvRo?.observe(box);
+    }
     const [w, h] = (this._tab === "preview" && PREVIEW_SIZES.find(([k]) => k === this._pv.size) || PREVIEW_SIZES[0])[2];
-    const avail = wrap.clientWidth, maxH = Math.max(240, window.innerHeight * 0.62);
-    const k = Math.min(avail / w, maxH / h);
-    fr.style.width = `${w}px`; fr.style.height = `${h}px`; fr.style.transform = `scale(${k})`;
-    wrap.style.height = `${h * k}px`;
-    fr.style.left = `${(avail - w * k) / 2}px`;
+    const k = Math.min(box.clientWidth / w, Math.max(240, window.innerHeight * 0.62) / h);
+    if (!(k > 0)) return;
+    fr.style.width = `${w}px`; fr.style.height = `${h}px`; fr.style.transform = `scale(${k})`; fr.style.left = "0";
+    wrap.style.width = `${Math.floor(w * k)}px`; wrap.style.height = `${Math.floor(h * k)}px`;
   }
 
   async _pvSend() {
@@ -3335,7 +3278,7 @@ class BildschemaPanel extends HTMLElement {
   async _power(action) {
     const q = action === "reboot" ? T("Starta om datorn? Bildschema är borta en eller ett par minuter.")
       : T("Stäng av datorn? Den startar inte igen förrän strömmen kopplas ur och in igen.");
-    if (!confirm(q)) return;
+    if (!await this._ask(q)) return;
     try { await this._ws("power", { action }); } catch (err) { this._toast(errText(err), true); return; }
     if (action !== "reboot") { this._toast(T("Datorn stängs av.")); return; }
     this._toast(T("Datorn startar om …"));
@@ -3411,7 +3354,21 @@ class BildschemaPanel extends HTMLElement {
       ${list == null ? `<p class="muted">${esc(T("Läser in …"))}</p>` : rows || `<p class="muted">${esc(T("Inga användare ännu."))}</p>`}
       ${form || `<div class="actions"><button class="btn" data-act="usernew">+ ${esc(T("Ny användare"))}</button></div>`}
       <p class="muted">${esc(T("Inloggningen gäller 90 dagar på varje enhet."))}</p>
+      ${roles ? "" : this._remoteAdminsHtml()}
     </div>`;
+  }
+
+  /** Home Assistant: users and accounts who get the remote control's menu (show / close / sounds) like an
+      administrator – but not the rest of the panel. (The standalone version has the role Administrator instead.) */
+  _remoteAdminsHtml() {
+    if (!this._remoteAccounts) { this._remoteUsersHtml(null, ""); return ""; }  // (loads the accounts)
+    const chosen = new Set(this._settings.remote_admins || []);
+    const ha = this._remoteAccounts.some((a) => a.kind === "ha");
+    return `<div class="sublabel" style="margin-top:14px">${esc(T("Admin-fjärrkontroll"))}</div>
+      <p class="muted" style="margin:2px 0 6px">${esc(T("Får visa och stänga rutiner och tavlor och spela ljud i Fjärrkontrollen, som en administratör – men inte ändra något i panelen."))}</p>
+      ${this._remoteAccounts.length ? `<div class="row" style="flex-wrap:wrap">${this._remoteAccounts.map((a) => `<label class="check inl2"><input type="checkbox" data-rmt="admin" value="${esc(a.id)}" ${chosen.has(a.id) ? "checked" : ""}>${esc(a.name || a.id)}${
+        ha ? ` <span class="muted">(${esc(a.kind === "ha" ? "Home Assistant" : T("Fjärrkontrollens webbsida"))})</span>` : ""}</label>`).join("")}</div>`
+        : `<p class="muted" style="margin:4px 0">${esc(T("Det finns inga konton som inte är administratörer."))}</p>`}`;
   }
 
   async _usersLoad() {
@@ -3489,7 +3446,7 @@ class BildschemaPanel extends HTMLElement {
     if (!undo && !file) return;
     const q = undo ? T("Ångra den senaste återställningen? Allt i Bildschema går tillbaka till hur det var innan den.")
       : T("Ersätta rutiner, tavlor, inställningar, bilder och ljud med innehållet i \"{0}\"? Konton, inloggningar och nycklar som finns här behålls, och nya i filen läggs till. Det som finns nu sparas först, så att du kan ångra.", file.name);
-    if (!confirm(q)) { this._render(); return; }
+    if (!await this._ask(q)) { this._render(); return; }
     let pwHeader = {};
     if (!undo) {
       // A password protected backup starts with this marker.
@@ -3628,11 +3585,13 @@ class BildschemaPanel extends HTMLElement {
       ${r.agenda ? `<label class="check"><input type="checkbox" data-agtouch="1" ${r.touch ? "checked" : ""}>${esc(T("Bocka av genom att trycka på skärmen (pekskärm)"))} <span class="muted">${esc(T("– aldrig på tv-apparater"))}</span></label>
       ${this._remoteUsersHtml(r.remote_users, 'data-agru="1"')}` : ""}
       <div class="sublabel" style="margin-top:12px">${esc(T("Klocka och rubrik"))}</div>
-      ${clockRows(r.clock_view, 'data-cko="r"', { title: true, dflt: this._clockDefault() })}`;
+      ${clockRows(r.clock_view, 'data-cko="r"', { title: true, dflt: this._clockDefault(r) })}`;
   }
 
   /** The default for the clock and the name (under Appearance), filled in. */
-  _clockDefault() {
+  _clockDefault(r = null) {
+    // Only a part of a routine shown (Display): no clock or name unless chosen.
+    if (r && this._routineDisplay(r) !== "both") return { clock: { ...CLOCK_BASE, on: false }, title: { ...CLOCK_BASE, on: false } };
     const d = this._settings?.clock_view || this._data.settings.clock_view || {};
     return { clock: { ...CLOCK_BASE, ...(d.clock || {}) }, title: { ...CLOCK_BASE, ...(d.title || {}) } };
   }
@@ -3655,7 +3614,7 @@ class BildschemaPanel extends HTMLElement {
       obj = this._bdData().boards[Number(t.dataset.b)];
       const full = ["photos", "aquarium", "web"].includes(obj.type);
       dflt = full ? { clock: { on: obj.type !== "web" || !!obj.clock, pos: "br", size: 100, mode: "overlay" }, title: { ...CLOCK_BASE, on: false } } : this._clockDefault();
-    } else { obj = this._routine; dflt = this._clockDefault(); }
+    } else { obj = this._routine; dflt = this._clockDefault(obj); }
     if (part === "own") {
       obj.clock_view = t.value === "own" ? JSON.parse(JSON.stringify(dflt)) : null;
     } else {
@@ -3732,7 +3691,7 @@ class BildschemaPanel extends HTMLElement {
     const map = {};
     this.shadowRoot.querySelectorAll("select[data-remap]").forEach((el) => { if (el.value !== "-") map[el.dataset.remap] = el.value; });
     if (!Object.keys(map).length) return;
-    if (Object.values(map).includes("") && !confirm(T("Ta bort dem som är valda för \"Ta bort\" ur rutinerna och inställningarna?"))) return;
+    if (Object.values(map).includes("") && !await this._ask(T("Ta bort dem som är valda för \"Ta bort\" ur rutinerna och inställningarna?"), T("Ta bort"))) return;
     this._do(async () => {
       this._apply(await this._ws("replace_entities", { map }), false);
       this._cal = null; this._render();
@@ -3820,7 +3779,29 @@ class BildschemaPanel extends HTMLElement {
   }
 
   // ------------------------------------------------------------ events
-  _click(e) {
+  /** A question with two buttons (the browser's own confirm() shows only OK in the phone app): true = the first. */
+  _ask(text, ok = T("OK"), cancel = T("Avbryt")) {
+    return new Promise((done) => {
+      const box = document.createElement("div");
+      box.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px;font-family:var(--paper-font-body1_-_font-family,Roboto,system-ui,sans-serif)";
+      box.innerHTML = `<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);border-radius:14px;padding:20px;max-width:440px;width:100%;box-shadow:0 8px 32px rgba(0,0,0,.35)">
+        <p style="margin:0 0 18px;font-size:16px;line-height:1.45;white-space:pre-line"></p>
+        <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+          <button data-no style="padding:10px 16px;border-radius:10px;border:2px solid var(--divider-color,#ddd);background:transparent;color:inherit;font-size:15px"></button>
+          <button data-yes style="padding:10px 16px;border-radius:10px;border:0;background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff);font-size:15px;font-weight:600"></button></div></div>`;
+      box.querySelector("p").textContent = text;
+      box.querySelector("[data-yes]").textContent = ok;
+      box.querySelector("[data-no]").textContent = cancel;
+      const end = (v) => { box.remove(); window.removeEventListener("keydown", key, true); done(v); };
+      const key = (ev) => { if (ev.key === "Escape") end(false); else if (ev.key === "Enter") end(true); };
+      box.addEventListener("click", (ev) => { if (ev.target === box || ev.target.hasAttribute("data-no")) end(false); else if (ev.target.hasAttribute("data-yes")) end(true); });
+      window.addEventListener("keydown", key, true);
+      document.body.appendChild(box);
+      box.querySelector("[data-yes]").focus();
+    });
+  }
+
+  async _click(e) {
     if (e.target.closest?.("[data-vcenter]")) { this._vCenter(this._vMod); return; }  // (the framing: centre)
     if (e.target.closest?.("[data-vmod]")) return;  // (held: see _viewPointer)
     const el = e.target.closest("[data-act]");
@@ -3878,7 +3859,7 @@ class BildschemaPanel extends HTMLElement {
         break;
       case "devremove": {
         const x = (this._devs?.devices || []).find((v) => v.entity === el.dataset.ent);
-        if (x && confirm(T("Ta bort \"{0}\" från Bildschema?", x.name))) this._ws("dev_remove", { entity_id: x.entity }).then((res) => this._devChanged(res), (err) => this._toast(errText(err), true));
+        if (x && await this._ask(T("Ta bort \"{0}\" från Bildschema?", x.name), T("Ta bort"))) this._ws("dev_remove", { entity_id: x.entity }).then((res) => this._devChanged(res), (err) => this._toast(errText(err), true));
         break;
       }
       case "calgoogle": this._gForm = {}; this._dForm = null; this._render(); break;
@@ -3888,7 +3869,7 @@ class BildschemaPanel extends HTMLElement {
       case "caldadd": this._calDavAdd(); break;
       case "calremove": {
         const a = (this._cals?.accounts || []).find((x) => x.account === el.dataset.acc);
-        if (a && confirm(T("Ta bort kontot \"{0}\" och dess kalendrar från Bildschema? Själva kalendrarna påverkas inte.", a.name))) {
+        if (a && await this._ask(T("Ta bort kontot \"{0}\" och dess kalendrar från Bildschema? Själva kalendrarna påverkas inte.", a.name), T("Ta bort"))) {
           this._ws("cal_account_remove", { account: a.account }).then((res) => this._calsChanged(res), (err) => this._toast(errText(err), true));
         }
         break;
@@ -3898,7 +3879,7 @@ class BildschemaPanel extends HTMLElement {
       case "usersave": this._userSave(); break;
       case "userdel": {
         const u = (this._users || []).find((x) => x.id === el.dataset.id);
-        if (u && confirm(T("Ta bort användaren \"{0}\"?", u.name))) {
+        if (u && await this._ask(T("Ta bort användaren \"{0}\"?", u.name), T("Ta bort"))) {
           this._ws("user_delete", { user: u.id }).then((res) => { this._users = res.users; this._render(); }, (err) => this._toast(errText(err), true));
         }
         break;
@@ -3948,7 +3929,7 @@ class BildschemaPanel extends HTMLElement {
       case "up": [r.steps[i - 1], r.steps[i]] = [r.steps[i], r.steps[i - 1]]; changed(); break;
       case "down": [r.steps[i + 1], r.steps[i]] = [r.steps[i], r.steps[i + 1]]; changed(); break;
       case "delroutine":
-        if (!confirm(T(r.agenda ? "Ta bort rutinen utan tid \"{0}\"?" : "Ta bort rutinen \"{0}\"?", r.name))) return;
+        if (!await this._ask(T(r.agenda ? "Ta bort rutinen utan tid \"{0}\"?" : "Ta bort rutinen \"{0}\"?", r.name), T("Ta bort"))) return;
         this._routines = this._routines.filter((x) => x !== r); this._sel = this._routines[0]?.id ?? null; changed(); break;
       case "revert": this._routines = clone(this._data.routines); this._dirty = false;
         if (!this._routine) this._sel = this._routines[0]?.id ?? null; this._render(); break;
@@ -3980,7 +3961,7 @@ class BildschemaPanel extends HTMLElement {
       }
       case "delimg":
         e.stopPropagation();
-        if (!confirm(T("Ta bort bilden från biblioteket? Den tas också bort från alla moment."))) return;
+        if (!await this._ask(T("Ta bort bilden från biblioteket? Den tas också bort från alla moment."), T("Ta bort"))) return;
         this._do(async () => {
           const id = el.dataset.id;
           this._apply(await this._ws("delete_image", { image_id: id }), false);
@@ -4017,7 +3998,7 @@ class BildschemaPanel extends HTMLElement {
       case "tlsprobe": this._tlsProbe(true); break;
       case "tlsredo": this._tlsRedo = !this._tlsRedo; this._render(); break;
       case "newkey":
-        if (!confirm(T("Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera."))) return;
+        if (!await this._ask(T("Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera."))) return;
         this._do(async () => { this._apply(await this._ws("new_key"), false); this._render(); });
         break;
       case "savesettings": this._saveSettings(); break;
@@ -4042,14 +4023,14 @@ class BildschemaPanel extends HTMLElement {
       case "playsound": { const x = this._data.sounds.find((y) => y.id === el.dataset.id); if (x) try { new Audio(x.url).play(); } catch (_e) {} break; }
       case "testcue": this._testCue(el.dataset.scope, el.dataset.cue); break;
       case "scrtoggle": { const set = (this._scrOpen ||= new Set()); set.has(el.dataset.id) ? set.delete(el.dataset.id) : set.add(el.dataset.id); this._render(); break; }
-      case "delscreen": if (confirm(T("Ta bort skärmen?"))) { this._settings.screens.splice(i, 1); this._render(); } break;
+      case "delscreen": if (await this._ask(T("Ta bort skärmen?"), T("Ta bort"))) { this._settings.screens.splice(i, 1); this._render(); } break;
       case "scr": this._screenAction(i, el.dataset.a); break;
       case "updcheck": this._updCheck(); break;
       case "power": this._power(el.dataset.power); break;
       case "updrun": this._updRun(); break;
       case "copykey": this._copy(`mkdir -p ~/.ssh && echo '${this._data.ssh_public_key}' >> ~/.ssh/authorized_keys`); break;
       case "delsound":
-        if (!confirm(T("Ta bort ljudet? Rutiner som använder det får \"Pling\" i stället."))) return;
+        if (!await this._ask(T("Ta bort ljudet? Rutiner som använder det får \"Pling\" i stället."), T("Ta bort"))) return;
         this._do(async () => {
           const id = el.dataset.id;
           this._apply(await this._ws("delete_sound", { sound_id: id }), false);
@@ -4153,7 +4134,7 @@ class BildschemaPanel extends HTMLElement {
       this._bdChanged(true); this._render(); return;
     }
     if (t.dataset.fishK) { if (t.tagName === "SELECT") this._fishInput(t); return; }
-    if (t.dataset.bd || t.dataset.nt || t.dataset.bdscr) { if (t.type === "checkbox" || t.tagName === "SELECT") this._bdInput(t, true); return; }
+    if (t.dataset.bd || t.dataset.nt) { if (t.type === "checkbox" || t.tagName === "SELECT") this._bdInput(t, true); return; }
     if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
     if (t.dataset.ds !== undefined) {
       const all = (this._settings.screens || []).map((x) => x.id);
@@ -4237,7 +4218,11 @@ class BildschemaPanel extends HTMLElement {
       return;
     }
     if (t.dataset.rmt) {  // Settings → Remote control: what is shown (not data-rs: that is a routine's screens)
-      if (t.dataset.rmt === "screen") {
+      if (t.dataset.rmt === "admin") {
+        const set = new Set(this._settings.remote_admins || []);
+        t.checked ? set.add(t.value) : set.delete(t.value);
+        this._settings.remote_admins = [...set];
+      } else if (t.dataset.rmt === "screen") {
         const all = (this._settings.screens || []).filter((x) => x.enabled !== false).map((x) => x.id);
         const set = new Set(this._settings.remote_screens ?? all);
         t.checked ? set.add(t.value) : set.delete(t.value);
@@ -4391,41 +4376,45 @@ class BildschemaPanel extends HTMLElement {
   }
 
   /** Which screens a routine wakes: the default from the settings, or its own choice. */
-  _routineScreensHtml(r) {
-    const screens = this._data.settings.screens || [];
+  /** The section "Screens" – routines (timed and untimed) and boards: where it is shown (by the calendar and with
+      "show now on its screens"); a routine can also be shown on a screen a while before it starts. A box per screen. */
+  _showOnHtml(x, board = null) {
+    const screens = (this._data.settings.screens || []).filter((sc) => !board || sc.enabled !== false);
     const def = this._data.settings.default_screens;
-    const defIds = def == null ? screens.map((x) => x.id) : def;
-    const own = Array.isArray(r.screens);
-    const ids = own ? r.screens : defIds;
-    const names = screens.filter((x) => ids.includes(x.id)).map((x) => x.name || x.type);
-    const summary = !screens.length ? T("inga skärmar inställda") : (own ? "" : T("som förvalet") + ": ") + (names.join(", ") || T("inga"));
-    const head = foldHead("screens", T("Skärmar"), summary, this._isOpen("screens"));
-    if (!this._isOpen("screens")) return head;
+    // Routines: none chosen = as the default in the settings; boards: none chosen = every screen.
+    const defIds = board || def == null ? screens.map((sc) => sc.id) : def;
+    const own = Array.isArray(x.screens), ids = own ? x.screens : defIds, attr = board ? `data-b="${board.i}"` : "";
+    const names = screens.filter((sc) => ids.includes(sc.id)).map((sc) => sc.name || sc.type);
+    const summary = !screens.length ? T("inga skärmar inställda") : (own ? "" : T(board ? "alla" : "som förvalet") + ": ") + (names.join(", ") || T("inga"));
+    const head = foldHead(board ? "bscreens" : "screens", T("Skärmar"), summary, this._isOpen(board ? "bscreens" : "screens"));
+    if (!this._isOpen(board ? "bscreens" : "screens")) return head;
     if (!screens.length) return head + `<p class="muted">${esc(T("Inga skärmar är inställda. Lägg till en LG-tv eller Raspberry Pi under Inställningar (⚙)."))}</p>`;
-    return head + `<p class="muted" style="margin-top:4px">${esc(T("Skärmarna som slås på och visar sidan när rutinen snart börjar."))}</p>
-      <label class="check"><input type="checkbox" data-rs="default" ${own ? "" : "checked"}>${esc(T("Som förvalet i inställningarna"))}</label>
-      <div style="margin-left:26px">${screens.map((x) => {
-        const on = ids.includes(x.id), before = (r.show_before || {})[x.id];
-        return `<div class="row" style="gap:14px;margin:2px 0;min-height:36px">
-          <label class="check inl2" style="min-width:160px;${own ? "" : "opacity:.55"}"><input type="checkbox" data-rs="${esc(x.id)}" ${on ? "checked" : ""} ${own ? "" : "disabled"}>${esc(x.name || x.type)}</label>
-          ${on ? `<label class="check inl2"><input type="checkbox" data-sbon="${esc(x.id)}" ${before ? "checked" : ""}>${esc(T("Visa rutinen innan start"))}</label>
-            ${before ? `<span><input type="number" min="0.5" max="120" step="0.5" data-sbmin="${esc(x.id)}" value="${esc(before)}" style="width:72px"> ${esc(T("minuter före"))}</span>` : ""}` : ""}</div>`;
+    return head + `<p class="muted" style="margin-top:4px">${esc(T(board ? "Skärmarna där tavlan visas enligt kalendern och med \"Visa nu\"." : "Skärmarna som slås på och visar sidan när rutinen snart börjar."))}</p>
+      <label class="check"><input type="checkbox" data-rs="default" ${attr} ${own ? "" : "checked"}>${esc(T(board ? "Alla skärmar" : "Som förvalet i inställningarna"))}</label>
+      <div class="cues" style="margin-left:26px">${screens.map((sc) => {
+        const on = ids.includes(sc.id), before = !board && (x.show_before || {})[sc.id];
+        return `<div class="cue row" style="gap:14px;min-height:36px">
+          <label class="check inl2" style="min-width:160px;${own ? "" : "opacity:.55"}"><input type="checkbox" data-rs="${esc(sc.id)}" ${attr} ${on ? "checked" : ""} ${own ? "" : "disabled"}>${esc(sc.name || sc.type)}</label>
+          ${on && !board ? `<label class="check inl2"><input type="checkbox" data-sbon="${esc(sc.id)}" ${before ? "checked" : ""}>${esc(T("Visa rutinen innan start"))}</label>
+            ${before ? `<span><input type="number" min="0.5" max="120" step="0.5" data-sbmin="${esc(sc.id)}" value="${esc(before)}" style="width:72px"> ${esc(T("minuter före"))}</span>` : ""}` : ""}</div>`;
       }).join("")}</div>
-      <p class="muted">${esc(T("\"Visa rutinen innan start\": skärmen visar rutinen med nedräkning så länge före start (och startas tidigt nog för det). Annars visar den som när ingen rutin pågår fram till start."))}</p>`;
+      ${board ? "" : `<p class="muted">${esc(T("\"Visa rutinen innan start\": skärmen visar rutinen med nedräkning så länge före start (och startas tidigt nog för det). Annars visar den som när ingen rutin pågår fram till start."))}</p>`}`;
   }
 
+  /** A box in _showOnHtml: the routine's or the board's screens (unticking "default"/"all" starts from what it showed). */
   _routineScreens(t) {
-    const r = this._routine;
-    if (!r) return;
+    const board = t.dataset.b != null ? this._bdData().boards[Number(t.dataset.b)] : null, x = board || this._routine;
+    if (!x) return;
     const screens = this._data.settings.screens || [];
     const def = this._data.settings.default_screens;
     if (t.dataset.rs === "default") {
-      r.screens = t.checked ? null : [...(def == null ? screens.map((x) => x.id) : def)];
+      x.screens = t.checked ? null : [...(board || def == null ? screens.map((sc) => sc.id) : def)];
     } else {
-      const set = new Set(r.screens || []);
+      const set = new Set(x.screens || []);
       t.checked ? set.add(t.dataset.rs) : set.delete(t.dataset.rs);
-      r.screens = screens.map((x) => x.id).filter((id) => set.has(id));
+      x.screens = screens.map((sc) => sc.id).filter((id) => set.has(id));
     }
+    if (board) { this._bdChanged(true); return; }
     this._dirty = true;
     this._render();
   }
@@ -5040,7 +5029,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _settingsPayload(s) {
-    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, remote_screens: s.remote_screens ?? null, remote_pinned: s.remote_pinned || [], show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, clock_view: cleanClock(s.clock_view), linger_minutes: Number(s.linger_minutes) || 0,
+    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, remote_screens: s.remote_screens ?? null, remote_pinned: s.remote_pinned || [], remote_admins: s.remote_admins || [], show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, clock_view: cleanClock(s.clock_view), linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
   }
 
@@ -5557,7 +5546,7 @@ const sameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() 
 /** Colours of the extra calendars, in the order they were turned on. */
 const XCOLORS = ["#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#d81b60", "#795548", "#039be5", "#7cb342"];
 // The calendar beside the routine editor only when both fit (list + editor ~1000 px, calendar ~700 px).
-const LEFT_PX = 760;  // the routines' column beside the calendar for boards (and until the steps have been measured)
+const EDITOR_PX = 380;  // the editor's least width beside the calendar
 const CAL_PX = 290;  // the calendar's least width
 /** Screen types (the server's SCREEN_TYPES): names. Pages ("web", "https") are only an address – nothing to turn on. */
 const SCREEN_NAMES = { webos: "LG webOS", android: "Android TV", samsung: "Samsung", pi: "Raspberry Pi", local: "Den här datorn", web: "Webbsida", https: "Https-sida" };

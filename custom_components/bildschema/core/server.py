@@ -54,7 +54,6 @@ def _remote_sign(path: str, _ttl) -> str:
 
 
 # What an administrator may do from the remote control web page.
-REMOTE_ADMIN = {"bildschema/remote_show", "bildschema/remote_close_all", "bildschema/remote_sound", "bildschema/remote_record"}
 
 
 class DisplayServer:
@@ -305,9 +304,10 @@ class DisplayServer:
         try:
             msg = await request.json()
             cmd = api.COMMANDS.get(str(msg.get("type")))
-            # Administrator accounts (the standalone version has them) also get the remote control's admin commands.
+            # The remote control's menu: administrator accounts (the standalone version has them) and accounts chosen
+            # as "remote control admin" (checked by api.run).
             admin = user.get("role") == "admin"
-            if cmd is None or (cmd.admin and not (admin and cmd.type in REMOTE_ADMIN)):
+            if cmd is None or (cmd.admin and cmd.type not in api.REMOTE_ADMIN):
                 return web.json_response({"error": "not allowed"}, status=403)
             msg = api.validate(msg)
         except Exception:  # noqa: BLE001

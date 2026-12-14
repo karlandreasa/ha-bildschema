@@ -519,6 +519,18 @@ Ordning (HA-versionen ska fungera efter varje steg):
    `stop {ref?, screens?}` ersätter start_now/stop_now/board_show/board_stop; remote_show/remote_close_all (fjärrkontrollens
    behörighet + svar) och HA:s tjänster/väljare är tunna omslag. agenda_close (avbockningens "Stäng", användare) kvar.
    45 kommandon. Test `start_on.py`. Kvar: del B (skärmstyrningen som önskat läge per skärm med kö).
+   0.0.164: Kalendern bredvid: listan fast, redigeraren 44 % / kalendern 56 % av resten (`.merged` calc, samma för alla
+   rutiner; bredvid när redigeraren ≥ `EDITOR_PX` 380 och kalendern ≥ 290) – `_measureLeft`/`--lw`/`LEFT_PX` borta.
+   Förhandsvisningens svarta ruta = exakt sidans storlek, centrerad, följer kolumnen (`.pvbox` + ResizeObserver i
+   `_pvLayout`). Fiskens namnfält halva bredden. Fjärrkontrollens meny på mobil: padding-top + safe-area (rubriken låg
+   under statusraden). "Skärmar" (`_showOnHtml`, en ruta per skärm) för rutiner och tavlor – tavlans "Var tavlan visas"
+   och förklaringen borta; tavlor: "Alla skärmar" = `screens` None. Alla confirm() → `_ask(text, ok)` (egen ruta med två
+   knappar; HA-appen visade bara OK), `_click`/`_bdAction` async. Admin-fjärrkontroll (HA): `settings["remote_admins"]`
+   (konto-id / "ha:<id>"), kryssrutor under Användare (`_remoteAdminsHtml`); `api.run` sätter `Caller.remote_admin` →
+   `REMOTE_ADMIN`-kommandona (nu i api.py; HA-websocket utan require_admin för dem), `remote_data()["admin"]` + meny,
+   `remote_ok` alla. Klocka/rubrik när bara en del av rutinen visas (Visning list/now): dolda som förval, rutinens egen
+   inställning visar dem (`showing.clock_view(state, url_view)`; skärmens extra adresser alltid utan; visningssidan visar
+   banden när klockan/rubriken är på även i v-timeline/v-now).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

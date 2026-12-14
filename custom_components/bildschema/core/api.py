@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import base64
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 import secrets
 import time
@@ -266,6 +266,7 @@ SETTINGS = vol.Schema(
         # (checklists, homework) that are always there ("b:<id>") – otherwise only what is shown right now.
         vol.Optional("remote_screens"): vol.Any(None, [str]),
         vol.Optional("remote_pinned"): vol.Any(None, [str]),
+        vol.Optional("remote_admins"): vol.Any(None, [str]),  # HA: users/accounts with the remote control's menu
         vol.Optional("text_size"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
         vol.Optional("text_size_embedded"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
         # Per kind (routine, agenda, highscore, checklist, progress): [on screens, embedded]; missing = as above
@@ -298,6 +299,12 @@ class Caller:
     sign: Callable[[str, timedelta], str]
     # Who it is, for the remote control's per-account choice: a Bildschema account's id, or "ha:<id>" in HA.
     user: str | None = None
+    # The remote control's menu (show / close / sounds) without being an administrator (set by `run`).
+    remote_admin: bool = False
+
+
+# Commands of the remote control's menu: administrators, and accounts chosen as "remote control admin" (in HA).
+REMOTE_ADMIN = {"bildschema/remote_show", "bildschema/remote_close_all", "bildschema/remote_sound", "bildschema/remote_record"}
 
 
 def remote_ok(caller: Caller, item: dict[str, Any] | None) -> bool:
@@ -305,7 +312,7 @@ def remote_ok(caller: Caller, item: dict[str, Any] | None) -> bool:
     others if their account is chosen."""
     if item is None:
         return False
-    return caller.admin or (caller.user is not None and caller.user in (item.get("remote_users") or []))
+    return caller.admin or caller.remote_admin or (caller.user is not None and caller.user in (item.get("remote_users") or []))
 
 
 @dataclass
@@ -344,7 +351,9 @@ def validate(msg: dict[str, Any]) -> dict[str, Any]:
 async def run(p: Platform, caller: Caller, msg: dict[str, Any]) -> Any:
     """Runs a command; returns its result (the panel data when the handler returns None)."""
     cmd = COMMANDS[msg["type"]]
-    if cmd.admin and not caller.admin:
+    if not caller.admin and caller.user is not None and caller.user in (_mgr(p).settings.get("remote_admins") or []):
+        caller = replace(caller, remote_admin=True)
+    if cmd.admin and not caller.admin and not (caller.remote_admin and cmd.type in REMOTE_ADMIN):
         raise error("Admin only")
     result = await cmd.handler(p, caller, msg)
     return payload(p, caller) if result is None else result
@@ -782,8 +791,8 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
                  "rows": [{"id": r["id"], "name": r.get("name", ""), "parts": max(1, int(r.get("parts") or 1)), "filled": int(r.get("filled") or 0),
                            "trophies": int(r.get("trophies") or 0)} for r in b.get("rows") or []]}
                 for b in (p.objects["boards"].boards if p.objects.get("boards") else []) if b.get("type") == "progress" and remote_ok(caller, b) and b["id"] in near]
-    out = {"agendas": await _agenda_list(p, caller), "checklists": checklists, "progress": progress, "admin": caller.admin}
-    if caller.admin:
+    out = {"agendas": await _agenda_list(p, caller), "checklists": checklists, "progress": progress, "admin": caller.admin or caller.remote_admin}
+    if out["admin"]:
         mgr = _mgr(p)
         screen_entities = {s.get("entity") for s in mgr.settings.get("screens") or [] if s.get("entity")}
         out["menu"] = {

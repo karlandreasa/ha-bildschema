@@ -23,4 +23,11 @@ assert s.clock_view(board("ph"))["clock"] == {"on": True, "pos": "br", "size": 1
 assert s.clock_view(board("w"))["clock"]["on"] is False and s.clock_view(board("w2"))["clock"]["on"] is True
 assert s.clock_view(board("aq"))["clock"] == {"on": True, "pos": "tc", "size": 150, "mode": "room"}
 assert s.clock_view({"split": {"parts": []}})["clock"]["pos"] == "tl"
+# 0.0.164: only a part of a routine (its Display) – hidden unless the routine has its own setting; the screen's extra
+# addresses always without.
+part = {"routine": {"clock_view": None}, "layout": "timeline"}
+assert not s.clock_view(part)["clock"]["on"] and not s.clock_view(part)["title"]["on"]
+own = {"routine": {"clock_view": {"clock": {"on": True, "pos": "tl", "size": 100, "mode": "overlay"}}}, "layout": "now"}
+assert s.clock_view(own)["clock"]["on"] and s.clock_view(own)["clock"]["pos"] == "tl"
+assert not s.clock_view({**own, "layout": "timeline"}, "timeline")["clock"]["on"]
 print("clock_view OK")
