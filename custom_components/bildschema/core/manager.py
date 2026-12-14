@@ -38,7 +38,7 @@ from .const import (
     STORAGE_VERSION,
 )
 from .i18n import tr
-from .screens import TV_TYPES, show_before
+from .screens import TV_TYPES
 from .sound_cues import cue_times, fill
 
 _LOGGER = logging.getLogger(__name__)
@@ -147,18 +147,6 @@ def _inspect_image(path: Path) -> tuple[int, bool]:
         return 1, False
 
 
-def _count_frames(path: Path) -> int:
-    try:
-        from PIL import Image  # noqa: PLC0415
-
-        with Image.open(path) as img:
-            return int(getattr(img, "n_frames", 1) or 1)
-    except Exception:  # noqa: BLE001
-        return 1
-
-
-
-
 def _make_glass(src: Path, frame: int, p: dict[str, float]) -> bytes:
     """The blurred "glass" behind a picture, made here instead of in the browsers (a TV or a Raspberry Pi 3 has
     a hard time blurring a canvas): the picture where it is shown in its box, its outermost edge pixels drawn out
@@ -257,16 +245,6 @@ def agenda_key(routine_id: str, start: datetime) -> str:
     return f"{routine_id}|{int(start.timestamp())}"
 
 
-def _drop_step_light(routine: dict[str, Any]) -> bool:
-    """Before 0.0.100 the wake-up light was set per step (+ "keep the morning light on"); now it is the routine's
-    "Light". The old settings are not carried over (the user chose to set it up again)."""
-    changed = "keep_light" in routine
-    routine.pop("keep_light", None)
-    for step in routine.get("steps") or []:
-        changed = step.pop("light", None) is not None or changed
-    return changed
-
-
 def run_key(inst: dict[str, Any]) -> str:
     """A scheduled run of a routine (to remember that it was stopped)."""
     return agenda_key(inst["routine"]["id"], inst["start"])
@@ -292,7 +270,9 @@ class BildschemaManager:
         self.routines: list[dict[str, Any]] = []
         self.images: list[dict[str, Any]] = []
         self.settings: dict[str, Any] = dict(DEFAULT_SETTINGS)
-        self.override: dict[str, Any] | None = None  # {"routine": id, "start": epoch seconds}
+        # Routines started by hand: [{"routine": id, "start": epoch seconds, "screens": [screen ids] | None}]. A new
+        # start takes over only the screens it is shown on (None: every screen – from before 0.0.149).
+        self.manual: list[dict[str, Any]] = []
         self.skipped: list[str] = []
         self.image_dir = Path(platform.path(IMAGE_DIR))
         self.sounds: list[dict[str, Any]] = []
@@ -316,12 +296,10 @@ class BildschemaManager:
         self.routines = data.get("routines", [])
         self.images = data.get("images", [])
         self.sounds = data.get("sounds", [])
-        stored = data.get("settings", {})
-        self.settings = {**DEFAULT_SETTINGS, **stored}
-        # Before 0.0.29 the port served either HTTP or HTTPS. Keep an HTTPS-only setup working as before.
-        if stored.get("https") and "https_port" not in stored:
-            self.settings.update(http=False, https_port=self.settings["port"])
-        self.override = data.get("override")
+        self.settings = {**DEFAULT_SETTINGS, **data.get("settings", {})}
+        self.manual = [m for m in data.get("manual") or [] if isinstance(m, dict) and m.get("routine")]
+        if not self.manual and isinstance(data.get("override"), dict):
+            self.manual = [{**data["override"], "screens": None}]  # one for the whole house (before 0.0.149)
         self.skipped = list(data.get("skipped") or [])  # scheduled runs stopped by hand ("routine id|start")
         agenda = await self._agenda_store.async_load() or {}
         self.agenda_done = agenda.get("done", {})
@@ -332,30 +310,6 @@ class BildschemaManager:
         await self.p.run(self.sound_dir.mkdir, 0o755, True, True)
         # Recordings that were only played (left from before a restart).
         await self.p.run(lambda: [f.unlink(missing_ok=True) for f in self.sound_dir.glob("rec-*")])
-        # Older versions chose routines per screen; now each routine chooses its screens.
-        changed = False
-        for routine in self.routines:
-            changed = _drop_step_light(routine) or changed
-        screens = self.settings.get("screens") or []
-        if any(sc.get("routines") for sc in screens):
-            for routine in self.routines:
-                if routine.get("screens") is None:
-                    routine["screens"] = [sc["id"] for sc in screens if not sc.get("routines") or routine["id"] in sc["routines"]]
-            for sc in screens:
-                sc["routines"] = []
-            changed = True
-        # Pictures from older versions: find out which ones move.
-        for image in self.images:
-            if (image.get("checked", 0) < 2 or "frames" not in image) and (path := self.image_path(image["id"])):
-                image["frames"], image["transparent"] = await self.p.run(_inspect_image, path)
-                image["checked"] = 2  # version of the check above
-                changed = True
-        if changed:
-            await self._store.async_save(
-                {"routines": self.routines, "images": self.images, "sounds": self.sounds, "settings": self.settings, "override": self.override,
-                 "skipped": self.skipped}
-            )
-
     async def async_save(self) -> None:
         await self._store.async_save(
             {
@@ -363,7 +317,7 @@ class BildschemaManager:
                 "images": self.images,
                 "sounds": self.sounds,
                 "settings": self.settings,
-                "override": self.override,
+                "manual": self.manual,
                 "skipped": self.skipped,
             }
         )
@@ -382,7 +336,7 @@ class BildschemaManager:
             "images": copy.deepcopy(self.images),
             "sounds": self.sound_list(),
             "settings": dict(self.settings),
-            "override": self.override,
+            "manual": copy.deepcopy(self.manual),
             "server": dict(self.server_status),
             # Runs now and today (from the last calendar read), so the panel can offer "stop".
             "runs": [
@@ -414,12 +368,10 @@ class BildschemaManager:
     async def async_set_routines(self, routines: list[dict[str, Any]]) -> None:
         for routine in routines:
             routine["id"] = routine.get("id") or _new_id()
-            _drop_step_light(routine)
             for step in routine.get("steps", []):
                 step["id"] = step.get("id") or _new_id()
         self.routines = routines
-        if self.override and not self.routine(self.override["routine"]):
-            self.override = None
+        self.manual = [m for m in self.manual if self.routine(m["routine"])]
         await self.async_save()
 
     # ------------------------------------------------------------------ pictures
@@ -445,16 +397,21 @@ class BildschemaManager:
             raise error(tr(self.p.language, "Filen är för stor (max {mb} MB)", mb=max_bytes // 1048576))
         return types[mime], raw
 
-    async def async_add_image(self, name: str, data_url: str) -> dict[str, Any]:
-        ext, raw = self._decode(data_url, IMAGE_TYPES, MAX_IMAGE_BYTES)
+    async def _store_image(self, data: bytes, ext: str, name: str, photo: bool = False) -> dict[str, Any]:
+        """A new picture in the library (every way of adding one ends here)."""
         image = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80]}
-        path = self.image_dir / f"{image['id']}.{image['ext']}"
-        await self.p.run(path.write_bytes, raw)
+        if photo:
+            image["photo"] = True
+        path = self.image_dir / f"{image['id']}.{ext}"
+        await self.p.run(path.write_bytes, data)
         image["frames"], image["transparent"] = await self.p.run(_inspect_image, path)
-        image["checked"] = 2
         self.images.append(image)
         await self.async_save()
         return image
+
+    async def async_add_image(self, name: str, data_url: str) -> dict[str, Any]:
+        ext, raw = self._decode(data_url, IMAGE_TYPES, MAX_IMAGE_BYTES)
+        return await self._store_image(raw, ext, name)
 
     async def async_import_media(self, media_id: str, name: str, refresh_token_id: str | None) -> dict[str, Any]:
         """Copy a picture from Home Assistant's media library into Bildschema's own picture library
@@ -463,29 +420,13 @@ class BildschemaManager:
         if len(raw) > 25 * 1024 * 1024:
             raise error(tr(self.p.language, "Filen är för stor (max {mb} MB)", mb=25))
         data, ext = await self.p.run(_shrink_image, raw)
-        image = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80]}
-        path = self.image_dir / f"{image['id']}.{ext}"
-        await self.p.run(path.write_bytes, data)
-        image["frames"], image["transparent"] = await self.p.run(_inspect_image, path)
-        image["checked"] = 2
-        self.images.append(image)
-        await self.async_save()
-        return image
+        return await self._store_image(data, ext, name)
 
     async def async_add_image_bytes(self, raw: bytes, name: str, photo: bool = False) -> dict[str, Any]:
         """An uploaded picture file (moving GIFs, which the panel can't shrink itself, and photos for
         the photo frame, which are kept bigger: they fill a whole screen)."""
         data, ext = await self.p.run(_shrink_image, raw, 1920 if photo else 1024)
-        image = {"id": _new_id(), "ext": ext, "name": (name or "").strip()[:80]}
-        if photo:
-            image["photo"] = True
-        path = self.image_dir / f"{image['id']}.{ext}"
-        await self.p.run(path.write_bytes, data)
-        image["frames"], image["transparent"] = await self.p.run(_inspect_image, path)
-        image["checked"] = 2
-        self.images.append(image)
-        await self.async_save()
-        return image
+        return await self._store_image(data, ext, name, photo)
 
     async def _read_media(self, media_id: str, refresh_token_id: str | None) -> bytes:
         prefix = "media-source://media_source/"
@@ -715,9 +656,10 @@ class BildschemaManager:
 
     def _instances(self, events: list[dict[str, Any]]) -> list[dict[str, Any]]:
         out = []
-        if self.override and (routine := self.routine(self.override["routine"])):
-            start = dt_util.utc_from_timestamp(self.override["start"])
-            out.append({"routine": routine, "start": start, "manual": True, "event_end": None})
+        for m in self.manual:
+            if routine := self.routine(m["routine"]):
+                out.append({"routine": routine, "start": dt_util.utc_from_timestamp(m["start"]), "manual": True, "event_end": None,
+                            "screens": m.get("screens")})
         for event in events:
             if event["all_day"] or not event["routine"]:
                 continue
@@ -778,27 +720,19 @@ class BildschemaManager:
 
     async def async_agenda_close(self, key: str) -> None:
         """The cross shown when everything is ticked off: the agenda leaves the screens."""
-        if self.override and agenda_key(self.override["routine"], dt_util.utc_from_timestamp(self.override["start"])) == key:
-            self.override = None
+        before = len(self.manual)
+        self.manual = [m for m in self.manual if agenda_key(m["routine"], dt_util.utc_from_timestamp(m["start"])) != key]
+        if len(self.manual) != before:
             await self.async_save()
         if key not in self.agenda_closed:
             self.agenda_closed.append(key)
         self._agenda_save()
 
-    def routine_display(self, routine: dict[str, Any]) -> str:
-        """What the display page shows of a routine: "both" (default), "list" (all steps) or "now" (the current step).
-
-        Before 0.0.140 only untimed routines could choose, and only "only the list" (`list_only`, None = the default
-        under Appearance, `agenda_list_only`); those are still read.
-        """
+    @staticmethod
+    def routine_display(routine: dict[str, Any]) -> str:
+        """What the display page shows of a routine: "both" (default), "list" (all steps) or "now" (the current step)."""
         d = routine.get("display")
-        if d in ("both", "list", "now"):
-            return d
-        if routine.get("agenda"):
-            lo = routine.get("list_only")
-            if lo if lo is not None else self.settings.get("agenda_list_only"):
-                return "list"
-        return "both"
+        return d if d in ("both", "list", "now") else "both"
 
     async def async_display_state(
         self,
@@ -807,99 +741,51 @@ class BildschemaManager:
         still_url: Callable[[str, int], str] | None = None,
         preview: dict[str, Any] | None = None,
         screen_id: str | None = None,
-        routine_only: str | None = None,
+        decision: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """What the display shows now. With preview={"routine": id, "position": seconds} a routine
-        is shown as if it had started that many seconds ago (for the panel's preview only)."""
-        events = await self._async_display_events()
+        """The display page's state for a routine run (what is shown is decided by `showing`: `decision`). With
+        preview={"routine": id, "position": seconds} a routine is shown as if it had started that many seconds ago
+        (for the panel's preview only)."""
         now = dt_util.utcnow()
-        linger = timedelta(minutes=float(self.settings.get("linger_minutes") or 0))
-        instances = self._instances(events)
-
-        # A manual start that has finished is cleared once its linger time has passed.
-        if self.override and not any(i["manual"] and now < i["end"] + linger for i in instances):
-            self.override = None
-            self.p.create_task(self.async_save())
-            instances = [i for i in instances if not i["manual"]]
-        if routine_only is not None:
-            # One half of a split screen: only this routine ("" = none – a board is shown there).
-            instances = [i for i in instances if i["routine"]["id"] == routine_only]
-
-        running = [i for i in instances if i["start"] <= now < i["end"]]
-        # Shown before it starts (with a countdown) only on the screens the routine says, as long as it says.
-        upcoming = sorted((i for i in instances if now < i["start"] <= now + show_before(i["routine"], screen_id)), key=lambda i: i["start"])
-        finished = sorted((i for i in instances if i["end"] <= now < i["end"] + linger), key=lambda i: i["end"])
-        current = None
-        if running:
-            # Manual start wins; otherwise the one that started last.
-            current = max(running, key=lambda i: (i["manual"], i["start"]))
-        elif upcoming:
-            current = upcoming[0]
-        elif finished:
-            current = finished[-1]
+        current = (decision or {}).get("routine")
+        nxt = (decision or {}).get("next")
         if preview and (routine := self.routine(preview.get("routine") or "")):
             start = now - timedelta(seconds=float(preview.get("position") or 0))
             current = {"routine": routine, "start": start, "manual": False,
                        "end": start + (timedelta(hours=1) if routine.get("agenda") else timedelta(minutes=self.total_minutes(routine)))}
-        nxt = min((i for i in instances if i["start"] > now and i is not current), key=lambda i: i["start"], default=None)
+            nxt = None
+
+        def step_json(s: dict[str, Any]) -> dict[str, Any]:
+            image = s.get("image")
+            return {
+                "id": s.get("id"),
+                "title": s.get("title", ""),
+                "image": image_url(image) if image and self.image_path(image) else None,
+                # Moving pictures only move while their step is active; otherwise this still is shown.
+                "still": still_url(image, int(s.get("still") or 0)) if still_url and image and self.frames(image) > 1 else None,
+                "view": s.get("view") or None,
+                "transparent": bool(self._image_meta(image).get("transparent")),
+            }
 
         def routine_json(inst: dict[str, Any]) -> dict[str, Any]:
             routine = inst["routine"]
-            if routine.get("agenda"):
-                done = set(self.agenda_done.get(inst.get("key") or "", []))
-                return {
-                    "id": routine["id"],
-                    "name": routine.get("name", ""),
-                    "agenda": True,
-                    "start": _ms(inst["start"]),
-                    "end": _ms(inst["end"]),
-                    "manual": inst["manual"],
-                    "steps": [
-                        {
-                            "id": s.get("id"),
-                            "title": s.get("title", ""),
-                            "minutes": 1,
-                            "done": s.get("id") in done,
-                            "image": image_url(s["image"]) if s.get("image") and self.image_path(s["image"]) else None,
-                            "still": still_url(s["image"], int(s.get("still") or 0))
-                            if still_url and s.get("image") and self.frames(s["image"]) > 1 else None,
-                            "view": s.get("view") or None,
-                            "transparent": bool(self._image_meta(s.get("image")).get("transparent")),
-                        }
-                        for s in routine.get("steps", [])
-                    ],
-                    "cues": None,
-                    # What the display shows: both parts, only the list of steps, or only the big box for the current step.
-                    "display": self.routine_display(routine),
-                    "list_only": self.routine_display(routine) == "list",
-                    # Ticked off by tapping the display (a touch screen) – only if chosen for the agenda.
-                    "touch": bool(routine.get("touch")),
-                    "scale": routine.get("scale"), "scale_split": routine.get("scale_split"),
-                    "key": inst.get("key"),
-                }
-            return {
+            out = {
                 "id": routine["id"],
                 "name": routine.get("name", ""),
                 "start": _ms(inst["start"]),
                 "manual": inst["manual"],
-                "steps": [
-                    {
-                        "title": s.get("title", ""),
-                        "minutes": float(s.get("minutes") or 0),
-                        "image": image_url(s["image"]) if s.get("image") and self.image_path(s["image"]) else None,
-                        # Moving pictures only move while their step is active; otherwise this still is shown.
-                        "still": still_url(s["image"], int(s.get("still") or 0))
-                        if still_url and s.get("image") and self.frames(s["image"]) > 1 else None,
-                        "view": s.get("view") or None,
-                        "transparent": bool(self._image_meta(s.get("image")).get("transparent")),
-                    }
-                    for s in routine.get("steps", [])
-                    if float(s.get("minutes") or 0) > 0
-                ],
-                "cues": browser_sound(inst),
+                # What the display shows: both parts, only the list of steps, or only the big box for the current step.
                 "display": self.routine_display(routine),
                 "scale": routine.get("scale"), "scale_split": routine.get("scale_split"),
             }
+            if routine.get("agenda"):
+                done = set(self.agenda_done.get(inst.get("key") or "", []))
+                return {**out, "agenda": True, "end": _ms(inst["end"]), "key": inst.get("key"), "cues": None,
+                        "steps": [{**step_json(s), "minutes": 1, "done": s.get("id") in done} for s in routine.get("steps", [])],
+                        # Ticked off by tapping the display (a touch screen) – only if chosen for the agenda.
+                        "touch": bool(routine.get("touch"))}
+            return {**out, "cues": browser_sound(inst),
+                    "steps": [{**step_json(s), "minutes": float(s.get("minutes") or 0)} for s in routine.get("steps", []) if float(s.get("minutes") or 0) > 0]}
 
         def browser_sound(inst: dict[str, Any]) -> list[dict[str, Any]] | None:
             """Cues for the display page, as offsets from the routine's start (texts already filled in)."""
@@ -953,19 +839,50 @@ class BildschemaManager:
         return bool(sc and sc.get("type") in TV_TYPES)
 
     async def async_start_now(self, routine_id: str) -> None:
+        """Start a routine by hand on its screens: it takes over those screens from one started by hand before
+        (which goes on where it still is)."""
+        from .showing import routine_screens  # noqa: PLC0415 – showing imports this module's neighbours
         routine = self.routine(routine_id)
         if not routine:
             raise error(tr(self.p.language, "Rutinen finns inte"))
         if (not routine.get("steps")) if routine.get("agenda") else self.total_minutes(routine) <= 0:
             raise error(tr(self.p.language, "Rutinen har inga moment"))
-        self.override = {"routine": routine_id, "start": time.time()}
+        mine = routine_screens(self.settings, routine)
+        all_ids = [sc["id"] for sc in self.settings.get("screens") or []]
+        kept = []
+        for m in self.manual:
+            left = [s for s in (m.get("screens") if m.get("screens") is not None else all_ids) if s not in mine]
+            if left:
+                kept.append({**m, "screens": left})
+        self.manual = [*kept, {"routine": routine_id, "start": time.time(), "screens": mine}]
         await self.async_save()
 
+    async def async_prune(self, now: datetime | None = None) -> None:
+        """Routines started by hand that are over (after the linger time) are forgotten."""
+        now = now or dt_util.utcnow()
+        linger = timedelta(minutes=float(self.settings.get("linger_minutes") or 0))
+        left = []
+        for m in self.manual:
+            routine = self.routine(m["routine"])
+            if not routine:
+                continue
+            start = dt_util.utc_from_timestamp(m["start"])
+            if routine.get("agenda"):
+                if agenda_key(routine["id"], start) in self.agenda_closed:
+                    continue
+                end = start + timedelta(hours=AGENDA_MANUAL_HOURS)
+            else:
+                end = start + timedelta(minutes=self.total_minutes(routine))
+            if now < end + linger:
+                left.append(m)
+        if len(left) != len(self.manual):
+            self.manual = left
+            await self.async_save()
+
     async def async_stop_now(self, routine_id: str | None = None) -> None:
-        """Stop what runs now: a routine started by hand, and the routine's (or every) run from the calendar
+        """Stop what runs now: routines started by hand, and the routine's (or every) run from the calendar
         – this time only; the calendar is not changed."""
-        if self.override and routine_id in (None, self.override.get("routine")):
-            self.override = None
+        self.manual = [m for m in self.manual if routine_id not in (None, m["routine"])]
         now = dt_util.utcnow()
         for inst in self._instances(await self._async_display_events()):
             if inst["manual"] or (routine_id and inst["routine"]["id"] != routine_id) or not inst["start"] <= now < inst["end"]:

@@ -54,9 +54,16 @@ class Users:
         """For the backup file: accounts with their password hashes, no sessions."""
         return {"users": self.users}
 
-    def restore(self, data: dict[str, Any]) -> None:
-        self.users = list(data.get("users") or [])
-        self.sessions = {}
+    def restore(self, data: dict[str, Any], merge: bool = True) -> None:
+        """From a backup: accounts that are here stay (also one with the same name), the file's new ones are added
+        – or, not `merge` (an undo), exactly the file's (everyone logged out)."""
+        theirs = list(data.get("users") or [])
+        if not merge:
+            self.users, self.sessions = theirs, {}
+            return
+        names = {u["username"].lower() for u in self.users}
+        ids = {u["id"] for u in self.users}
+        self.users = self.users + [u for u in theirs if u.get("username", "").lower() not in names and u.get("id") not in ids]
 
     # ---------------------------------------------------------------- accounts (administrators in the panel)
     async def async_save_user(self, data: dict[str, Any]) -> dict[str, Any]:

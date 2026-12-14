@@ -20,6 +20,7 @@ from typing import Any, Callable
 from urllib.parse import quote
 
 from .clock import callback, dt_util
+from .const import PAGE_TYPES, PI_LIKE, TV_TYPES
 from .errors import BildschemaError, error
 from .i18n import tr
 from .platform import Platform
@@ -27,11 +28,15 @@ from .remote_cmds import CEC_OFF, CEC_ON, CLOSE_BROWSER, SCREEN_OFF, SCREEN_ON, 
 
 _LOGGER = logging.getLogger(__name__)
 
+
+def showing_of(p):
+    """What every screen shows (`showing.of`; imported here when needed – showing imports this module's neighbours)."""
+    from .showing import of  # noqa: PLC0415
+    return of(p)
+
+
 PLAN_EVERY = timedelta(seconds=20)
 PLAN_AHEAD = timedelta(seconds=90)
-TV_TYPES = ("webos", "android", "samsung")
-# Screens that are a computer showing the page itself: a Raspberry Pi over SSH, or this computer (standalone).
-PI_LIKE = ("pi", "local")
 TV_WAIT_SECONDS = 60
 PAGE_ALIVE_SECONDS = 60
 FS_WATCH_TRIES = 3  # OK presses in a row (half an hour) to get the page back into full screen  # the page reports at least every ~20 s
@@ -241,49 +246,34 @@ class ScreenControl:
         return chosen is None or screen["id"] in chosen
 
     async def _plan(self, _now: datetime | None = None) -> None:
-        screens = self._screens()
-        if not screens:
+        """Timers to turn each screen on and put it back, from when `showing` says it is needed."""
+        screens = [sc for sc in self._screens() if sc.get("type") not in PAGE_TYPES]
+        showing = showing_of(self.p)
+        if not screens or not showing:
             return
-        events = await self.manager._async_display_events()  # noqa: SLF001
-        instances = self.manager._instances(events)  # noqa: SLF001
+        await self.manager._async_display_events()  # noqa: SLF001
         now = dt_util.utcnow()
-        linger = timedelta(minutes=float(self.manager.settings.get("linger_minutes") or 0))
         for key, when in list(self._fired.items()):
             if now - when > timedelta(days=1):
                 del self._fired[key]
         for screen in screens:
-            before = timedelta(minutes=float(screen.get("minutes_before") or 0))
-            for inst in instances:
-                if not self._wants(screen, inst["routine"]):
-                    continue
-                run = f"{screen['id']}|{inst['routine']['id']}|{inst['start'].timestamp():.0f}"
-                # On: from "minutes before" until the routine ends (so a manual start wakes it at once) – earlier
-                # if the routine is shown on this screen before it starts.
-                on_at = inst["start"] - max(before, show_before(inst["routine"], screen["id"]))
-                if on_at <= now + PLAN_AHEAD and now < inst["end"]:
-                    self._schedule(f"{run}|on", max(on_at, now), screen["id"], "on")
-                # At the end: TVs are always put back (input, volume, browser closed); turning off is a setting.
-                if screen.get("turn_off") or screen.get("type") in TV_TYPES:
-                    off_at = inst["end"] + linger
-                    if now - timedelta(seconds=30) <= off_at <= now + PLAN_AHEAD:
-                        self._schedule(f"{run}|off", max(off_at, now), screen["id"], "end")
-            # Boards shown on a schedule can turn the screen on too ("idle": kept on when no routine runs).
-            windows = self._board_windows(screen["id"])
-            idle = self._idle(screen["id"])
-            if idle and windows:
+            windows = [w for w in showing.windows(screen, PLAN_AHEAD) if w[2] != "show"]  # ("show now" turns it on itself)
+            if any(why.startswith("idle|") for _, _, why in windows):
                 self._idle_on.add(screen["id"])
             elif screen["id"] in self._idle_on:
-                # It was kept on for its boards, and no longer is: put it back unless something else needs it.
+                # It was kept on for its board, and no longer is: put it back unless something else needs it.
                 self._idle_on.discard(screen["id"])
                 if self.is_showing(screen, strict=True) and not self._needed_soon(screen):
                     self.p.create_task(self._safe(screen, "end"))
-            for start, end in windows:
-                run = f"{screen['id']}|{'idle' if idle else 'board'}|{start.timestamp():.0f}"
-                on_at = start - before
-                if on_at <= now + PLAN_AHEAD and now < end:
-                    self._schedule(f"{run}|on", max(on_at, now), screen["id"], "on")
-                if now - timedelta(seconds=30) <= end <= now + PLAN_AHEAD:
-                    self._schedule(f"{run}|off", max(end, now), screen["id"], "end")
+            for on, off, why in windows:
+                run = f"{screen['id']}|{why}"
+                if on <= now + PLAN_AHEAD and now < off:
+                    self._schedule(f"{run}|on", max(on, now), screen["id"], "on")
+                # At the end: TVs are always put back (input, volume, browser closed); turning off a Pi is a setting.
+                if why.startswith("r|") and not (screen.get("turn_off") or screen.get("type") in TV_TYPES):
+                    continue
+                if now - timedelta(seconds=30) <= off <= now + PLAN_AHEAD:
+                    self._schedule(f"{run}|off", max(off, now), screen["id"], "end")
 
     @callback
     def _schedule(self, key: str, when: datetime, screen_id: str, action: str) -> None:
@@ -315,28 +305,10 @@ class ScreenControl:
                     continue
                 await self._safe(screen, "end")
 
-    def _board_windows(self, screen_id: str) -> list[tuple[datetime, datetime]]:
-        boards = self.p.objects.get("boards")
-        return boards.screen_windows(screen_id, timedelta(days=1)) if boards else []
-
-    def _idle(self, screen_id: str) -> bool:
-        boards = self.p.objects.get("boards")
-        return bool(boards) and (boards.places.get(f"screen:{screen_id}") or {}).get("mode") == "idle"
-
     def _needed_soon(self, screen: dict[str, Any]) -> bool:
-        """Another routine (or board time) for this screen is running or starts within its wake-up time + 5 min."""
-        boards = self.p.objects.get("boards")
-        if boards and f"screen:{screen['id']}" in boards.overrides:
-            return True  # a board is shown here with "show now"
-        now = dt_util.utcnow()
-        before = timedelta(minutes=float(screen.get("minutes_before") or 0)) + timedelta(minutes=5)
-        for start, end in self._board_windows(screen["id"]):
-            if start - before <= now < end - timedelta(seconds=30):
-                return True
-        for inst in self.manager._instances(self.manager._events):  # noqa: SLF001
-            if self._wants(screen, inst["routine"]) and inst["start"] - before - show_before(inst["routine"], screen["id"]) <= now < inst["end"]:
-                return True
-        return False
+        """Something for this screen is on, or starts within its wake-up time + 5 min ("show now" included)."""
+        showing = showing_of(self.p)
+        return bool(showing) and showing.needed(screen)
 
     async def _safe(self, screen: dict[str, Any], action: str) -> None:
         try:
@@ -370,6 +342,8 @@ class ScreenControl:
     async def async_run(self, screen: dict[str, Any], action: str) -> str:
         """action: "on", "end" (routine over: put back, turn off if set), "off" (turn off now), "test".
         Returns a short text for the panel."""
+        if screen.get("type") in PAGE_TYPES:
+            return self._t("Bara en sida – inget att slå på eller av")
         if screen.get("type") in TV_TYPES:
             return await self._tv(screen, action)
         if screen.get("type") == "pi":

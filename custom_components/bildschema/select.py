@@ -1,4 +1,4 @@
-"""One select per place (address or screen): which board it shows now – or none (as usual)."""
+"""One select per screen: the board it shows now ("show now") – or none (as usual)."""
 
 from __future__ import annotations
 
@@ -6,18 +6,36 @@ from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import control
 from .const import DOMAIN
 from .entity import BildschemaEntity, track_new
 from .i18n import tr
+from .platform_ha import HaPlatform
 
-TYPE_NAMES = {"highscore": "Highscore", "checklist": "Checklista", "photos": "Fotoram", "web": "Webbsida"}
+TYPE_NAMES = {"highscore": "Highscore", "checklist": "Checklista", "photos": "Fotoram", "web": "Webbsida", "progress": "Läxor",
+              "split": "Delad skärm", "aquarium": "Akvarium"}
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
+    _remove_old(hass, entry)
     track_new(hass, entry, lambda: [k for k, _ in control.places(hass)], lambda k: PlaceSelect(hass, k), add)
+
+
+def _remove_old(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """The selects of the full-screen page's addresses (before 0.0.149) are gone: the page is a screen now."""
+    reg = er.async_get(hass)
+    old = [e for e in er.async_entries_for_config_entry(reg, entry.entry_id)
+           if e.domain == "select" and e.unique_id.startswith((f"{DOMAIN}_place_http:", f"{DOMAIN}_place_https:"))]
+    for ent in old:
+        reg.async_remove(ent.entity_id)
+    if old:
+        HaPlatform.of(hass).notify(
+            tr(hass, "Bildschema tog bort de här väljarna, eftersom helskärmssidan nu är en skärm med en egen väljare: {names}. Byt dem i automationer och instrumentpaneler.",
+               names=", ".join(e.entity_id for e in old)),
+            title="Bildschema", notification_id="bildschema_selects")
 
 
 class PlaceSelect(BildschemaEntity, SelectEntity):

@@ -97,17 +97,6 @@ def clean_fish(f: dict[str, Any]) -> dict[str, Any]:
 
 
 CATFISH = ("#4a3322", "#241810", "#5c4330")  # dark brown (0.0.131; before: light grey-brown)
-OLD_CATFISH = ("#a39674", "#3e3426", "#8f8466")
-
-
-def migrate(b: dict[str, Any]) -> bool:
-    """The default catfish of 0.0.128–0.0.130 becomes dark brown (only if its colours were never changed)."""
-    changed = False
-    for f in b.get("fish") or []:
-        if f.get("kind") == "catfish" and (f.get("c1"), f.get("c2"), f.get("c3")) == OLD_CATFISH:
-            f["c1"], f["c2"], f["c3"] = CATFISH
-            changed = True
-    return changed
 
 
 def default_fish() -> list[dict[str, Any]]:

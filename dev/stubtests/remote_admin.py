@@ -4,7 +4,8 @@ import asyncio, sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from fakeplatform import FakePlatform  # noqa: E402
 from bildschema_core.manager import BildschemaManager  # noqa: E402
-from bildschema_core.boards import BoardManager  # noqa: E402
+from bildschema_core.boards import BoardManager
+import bildschema_core.showing as SH  # noqa: E402
 from bildschema_core import api, control  # noqa: E402
 
 
@@ -27,9 +28,9 @@ async def main():
     user = api.Caller(admin=False, token="t", sign=sign, user="u1")
     admin = api.Caller(admin=True, token="t", sign=sign, user="a")
     await m.async_set_routines([{"name": "Morgon", "steps": [{"title": "A", "minutes": 5}]}, {"name": "Städa", "agenda": True, "steps": [{"title": "B"}]}])
-    await api.run(P, admin, {"type": "bildschema/save_boards", "places": {}, "night": {}, "boards": [
-        {"type": "checklist", "title": "Hem", "items": [{"text": "Jacka"}]},
-        {"type": "progress", "title": "Läxor", "rows": [{"name": "Matte", "parts": 2}]},
+    await api.run(P, admin, {"type": "bildschema/save_boards", "night": {}, "boards": [
+        {"type": "checklist", "title": "Hem", "remote_users": ["u1"], "items": [{"text": "Jacka"}]},
+        {"type": "progress", "title": "Läxor", "remote_users": ["u1"], "rows": [{"name": "Matte", "parts": 2}]},
         {"type": "split", "title": "Delad", "left": "b:x", "right": "b:y"}]})
     cl, pg, sp = b.boards
     titles = lambda r: sorted(x["title"] for x in r["checklists"] + r["progress"])  # noqa: E731
@@ -52,13 +53,13 @@ async def main():
     # A split screen showing the checklist counts as showing it.
     await api.run(P, admin, {"type": "bildschema/remote_show", "ref": f"b:{sp['id']}"})
     sp["left"] = f"b:{cl['id']}"
-    assert cl["id"] in b.shown_ids()
+    assert cl["id"] in SH.of(P).shown_ids()
     # A routine: started now.
     await api.run(P, admin, {"type": "bildschema/remote_show", "ref": f"r:{m.routines[0]['id']}"})
-    assert m.override and m.override["routine"] == m.routines[0]["id"]
+    assert m.manual and m.manual[0]["routine"] == m.routines[0]["id"], m.manual
     # Close everything.
     await api.run(P, admin, {"type": "bildschema/remote_close_all"})
-    assert m.override is None and b.overrides == {}, b.overrides
+    assert m.manual == [] and b.overrides == {}, (m.manual, b.overrides)
     assert (await api.run(P, admin, {"type": "bildschema/remote"}))["menu"]["busy"] is False
     # Users can't.
     try:

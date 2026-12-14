@@ -2,6 +2,7 @@
 import asyncio, sys, datetime as dt, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from fakeplatform import FakePlatform, NOW
+import bildschema_core.showing as SH
 import bildschema_core.manager as M, bildschema_core.boards as B, bildschema_core.screens as S, bildschema_core.sound as SO
 
 NOW[0] = dt.datetime(2026, 12, 5, 6, 50, tzinfo=dt.timezone.utc)
@@ -63,7 +64,7 @@ async def main():
             assert [r["manual"] for r in m.export()["runs"]][:1] == [False], m.export()["runs"]
             await m.async_stop_now(rid)
             await sc.async_after_stop()
-            st = await m.async_display_state(lambda i: i)
+            st = await SH.of(P).async_state(None, lambda i: i, lambda b, k: k)
             assert st["routine"] is None, st["routine"]
             assert m.skipped and len(m.export()["runs"]) == 1  # tomorrow's run is still there
         await sc._plan(); await so._plan()

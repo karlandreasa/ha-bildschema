@@ -1,13 +1,12 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.148";
+const VERSION = "0.0.149";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
  * unless Home Assistant's language is Swedish. {0}, {1} … are filled from args. */
 let LANG = "en";
 const EN = {
-  "Bildschema": "Visual schedule",
   "Rutiner": "Routines",
   "Kalender": "Calendar",
   "Kalendern": "The calendar",
@@ -63,20 +62,15 @@ const EN = {
   "heldag – används inte": "all day – not used",
   "ingen rutin heter så": "no routine has this name",
   "Lägg in i kalendern": "Add to the calendar",
-  "Rutin": "Routine",
   "Starttid": "Start time",
   "Händelsen är inlagd.": "The event has been added.",
-  "Helskärmssidan": "The full-screen page",
-  "Sidan har en egen webbserver och kräver ingen inloggning i Home Assistant. Öppna adressen i webbläsaren på surfplattan, mobilen eller tv:n och tryck en gång för helskärm.": "The page has its own web server and needs no Home Assistant login. Open the address in the browser on the tablet, phone or TV and tap once for full screen.",
   "Webbservern är igång.": "The web server is running.",
   "Webbservern är inte igång.": "The web server is not running.",
   "Öppna": "Open",
   "Kopiera adress": "Copy address",
   "Kopierat.": "Copied.",
-  "Använd Home Assistant-datorns adress i ditt lokala nätverk (inte Nabu Casa-adressen).": "Use the Home Assistant computer's address on your local network (not the Nabu Casa address).",
   "Webbserver": "Web server",
   "Port": "Port",
-  "Använd HTTPS": "Use HTTPS",
   "Certifikatfil": "Certificate file",
   "Nyckelfil": "Key file",
   "Kräv åtkomstnyckel i adressen": "Require an access key in the address",
@@ -94,7 +88,6 @@ const EN = {
   "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")": "Show the step's total time at the bottom (e.g. \"/ 20:00\")",
   "Visa rutinen så här många minuter efter att den är klar": "Show the routine this many minutes after it is done",
   "Spara inställningar": "Save settings",
-  "Osparade ändringar": "Unsaved changes",
   "Allt är sparat": "Everything is saved",
   "Just nu": "Right now",
   "Startad för hand: <b>{0}</b>": "Started by hand: <b>{0}</b>",
@@ -105,7 +98,6 @@ const EN = {
   "Nästa vecka": "Next week",
   "Idag": "Today",
   "v.": "wk",
-  "Klicka i kalendern för att lägga in vald rutin – du ser direkt när den slutar.": "Click in the calendar to add the chosen routine – you see right away when it ends.",
   "Skapa en rutin med moment först.": "Make a routine with steps first.",
   "Kalendern går inte att lägga in händelser i från Home Assistant. För Google Kalender: ge integrationen läs- och skrivbehörighet.": "Events can't be added to this calendar from Home Assistant. For Google Calendar: give the integration read and write access.",
   "Slutar": "Ends",
@@ -153,7 +145,7 @@ const EN = {
   "Provspela på högtalarna": "Test on the speakers",
   "Skickat till högtalarna.": "Sent to the speakers.",
   "Spela upp på": "Play on",
-  "Helskärmssidan (webbläsaren)": "The full-screen page (browser)",
+  "Skärmarnas sidor (webbläsaren)": "The screens' pages (browser)",
   "Inga högtalare hittades i Home Assistant.": "No speakers found in Home Assistant.",
   "utrop": "announce",
   "Musik som spelas pausas och fortsätter efter ljudet.": "Music that is playing pauses and resumes after the sound.",
@@ -162,7 +154,7 @@ const EN = {
   "I uppläsningar kan du använda <code>{moment}</code>, <code>{nasta}</code>, <code>{sekunder}</code> och <code>{rutin}</code>.": "In read-aloud texts you can use <code>{step}</code>, <code>{next}</code>, <code>{seconds}</code> and <code>{routine}</code>.",
   "Välj en uppläsningstjänst under Inställningar (⚙) → Ljud för uppläsning på högtalare.": "Choose a text-to-speech engine under Display → Sound to read aloud on speakers.",
   "Uppläsningstjänst (TTS) för högtalare": "Text-to-speech engine for speakers",
-  "På helskärmssidan läser webbläsaren själv upp texten. Webbläsare spelar bara ljud efter att någon tryckt på skärmen en gång. I kioskläge (t.ex. Chromium på Raspberry Pi) kan du starta med --autoplay-policy=no-user-gesture-required.": "On the full-screen page the browser reads the text aloud itself. Browsers only play sound after someone has tapped the screen once. In kiosk mode (e.g. Chromium on a Raspberry Pi) you can start with --autoplay-policy=no-user-gesture-required.",
+  "På skärmarnas sidor läser webbläsaren själv upp texten. Webbläsare spelar bara ljud efter att någon tryckt på skärmen en gång. I kioskläge (t.ex. Chromium på Raspberry Pi) kan du starta med --autoplay-policy=no-user-gesture-required.": "On the screens' pages the browser reads the text aloud itself. Browsers only play sound after someone has tapped the screen once. In kiosk mode (e.g. Chromium on a Raspberry Pi) you can start with --autoplay-policy=no-user-gesture-required.",
   "Ljudfiler": "Sound files",
   "inbyggt": "built in",
   "AirPlay 2: använd Music Assistant (öppen källkod) eller Apple TV-integrationen för HomePod. Sonos fungerar direkt. Music Assistant hanterar även Chromecast, Snapcast och Squeezebox.": "AirPlay 2: use Music Assistant (open source) or the Apple TV integration for HomePod. Sonos works directly. Music Assistant also handles Chromecast, Snapcast and Squeezebox.",
@@ -173,11 +165,6 @@ const EN = {
   "{moment} är klart": "{step} is done",
   "Bra jobbat! {rutin} är klar.": "Well done! {routine} is finished.",
   "Svart skärm när ingen rutin visas": "Black screen when no routine is shown",
-  "Skärmar som startas automatiskt": "Screens that start automatically",
-  "Slår på skärmen och öppnar helskärmssidan när en rutin snart börjar. Glöm inte att spara inställningarna.": "Turns the screen on and opens the full-screen page when a routine is about to start. Don't forget to save the settings.",
-  "LG-tv (webOS)": "LG TV (webOS)",
-  "Raspberry Pi (SSH)": "Raspberry Pi (SSH)",
-  "Tv (LG webOS-integrationen)": "TV (LG webOS integration)",
   "– välj –": "– choose –",
   "MAC-adress för Wake-on-LAN (valfritt)": "MAC address for Wake-on-LAN (optional)",
   "Slå på \"Quick Start+\" och \"Slå på via Wi-Fi\" (eller \"Mobil-tv på\") i tv:ns inställningar så att den kan väckas.": "Turn on \"Quick Start+\" and \"Turn on via Wi-Fi\" (or \"Mobile TV On\") in the TV's settings so it can be woken.",
@@ -203,7 +190,6 @@ const EN = {
   "Slå på och visa sidan": "Turn on and show the page",
   "Stäng av": "Turn off",
   "Senast automatiskt": "Last automatic run",
-  "Tv i köket": "Kitchen TV",
   "Ta bort skärmen?": "Remove the screen?",
   "Klart.": "Done.",
   "Från Home Assistant": "From Home Assistant",
@@ -211,11 +197,8 @@ const EN = {
   "Hela sidan": "The whole page",
   "Bara tidslinjen (utan klocka och stor ruta)": "Only the timeline (no clock or big box)",
   "Bara aktuellt moment (stora rutan med info)": "Only the current step (the big box with info)",
-  "Genomskinlig bakgrund på delsidorna (för inbäddning, t.ex. i DAKboard)": "Transparent background on the part pages (for embedding, e.g. in DAKboard)",
-  "DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https (Webbserver → Använd HTTPS, med ett certifikat som skärmen litar på).": "DAKboard and other pages using https can only embed the page if it uses https too (Web server → Use HTTPS, with a certificate the screen trusts).",
   "Skärmar": "Screens",
   "Förval för rutiner": "Default for routines",
-  "Skärmarna som startas för en rutin om inget annat är valt under rutinen (Rutiner → Skärmar).": "The screens started for a routine unless something else is chosen under the routine (Routines → Screens).",
   "inga skärmar inställda": "no screens set up",
   "som förvalet": "as the default",
   "inga": "none",
@@ -223,21 +206,15 @@ const EN = {
   "Skärmarna som slås på och visar sidan när rutinen snart börjar.": "The screens that are turned on and show the page when the routine is about to start.",
   "Som förvalet i inställningarna": "As the default in the settings",
   "Visa": "Show",
-  "Skärm": "Screen",
-  "Som skärmarna visar just nu": "What the screens show right now",
-  "Öppna helskärmssidan": "Open the full-screen page",
-  "Visar det skärmarna visar just nu. Välj en rutin för att spela upp den här utan att skärmarna påverkas.": "Shows what the screens show right now. Choose a routine to play it here without affecting the screens.",
   "Tv 16:9 (1080p)": "TV 16:9 (1080p)",
   "Tv 16:9 (720p)": "TV 16:9 (720p)",
   "Skärm 16:10": "Screen 16:10",
   "Mobil liggande": "Phone, landscape",
   "Stående surfplatta": "Tablet, portrait",
-  "helskärmssidan": "full-screen page",
+  "skärmarnas sidor": "the screens' pages",
   "{0} högtalare": "{0} speakers",
   "av": "off",
   "Visa alla mediaspelare (även tv, telefoner, Jellyfin …)": "Show all media players (also TVs, phones, Jellyfin …)",
-  "Tryck OK på tv:n när sidan har öppnats (ger helskärm utan webbläsarens list)": "Press OK on the TV once the page has opened (full screen without the browser's bar)",
-  "Välj en uppläsningstjänst under Inställningar (⚙) → Ljud för uppläsning på högtalare.": "Choose a text-to-speech engine under Settings (⚙) → Sound to read aloud on speakers.",
   "Ansluter till Home Assistant igen …": "Reconnecting to Home Assistant …",
   "Försök nu": "Try now",
   "Anslutningen till Home Assistant bröts": "The connection to Home Assistant was lost",
@@ -262,8 +239,7 @@ const EN = {
   "Media": "Media",
   "Hämtar bilden …": "Fetching the picture …",
   "Inga bilder här.": "No pictures here.",
-  "Bilden kopieras in i Bildschema (förminskad), så att helskärmssidan kan visa den utan inloggning.": "The picture is copied into Bildschema (shrunk), so the full-screen page can show it without a login.",
-  "Byt till ingång innan tv:n stängs av": "Switch to this input before the TV turns off",
+  "Bilden kopieras in i Bildschema (förminskad), så att skärmarnas sidor kan visa den utan inloggning.": "The picture is copied into Bildschema (shrunk), so the screens' pages can show it without a login.",
   "– byt inte –": "– don't switch –",
   "Vänta lite – förra åtgärden pågår fortfarande.": "Wait a moment – the previous action is still running.",
   "Sparar …": "Saving …",
@@ -283,9 +259,6 @@ const EN = {
   "Ladda upp": "Upload",
   "Ladda upp ljudklipp": "Upload sound clips",
   "Även på natten": "At night too",
-  "Slå på skärmen": "Turn the screen on",
-  "Byt var": "Change every",
-  "Skärmen blir svart (eller genomskinlig i DAKboard). Rutiner visas ändå, och en adress kan undantas med \"Även på natten\".": "The screen goes black (or transparent in DAKboard). Routines are still shown, and an address can be exempted with \"At night too\".",
   "Tv:n går tillbaka till appen den visade efteråt. En tv som redan var på lämnas på.": "Afterwards the TV goes back to the app it showed. A TV that was already on is left on.",
   "Volymen noteras innan och ställs tillbaka efteråt, och tv:n går tillbaka till appen den visade. En tv som redan var på lämnas på.": "The volume is noted before and put back afterwards, and the TV goes back to the app it showed. A TV that was already on is left on.",
   "Ingången noteras innan tv:n byter och ställs tillbaka efteråt. En tv som redan var på lämnas på.": "The input is noted before the TV switches and put back afterwards. A TV that was already on is left on.",
@@ -301,7 +274,6 @@ const EN = {
   "Som det ser ut just nu": "As it looks right now",
   "på": "on",
   "Visar tavlan här utan att skärmarna påverkas.": "Shows the board here without affecting the screens.",
-  "Visar det som syns just nu på vald adress eller skärm – rutin, tavla eller svart. Välj en rutin eller tavla för att visa den här utan att skärmarna påverkas.": "Shows what is shown right now on the chosen address or screen – routine, board or black. Choose a routine or board to show it here without affecting the screens.",
   "Starta om på skärmen": "Restart on the screen",
   "senaste knapp: {0}": "last key: {0}",
   "Sidan på skärmen hördes senast av för {0} min sedan.": "The page on the screen was last heard from {0} min ago.",
@@ -323,29 +295,13 @@ const EN = {
   "Sluta visa": "Stop showing",
   "Stoppa den här gången": "Stop this time",
   "Pågår enligt kalendern: <b>{0}</b>": "Running from the calendar: <b>{0}</b>",
-  "Visas tills du slutar visa den, skärmen stängs av eller en rutin börjar där. En skärm som är avstängd slås på.": "Shown until you stop it, the screen is turned off or a routine starts there. A screen that is off is turned on.",
   "Visas nu.": "Showing now.",
   "Visas inte längre.": "No longer shown.",
   "Klicka i kalendern för att lägga in {0} och välj hur länge den ska visas.": "Click in the calendar to add {0} and choose how long it is shown.",
   "Ny tavla: {0}": "New board: {0}",
   "Skapa en tavla till vänster.": "Create a board on the left.",
-  "Så visas tavlan": "How the board is shown",
-  "<b>Från resten av Home Assistant</b>: varje adress och skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu, och varje skärm en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.": "<b>From the rest of Home Assistant</b>: each address and screen has a select (<i>select.bildschema_…</i>) for which board is shown now, and each screen a switch (<i>switch.bildschema_…</i>). The services <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> and <i>screen_off</i> work in automations.",
-  "<b>Var</b> den visas väljer du under ⚙ Inställningar → <i>Tavlor – var de visas</i>, för varje adress och skärm.": "<b>Where</b> it is shown you choose under ⚙ Settings → <i>Boards – where they are shown</i>, for each address and screen.",
-  "<b>När ingen rutin pågår</b>: tavlan syns så fort ingen rutin pågår. En skärm (tv/Pi) slås på och hålls på – på natten släcks den, om inte \"Även på natten\" är ikryssat.": "<b>When no routine is running</b>: the board shows whenever no routine is running. A screen (TV/Pi) is turned on and kept on – at night it is turned off, unless \"At night too\" is ticked.",
-  "<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, precis som en rutin. Skärmen kan slås på för den.": "<b>By the calendar</b>: the board shows while an event called <b>{0}</b> is on, just like a routine. The screen can be turned on for it.",
-  "Rutiner går alltid före. En minut efter att en rutin är klar tar tavlorna över.": "Routines always come first. A minute after a routine is done, the boards take over.",
-  "Visas just nu på: {0}": "Chosen for: {0}",
-  "Den här tavlan är inte vald någonstans ännu.": "This board is not chosen anywhere yet.",
-  "Välj var den visas": "Choose where it is shown",
   "Namnet används också i kalendern: en händelse som heter likadant visar tavlan.": "The name is used in the calendar too: an event with the same name shows the board.",
   "Ta bort tavla": "Delete board",
-  "Enligt kalendern": "By the calendar",
-  "Skapa en tavla först (Rutiner → Tavlor).": "Create a board first (Routines → Boards).",
-  "Om flera står i kalendern samtidigt: byt var": "If several are in the calendar at once: change every",
-  "Slå på skärmen när tavlan står i kalendern": "Turn the screen on when the board is in the calendar",
-  "Tavlor – var de visas": "Boards – where they are shown",
-  "Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem så fort ingen rutin pågår och håller en skärm på (släckt på natten). \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans.": "Choose which boards each address and screen shows. \"When no routine is running\" shows them whenever no routine is running and keeps a screen on (off at night). \"By the calendar\" shows a board while an event with the board's name is on, and can turn the screen on. Routines always come first. A screen with boards of its own uses those instead of the full-screen page's.",
   "Ge tavlan ett namn först.": "Give the board a name first.",
   "visar en tavla": "shows a board",
   "Sluttid": "End time",
@@ -355,8 +311,6 @@ const EN = {
   "Tavlor": "Boards",
   "Bara tidslinjen": "Timeline only",
   "Bara aktuellt moment": "Current step only",
-  "skärm": "screen",
-  "Inga tavlor ännu.": "No boards yet.",
   "Highscore": "High score",
   "Checklista": "Checklist",
   "Fotovisare": "Photo frame",
@@ -439,9 +393,6 @@ const EN = {
   "Fyll i alla fält.": "Fill in all fields.",
   "Kalendrarna är tillagda.": "The calendars are added.",
   "Ta bort kontot \"{0}\" och dess kalendrar från Bildschema? Själva kalendrarna påverkas inte.": "Remove the account \"{0}\" and its calendars from Bildschema? The calendars themselves are not affected.",
-  "Lösenord för filen (valfritt)": "Password for the file (optional)",
-  "Med lösenord krypteras filen, och inloggningarna till kalendrarna följer med. Utan lösenord följer de inte med. Lösenordet behövs vid återställning – det går inte att få tillbaka.": "With a password the file is encrypted, and the logins to the calendars are included. Without one they are not. The password is needed to restore – it can't be recovered.",
-  "Med lösenord krypteras filen. Lösenordet behövs vid återställning – det går inte att få tillbaka.": "With a password the file is encrypted. The password is needed to restore – it can't be recovered.",
   "Säkerhetskopian är skyddad med lösenord. Ange lösenordet:": "The backup is protected with a password. Enter the password:",
   "Språket gäller Bildschema. Tidszon och tangentbordslayout ändras för hela datorn.": "The language is Bildschema's. Time zone and keyboard layout are changed for the whole computer.",
   "Tangentbordslayout": "Keyboard layout",
@@ -464,7 +415,6 @@ const EN = {
   "Fjärrkontrollen är en webbsida där man bockar av rutiner utan tid och checklistor, på vilken enhet som helst i hemnätverket. Man loggar in med ett av kontona nedan (de är Bildschemas egna, inte Home Assistants). Här i Home Assistant finns samma sak under fliken Fjärrkontroll.": "The remote control is a web page for ticking off untimed routines and checklists, on any device in the home network. You log in with one of the accounts below (Bildschema's own, not Home Assistant's). Here in Home Assistant the same thing is in the Remote control tab.",
   "Inloggningen gäller 90 dagar på varje enhet.": "A login lasts 90 days on each device.",
   "Säkerhetskopia": "Backup",
-  "Allt i Bildschema i en zip-fil: rutiner (med och utan tid), tavlor (med poäng och avbockningar), alla inställningar, uppladdade bilder och ljudklipp. Filen innehåller också nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi – förvara den säkert.": "Everything in Bildschema in one zip file: routines, untimed routines, boards (with scores and ticks), all settings, uploaded pictures and sound clips. The file also holds the key in the display addresses and the SSH key for Raspberry Pi – keep it safe.",
   "Ladda ner säkerhetskopia": "Download backup",
   "Återställ från fil …": "Restore from file …",
   "Ångra senaste återställning": "Undo the last restore",
@@ -473,7 +423,6 @@ const EN = {
   "Säkerhetskopian är nedladdad ({0} MB).": "The backup is downloaded ({0} MB).",
   "Säkerhetskopian misslyckades: {0}": "The backup failed: {0}",
   "Ångra den senaste återställningen? Allt i Bildschema går tillbaka till hur det var innan den.": "Undo the last restore? Everything in Bildschema goes back to how it was before it.",
-  "Ersätta ALLT i Bildschema med innehållet i \"{0}\"? Det som finns nu sparas först, så att du kan ångra.": "Replace EVERYTHING in Bildschema with the contents of \"{0}\"? What is here now is saved first, so you can undo.",
   "Återställer … Bildschema startar om, det tar en stund.": "Restoring … Bildschema restarts, this takes a moment.",
   "Återställt. Sidan laddas om …": "Restored. Reloading the page …",
   "Återställningen misslyckades: {0}": "The restore failed: {0}",
@@ -490,39 +439,21 @@ const EN = {
   "Ljusstyrka till slut": "Brightness at the end",
   "Vitt i början": "White at the start",
   "Vitt till slut": "White at the end",
-  "Väckningsljus: lamporna tänds långsamt så att de lyser fullt när momentet börjar": "Wake-up light: the lamps brighten slowly so they are fully lit when the step begins",
   "Väckningsljus": "Wake-up light",
   "Välj minst en lampa.": "Choose at least one lamp.",
   "Soluppgång på 30 sekunder, sedan återställs lamporna.": "A 30-second sunrise, then the lamps go back as they were.",
-  "Behåll morgonljuset tänt efter att rutinen är klar": "Keep the morning light on after the routine is done",
-  "Väckningsljus för \"{0}\"": "Wake-up light for \"{0}\"",
-  "Väckningsljus på det här momentet": "Wake-up light on this step",
-  "Momentet före har också väckningsljus: lampan lyser vidare, inställningarna nedan gäller bara när ett väckningsljus börjar här.": "The step before has a wake-up light too: the lamp stays on; the settings below only apply when a wake-up light starts here.",
   "Lampor": "Lamps",
   "Inga lampor hittades i Home Assistant.": "No lamps were found in Home Assistant.",
-  "Tänds": "Starts",
-  "minuter innan det är fullt ljus": "minutes before full light",
   "Fullt ljus": "Full light",
-  "minuter före momentets start (minus = efter)": "minutes before the step starts (minus = after)",
-  "Ljusstyrka från": "Brightness from",
   "till": "to",
-  "Vitt från": "White from",
   "varmast": "warmest",
   "Färglampor börjar i rött och går via orange till samma vita ljus": "Colour lamps start red and go via orange to the same white light",
-  "Efteråt släcks lamporna under": "Afterwards the lamps fade out over",
   "Ljus": "Light",
-  "Rutiner utan tid: visa bara listan (utan stora rutan för pågående moment)": "Untimed routines: show only the list (without the big box for the current step)",
-  "bara listan": "only the list",
-  "listan och stora rutan": "the list and the big box",
-  "som förvalet": "as the default",
-  "Visning": "Display",
   "På skärmen": "On the screen",
-  "Visa bara listan": "Show only the list",
   "Visa båda": "Show both",
   "Visa båda (standard)": "Show both (default)",
   "Visa alla moment (övre delen)": "Show all steps (upper part)",
   "Visa enbart pågående moment (nedre delen)": "Show only the current step (lower part)",
-  "Visa listan och stora rutan för pågående moment": "Show the list and the big box for the current step",
   "80-tal: regnbågsrand": "80s: rainbow stripes",
   "80-tal: text-tv": "80s: teletext",
   "90-tal: Windows 95": "90s: Windows 95",
@@ -538,8 +469,6 @@ const EN = {
   "Flytta": "Move",
   "Flyttad.": "Moved.",
   "Google lägger till kalenderns standardaviseringar (t.ex. 10 minuter innan) på nya händelser – Home Assistant kan inte välja bort dem. Vill du inte ha några: öppna Google Kalender → Inställningar → välj kalendern under \"Inställningar för mina kalendrar\" → ta bort aviseringarna under \"Händelseaviseringar\".": "Google adds the calendar's default notifications (e.g. 10 minutes before) to new events – Home Assistant can't leave them out. If you don't want any: open Google Calendar → Settings → choose the calendar under \"Settings for my calendars\" → remove the notifications under \"Event notifications\".",
-  "Textstorlek på skärmarna": "Text size on the screens",
-  "Textstorlek i DAKboard (inbäddade sidor)": "Text size in DAKboard (embedded pages)",
   "Normal (som förut)": "Normal (as before)",
   "Större": "Larger",
   "Stor": "Large",
@@ -559,7 +488,6 @@ const EN = {
   "Bara lampor som är tända då dimmas; släckta lampor tänds inte. 0 % = släck.": "Only lamps that are on then are dimmed; lamps that are off are not turned on. 0 % = off.",
   "Dimma ner lampor vid ett moment": "Dim lamps at a step",
   "minuter": "minutes",
-  "Lampor med bara vitt går från varmaste vitt; lampor utan färg ändrar bara ljusstyrkan. Flera moment i rad med väckningsljus: ljuset lyser vidare. Det släcks när ett moment utan väckningsljus börjar, eller när rutinen slutar eller stoppas – om inte \"Behåll morgonljuset tänt\" är ikryssat under rutinen. Släcker någon lampan under tiden får den vara släckt.": "White-only lamps go from their warmest white; lamps without colour only change brightness. Several steps in a row with wake-up light: the light stays on. It fades out when a step without wake-up light begins, or when the routine ends or is stopped – unless \"Keep the morning light on\" is ticked under the routine. If someone turns a lamp off meanwhile, it stays off.",
   "Prova (30 s)": "Try it (30 s)",
   "Webbsida": "Web page",
   "Akvarium": "Aquarium",
@@ -580,9 +508,6 @@ const EN = {
   "Kantade fenor": "Edged fins",
   "Fiskar": "Fish",
   "Fisk": "Fish",
-  "Sort": "Kind",
-  "Mönster": "Pattern",
-  "Färger (kropp, mönster, fenor)": "Colours (body, pattern, fins)",
   "Storlek (%)": "Size (%)",
   "Antal": "Number",
   "Senaste fel på sidan": "Last error on the page",
@@ -650,8 +575,6 @@ const EN = {
   "Ladda om var … minut (0 = aldrig)": "Reload every … minutes (0 = never)",
   "Visa klockan i hörnet": "Show the clock in the corner",
   "Sidan fyller hela skärmen. Vissa webbplatser (t.ex. Google och YouTube:s vanliga sidor) tillåter inte att de visas inuti en annan sida och blir då tomma – använd i så fall en inbäddningsadress om webbplatsen har en. Sidor i Home Assistant kräver inloggning och fungerar sällan.": "The page fills the whole screen. Some websites (e.g. Google's and YouTube's normal pages) don't allow being shown inside another page and stay empty – use an embed address if the site has one. Pages in Home Assistant need a sign-in and rarely work.",
-  "I DAKboard (https) visas bara sidor som börjar med https://.": "In DAKboard (https) only pages starting with https:// are shown.",
-  "Skapa en tavla till vänster. Under \"Var och när\" väljer du sedan på vilka skärmar och adresser den visas – när ingen rutin pågår eller enligt ett schema.": "Create a board on the left. Under \"Where and when\" you then choose which screens and addresses show it – when no routine is running, or on a schedule.",
   "Enhet (t.ex. p, min, böcker)": "Unit (e.g. pts, min, books)",
   "Ordning": "Order",
   "Högst poäng först": "Highest first",
@@ -663,7 +586,6 @@ const EN = {
   "T.ex. Häng av jackan": "E.g. Hang up your coat",
   "Punkt": "Item",
   "Läxor": "Homework",
-  "aldrig": "never",
   "Ämne, t.ex. Matte": "Subject, e.g. Maths",
   "Ämne": "Subject",
   "Delar": "Parts",
@@ -697,7 +619,6 @@ const EN = {
   "Annars visar Fjärrkontrollen bara det som visas på en skärm just nu (rutiner utan tid som pågår, checklistor och läxor som visas).": "Otherwise the Remote control only shows what is on a screen right now (untimed routines that are on, checklists and homework being shown).",
   "Textstorlek": "Text size",
   "På skärmarna": "On the screens",
-  "I DAKboard (inbäddade sidor)": "In DAKboard (embedded pages)",
   "Tavlor fyller redan skärmen: större text där gör att listan rullar sakta om den inte får plats. Fotovisare och webbsidor har egna inställningar.": "Boards already fill the screen: larger text there makes the list scroll slowly if it doesn't fit. Photo frames and web pages have settings of their own.",
   "Storlek": "Size",
   "rutin utan tid": "untimed routine",
@@ -714,7 +635,6 @@ const EN = {
   "Egen storlek till vänster": "Own size on the left",
   "Egen storlek till höger": "Own size on the right",
   "Som inställt för det som visas där (i delad skärm)": "As set for what is shown there (in a split screen)",
-  "– välj –": "– choose –",
   "Vänster (överst på en stående skärm)": "Left (top on an upright screen)",
   "Höger (underst)": "Right (bottom)",
   "Fördelning": "Split",
@@ -740,22 +660,8 @@ const EN = {
   "Blanda ordningen": "Shuffle",
   "Uppladdade bilder": "Uploaded pictures",
   "Bilderna i mappen förminskas automatiskt för skärmen. Nya bilder i mappen kommer med inom några minuter.": "Pictures in the folder are shrunk for the screen automatically. New pictures in the folder are included within a few minutes.",
-  "Ta bort tavlan": "Delete the board",
   "Ta bort tavlan?": "Delete the board?",
-  "M,T,O,T,F,L,S": "M,T,W,T,F,S,S",
-  "Inga tavlor": "No boards",
-  "När ingen rutin pågår": "When no routine is running",
-  "Enligt schema": "On a schedule",
-  "Skapa en tavla först.": "Create a board first.",
-  "Byt tavla var": "Change board every",
-  "sekund": "seconds",
-  "Tid": "Time",
-  "Visa även på natten": "Show at night too",
-  "Slå på skärmen under schemat": "Turn the screen on during the schedule",
-  "Var och när": "Where and when",
-  "Välj vilka tavlor varje adress och skärm visar. Rutiner går alltid före, och en skärm som har sina egna tavlor använder dem i stället för helskärmssidans.": "Choose which boards each address and screen shows. Routines always come first, and a screen with boards of its own uses those instead of the full-screen page's.",
   "Släck tavlorna på natten": "Turn the boards off at night",
-  "Skärmen blir svart (eller genomskinlig i DAKboard). Rutiner visas ändå, och en adress kan undantas med \"Visa även på natten\".": "The screen goes black (or transparent in DAKboard). Routines are still shown, and an address can be exempted with \"Show at night too\".",
   "Laddar upp {0} av {1} …": "Uploading {0} of {1} …",
   "Samma som innan rutinen": "Same as before the routine",
   "Ingång efter rutinen": "Input after the routine",
@@ -767,11 +673,8 @@ const EN = {
   "Tryck OK på tv:n när sidan har öppnats (ger helskärm utan webbläsarens list och slår på ljudet i webbläsaren)": "Press OK on the TV once the page has opened (full screen without the browser's bar, and turns on sound in the browser)",
   "Ställ in volymen under rutinen": "Set the volume during the routine",
   "Ingång och volym noteras innan tv:n byter och ställs tillbaka efteråt, och webbläsaren stängs. En tv som redan var på lämnas på.": "Input and volume are noted before the TV switches and put back afterwards, and the browser is closed. A TV that was already on is left on.",
-  "Den här tv:n kan inte få en exakt volym från Home Assistant{0}.": "This TV cannot be given an exact volume from Home Assistant{0}.",
   " (använd Android Debug Bridge i stället)": " (use Android Debug Bridge instead)",
   "Stäng av när rutinen är klar (om tv:n var avstängd innan)": "Turn off when the routine is over (if the TV was off before)",
-  "Android TV / Google TV / Fire TV": "Android TV / Google TV / Fire TV",
-  "Samsung-tv": "Samsung TV",
   "startar en rutin": "starts a routine",
   "övriga händelser": "other events",
   "Visa vecka {0}": "Show week {0}",
@@ -786,17 +689,9 @@ const EN = {
   "Klicka i kalendern för att lägga in {0} – du ser direkt när den slutar.": "Click in the calendar to add {0} – you see right away when it ends.",
   "+{0} till": "+{0} more",
   "Kunde inte läsa: {0}": "Could not read: {0}",
-  "DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https – se HTTPS för DAKboard nedan.": "DAKboard and other pages using https can only embed the page if it uses https too – see HTTPS for DAKboard below.",
   "HTTP (för tv, Raspberry Pi, surfplattor m.m.)": "HTTP (for TV, Raspberry Pi, tablets etc.)",
-  "HTTPS (på en egen port, för inbäddning i t.ex. DAKboard)": "HTTPS (on a port of its own, for embedding in e.g. DAKboard)",
   "HTTPS-port": "HTTPS port",
-  "HTTPS för DAKboard": "HTTPS for DAKboard",
   "Läser in …": "Loading …",
-  "DAKboard visar bara sidor med https. Här ordnar Bildschema det åt dig med ett gratis namn från DuckDNS som pekar på Home Assistant i ditt hemnät. Inga portar öppnas och ingenting går att nå från internet. Tv:n, Raspberry Pi:n och allt annat fortsätter använda vanlig http som förut – bara det du klistrar in en https-adress i berörs.": "DAKboard only shows pages with https. Bildschema sets that up for you with a free name from DuckDNS that points at Home Assistant on your home network. No ports are opened and nothing can be reached from the internet. The TV, the Raspberry Pi and everything else keep using plain http as before – only what you paste an https address into is affected.",
-  "Adresser att klistra in i DAKboard": "Addresses to paste into DAKboard",
-  "I DAKboard: redigera skärmen, lägg till ett block av typen \"Website\" (webbsida) och klistra in en av adresserna.": "In DAKboard: edit the screen, add a block of the type \"Website\" and paste one of the addresses.",
-  "Genomskinlig bakgrund i DAKboard (DAKboards bakgrund syns igenom)": "Transparent background in DAKboard (DAKboard's background shows through)",
-  "Sidan laddar om sig själv vid behov – ingen uppdateringsinställning behövs i DAKboard.": "The page reloads itself when needed – no refresh setting is needed in DAKboard.",
   "Kontroll": "Check",
   "DuckDNS-appen är igång": "The DuckDNS app is running",
   "Status: {0}": "Status: {0}",
@@ -812,7 +707,6 @@ const EN = {
   "Testa igen": "Test again",
   "Fungerar bara när du är hemma. Är allt annat grönt spärrar routern troligen namn som pekar på lokala adresser (\"DNS rebind-skydd\"): lägg till {0} som undantag i routern, eller lägg in en lokal DNS-post {0} → {1}.": "Only works when you are at home. If everything else is green, the router probably blocks names that point at local addresses (\"DNS rebind protection\"): add {0} as an exception in the router, or add a local DNS entry {0} → {1}.",
   "Om DuckDNS ligger nere": "If DuckDNS is down",
-  "Då kan bara DAKboard-rutan påverkas. Gardera dig genom att lägga in en lokal DNS-post i routern: {0} → {1}. Ge också Home Assistant en fast adress i routern (DHCP-reservation). Ändras adressen ändå uppdaterar Bildschema DuckDNS själv.": "Then only the DAKboard block can be affected. Guard against it by adding a local DNS entry in the router: {0} → {1}. Also give Home Assistant a fixed address in the router (DHCP reservation). If the address changes anyway, Bildschema updates DuckDNS by itself.",
   "Vad syns utåt? Bara att namnet finns och att det pekar på en lokal adress ({0}) som ingen utanför ditt nät kan nå.": "What is visible from outside? Only that the name exists and that it points at a local address ({0}) that nobody outside your network can reach.",
   "Kontrollerar namn och token hos DuckDNS": "Checking the name and token with DuckDNS",
   "Pekar namnet på Home Assistants lokala adress ({0})": "Pointing the name at Home Assistant's local address ({0})",
@@ -837,6 +731,45 @@ const EN = {
   "Tryck på knappen. Bildschema installerar och ställer in DuckDNS-appen, hämtar certifikatet och startar HTTPS.": "Press the button. Bildschema installs and configures the DuckDNS app, fetches the certificate and starts HTTPS.",
   "Ställ in allt automatiskt": "Set it all up automatically",
   "Byt namn eller ställ in på nytt": "Change the name or set up again",
+  "<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, på skärmarna nedan – precis som en rutin. Pågår en rutin samtidigt delas skärmen.": "<b>By the calendar</b>: the board is shown while an event called <b>{0}</b> is on, on the screens below – just like a routine. If a routine runs at the same time, the screen is split.",
+  "<b>Från resten av Home Assistant</b>: varje skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu och en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.": "<b>From the rest of Home Assistant</b>: every screen has a select (<i>select.bildschema_…</i>) for the board shown now and a switch (<i>switch.bildschema_…</i>). The services <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> and <i>screen_off</i> work in automations.",
+  "<b>När inget annat visas</b>: välj tavlan för en skärm under ⚙ Inställningar → <i>Skärmar</i>. Skärmen slås på och hålls på – på natten släcks den, om inte \"Även på natten\" är ikryssat.": "<b>When nothing else is shown</b>: choose the board for a screen under ⚙ Settings → <i>Screens</i>. The screen is turned on and kept on – at night it is put out, unless \"Also at night\" is ticked.",
+  "<b>Visa nu</b> gäller tills du slutar visa den eller en rutin börjar på skärmen.": "<b>Show now</b> lasts until you stop showing it or a routine begins on the screen.",
+  "Då kan bara https-sidorna påverkas. Gardera dig genom att lägga in en lokal DNS-post i routern: {0} → {1}. Ge också Home Assistant en fast adress i routern (DHCP-reservation). Ändras adressen ändå uppdaterar Bildschema DuckDNS själv.": "Then only the https pages can be affected. Guard against it with a local DNS entry in the router: {0} → {1}. Also give Home Assistant a fixed address in the router (DHCP reservation). If the address changes anyway, Bildschema updates DuckDNS by itself.",
+  "En sida som öppnas i valfri webbläsare (surfplatta, mobil, tv). Inget slås på eller av – öppna adressen och tryck en gång för helskärm.": "A page opened in any browser (tablet, phone, TV). Nothing is turned on or off – open the address and tap once for full screen.",
+  "Enligt kalendern på": "By the calendar on",
+  "Ersätta rutiner, tavlor, inställningar, bilder och ljud med innehållet i \"{0}\"? Konton, inloggningar och nycklar som finns här behålls, och nya i filen läggs till. Det som finns nu sparas först, så att du kan ångra.": "Replace routines, boards, settings, pictures and sounds with the contents of \"{0}\"? Accounts, logins and keys that are here are kept, and new ones in the file are added. What is here now is saved first, so you can undo.",
+  "Fyll i ett lösenord.": "Fill in a password.",
+  "HTTPS med DuckDNS (för https-sidor)": "HTTPS with DuckDNS (for https pages)",
+  "Https-sida (för inbäddning, t.ex. i DAKboard)": "Https page (for embedding, e.g. in DAKboard)",
+  "Inbäddade sidor": "Embedded pages",
+  "Ingen skärm visar den när inget annat visas.": "No screen shows it when nothing else is shown.",
+  "Inkludera användarkonton och inloggningar": "Include user accounts and logins",
+  "Klart. Adresserna finns under Skärmar → din https-sida (lägg till en med \"+ Lägg till skärm\" om den saknas).": "Done. The addresses are under Screens → your https page (add one with \"+ Add screen\" if it is missing).",
+  "Lägg till adress …": "Add address …",
+  "Lägg till en skärm under ⚙ Inställningar → Skärmar först.": "Add a screen under ⚙ Settings → Screens first.",
+  "Lösenorden är inte lika.": "The passwords are not the same.",
+  "När inget annat visas på: {0}": "When nothing else is shown on: {0}",
+  "På https-sidor visas bara webbsidor som börjar med https://.": "On https pages only web pages starting with https:// are shown.",
+  "Påslagen": "On",
+  "Rutiner (med och utan tid), tavlor (med poäng och avbockningar), inställningar, uppladdade bilder och ljudklipp i en zip-fil.": "Routines (timed and untimed), boards (with scores and ticks), settings, uploaded pictures and sound clips in a zip file.",
+  "Samma lösenord igen": "The same password again",
+  "Samma sida över https, för tjänster som bara bäddar in sidor med https (t.ex. DAKboard: lägg till ett block av typen \"Website\" och klistra in adressen). Kräver HTTPS under Webbserver eller HTTPS med DuckDNS. Sidan laddar om sig själv vid behov.": "The same page over https, for services that only embed pages with https (e.g. DAKboard: add a block of the type \"Website\" and paste the address). Needs HTTPS under Web server or HTTPS with DuckDNS. The page reloads itself when needed.",
+  "Skärmarna som visar en rutin om inget annat är valt under rutinen (Rutiner → Skärmar).": "The screens that show a routine unless something else is chosen in the routine (Routines → Screens).",
+  "Skärmarnas sidor har en egen webbserver och kräver ingen inloggning i Home Assistant. Använd Home Assistant-datorns adress i ditt lokala nätverk (inte Nabu Casa-adressen). Adresserna finns under Skärmar.": "The screens' pages have a web server of their own and need no Home Assistant login. Use the Home Assistant computer's address on your local network (not the Nabu Casa address). The addresses are under Screens.",
+  "Skärmen blir svart (eller genomskinlig på en sida med genomskinlig bakgrund). Rutiner visas ändå, och en skärm kan undantas med \"Även på natten\" under Skärmar.": "The screen goes black (or see-through on a page with a transparent background). Routines are still shown, and a screen can be excepted with \"Also at night\" under Screens.",
+  "Skärmen hålls på medan tavlan visas (på natten släcks den, om inte \"Även på natten\" är ikryssat).": "The screen is kept on while the board is shown (at night it is put out, unless \"Also at night\" is ticked).",
+  "Sparat": "Saved",
+  "Tavla när inget annat visas": "Board when nothing else is shown",
+  "Utan dem är filen inte krypterad. Vid återställning behålls kontona, inloggningarna och nycklarna som finns här.": "Without them the file is not encrypted. On restore the accounts, logins and keys that are here are kept.",
+  "Var tavlan visas": "Where the board is shown",
+  "Varje skärm har en egen sida. Tv-apparater och Raspberry Pi slås på och öppnar sidan när något ska visas; webbsidor och https-sidor öppnar du själv. Glöm inte att spara inställningarna.": "Every screen has a page of its own. TVs and Raspberry Pis are turned on and open the page when something is to be shown; web pages and https pages you open yourself. Don't forget to save the settings.",
+  "Visar exakt det som skärmens sida visar just nu (även när tv:n är avstängd) – rutin, tavla, delad skärm eller svart. Välj en rutin eller tavla för att prova den här utan att skärmarna påverkas.": "Shows exactly what the screen's page shows right now (also when the TV is off) – routine, board, split screen or black. Choose a routine or board to try it here without the screens being affected.",
+  "Visas tills du slutar visa den eller en rutin börjar på skärmen. En skärm som är avstängd slås på.": "Shown until you stop showing it or a routine begins on the screen. A screen that is off is turned on.",
+  "Vissa tjänster (t.ex. DAKboard) bäddar bara in sidor med https. Här ordnar Bildschema det åt dig med ett gratis namn från DuckDNS som pekar på Home Assistant i ditt hemnät. Inga portar öppnas och ingenting går att nå från internet. Tv:n, Raspberry Pi:n och allt annat fortsätter använda vanlig http som förut – bara https-sidorna berörs.": "Some services (e.g. DAKboard) only embed pages with https. Here Bildschema arranges that for you with a free name from DuckDNS pointing at Home Assistant on your home network. No ports are opened and nothing can be reached from the internet. The TV, the Raspberry Pi and everything else keep using plain http as before – only the https pages are affected.",
+  "Webbsida (öppnas i valfri webbläsare)": "Web page (opened in any browser)",
+  "Öppna skärmens sida": "Open the screen's page",
+  "Https-sida": "Https page",
 };
 function T(sv, ...args) {
   const s = LANG === "sv" ? sv : (EN[sv] ?? sv);
@@ -1214,7 +1147,7 @@ code { font-size: 13px; padding: 1px 4px; border-radius: 4px; background: color-
 footer { text-align: center; padding: 8px 0 24px; }
 /* calendar beside the editor on very wide screens */
 main.wide { max-width: none; }
-.merged { display: grid; grid-template-columns: minmax(745px, 1fr) minmax(400px, 1.1fr); gap: 16px; align-items: start; }
+.merged { display: grid; grid-template-columns: minmax(745px, 1fr) minmax(290px, 1.1fr); gap: 16px; align-items: start; }
 .merged > div { min-width: 0; }
 .merged .dhrow, .merged .adrow, .merged .wkbody, .merged .wkhead { min-width: 0; grid-template-columns: 44px repeat(7, minmax(0, 1fr)); }
 .merged .calcard { position: sticky; top: 8px; }
@@ -1515,7 +1448,7 @@ class BildschemaPanel extends HTMLElement {
     if (this._tab === "routines" && !this._settingsOpen) requestAnimationFrame(() => this._paintGlass());
     this._afterCal(wkScroll);
     this._refocus(keep);
-    if (this._lightOpen && this._tab === "routines") this._mountLightPickers();
+    if (this._isOpen("light") && this._tab === "routines") this._mountLightPickers();
     this._mountRemote();
     this._mountAgendaCard();
     if (this._wide) requestAnimationFrame(() => this._mergedFits());
@@ -1578,7 +1511,7 @@ class BildschemaPanel extends HTMLElement {
             <button class="icon" data-act="remove" data-i="${i}" title="${esc(T("Ta bort"))}">✕</button>
           </div></div>`;
       }).join("");
-      const running = this._data.override?.routine === r.id;
+      const running = (this._data.manual || []).some((x) => x.routine === r.id);
       const scheduled = this._runsNow().some((x) => !x.manual && x.routine === r.id);
       editor = `<div class="card">
         <label class="field">${esc(T("Namn"))}<input data-f="name" value="${esc(r.name)}"></label>
@@ -1597,7 +1530,7 @@ class BildschemaPanel extends HTMLElement {
         ${ag ? this._eventSoundHtml(r, ["start", "done"], { start: "När den börjar", done: "När allt är avbockat" }) : this._soundHtml(r)}
         ${this._routineScreensHtml(r)}
         ${ag || this._standalone ? "" : this._lightHtml(r)}
-        ${scaleRows(r, "", this._sizeOpen)}
+        ${scaleRows(r, "", this._isOpen("size"))}
         <div class="actions">
           <button class="btn primary" data-act="save" ${this._dirty ? "" : "disabled"}>${esc(T("Spara"))}</button>
           <button class="btn" data-act="revert" ${this._dirty ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
@@ -1616,7 +1549,7 @@ class BildschemaPanel extends HTMLElement {
       <div class="card list"><div class="sublabel lh">${esc(T("Rutiner"))}</div>${list}<div class="actions"><button class="btn" data-act="newroutine">+ ${esc(T("Ny rutin"))}</button></div>
         <div class="sublabel lh" style="margin-top:18px">${esc(T("Rutiner utan tid"))}</div>${agendas}<div class="actions"><button class="btn" data-act="newagenda">+ ${esc(T("Ny rutin utan tid"))}</button></div>
         <div class="sublabel lh" style="margin-top:18px">${esc(T("Tavlor"))}</div>${boards}
-        <div class="newboard">${["highscore", "checklist", "progress", "photos", "web", "split", "aquarium"].filter((t) => t !== "aquarium" || !this._bdData().boards.some((x) => x.type === "aquarium")).map((t) => `<button class="btn small" data-act="bdnew" data-type="${t}" title="${esc(T("Ny tavla: {0}", T(BOARD_NAMES[t])))}">+ ${icon[t]} ${esc(T(BOARD_NAMES[t]))}</button>`).join("")}</div></div>
+        <div class="newboard">${this._list("board_types", Object.keys(BOARD_NAMES)).filter((t) => t !== "aquarium" || !this._bdData().boards.some((x) => x.type === "aquarium")).map((t) => `<button class="btn small" data-act="bdnew" data-type="${t}" title="${esc(T("Ny tavla: {0}", T(BOARD_NAMES[t])))}">+ ${icon[t]} ${esc(T(BOARD_NAMES[t]))}</button>`).join("")}</div></div>
       <div>${editor}</div></div>`;
   }
 
@@ -1818,7 +1751,7 @@ class BildschemaPanel extends HTMLElement {
         ${m.stack.length ? `<button class="btn small" data-act="mediaback">◀ ${esc(T("Tillbaka"))}</button>` : ""}
         <b>${esc(m.node.title || T("Media"))}</b>${m.importing ? `<span class="muted">${esc(T("Hämtar bilden …"))}</span>` : ""}</div>
       ${tiles ? `<div class="gallery">${tiles}</div>` : `<p class="muted">${esc(T("Inga bilder här."))}</p>`}
-      <p class="muted">${esc(T("Bilden kopieras in i Bildschema (förminskad), så att helskärmssidan kan visa den utan inloggning."))}</p>`;
+      <p class="muted">${esc(T("Bilden kopieras in i Bildschema (förminskad), så att skärmarnas sidor kan visa den utan inloggning."))}</p>`;
   }
 
   async _mediaOpen(id) {
@@ -1861,47 +1794,45 @@ class BildschemaPanel extends HTMLElement {
   }
 
   /** Address of the display page; view = "timeline" or "now" for the part pages, clear = no background. */
-  _displayUrl(view = "", clear = false) {
+  _displayUrl(view = "") {
     const s = this._data.settings;
-    if (s.http === false && s.https) return this._httpsUrl(view, clear);
+    if (s.http === false && s.https) return this._httpsUrl(view);
     const host = location.hostname;
     const q = [];
     // Standalone: the panel is on "/" too, so the display page always has the key in its address.
     if (s.require_key || this._standalone) q.push(`k=${encodeURIComponent(s.key)}`);
     if (view) q.push(`view=${view}`);
-    if (clear) q.push("bg=transparent");
     return `http://${host.includes(":") ? `[${host}]` : host}:${s.port}/${q.length ? "?" + q.join("&") : ""}`;
   }
 
-  /** HTTPS address (for DAKboard): the DuckDNS name when there is one. */
-  _httpsUrl(view = "", clear = false) {
+  /** HTTPS address (for https pages): the DuckDNS name when there is one. */
+  _httpsUrl(view = "") {
     const s = this._data.settings;
     const host = s.tls_domain || location.hostname;
     const q = [];
     if (s.require_key) q.push(`k=${encodeURIComponent(s.key)}`);
     if (view) q.push(`view=${view}`);
-    if (clear) q.push("bg=transparent");
     return `https://${host}:${s.https_port || 8125}/${q.length ? "?" + q.join("&") : ""}`;
   }
 
   // ------------------------------------------------------------ preview of the display page
   // ------------------------------------------------------------ boards (high score, checklist, photos)
   _bdData() {
-    if (!this._bd) this._bd = clone(this._data.boards || { boards: [], places: {}, night: { enabled: false, from: "22:00", to: "06:00" } });
-    if (!this._bd.places) this._bd.places = {};
+    if (!this._bd) this._bd = clone(this._data.boards || { boards: [], night: { enabled: false, from: "22:00", to: "06:00" } });
     if (!this._bd.night) this._bd.night = { enabled: false, from: "22:00", to: "06:00" };
     return this._bd;
   }
 
-  /** The places boards can be shown: the display page's addresses and every screen. */
+  /** Where a board can be shown now: every screen ("screen:<id>", name, screen). */
   _bdTargets() {
-    const s = this._data.settings, out = [];
-    const views = [["full", T("Hela sidan")], ["timeline", T("Bara tidslinjen")], ["now", T("Bara aktuellt moment")]];
-    for (const [v, l] of views) out.push([`http:${v}`, `${T("Helskärmssidan")} · ${l}`, "http"]);
-    if (s.https) for (const [v, l] of views) out.push([`https:${v}`, `DAKboard (https) · ${l}`, "https"]);
-    for (const sc of s.screens || []) out.push([`screen:${sc.id}`, `${sc.name || sc.type} (${T("skärm")})`, "screen", sc]);
-    return out;
+    return (this._data.settings.screens || []).filter((sc) => sc.enabled !== false).map((sc) => [`screen:${sc.id}`, sc.name || T(SCREEN_NAMES[sc.type] || sc.type), sc]);
   }
+
+  _isOpen(key) { return !!this._opened?.has(key); }
+
+  /** A list the server decides (themes, screen types, board types); `fallback` until it has answered. */
+  _list(name, fallback) { return this._data?.lists?.[name] || fallback; }
+  _themes() { return this._list("themes", Object.keys(THEME_NAMES)).map((v) => [v, THEME_NAMES[v] || v]); }
 
   _boardOpen() { return !this._settingsOpen && this._tab === "routines" && this._kind === "board"; }
   _bdCur() { return this._bdData().boards.find((x) => x.id === this._bdSel) || null; }
@@ -1910,35 +1841,31 @@ class BildschemaPanel extends HTMLElement {
     const b = this._bdCur();
     if (!b) return `<div class="card muted">${esc(T("Skapa en tavla till vänster."))}</div>`;
     const status = this._bdStatusText();
-    const where = this._bdWhere(b);
+    const idle = this._bdWhere(b);
     let helpHidden = false;
     try { helpHidden = localStorage.getItem("bildschema.boardhelp") === "hidden"; } catch (_e) { /* private mode */ }
-    const whereLine = `<p class="muted" style="margin:0">${where.length ? esc(T("Visas just nu på: {0}", where.join(", "))) : esc(T("Den här tavlan är inte vald någonstans ännu."))}</p>`;
-    if (helpHidden) {
-      // The explanation is gone for good (OK pressed once): only where it is shown, in one line.
-      return `${this._showNowHtml(b)}${this._boardEditor(b, status)}
-        <div class="card row" style="align-items:center;gap:12px;flex-wrap:wrap">${whereLine}<span style="flex:1"></span>
-          <button class="btn small" data-act="settings" data-scroll="places">⚙ ${esc(T("Välj var den visas"))}</button></div>`;
-    }
+    const whereLine = `<p class="muted" style="margin:0">${idle.length ? esc(T("När inget annat visas på: {0}", idle.join(", "))) : esc(T("Ingen skärm visar den när inget annat visas."))}</p>`;
+    const help = helpHidden ? "" : `<ul class="help">
+        <li>${T("<b>När inget annat visas</b>: välj tavlan för en skärm under ⚙ Inställningar → <i>Skärmar</i>. Skärmen slås på och hålls på – på natten släcks den, om inte \"Även på natten\" är ikryssat.")}</li>
+        <li>${T("<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, på skärmarna nedan – precis som en rutin. Pågår en rutin samtidigt delas skärmen.", esc(b.title || "…"))}</li>
+        <li>${T("<b>Visa nu</b> gäller tills du slutar visa den eller en rutin börjar på skärmen.")}</li>
+        <li>${T("<b>Från resten av Home Assistant</b>: varje skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu och en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.")}</li>
+      </ul>`;
     return `${this._showNowHtml(b)}${this._boardEditor(b, status)}
-      <div class="card"><h2>${esc(T("Så visas tavlan"))}</h2>
-        <ul class="help">
-          <li>${T("<b>Var</b> den visas väljer du under ⚙ Inställningar → <i>Tavlor – var de visas</i>, för varje adress och skärm.")}</li>
-          <li>${T("<b>När ingen rutin pågår</b>: tavlan syns så fort ingen rutin pågår. En skärm (tv/Pi) slås på och hålls på – på natten släcks den, om inte \"Även på natten\" är ikryssat.")}</li>
-          <li>${T("<b>Enligt kalendern</b>: tavlan syns medan en händelse som heter <b>{0}</b> pågår, precis som en rutin. Skärmen kan slås på för den.", esc(b.title || "…"))}</li>
-          <li>${T("Rutiner går alltid före. En minut efter att en rutin är klar tar tavlorna över.")}</li>
-          <li>${T("<b>Från resten av Home Assistant</b>: varje adress och skärm har en väljare (<i>select.bildschema_…</i>) för vilken tavla som visas nu, och varje skärm en strömbrytare (<i>switch.bildschema_…</i>). Tjänsterna <i>bildschema.show_board</i>, <i>stop_board</i>, <i>screen_on</i> och <i>screen_off</i> fungerar i automationer.")}</li>
-        </ul>
+      <div class="card"><h2>${esc(T("Var tavlan visas"))}</h2>
+        ${help}
         ${whereLine}
-        <div class="actions"><button class="btn" data-act="settings" data-scroll="places">⚙ ${esc(T("Välj var den visas"))}</button>
-          <span style="flex:1"></span><button class="btn primary" data-act="bdhelpok">${esc(T("OK, dölj förklaringen"))}</button></div></div>`;
+        <div class="sublabel" style="margin-top:10px">${esc(T("Enligt kalendern på"))}</div>
+        <div class="row">${this._bdTargets().map(([, label, sc]) => `<label class="check inl2"><input type="checkbox" data-bdscr="${esc(sc.id)}" ${b.screens == null || b.screens.includes(sc.id) ? "checked" : ""}>${esc(label)}</label>`).join("") || `<span class="muted">${esc(T("Inga skärmar ännu."))}</span>`}</div>
+        <div class="actions"><button class="btn" data-act="settings" data-scroll="screens">⚙ ${esc(T("Skärmar"))}</button>
+          ${helpHidden ? "" : `<span style="flex:1"></span><button class="btn primary" data-act="bdhelpok">${esc(T("OK, dölj förklaringen"))}</button>`}</div></div>`;
   }
 
   /** "Show now" on one address or screen at a time; each place has its own, independent of the others. */
   _showNowHtml(b) {
     const ov = this._data.boards?.overrides || {};
     const targets = this._bdTargets();
-    if (!targets.find(([k]) => k === this._showTarget)) this._showTarget = (targets.find(([, , kind]) => kind === "screen") || targets[0])?.[0];
+    if (!targets.find(([k]) => k === this._showTarget)) this._showTarget = targets[0]?.[0];
     const names = Object.fromEntries(this._bdData().boards.map((x) => [x.id, x.title || T(BOARD_NAMES[x.type])]));
     const opts = targets.map(([k, label]) => `<option value="${esc(k)}" ${k === this._showTarget ? "selected" : ""}>${esc(label)}${ov[k] ? ` · ${esc(T("visar {0}", names[ov[k]] || "?"))}` : ""}</option>`).join("");
     const mine = targets.filter(([k]) => ov[k] === b.id);
@@ -1948,14 +1875,13 @@ class BildschemaPanel extends HTMLElement {
         <button class="btn primary" data-act="bdshow" data-id="${b.id}">▶ ${esc(T("Visa nu"))}</button></div>
       ${mine.map(([k, label]) => `<div class="row showing"><span class="dot"></span><span style="flex:1">${esc(T("Visas nu på {0}", label))}</span>
         <button class="btn" data-act="bdstop" data-place="${esc(k)}">■ ${esc(T("Sluta visa"))}</button></div>`).join("")}
-      <p class="muted" style="margin:6px 0 0">${esc(T("Visas tills du slutar visa den, skärmen stängs av eller en rutin börjar där. En skärm som är avstängd slås på."))}</p>
+      <p class="muted" style="margin:6px 0 0">${esc(T("Visas tills du slutar visa den eller en rutin börjar på skärmen. En skärm som är avstängd slås på."))}</p>
     </div>`;
   }
 
-  /** Where a board is chosen (names of the addresses/screens). */
+  /** The screens that show a board when nothing else is shown (names). */
   _bdWhere(b) {
-    const bd = this._bdData();
-    return this._bdTargets().filter(([key]) => { const p = bd.places[key]; return p && p.mode && p.mode !== "off" && (p.boards || []).includes(b.id); }).map(([, label]) => label);
+    return this._bdTargets().filter(([, , sc]) => sc.board === b.id).map(([, label]) => label);
   }
 
   _boardEditor(b, status = "") {
@@ -2101,7 +2027,7 @@ class BildschemaPanel extends HTMLElement {
           ${fld("reload", "Ladda om var … minut (0 = aldrig)", 'type="number" min="0" max="1440"', b.reload ?? 0)}</div>
         <label class="check"><input type="checkbox" data-bd="clock" data-b="${i}" ${b.clock ? "checked" : ""}>${esc(T("Visa klockan i hörnet"))}</label>
         <p class="muted">${esc(T("Sidan fyller hela skärmen. Vissa webbplatser (t.ex. Google och YouTube:s vanliga sidor) tillåter inte att de visas inuti en annan sida och blir då tomma – använd i så fall en inbäddningsadress om webbplatsen har en. Sidor i Home Assistant kräver inloggning och fungerar sällan."))}</p>
-        ${mixed ? `<p class="muted" style="color:var(--warning-color,#e65100)">${esc(T("I DAKboard (https) visas bara sidor som börjar med https://."))}</p>` : ""}`;
+        ${mixed ? `<p class="muted" style="color:var(--warning-color,#e65100)">${esc(T("På https-sidor visas bara webbsidor som börjar med https://."))}</p>` : ""}`;
     } else {
       const imgs = (b.images ||= []);
       const pics = imgs.map((id, k) => {
@@ -2128,7 +2054,7 @@ class BildschemaPanel extends HTMLElement {
       <div class="muted" style="margin:-4px 0 14px">${esc(T("Namnet används också i kalendern: en händelse som heter likadant visar tavlan."))}</div>
       ${body}
       ${b.type === "split" ? "" : this._eventSoundHtml(b, evKinds(b), { start: "När tavlan börjar visas", done: b.type === "progress" ? "Full pott!" : "När allt är avbockat", row: "När ett ämne blir fullt" })}
-      ${b.type === "split" ? "" : scaleRows(b, `data-b="${i}"`, this._sizeOpen)}
+      ${b.type === "split" ? "" : scaleRows(b, `data-b="${i}"`, this._isOpen("size"))}
       <div class="actions" style="margin-top:14px"><button class="btn" data-act="bdpreview" data-id="${b.id}">${esc(T("Förhandsvisa"))} →</button>
         <button class="btn primary" data-act="bdsave" ${this._bdUnsaved && !this._bdSaving ? "" : "disabled"}>${esc(T("Spara"))}</button>
         <button class="btn" data-act="bdrevert" ${this._bdUnsaved ? "" : "disabled"}>${esc(T("Ångra ändringar"))}</button>
@@ -2136,36 +2062,13 @@ class BildschemaPanel extends HTMLElement {
         <button class="btn danger" data-act="bddel" data-b="${i}">${esc(T("Ta bort tavla"))}</button></div></div>`;
   }
 
-  _placesHtml() {
-    const bd = this._bdData();
-    const rows = this._bdTargets().map(([key, label, kind]) => {
-      const p = bd.places[key] || { mode: "off", boards: [], rotate: 30 };
-      const mode = p.mode === "schedule" ? "calendar" : (p.mode || "off");
-      const on = mode !== "off";
-      const chips = bd.boards.map((b) => `<label class="check inl2"><input type="checkbox" data-pl="${esc(key)}" data-k="board" value="${b.id}" ${(p.boards || []).includes(b.id) ? "checked" : ""}>${esc(b.title || T(BOARD_NAMES[b.type]))}</label>`).join("");
-      return `<div class="plrow ${on ? "on" : ""}">
-        <div class="plhead"><span class="pllabel">${esc(label)}</span>
-          <select data-pl="${esc(key)}" data-k="mode">
-            <option value="off" ${!on ? "selected" : ""}>${esc(T("Inga tavlor"))}</option>
-            <option value="idle" ${mode === "idle" ? "selected" : ""}>${esc(T("När ingen rutin pågår"))}</option>
-            <option value="calendar" ${mode === "calendar" ? "selected" : ""}>${esc(T("Enligt kalendern"))}</option></select></div>
-        ${on ? `<div class="plbody">${chips || `<span class="muted">${esc(T("Skapa en tavla först (Rutiner → Tavlor)."))}</span>`}
-          <span class="plsep"></span>
-          <label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="night" ${p.night ? "checked" : ""}>${esc(T("Även på natten"))}</label>
-          ${kind === "screen" && mode === "calendar" ? `<label class="check"><input type="checkbox" data-pl="${esc(key)}" data-k="turn_on" ${p.turn_on ? "checked" : ""}>${esc(T("Slå på skärmen"))}</label>` : ""}
-          ${(p.boards || []).length > 1 ? `<span class="inl">${esc(T("Byt var"))} <input type="number" min="5" max="3600" data-pl="${esc(key)}" data-k="rotate" value="${esc(p.rotate || 30)}" style="width:64px"> s</span>` : ""}
-        </div>` : ""}
-      </div>`;
-    }).join("");
-    const n = bd.night;
-    return `<div class="card" id="places"><h2>${esc(T("Tavlor – var de visas"))}</h2>
-      <p class="muted">${esc(T("Välj vilka tavlor varje adress och skärm visar. \"När ingen rutin pågår\" visar dem så fort ingen rutin pågår och håller en skärm på (släckt på natten). \"Enligt kalendern\" visar en tavla medan en händelse med tavlans namn pågår, och kan slå på skärmen. Rutiner går alltid före. En skärm med egna tavlor använder dem i stället för helskärmssidans."))}</p>
-      <div class="pllist">${rows}</div>
-      <div class="row" style="margin-top:12px">
+  /** Night (under Appearance): boards are put out – saved at once, like before. */
+  _nightHtml() {
+    const n = this._bdData().night;
+    return `<div class="row" style="margin-top:12px">
         <label class="check" style="margin:0"><input type="checkbox" data-nt="enabled" ${n.enabled ? "checked" : ""}>${esc(T("Släck tavlorna på natten"))}</label>
         ${n.enabled ? `<input type="time" data-nt="from" value="${esc(n.from)}"> – <input type="time" data-nt="to" value="${esc(n.to)}">` : ""}</div>
-        <p class="muted" style="margin:4px 0 0">${esc(T("Skärmen blir svart (eller genomskinlig i DAKboard). Rutiner visas ändå, och en adress kan undantas med \"Även på natten\"."))}</p>
-    </div>`;
+      <p class="muted" style="margin:4px 0 0">${esc(T("Skärmen blir svart (eller genomskinlig på en sida med genomskinlig bakgrund). Rutiner visas ändå, och en skärm kan undantas med \"Även på natten\" under Skärmar."))}</p>`;
   }
 
   async _loadFolders() {
@@ -2174,26 +2077,25 @@ class BildschemaPanel extends HTMLElement {
     if (this._boardOpen()) this._render();
   }
 
-  /** Changes are saved by themselves a moment after you stop typing, and the displays follow at once. */
-  /** A board was changed: saved when "Save" is pressed (like routines). Places, night and new/removed boards and
-      high score points are saved at once (`autosave`). */
+  /** A board was changed: saved when "Save" is pressed (like routines). The night, new/removed boards and high score
+      points are saved at once (`autosave`; "night" = only the night, unsaved board changes stay unsaved). */
   _bdChanged(rerender, autosave = false) {
     clearTimeout(this._bdTimer);
     this._bdDirty = true;
-    if (autosave) this._bdTimer = setTimeout(() => this._bdSave(autosave === "places"), 600);
+    if (autosave) this._bdTimer = setTimeout(() => this._bdSave(autosave === "night"), 600);
     else this._bdUnsaved = true;
     if (rerender) this._render();
     else this._bdSetStatus();
   }
 
-  async _bdSave(placesOnly = false) {
+  async _bdSave(nightOnly = false) {
     const bd = this._bdData();
-    // Places and night are saved at once – then unsaved changes to the boards themselves stay unsaved.
-    const keep = placesOnly && this._bdUnsaved;
+    // The night is saved at once – then unsaved changes to the boards themselves stay unsaved.
+    const keep = nightOnly && this._bdUnsaved;
     this._bdSaving = true; this._bdSetStatus();
     try {
       const boards = keep ? (this._data.boards?.boards || []) : bd.boards;
-      const res = await this._ws("save_boards", { boards: boards.map(cleanBoard), places: bd.places, night: bd.night });
+      const res = await this._ws("save_boards", { boards: boards.map(cleanBoard), night: bd.night });
       if (keep) { this._data.boards = { ...res, boards: res.boards }; this._bdSaving = false; this._bdSetStatus(); return; }
       this._bdDirty = false; this._bdUnsaved = false;
       this._data.boards = res;
@@ -2265,10 +2167,9 @@ class BildschemaPanel extends HTMLElement {
     const val = (d) => box.querySelector(`[data-scale="${key}:${d}"]`).value;
     if (val("w") === "" || val("h") === "") return;
     const v = { w: Number(val("w")), h: Number(val("h")) };
-    const old = { scale: "size", scale_split: "size_split", left_scale: "left_size", right_scale: "right_size" }[key];
     if (t.dataset.b != null) {
       const b = this._bdData().boards[Number(t.dataset.b)];
-      b[key] = v; delete b[old];
+      b[key] = v;
       this._bdChanged(false);
     } else if (this._routine) {
       this._routine[key] = v;
@@ -2281,23 +2182,16 @@ class BildschemaPanel extends HTMLElement {
     const bd = this._bdData();
     if (t.dataset.nt) {
       bd.night[t.dataset.nt] = t.type === "checkbox" ? t.checked : t.value;
-      this._bdChanged(t.type === "checkbox", "places");
+      this._bdChanged(t.type === "checkbox", "night");
       return;
     }
-    if (t.dataset.pl) {
-      const key = t.dataset.pl, k = t.dataset.k;
-      const p = (bd.places[key] ||= { mode: "off", boards: [], schedule: [], rotate: 30 });
-      if (k === "board") {
-        const set = new Set(p.boards || []);
-        t.checked ? set.add(t.value) : set.delete(t.value);
-        p.boards = bd.boards.map((b) => b.id).filter((id) => set.has(id));
-      } else if (k === "mode") {
-        p.mode = t.value;
-        if (p.mode !== "off" && !(p.boards || []).length && bd.boards.length) p.boards = [this._bdSel || bd.boards[0].id];
-      } else if (k === "from" || k === "to") p.schedule[Number(t.dataset.r)][k] = t.value;
-      else if (k === "rotate") p.rotate = Number(t.value) || 30;
-      else p[k] = t.checked;
-      this._bdChanged(k === "mode" || k === "board" || (t.type === "checkbox" && k !== "board"), "places");
+    if (t.dataset.bdscr) {
+      // The screens a board by the calendar is shown on (none chosen before = all).
+      const b = this._bdCur(), id = t.dataset.bdscr;
+      if (!b) return;
+      const cur = b.screens ?? this._bdTargets().map(([, , sc]) => sc.id);
+      b.screens = t.checked ? [...new Set([...cur, id])] : cur.filter((x) => x !== id);
+      this._bdChanged(false);
       return;
     }
     const b = bd.boards[Number(t.dataset.b)], k = t.dataset.bd, r = Number(t.dataset.r);
@@ -2383,7 +2277,6 @@ class BildschemaPanel extends HTMLElement {
       case "bddel":
         if (!confirm(T("Ta bort tavlan?"))) return;
         bd.boards.splice(bd.boards.indexOf(b), 1);
-        for (const p of Object.values(bd.places)) p.boards = (p.boards || []).filter((id) => id !== b.id);
         this._bdChanged(true, true); return;
       case "bdaddrow":
         if (b.type === "progress") {
@@ -2432,13 +2325,6 @@ class BildschemaPanel extends HTMLElement {
         const im = this._data.images.find((x) => x.id === id);
         if (im?.photo) this._ws("delete_image", { image_id: id }).then((d) => this._apply(d, false), () => {});
         return;
-      }
-      case "pladdw": { const p = bd.places[el.dataset.pl]; (p.schedule ||= []).push({ days: [0, 1, 2, 3, 4, 5, 6], from: "15:00", to: "18:00" }); this._bdChanged(true, "places"); return; }
-      case "pldelw": bd.places[el.dataset.pl].schedule.splice(r, 1); this._bdChanged(true, "places"); return;
-      case "pldays": {
-        const w = bd.places[el.dataset.pl].schedule[r], d = Number(el.dataset.d);
-        w.days = (w.days || []).includes(d) ? w.days.filter((x) => x !== d) : [...(w.days || []), d].sort();
-        this._bdChanged(true, "places"); return;
       }
     }
   }
@@ -2506,12 +2392,27 @@ class BildschemaPanel extends HTMLElement {
     this._bdChanged(true);
   }
 
+  /** The preview's screens and their addresses: [value "id|view", label, screen, view]. */
+  _pvTargets() {
+    const VN = { timeline: "Bara tidslinjen", now: "Bara aktuellt moment" };
+    const out = [];
+    for (const [, label, sc] of this._bdTargets()) {
+      out.push([`${sc.id}|`, label, sc, ""]);
+      for (const v of (sc.views || []).filter((x) => VN[x])) out.push([`${sc.id}|${v}`, `${label} · ${T(VN[v])}`, sc, v]);
+    }
+    return out;
+  }
+
+  _pvTarget() {
+    const targets = this._pvTargets();
+    // Not chosen yet (or gone): the first screen.
+    return targets.find(([k]) => k === this._pv.place) || targets[0] || null;
+  }
+
   _renderPreview() {
     const pvBoard = String(this._pv.routine || "").startsWith("b:") ? this._bdData().boards.find((x) => `b:${x.id}` === this._pv.routine) : null;
-    const targets = this._bdTargets();
-    // Not chosen yet (or gone): the first screen (e.g. the TV), else the address without a screen.
-    if (!targets.find(([k]) => k === this._pv.place)) this._pv.place = (targets.find(([k]) => k.startsWith("screen:")) || ["http:full"])[0];
-    const placeView = this._pv.routine ? "" : (this._pv.place.match(/^https?:(timeline|now)$/) || [])[1] || "";
+    const target = this._pvTarget();
+    if (target) this._pv.place = target[0];
     const r = this._data.routines.find((x) => x.id === this._pv.routine);
     const total = r ? Math.round(this._total(r) * 60) : 0;
     const pos = Math.min(this._pv.position, total);
@@ -2519,23 +2420,25 @@ class BildschemaPanel extends HTMLElement {
     const opts = [`<option value="">${esc(T("Som det ser ut just nu"))}</option>`,
       `<optgroup label="${esc(T("Rutiner"))}">`, ...this._data.routines.filter((x) => this._total(x) > 0).map((x) => `<option value="${x.id}" ${x.id === this._pv.routine ? "selected" : ""}>${esc(x.name)}</option>`), "</optgroup>",
       ...(this._bdData().boards.length ? [`<optgroup label="${esc(T("Tavlor"))}">`, ...this._bdData().boards.map((b) => `<option value="b:${b.id}" ${`b:${b.id}` === this._pv.routine ? "selected" : ""}>${esc(b.title || T(BOARD_NAMES[b.type]))}</option>`), "</optgroup>"] : [])].join("");
-    const places = targets.map(([k, label]) => `<option value="${esc(k)}" ${k === this._pv.place ? "selected" : ""}>${esc(label)}</option>`).join("");
+    const places = this._pvTargets().map(([k, label]) => `<option value="${esc(k)}" ${k === this._pv.place ? "selected" : ""}>${esc(label)}</option>`).join("");
     const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+    if (!target) return `<div class="card muted">${esc(T("Lägg till en skärm under ⚙ Inställningar → Skärmar först."))}</div>`;
+    const url = this._screenUrl(target[2], target[3]);
     return `<div class="card">
       <div class="row">
         <label class="inl">${esc(T("Visa"))} <select data-pv="routine">${opts}</select></label>
-        ${this._pv.routine ? "" : `<label class="inl">${esc(T("på"))} <select data-pv="place">${places}</select></label>`}
-        <label class="inl">${esc(T("Skärm"))} <select data-pv="size">${sizes}</select></label>
+        <label class="inl">${esc(T("på"))} <select data-pv="place">${places}</select></label>
+        <label class="inl">${esc(T("Storlek"))} <select data-pv="size">${sizes}</select></label>
         <span style="flex:1"></span>
-        <a class="btn" href="${esc(this._displayUrl())}" target="_blank" rel="noreferrer">${esc(T("Öppna helskärmssidan"))} ↗</a>
+        <a class="btn" href="${esc(url)}" target="_blank" rel="noreferrer">${esc(T("Öppna skärmens sida"))} ↗</a>
       </div>
       ${r ? `<div class="row" style="margin-top:12px">
         <button class="btn small" data-act="pvplay">${this._pv.playing ? "⏸" : "▶"}</button>
         <input type="range" min="0" max="${total}" step="1" value="${pos}" data-pv="position" style="flex:1;min-width:180px">
         <span class="muted" id="pvtime" style="font-variant-numeric:tabular-nums">${mmss(pos)} / ${mmss(total)}</span>
       </div>` : pvBoard ? `<p class="muted" style="margin-bottom:0">${esc(T("Visar tavlan här utan att skärmarna påverkas."))}</p>`
-        : `<p class="muted" style="margin-bottom:0">${esc(T("Visar det som syns just nu på vald adress eller skärm – rutin, tavla eller svart. Välj en rutin eller tavla för att visa den här utan att skärmarna påverkas."))}</p>`}
-      <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}${placeView ? `&view=${placeView}` : ""}" scrolling="no"></iframe></div>
+        : `<p class="muted" style="margin-bottom:0">${esc(T("Visar exakt det som skärmens sida visar just nu (även när tv:n är avstängd) – rutin, tavla, delad skärm eller svart. Välj en rutin eller tavla för att prova den här utan att skärmarna påverkas."))}</p>`}
+      <div class="pvwrap" id="pvwrap"><iframe id="pvframe" title="preview" src="/bildschema_static/display.html?v=${VERSION}#preview&lang=${LANG}" scrolling="no"></iframe></div>
     </div>`;
   }
 
@@ -2554,10 +2457,13 @@ class BildschemaPanel extends HTMLElement {
     const fr = this.shadowRoot.getElementById("pvframe");
     if (!fr?.contentWindow) return;
     try {
+      // Asked the same way as the screen's page (the same answer), or something tried out on that screen.
+      const target = this._pvTarget();
+      const msg = { screen: target?.[2].id || null, view: target?.[3] || null };
       const pvb = this._tab === "preview" && String(this._pv.routine || "").startsWith("b:") ? this._pv.routine.slice(2) : null;
-      const state = this._boardOpen() || pvb
-        ? await this._ws("preview_board", { boards: pvb ? [pvb] : this._bdSel ? [this._bdSel] : [] })
-        : await this._ws("preview_state", this._pv.routine ? { routine: this._pv.routine, position: this._pv.position } : { place: this._pv.place || "http:full" });
+      if (this._boardOpen() || pvb) msg.board = pvb || this._bdSel || null;
+      else if (this._pv.routine) Object.assign(msg, { routine: this._pv.routine, position: this._pv.position });
+      const state = await this._ws("preview_state", msg);
       fr.contentWindow.postMessage({ type: "bildschema-state", state }, location.origin);
     } catch (_e) { /* next tick tries again */ }
   }
@@ -2582,7 +2488,7 @@ class BildschemaPanel extends HTMLElement {
 
   _stopPreview() { clearInterval(this._pvTimer); this._pvTimer = null; }
 
-  // ------------------------------------------------------------ HTTPS for DAKboard (DuckDNS, nothing reachable from outside)
+  // ------------------------------------------------------------ HTTPS for https pages (DuckDNS, nothing reachable from outside)
   async _tlsPoll() {
     clearTimeout(this._tlsTimer);
     if (!this._settingsOpen || !this._hass || this._standalone) return;
@@ -2619,7 +2525,7 @@ class BildschemaPanel extends HTMLElement {
     } catch (err) { this._toast(errText(err), true); }
   }
 
-  /** Can this browser reach the HTTPS address? (The answer for a DAKboard screen on the same network is the same.) */
+  /** Can this browser reach the HTTPS address? (The answer for an https page on the same network is the same.) */
   async _tlsProbe(rerender) {
     const st = this._tls;
     if (!st?.domain) return;
@@ -3060,17 +2966,31 @@ class BildschemaPanel extends HTMLElement {
     const undo = this._bkUndo;
     const when = (iso) => { try { return new Date(iso).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }); } catch (_e) { return iso; } };
     return `<div class="card" id="backup"><h2>💾 ${esc(T("Säkerhetskopia"))}</h2>
-      <p class="muted">${esc(T("Allt i Bildschema i en zip-fil: rutiner (med och utan tid), tavlor (med poäng och avbockningar), alla inställningar, uppladdade bilder och ljudklipp. Filen innehåller också nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi – förvara den säkert."))}</p>
-      <label class="field" style="max-width:340px">${esc(T("Lösenord för filen (valfritt)"))}<input type="password" data-f="bkpass" autocomplete="new-password" value="${esc(this._bkPass || "")}"></label>
-      <p class="muted">${esc(T(this._standalone ? "Med lösenord krypteras filen, och inloggningarna till kalendrarna följer med. Utan lösenord följer de inte med. Lösenordet behövs vid återställning – det går inte att få tillbaka." : "Med lösenord krypteras filen. Lösenordet behövs vid återställning – det går inte att få tillbaka."))}</p>
+      <p class="muted">${esc(T("Rutiner (med och utan tid), tavlor (med poäng och avbockningar), inställningar, uppladdade bilder och ljudklipp i en zip-fil."))}</p>
+      <label class="check"><input type="checkbox" data-f="bksecrets" ${this._bkSecrets ? "checked" : ""}>${esc(T("Inkludera användarkonton och inloggningar"))}</label>
+      ${this._bkSecrets ? `<p class="muted" style="margin:4px 0 8px">${esc(T(this._standalone
+          ? "Fjärrkontrollens konton, inloggningarna till kalendrarna, parkopplade enheter, nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi följer med. Filen krypteras med lösenordet, som behövs vid återställning – det går inte att få tillbaka."
+          : "Fjärrkontrollens konton, nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi följer med. Filen krypteras med lösenordet, som behövs vid återställning – det går inte att få tillbaka."))}</p>
+        <div class="grid2" style="max-width:700px">
+          <label class="field">${esc(T("Lösenord"))}<input type="password" data-f="bkpass" autocomplete="new-password" value="${esc(this._bkPass || "")}"></label>
+          <label class="field">${esc(T("Samma lösenord igen"))}<input type="password" data-f="bkpass2" autocomplete="new-password" value="${esc(this._bkPass2 || "")}"></label></div>
+        <p class="muted" id="bkpwnote" style="margin-top:0">${esc(this._bkPwNote())}</p>`
+        : `<p class="muted" style="margin:4px 0 8px">${esc(T("Utan dem är filen inte krypterad. Vid återställning behålls kontona, inloggningarna och nycklarna som finns här."))}</p>`}
       <div class="row">
-        <button class="btn" data-act="backupdl" ${this._bkBusy ? "disabled" : ""}>⬇ ${esc(T("Ladda ner säkerhetskopia"))}</button>
+        <button class="btn" data-act="backupdl" ${this._bkBusy || !this._bkPwOk() ? "disabled" : ""}>⬇ ${esc(T("Ladda ner säkerhetskopia"))}</button>
         <label class="btn ${this._bkBusy ? "disabled" : ""}">⬆ ${esc(T("Återställ från fil …"))}<input type="file" accept=".zip,application/zip" data-f="restorefile" hidden ${this._bkBusy ? "disabled" : ""}></label>
         ${undo ? `<button class="btn" data-act="backupundo" ${this._bkBusy ? "disabled" : ""}>↶ ${esc(T("Ångra senaste återställning"))}</button>` : ""}
       </div>
       ${this._bkBusy ? `<p class="muted">⏳ ${esc(this._bkBusy)}</p>` : ""}
       ${undo ? `<p class="muted">${esc(T("Innan en återställning sparas en kopia av hur allt såg ut. Den senaste är från {0}.", when(undo.created)))}</p>` : ""}
     </div>`;
+  }
+
+  /** With accounts and logins: two passwords, the same and not empty. */
+  _bkPwOk() { return !this._bkSecrets || (!!this._bkPass && this._bkPass === this._bkPass2); }
+  _bkPwNote() {
+    if (!this._bkPass) return T("Fyll i ett lösenord.");
+    return this._bkPass === this._bkPass2 ? "" : T("Lösenorden är inte lika.");
   }
 
   async _backupInfo() {
@@ -3081,7 +3001,8 @@ class BildschemaPanel extends HTMLElement {
   async _backupDownload() {
     this._bkBusy = T("Gör säkerhetskopia …"); this._render();
     try {
-      const pw = this._bkPass || "";
+      if (!this._bkPwOk()) return;
+      const pw = this._bkSecrets ? this._bkPass : "";
       const res = pw ? await this._hass.fetchWithAuth("/api/bildschema/backup", { method: "POST", body: JSON.stringify({ password: pw }), headers: { "Content-Type": "application/json" } })
         : await this._hass.fetchWithAuth("/api/bildschema/backup");
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || res.statusText);
@@ -3099,7 +3020,7 @@ class BildschemaPanel extends HTMLElement {
   async _backupRestore(file, undo) {
     if (!undo && !file) return;
     const q = undo ? T("Ångra den senaste återställningen? Allt i Bildschema går tillbaka till hur det var innan den.")
-      : T("Ersätta ALLT i Bildschema med innehållet i \"{0}\"? Det som finns nu sparas först, så att du kan ångra.", file.name);
+      : T("Ersätta rutiner, tavlor, inställningar, bilder och ljud med innehållet i \"{0}\"? Konton, inloggningar och nycklar som finns här behålls, och nya i filen läggs till. Det som finns nu sparas först, så att du kan ångra.", file.name);
     if (!confirm(q)) { this._render(); return; }
     let pwHeader = {};
     if (!undo) {
@@ -3129,7 +3050,7 @@ class BildschemaPanel extends HTMLElement {
   _tlsHtml() {
     if (this._standalone) return "";
     const st = this._tls, s = this._data.settings;
-    const head = `<h2>${esc(T("HTTPS för DAKboard"))}</h2>`;
+    const head = `<h2>${esc(T("HTTPS med DuckDNS (för https-sidor)"))}</h2>`;
     if (!st) return `<div class="card" id="tlscard">${head}<p class="muted">${esc(this._tlsErr || T("Läser in …"))}</p></div>`;
     const icon = { ok: "✓", err: "✗", run: "⏳", pending: "○" };
     const item = (state, title, sub = "") => `<li><span class="ic ${state}">${icon[state]}</span><div>${title}${sub ? `<div class="sub">${sub}</div>` : ""}</div></li>`;
@@ -3137,22 +3058,9 @@ class BildschemaPanel extends HTMLElement {
     const job = st.job;
     const ready = dom && st.https?.running;
     let html = `<div class="card" id="tlscard">${head}
-      <p class="muted">${esc(T("DAKboard visar bara sidor med https. Här ordnar Bildschema det åt dig med ett gratis namn från DuckDNS som pekar på Home Assistant i ditt hemnät. Inga portar öppnas och ingenting går att nå från internet. Tv:n, Raspberry Pi:n och allt annat fortsätter använda vanlig http som förut – bara det du klistrar in en https-adress i berörs."))}</p>`;
+      <p class="muted">${esc(T("Vissa tjänster (t.ex. DAKboard) bäddar bara in sidor med https. Här ordnar Bildschema det åt dig med ett gratis namn från DuckDNS som pekar på Home Assistant i ditt hemnät. Inga portar öppnas och ingenting går att nå från internet. Tv:n, Raspberry Pi:n och allt annat fortsätter använda vanlig http som förut – bara https-sidorna berörs."))}</p>`;
 
-    if (ready) {
-      html += `<div class="sublabel" style="margin-top:12px">${esc(T("Adresser att klistra in i DAKboard"))}</div>`
-        + [["", "Hela sidan"], ["timeline", "Bara tidslinjen (utan klocka och stor ruta)"], ["now", "Bara aktuellt moment (stora rutan med info)"]].map(([view, label]) => {
-          const u = this._httpsUrl(view, this._prefs.clearBg);
-          return `<div class="sublabel" style="margin-top:8px">${esc(T(label))}</div>
-            <div class="row" style="flex-wrap:nowrap"><div class="url" style="flex:1">${esc(u)}</div>
-              <a class="btn" href="${esc(u)}" target="_blank" rel="noreferrer" title="${esc(T("Öppna"))}">↗</a>
-              <button class="btn" data-act="copyhttps" data-page="${view}" title="${esc(T("Kopiera adress"))}">⧉</button></div>`;
-        }).join("")
-        + `<label class="check" style="margin-top:10px"><input type="checkbox" data-act="clearbg" ${this._prefs.clearBg ? "checked" : ""}>${esc(T("Genomskinlig bakgrund i DAKboard (DAKboards bakgrund syns igenom)"))}</label>
-        <ol class="guide">
-          <li>${esc(T("I DAKboard: redigera skärmen, lägg till ett block av typen \"Website\" (webbsida) och klistra in en av adresserna."))}</li>
-          <li>${esc(T("Sidan laddar om sig själv vid behov – ingen uppdateringsinställning behövs i DAKboard."))}</li></ol>`;
-    }
+    if (ready) html += `<p class="ok">${esc(T("Klart. Adresserna finns under Skärmar → din https-sida (lägg till en med \"+ Lägg till skärm\" om den saknas)."))}</p>`;
 
     // Checklist
     if (dom && !job?.running) {
@@ -3172,7 +3080,7 @@ class BildschemaPanel extends HTMLElement {
         + (dom ? item(pr, `${esc(T("Den här webbläsaren når https-adressen"))} <button class="btn small" data-act="tlsprobe">${esc(T("Testa igen"))}</button>`,
             pr === "err" ? esc(T("Fungerar bara när du är hemma. Är allt annat grönt spärrar routern troligen namn som pekar på lokala adresser (\"DNS rebind-skydd\"): lägg till {0} som undantag i routern, eller lägg in en lokal DNS-post {0} → {1}.", dom, ip)) : "") : "")
         + `</ul>`;
-      if (ready) html += `<div class="hint"><b>${esc(T("Om DuckDNS ligger nere"))}</b><br>${esc(T("Då kan bara DAKboard-rutan påverkas. Gardera dig genom att lägga in en lokal DNS-post i routern: {0} → {1}. Ge också Home Assistant en fast adress i routern (DHCP-reservation). Ändras adressen ändå uppdaterar Bildschema DuckDNS själv.", dom, ip))}</div>
+      if (ready) html += `<div class="hint"><b>${esc(T("Om DuckDNS ligger nere"))}</b><br>${esc(T("Då kan bara https-sidorna påverkas. Gardera dig genom att lägga in en lokal DNS-post i routern: {0} → {1}. Ge också Home Assistant en fast adress i routern (DHCP-reservation). Ändras adressen ändå uppdaterar Bildschema DuckDNS själv.", dom, ip))}</div>
         <p class="muted" style="margin-bottom:0">${esc(T("Vad syns utåt? Bara att namnet finns och att det pekar på en lokal adress ({0}) som ingen utanför ditt nät kan nå.", ip))}</p>`;
     }
 
@@ -3235,20 +3143,17 @@ class BildschemaPanel extends HTMLElement {
     return [...found].map(([id, where]) => ({ id, where: [...where] }));
   }
 
-  /** What the display page shows of a routine: "both" (default), "list" (all steps) or "now" (the current step).
-   *  Before 0.0.140 only untimed routines could choose "only the list" (`list_only`, null = the default under Appearance). */
+  /** What the display page shows of a routine: "both" (default), "list" (all steps) or "now" (the current step). */
   _routineDisplay(r) {
-    if (["both", "list", "now"].includes(r.display)) return r.display;
-    const lo = r.list_only ?? this._data.settings.agenda_list_only;
-    return r.agenda && lo ? "list" : "both";
+    return ["both", "list", "now"].includes(r.display) ? r.display : "both";
   }
 
   /** A routine's "Display": both parts, all steps or only the current step (+ for untimed: touch, remote accounts). */
   _routineViewHtml(r) {
     const v = this._routineDisplay(r);
     const names = { both: "Visa båda", list: "Visa alla moment (övre delen)", now: "Visa enbart pågående moment (nedre delen)" };
-    const head = `<button class="collapse" data-act="toggleagview"><span class="chev">${this._agViewOpen ? "▾" : "▸"}</span> <b>${esc(T("Visning"))}</b> <span class="muted">${esc(T(names[v]))}</span></button>`;
-    if (!this._agViewOpen) return head;
+    const head = foldHead("view", T("Visning"), T(names[v]), this._isOpen("view"));
+    if (!this._isOpen("view")) return head;
     const opt = (val, text) => `<option value="${val}" ${v === val ? "selected" : ""}>${esc(text)}</option>`;
     return `${head}<label class="field" style="max-width:420px;margin-top:6px">${esc(T("På skärmen"))}<select data-agview="1">
       ${opt("both", T("Visa båda (standard)"))}${opt("list", T(names.list))}${opt("now", T(names.now))}</select></label>
@@ -3256,7 +3161,7 @@ class BildschemaPanel extends HTMLElement {
       ${this._remoteUsersHtml(r.remote_users, 'data-agru="1"')}` : ""}`;
   }
 
-  /** Which accounts may tick off / fill in from the remote control (null = everyone, from before 0.0.108). */
+  /** Which accounts may tick off / fill in from the remote control. */
   _remoteUsersHtml(list, attr) {
     if (!this._remoteAccounts) {
       if (!this._raLoading) {
@@ -3267,17 +3172,16 @@ class BildschemaPanel extends HTMLElement {
       return "";
     }
     const acc = this._remoteAccounts;
-    const boxes = acc.map((a) => `<label class="check inl2"><input type="checkbox" ${attr} value="${esc(a.id)}" ${list == null || list.includes(a.id) ? "checked" : ""}>${esc(a.name || a.id)}${
+    const boxes = acc.map((a) => `<label class="check inl2"><input type="checkbox" ${attr} value="${esc(a.id)}" ${(list || []).includes(a.id) ? "checked" : ""}>${esc(a.name || a.id)}${
       this._hass?.standalone || !acc.some((x) => x.kind === "ha") ? "" : ` <span class="muted">(${esc(a.kind === "ha" ? "Home Assistant" : T("Fjärrkontrollens webbsida"))})</span>`}</label>`).join("");
     return `<div class="sublabel" style="margin-top:10px">${esc(T("Får styras från Fjärrkontrollen av"))}</div>
       ${acc.length ? `<div class="row" style="flex-wrap:wrap">${boxes}</div>` : `<p class="muted" style="margin:4px 0">${esc(T("Det finns inga konton som inte är administratörer."))}</p>`}
       <p class="muted" style="margin:4px 0">${esc(T("Administratörer får alltid styra."))}</p>`;
   }
 
-  /** A checkbox in _remoteUsersHtml changed: the new list (everyone listed before, if it was null). */
+  /** A checkbox in _remoteUsersHtml changed: the new list. */
   _remoteUsersFrom(list, input) {
-    const all = (this._remoteAccounts || []).map((a) => a.id);
-    const set = new Set(list == null ? all : list);
+    const set = new Set(list || []);
     input.checked ? set.add(input.value) : set.delete(input.value);
     return [...set];
   }
@@ -3334,28 +3238,14 @@ class BildschemaPanel extends HTMLElement {
 
   _renderSettingsBody() {
     const s = this._settings, srv = this._data.server || {};
-    const url = this._displayUrl();
-    const ov = this._data.override;
-    const ovName = ov ? this._data.routines.find((r) => r.id === ov.routine)?.name : null;
+    const manual = this._data.manual || [];
+    const rname = (id) => this._data.routines.find((r) => r.id === id)?.name || "?";
     const chk = (f, label) => `<label class="check"><input type="checkbox" data-s="${f}" ${s[f] ? "checked" : ""}>${esc(T(label))}</label>`;
     return `${this._missingHtml()}
-      <div class="card"><h2>${esc(T("Helskärmssidan"))}</h2>
-        <p class="muted">${esc(T("Sidan har en egen webbserver och kräver ingen inloggning i Home Assistant. Öppna adressen i webbläsaren på surfplattan, mobilen eller tv:n och tryck en gång för helskärm."))}</p>
-        <p class="${srv.running ? "ok" : "err"}">${esc(srv.running ? T("Webbservern är igång.") : T("Webbservern är inte igång."))} ${srv.error ? esc(srv.error) : ""}</p>
-        ${[["", "Hela sidan"], ["timeline", "Bara tidslinjen (utan klocka och stor ruta)"], ["now", "Bara aktuellt moment (stora rutan med info)"]].map(([view, label]) => {
-          const u = this._displayUrl(view);
-          return `<div class="sublabel" style="margin-top:12px">${esc(T(label))}</div>
-            <div class="row" style="flex-wrap:nowrap"><div class="url" style="flex:1">${esc(u)}</div>
-              <a class="btn" href="${esc(u)}" target="_blank" rel="noreferrer" title="${esc(T("Öppna"))}">↗</a>
-              <button class="btn" data-act="copy" data-page="${view}" title="${esc(T("Kopiera adress"))}">⧉</button></div>`;
-        }).join("")}
-        <p class="muted">${esc(T("Använd Home Assistant-datorns adress i ditt lokala nätverk (inte Nabu Casa-adressen)."))}
-          ${esc(T("DAKboard och andra sidor som använder https kan bara bädda in sidan om den också använder https – se HTTPS för DAKboard nedan."))}</p>
-      </div>
       <div class="card"><h2>${esc(T("Just nu"))}</h2>
-        ${ov ? `<div class="row"><span>${T("Startad för hand: <b>{0}</b>", esc(ovName || "?"))}</span><button class="btn" data-act="stopnow" data-rid="${esc(ov.routine)}">${esc(T("Stoppa"))}</button></div>`
-             : `<p class="muted" style="margin:0">${esc(T("Ingen rutin är startad för hand. Kalendern styr."))}</p>`}
-        ${this._runsNow().filter((x) => !x.manual).map((x) => `<div class="row" style="margin-top:8px"><span>${T("Pågår enligt kalendern: <b>{0}</b>", esc(this._data.routines.find((y) => y.id === x.routine)?.name || "?"))}</span>
+        ${manual.map((x) => `<div class="row" style="margin-top:8px"><span>${T("Startad för hand: <b>{0}</b>", esc(rname(x.routine)))}</span><button class="btn" data-act="stopnow" data-rid="${esc(x.routine)}">${esc(T("Stoppa"))}</button></div>`).join("")
+          || `<p class="muted" style="margin:0">${esc(T("Ingen rutin är startad för hand. Kalendern styr."))}</p>`}
+        ${this._runsNow().filter((x) => !x.manual).map((x) => `<div class="row" style="margin-top:8px"><span>${T("Pågår enligt kalendern: <b>{0}</b>", esc(rname(x.routine)))}</span>
           <button class="btn" data-act="stopnow" data-rid="${esc(x.routine)}">${esc(T("Stoppa den här gången"))}</button></div>`).join("")}
       </div>
       <div class="card"><h2>${esc(T("Ljud"))}</h2>
@@ -3363,7 +3253,7 @@ class BildschemaPanel extends HTMLElement {
           <option value="">${esc(T("– ingen –"))}</option>
           ${Object.values(this._hass.states).filter((x) => x.entity_id.startsWith("tts.")).map((x) => `<option value="${esc(x.entity_id)}" ${x.entity_id === s.tts_engine ? "selected" : ""}>${esc(x.attributes.friendly_name || x.entity_id)}</option>`).join("")}
         </select></label>`}
-        <p class="muted">${esc(T("På helskärmssidan läser webbläsaren själv upp texten. Webbläsare spelar bara ljud efter att någon tryckt på skärmen en gång. I kioskläge (t.ex. Chromium på Raspberry Pi) kan du starta med --autoplay-policy=no-user-gesture-required."))}</p>
+        <p class="muted">${esc(T("På skärmarnas sidor läser webbläsaren själv upp texten. Webbläsare spelar bara ljud efter att någon tryckt på skärmen en gång. I kioskläge (t.ex. Chromium på Raspberry Pi) kan du starta med --autoplay-policy=no-user-gesture-required."))}</p>
         <div class="sublabel">${esc(T("Ljudfiler"))}</div>
         <div class="soundlist">${this._data.sounds.map((x) => `<div class="row snd"><button class="icon" data-act="playsound" data-id="${esc(x.id)}">▶</button><span style="flex:1">${esc(x.name)}</span>
           ${x.builtin ? `<span class="muted">${esc(T("inbyggt"))}</span>` : `<button class="icon" data-act="delsound" data-id="${esc(x.id)}" title="${esc(T("Ta bort"))}">✕</button>`}</div>`).join("")}</div>
@@ -3371,11 +3261,11 @@ class BildschemaPanel extends HTMLElement {
         <p class="muted">${esc(T("AirPlay 2: använd Music Assistant (öppen källkod) eller Apple TV-integrationen för HomePod. Sonos fungerar direkt. Music Assistant hanterar även Chromecast, Snapcast och Squeezebox."))}</p>
       </div>
       <div class="card"><h2>${esc(T("Utseende"))}</h2>
-        <label class="field">${esc(T("Tema"))}<select data-s="theme">${THEMES.map(([v, name]) => `<option value="${v}" ${(s.theme || "dark") === v ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></label>
+        <label class="field">${esc(T("Tema"))}<select data-s="theme">${this._themes().map(([v, name]) => `<option value="${v}" ${(s.theme || "dark") === v ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></label>
         ${chk("idle_black", "Svart skärm när ingen rutin visas")}
         ${chk("show_seconds", "Visa sekunder på klockan")}
         <div class="sublabel" style="margin-top:8px">${esc(T("Textstorlek"))}</div>
-        <table class="tstab"><tr><th></th><th>${esc(T("På skärmarna"))}</th><th>${esc(T("I DAKboard (inbäddade sidor)"))}</th></tr>
+        <table class="tstab"><tr><th></th><th>${esc(T("På skärmarna"))}</th><th>${esc(T("Inbäddade sidor"))}</th></tr>
           ${[["routine", "Rutiner"], ["agenda", "Rutiner utan tid"], ["highscore", "Highscore"], ["checklist", "Checklista"], ["progress", "Läxor"]].map(([kind, label]) => `<tr><td>${esc(T(label))}</td>${[0, 1].map((e) => {
             const v = textSizeOf(s, kind, e);
             return `<td><select data-ts="${kind}:${e}">${TEXT_SIZES.map((name, i) => `<option value="${i + 1}" ${v === i + 1 ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></td>`;
@@ -3386,14 +3276,16 @@ class BildschemaPanel extends HTMLElement {
         ${chk("animate_row", "Rörliga bilder rör sig även i raden (annars bara i den stora rutan)")}
         ${chk("show_total", "Visa momentets totala tid längst ner (t.ex. \"/ 20:00\")")}
         <label class="field">${esc(T("Visa rutinen så här många minuter efter att den är klar"))}<input type="number" min="0" data-s="linger_minutes" value="${esc(s.linger_minutes)}"></label>
+        ${this._nightHtml()}
       </div>
       ${this._devicesHtml()}
       ${this._screensHtml()}
-      ${this._placesHtml()}
       <div class="card"><h2>${esc(T("Webbserver"))}</h2>
+        <p class="${srv.running ? "ok" : "err"}">${esc(srv.running ? T("Webbservern är igång.") : T("Webbservern är inte igång."))} ${srv.error ? esc(srv.error) : ""}</p>
+        <p class="muted">${esc(T("Skärmarnas sidor har en egen webbserver och kräver ingen inloggning i Home Assistant. Använd Home Assistant-datorns adress i ditt lokala nätverk (inte Nabu Casa-adressen). Adresserna finns under Skärmar."))}</p>
         ${chk("http", "HTTP (för tv, Raspberry Pi, surfplattor m.m.)")}
         ${s.http !== false ? `<label class="field">${esc(T("Port"))}<input type="number" min="1024" max="65535" data-s="port" value="${esc(s.port)}"></label>` : ""}
-        ${chk("https", "HTTPS (på en egen port, för inbäddning i t.ex. DAKboard)")}
+        ${chk("https", "HTTPS (på en egen port, för https-sidor)")}
         ${s.https ? `<label class="field">${esc(T("HTTPS-port"))}<input type="number" min="1024" max="65535" data-s="https_port" value="${esc(s.https_port || 8125)}"></label>
           <label class="field">${esc(T("Certifikatfil"))}<input data-s="cert_file" value="${esc(s.cert_file)}"></label>
           <label class="field">${esc(T("Nyckelfil"))}<input data-s="key_file" value="${esc(s.key_file)}"></label>` : ""}
@@ -3435,7 +3327,6 @@ class BildschemaPanel extends HTMLElement {
       case "retryload": this._retries = 0; this._load(); break;
       case "pvplay": this._pv.playing = !this._pv.playing; this._render(); this._startPreview(); break;
       case "allplayers": this._allPlayers = !this._allPlayers; this._render(); break;
-      case "togglesound": this._soundOpen = !this._soundOpen; this._render(); break;
       case "backupdl": this._backupDownload(); break;
       case "logout": this._hass.logout(); break;
       case "usernew": this._userEdit = { role: "user" }; this._render(); break;
@@ -3495,9 +3386,13 @@ class BildschemaPanel extends HTMLElement {
         break;
       }
       case "backupundo": this._backupRestore(null, true); break;
-      case "togglescreens": this._screensOpen = !this._screensOpen; this._render(); break;
-      case "toggleagview": this._agViewOpen = !this._agViewOpen; this._render(); break;
-      case "togglesize": this._sizeOpen = !this._sizeOpen; this._render(); break;
+      case "fold": {
+        // One way to open and close every folded section (sound, screens, light, display, size).
+        const k = el.dataset.key, set = (this._opened ||= new Set());
+        set.has(k) ? set.delete(k) : set.add(k);
+        if (k === "light" && set.has(k)) this._loadPicker();
+        this._render(); break;
+      }
       case "reloadpage": location.reload(); break;
       case "settings":
         this._settingsOpen = !this._settingsOpen;
@@ -3598,16 +3493,11 @@ class BildschemaPanel extends HTMLElement {
       case "createev": this._createEvent(); break;
       case "delev": this._deleteEvent(el.dataset.range); break;
       case "moveev": this._moveEvent(el.dataset.range); break;
-      case "copy":
-        this._copy(this._displayUrl(el.dataset.page || ""));
-        break;
-      case "copyhttps":
-        this._copy(this._httpsUrl(el.dataset.page || "", this._prefs.clearBg));
-        break;
+      case "copy": this._copy(el.dataset.url); break;
+      case "scrdelview": { const sc = this._settings.screens[i]; if (sc) { sc.views = (sc.views || []).filter((v) => v !== el.dataset.view); this._render(); } break; }
       case "tlssetup": this._tlsSetup(); break;
       case "tlsprobe": this._tlsProbe(true); break;
       case "tlsredo": this._tlsRedo = !this._tlsRedo; this._render(); break;
-      case "clearbg": this._prefs.clearBg = !this._prefs.clearBg; savePrefs(this._prefs); this._render(); break;
       case "newkey":
         if (!confirm(T("Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera."))) return;
         this._do(async () => { this._apply(await this._ws("new_key"), false); this._render(); });
@@ -3620,7 +3510,6 @@ class BildschemaPanel extends HTMLElement {
       case "closeview": this._viewModal = null; this._render(); break;
       case "viewreset": { const st = r.steps[this._viewModal]; st.view = { ...(st.view || {}), [el.dataset.vt]: { ...DEFAULT_VIEW } }; this._dirty = true; this._render(); this._stillPreview(); this._paintGlass(); break; }
       case "closestep": this._stepModal = null; this._render(); break;
-      case "togglelight": this._lightOpen = !this._lightOpen; if (this._lightOpen) this._loadPicker(); this._render(); break;
       case "lighttest": {
         const l = r.light;
         if (!l?.lights?.length) { this._toast(T("Välj minst en lampa."), true); break; }
@@ -3630,13 +3519,6 @@ class BildschemaPanel extends HTMLElement {
       case "resetstep": { const st = r.steps[this._stepModal]; if (st) { st.sound = null; this._dirty = true; } this._render(); break; }
       case "playsound": { const x = this._data.sounds.find((y) => y.id === el.dataset.id); if (x) try { new Audio(x.url).play(); } catch (_e) {} break; }
       case "testcue": this._testCue(el.dataset.scope, el.dataset.cue); break;
-      case "addscreen": {
-        const type = el.dataset.type;
-        (this._settings.screens ||= []).push(type === "pi"
-          ? { id: uid(), type, name: "Raspberry Pi", enabled: true, routines: [], minutes_before: 2, turn_off: true, host: "", port: 22, username: "pi", auth: "key", password: "", cec: true, screen_power: true }
-          : { id: uid(), type, name: T("Tv i köket"), enabled: true, routines: [], minutes_before: 2, turn_off: true, entity: "", mac: "", press_ok: true, volume: null });
-        this._render(); break;
-      }
       case "scrtoggle": { const set = (this._scrOpen ||= new Set()); set.has(el.dataset.id) ? set.delete(el.dataset.id) : set.add(el.dataset.id); this._render(); break; }
       case "delscreen": if (confirm(T("Ta bort skärmen?"))) { this._settings.screens.splice(i, 1); this._render(); } break;
       case "scr": this._screenAction(i, el.dataset.a); break;
@@ -3658,10 +3540,17 @@ class BildschemaPanel extends HTMLElement {
 
   _input(e) {
     const t = e.target, f = t.dataset.f;
+    if (t.dataset.f === "bkpass" || t.dataset.f === "bkpass2") {
+      this[t.dataset.f === "bkpass" ? "_bkPass" : "_bkPass2"] = t.value;
+      const n = this.shadowRoot.getElementById("bkpwnote"), btn = this.shadowRoot.querySelector('[data-act="backupdl"]');
+      if (n) n.textContent = this._bkPwNote();
+      if (btn) btn.disabled = !!this._bkBusy || !this._bkPwOk();
+      return;
+    }
     if (t.dataset.s && t.type !== "checkbox" && t.tagName !== "SELECT") { this._settings[t.dataset.s] = t.type === "number" ? Number(t.value) : t.value; return; }
     if (t.dataset.scale) { this._scaleInput(t); return; }
     if (t.dataset.fishK && t.tagName !== "SELECT") { this._fishInput(t); return; }
-    if ((t.dataset.bd || t.dataset.pl || t.dataset.nt) && t.type !== "checkbox" && t.tagName !== "SELECT") { this._bdInput(t, false); return; }
+    if ((t.dataset.bd || t.dataset.nt) && t.type !== "checkbox" && t.tagName !== "SELECT") { this._bdInput(t, false); return; }
     if (t.dataset.pv === "position") {
       this._pv.position = Number(t.value); this._pv.playing = false;
       const b = this.shadowRoot.querySelector('[data-act="pvplay"]'); if (b) b.textContent = "▶";
@@ -3718,7 +3607,6 @@ class BildschemaPanel extends HTMLElement {
   _change(e) {
     const t = e.target;
     if (t.dataset.f === "upload") { this._upload([...t.files]); return; }
-    if (t.dataset.f === "bkpass") { this._bkPass = t.value; return; }
     if (t.dataset.devmac) {
       this._ws("dev_update", { entity_id: t.dataset.devmac, mac: t.value }).then((res) => this._devChanged(res), (err) => this._toast(errText(err), true));
       return;
@@ -3728,17 +3616,17 @@ class BildschemaPanel extends HTMLElement {
       return;
     }
     if (t.dataset.f === "restorefile") { const f = t.files[0]; t.value = ""; this._backupRestore(f, false); return; }
+    if (t.dataset.f === "bksecrets") { this._bkSecrets = t.checked; this._render(); return; }
     if (t.dataset.bdup !== undefined) { this._bdUpload(t); return; }
     if (t.dataset.addscreen) { if (t.value) this._addScreen(t.value); return; }
     if (t.dataset.shownow) { this._showTarget = t.value; return; }
     if (t.dataset.scown) {
       const b = this._bdData().boards[Number(t.dataset.b)];
       b[t.dataset.scown] = t.checked ? { w: 90, h: 90 } : null;
-      delete b[t.dataset.scown === "left_scale" ? "left_size" : "right_size"];
       this._bdChanged(true); this._render(); return;
     }
     if (t.dataset.fishK) { if (t.tagName === "SELECT") this._fishInput(t); return; }
-    if (t.dataset.bd || t.dataset.pl || t.dataset.nt) { if (t.type === "checkbox" || t.tagName === "SELECT") this._bdInput(t, true); return; }
+    if (t.dataset.bd || t.dataset.nt || t.dataset.bdscr) { if (t.type === "checkbox" || t.tagName === "SELECT") this._bdInput(t, true); return; }
     if (t.dataset.scr !== undefined) { this._screenChange(t, t.type === "checkbox" || t.tagName === "SELECT"); return; }
     if (t.dataset.ds !== undefined) {
       const all = (this._settings.screens || []).map((x) => x.id);
@@ -3750,7 +3638,7 @@ class BildschemaPanel extends HTMLElement {
     if (t.dataset.rs !== undefined) { this._routineScreens(t); return; }
     if (t.dataset.agtouch) { this._routine.touch = t.checked; this._dirty = true; this._render(); return; }
     if (t.dataset.agru) { this._routine.remote_users = this._remoteUsersFrom(this._routine.remote_users, t); this._dirty = true; this._render(); return; }
-    if (t.dataset.agview) { this._routine.display = t.value; this._routine.list_only = null; this._dirty = true; this._render(); return; }
+    if (t.dataset.agview) { this._routine.display = t.value; this._dirty = true; this._render(); return; }
     if (t.dataset.sbon !== undefined || t.dataset.sbmin !== undefined) {
       const r = this._routine, id = t.dataset.sbon ?? t.dataset.sbmin, sb = { ...(r.show_before || {}) };
       if (t.dataset.sbon !== undefined) {
@@ -3896,11 +3784,8 @@ class BildschemaPanel extends HTMLElement {
   /** "Sound" for an untimed routine or a board: a sound (or read-out text) when it starts, when all is done … */
   _eventSoundHtml(obj, kinds, labels) {
     const snd = this._evSound(obj, kinds);
-    const on = kinds.filter((k) => ["sound", "tts"].includes(snd.cues[k].mode)).map((k) => T(labels[k]).toLowerCase());
-    const where = [...(snd.browser ? [T("helskärmssidan")] : []), ...(snd.players.length ? [T("{0} högtalare", snd.players.length)] : [])];
-    const summary = on.length ? `${on.join(", ")}${where.length ? " · " + where.join(", ") : ""}` : T("av");
-    const head = `<button class="collapse" data-act="togglesound"><span class="chev">${this._soundOpen ? "▾" : "▸"}</span> <b>${esc(T("Ljud"))}</b> <span class="muted">${esc(summary)}</span></button>`;
-    if (!this._soundOpen) return head;
+    const head = foldHead("sound", T("Ljud"), soundSummary(snd, kinds, labels), this._isOpen("sound"));
+    if (!this._isOpen("sound")) return head;
     const anyTts = kinds.some((k) => snd.cues[k].mode === "tts");
     return `${head}<div class="cues">${kinds.map((k) => this._cueRow("e", k, snd.cues[k], false, snd, T(labels[k]))).join("")}</div>
       ${anyTts ? `<p class="muted">${T(kinds.includes("row") ? "I uppläsningar kan du använda <code>{rutin}</code> (namnet) och <code>{moment}</code> (ämnet)." : "I uppläsningar kan du använda <code>{rutin}</code> (namnet).")}</p>` : ""}
@@ -3958,7 +3843,7 @@ class BildschemaPanel extends HTMLElement {
     }).join("") : `<p class="muted">${esc(T(this._standalone ? "Inga högtalare ännu. Lägg till dem under Inställningar → Enheter." : "Inga högtalare hittades i Home Assistant."))}</p>`;
     return `<div class="sndgrid">
         <div><div class="sublabel">${esc(T("Spela upp på"))}</div>
-          <label class="check"><input type="checkbox" data-scope="${scope}" data-snd="browser" ${cfg.browser ? "checked" : ""}>${esc(T("Helskärmssidan (webbläsaren)"))}</label>
+          <label class="check"><input type="checkbox" data-scope="${scope}" data-snd="browser" ${cfg.browser ? "checked" : ""}>${esc(T("Skärmarnas sidor (webbläsaren)"))}</label>
           <div class="players">${plist}</div>
           <label class="check small"><input type="checkbox" data-act="allplayers" ${this._allPlayers ? "checked" : ""}>${esc(T("Visa alla mediaspelare (även tv, telefoner, Jellyfin …)"))}</label></div>
         <div><label class="field">${esc(T("Volym för utrop (0–100, tomt = oförändrad)"))}<input type="number" min="0" max="100" data-scope="${scope}" data-snd="volume" value="${cfg.volume ?? ""}" style="width:110px"></label>
@@ -3970,13 +3855,9 @@ class BildschemaPanel extends HTMLElement {
     const snd = this._sound(r);
     const rows = CUE_KINDS.map((k) => this._cueRow("r", k, snd.cues[k], false, snd)).join("");
     const anyTts = CUE_KINDS.some((k) => snd.cues[k].mode === "tts") || r.steps.some((st) => Object.values(st.sound?.cues || {}).some((c) => c.mode === "tts"));
-    const on = CUE_KINDS.filter((k) => ["sound", "tts"].includes(snd.cues[k].mode)).map((k) => T(CUE_LABEL[k]).toLowerCase());
-    const where = [...(snd.browser ? [T("helskärmssidan")] : []), ...(snd.players.length ? [T("{0} högtalare", snd.players.length)] : [])];
-    const summary = on.length ? `${on.join(", ")}${where.length ? " · " + where.join(", ") : ""}` : T("av");
-    if (!this._soundOpen) {
-      return `<button class="collapse" data-act="togglesound"><span class="chev">▸</span> <b>${esc(T("Ljud"))}</b> <span class="muted">${esc(summary)}</span></button>`;
-    }
-    return `<button class="collapse" data-act="togglesound"><span class="chev">▾</span> <b>${esc(T("Ljud"))}</b> <span class="muted">${esc(summary)}</span></button>
+    const head = foldHead("sound", T("Ljud"), soundSummary(snd, CUE_KINDS, CUE_LABEL), this._isOpen("sound"));
+    if (!this._isOpen("sound")) return head;
+    return `${head}
       <p class="muted" style="margin-top:4px">${esc(T("Gäller alla moment. Tryck på högtalaren vid ett moment för att välja annat för just det momentet."))}</p>
       <div class="cues">${rows}</div>
       ${anyTts ? `<p class="muted">${T("I uppläsningar kan du använda <code>{moment}</code>, <code>{nasta}</code>, <code>{sekunder}</code> och <code>{rutin}</code>.")}</p>` : ""}
@@ -3993,8 +3874,8 @@ class BildschemaPanel extends HTMLElement {
     const ids = own ? r.screens : defIds;
     const names = screens.filter((x) => ids.includes(x.id)).map((x) => x.name || x.type);
     const summary = !screens.length ? T("inga skärmar inställda") : (own ? "" : T("som förvalet") + ": ") + (names.join(", ") || T("inga"));
-    const head = `<button class="collapse" data-act="togglescreens"><span class="chev">${this._screensOpen ? "▾" : "▸"}</span> <b>${esc(T("Skärmar"))}</b> <span class="muted">${esc(summary)}</span></button>`;
-    if (!this._screensOpen) return head;
+    const head = foldHead("screens", T("Skärmar"), summary, this._isOpen("screens"));
+    if (!this._isOpen("screens")) return head;
     if (!screens.length) return head + `<p class="muted">${esc(T("Inga skärmar är inställda. Lägg till en LG-tv eller Raspberry Pi under Inställningar (⚙)."))}</p>`;
     return head + `<p class="muted" style="margin-top:4px">${esc(T("Skärmarna som slås på och visar sidan när rutinen snart börjar."))}</p>
       <label class="check"><input type="checkbox" data-rs="default" ${own ? "" : "checked"}>${esc(T("Som förvalet i inställningarna"))}</label>
@@ -4043,8 +3924,8 @@ class BildschemaPanel extends HTMLElement {
   _lightHtml(r) {
     const l = r.light || {}, d = l.dim || {};
     const parts = [...(l.on && l.lights?.length ? [T("väckningsljus")] : []), ...(d.on && d.lights?.length ? [T("dimning")] : [])];
-    const head = `<button class="collapse" data-act="togglelight"><span class="chev">${this._lightOpen ? "▾" : "▸"}</span> <b>${esc(T("Ljus"))}</b> <span class="muted">${esc(parts.join(", ") || T("av"))}</span></button>`;
-    if (!this._lightOpen) return head;
+    const head = foldHead("light", T("Ljus"), parts.join(", ") || T("av"), this._isOpen("light"));
+    if (!this._isOpen("light")) return head;
     const L = this._rLight(r), D = L.dim;
     const num = (k, min, max, step = 1) => `<input type="number" data-lt="${k}" min="${min}" max="${max}" step="${step}" value="${esc(L[k] ?? "")}">`;
     const kGrad = `linear-gradient(90deg, ${[2000, 2700, 3500, 4500, 5500, 6500].map((k) => kelvinCss(k)).join(", ")})`;
@@ -4142,7 +4023,7 @@ class BildschemaPanel extends HTMLElement {
       }
       await Promise.race([customElements.whenDefined("ha-selector"), new Promise((_r, no) => setTimeout(no, 4000))]);
       this._pickerOk = true;
-      if (this._lightOpen) this._render();
+      if (this._isOpen("light")) this._render();
     } catch (_e) { /* the plain list is used */ }
   }
 
@@ -4307,7 +4188,12 @@ class BildschemaPanel extends HTMLElement {
       const f = (k, label, extra = "") => `<label class="field">${esc(T(label))}<input data-scr="${i}" data-k="${k}" value="${esc(sc[k] ?? "")}" ${extra}></label>`;
       const c = (k, label) => `<label class="check"><input type="checkbox" data-scr="${i}" data-k="${k}" ${sc[k] ? "checked" : ""}>${esc(T(label))}</label>`;
       let specific = "";
-      if (sc.type === "local") {
+      const page = PAGE_TYPES.includes(sc.type);
+      if (sc.type === "web") {
+        specific = `<p class="muted">${esc(T("En sida som öppnas i valfri webbläsare (surfplatta, mobil, tv). Inget slås på eller av – öppna adressen och tryck en gång för helskärm."))}</p>`;
+      } else if (sc.type === "https") {
+        specific = `<p class="muted">${esc(T("Samma sida över https, för tjänster som bara bäddar in sidor med https (t.ex. DAKboard: lägg till ett block av typen \"Website\" och klistra in adressen). Kräver HTTPS under Webbserver eller HTTPS med DuckDNS. Sidan laddar om sig själv vid behov."))}</p>`;
+      } else if (sc.type === "local") {
         specific = `<p class="muted">${esc(T("Datorns egen skärm (HDMI). På: sidan visas och tv:n slås på via HDMI-CEC. Av: bildutgången stängs av (äldre skärmar går i viloläge) och tv:n ställs i viloläge via HDMI-CEC."))}</p>`;
       } else if (sc.type !== "pi") {
         const PLATFORMS = { webos: ["webostv"], android: ["androidtv", "androidtv_remote"], samsung: ["samsungtv"] }[sc.type] || [];
@@ -4332,8 +4218,7 @@ class BildschemaPanel extends HTMLElement {
         }[sc.type];
         let home = "";
         if (sc.type === "samsung") {
-          let u = this._displayUrl(); u += (u.includes("?") ? "&" : "?") + `screen=${encodeURIComponent(sc.id)}`;
-          home = `<div class="url small">${esc(u)}</div>`;
+          home = `<div class="url small">${esc(this._screenUrl(sc))}</div>`;
         }
         specific = `<div class="grid2">
           <label class="field">${esc(T(label))}<select data-scr="${i}" data-k="entity"><option value="">${esc(T("– välj –"))}</option>
@@ -4368,7 +4253,7 @@ class BildschemaPanel extends HTMLElement {
       }
       const st = status[sc.id];
       const open = this._scrOpen?.has(sc.id);
-      const badge = { webos: "LG webOS", android: "Android TV", samsung: "Samsung", pi: "Raspberry Pi", local: T("Den här datorn") }[sc.type] || sc.type;
+      const badge = T(SCREEN_NAMES[sc.type] || sc.type);
       if (!open) {
         return `<div class="scr folded">
           <button class="scrhead" data-act="scrtoggle" data-id="${esc(sc.id)}"><span class="chev">▸</span><b>${esc(sc.name || badge)}</b>
@@ -4383,27 +4268,59 @@ class BildschemaPanel extends HTMLElement {
           <label class="check" style="margin:0"><input type="checkbox" data-scr="${i}" data-k="enabled" ${sc.enabled !== false ? "checked" : ""}>${esc(T("Aktiv"))}</label>
           <button class="icon" data-act="delscreen" data-i="${i}" title="${esc(T("Ta bort"))}">✕</button></div>
         ${specific}
-        <div class="row" style="margin:6px 0 10px">${esc(T("Starta"))} <input type="number" min="0" max="120" step="0.5" data-scr="${i}" data-k="minutes_before" value="${esc(sc.minutes_before ?? 2)}" style="width:80px"> ${esc(T("minuter före rutinen"))}</div>
-        <label class="field" style="max-width:320px">${esc(T("Tema på den här skärmen"))}<select data-scr="${i}" data-k="theme"><option value="">${esc(T("Som under Utseende"))}</option>${THEMES.map(([v, name]) => `<option value="${v}" ${sc.theme === v ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></label>
+        ${this._screenAddressesHtml(sc, i)}
+        <div class="grid2" style="margin-top:10px">
+          <label class="field">${esc(T("Tavla när inget annat visas"))}<select data-scr="${i}" data-k="board"><option value="">${esc(T("Ingen"))}</option>
+            ${this._bdData().boards.map((x) => `<option value="${esc(x.id)}" ${sc.board === x.id ? "selected" : ""}>${esc(x.title || T(BOARD_NAMES[x.type]))}</option>`).join("")}</select></label>
+          ${sc.board ? `<label class="check" style="align-self:end">${`<input type="checkbox" data-scr="${i}" data-k="board_night" ${sc.board_night ? "checked" : ""}>`}${esc(T("Även på natten"))}</label>` : ""}</div>
+        ${sc.board && !page ? `<p class="muted" style="margin-top:0">${esc(T("Skärmen hålls på medan tavlan visas (på natten släcks den, om inte \"Även på natten\" är ikryssat)."))}</p>` : ""}
+        ${page ? c("clear", "Genomskinlig bakgrund (sidan som bäddar in syns igenom)") : `<div class="row" style="margin:6px 0 10px">${esc(T("Starta"))} <input type="number" min="0" max="120" step="0.5" data-scr="${i}" data-k="minutes_before" value="${esc(sc.minutes_before ?? 2)}" style="width:80px"> ${esc(T("minuter före rutinen"))}</div>`}
+        <label class="field" style="max-width:320px">${esc(T("Tema på den här skärmen"))}<select data-scr="${i}" data-k="theme"><option value="">${esc(T("Som under Utseende"))}</option>${this._themes().map(([v, name]) => `<option value="${v}" ${sc.theme === v ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></label>
         <label class="check"><input type="checkbox" data-scr="${i}" data-k="split" ${sc.split !== false ? "checked" : ""}>${esc(T("Dela skärmen när två saker ska visas samtidigt"))} <span class="muted">${esc(T("(t.ex. en rutin och en rutin utan tid – den som började först till vänster)"))}</span></label>
-        ${c("turn_off", sc.type === "pi" || sc.type === "local" ? "Stäng av när rutinen är klar (efter visningstiden)" : "Stäng av när rutinen är klar (om tv:n var avstängd innan)")}
+        ${page ? "" : `${c("turn_off", sc.type === "pi" || sc.type === "local" ? "Stäng av när rutinen är klar (efter visningstiden)" : "Stäng av när rutinen är klar (om tv:n var avstängd innan)")}
         <div class="actions">
           ${sc.type === "pi" ? `<button class="btn" data-act="scr" data-a="test" data-i="${i}">${esc(T("Testa anslutning"))}</button>` : ""}
           <button class="btn" data-act="scr" data-a="on" data-i="${i}">${esc(T("Slå på och visa sidan"))}</button>
           <button class="btn" data-act="scr" data-a="off" data-i="${i}">${esc(T("Stäng av"))}</button>
-        </div>
+        </div>`}
         ${this._seenHtml(sc)}
         ${st ? `<p class="${st.ok ? "ok" : "err"}" style="margin-bottom:0">${esc(T("Senast automatiskt"))} ${esc(new Date(st.at).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }))}: ${esc(st.text)}</p>` : ""}
       </div>`;
     }).join("");
-    return `<div class="card"><h2>${esc(T("Skärmar som startas automatiskt"))}</h2>
-      <p class="muted">${esc(T("Slår på skärmen och öppnar helskärmssidan när en rutin snart börjar. Glöm inte att spara inställningarna."))}</p>
+    const srv = this._data.server || {};
+    return `<div class="card" id="screens"><h2>${esc(T("Skärmar"))}</h2>
+      <p class="muted">${esc(T("Varje skärm har en egen sida. Tv-apparater och Raspberry Pi slås på och öppnar sidan när något ska visas; webbsidor och https-sidor öppnar du själv. Glöm inte att spara inställningarna."))}</p>
+      ${srv.running ? "" : `<p class="err">${esc(T("Webbservern är inte igång."))} ${srv.error ? esc(srv.error) : ""}</p>`}
       ${items}
       <div class="actions">${this._addScreenHtml(list)}</div>
       ${list.length ? `<div class="scr" style="margin-top:14px"><b>${esc(T("Förval för rutiner"))}</b>
-        <p class="muted" style="margin:4px 0 8px">${esc(T("Skärmarna som startas för en rutin om inget annat är valt under rutinen (Rutiner → Skärmar)."))}</p>
+        <p class="muted" style="margin:4px 0 8px">${esc(T("Skärmarna som visar en rutin om inget annat är valt under rutinen (Rutiner → Skärmar)."))}</p>
         <div class="row">${list.map((sc) => `<label class="check inl2"><input type="checkbox" data-ds="${esc(sc.id)}" ${this._settings.default_screens == null || this._settings.default_screens.includes(sc.id) ? "checked" : ""}>${esc(sc.name || sc.type)}</label>`).join("")}</div></div>` : ""}
     </div>`;
+  }
+
+  /** A screen's page: its address (the whole page) and any of its other addresses (only the timeline / the current step). */
+  _screenUrl(sc, view = "") {
+    let u = sc.type === "https" ? this._httpsUrl(view) : this._displayUrl(view);
+    if (!sc.legacy) u += (u.includes("?") ? "&" : "?") + `screen=${encodeURIComponent(sc.id)}`;  // (the old addresses of the page screens go on working)
+    return u;
+  }
+
+  _screenAddressesHtml(sc, i) {
+    const NAMES = { "": "Hela sidan", timeline: "Bara tidslinjen (utan klocka och stor ruta)", now: "Bara aktuellt moment (stora rutan med info)" };
+    const row = (view) => {
+      const u = this._screenUrl(sc, view);
+      return `<div class="sublabel" style="margin-top:8px">${esc(T(NAMES[view]))}</div>
+        <div class="row" style="flex-wrap:nowrap"><div class="url small" style="flex:1">${esc(u)}</div>
+          <a class="btn small" href="${esc(u)}" target="_blank" rel="noreferrer" title="${esc(T("Öppna"))}">↗</a>
+          <button class="btn small" data-act="copy" data-url="${esc(u)}" title="${esc(T("Kopiera adress"))}">⧉</button>
+          ${view ? `<button class="icon" data-act="scrdelview" data-i="${i}" data-view="${view}" title="${esc(T("Ta bort"))}">✕</button>` : ""}</div>`;
+    };
+    const views = (sc.views || []).filter((v) => NAMES[v]);
+    const more = ["timeline", "now"].filter((v) => !views.includes(v));
+    return `<div class="addr">${row("")}${views.map(row).join("")}
+      ${more.length ? `<select data-scr="${i}" data-k="addview" class="addscr" style="margin-top:8px"><option value="">+ ${esc(T("Lägg till adress …"))}</option>
+        ${more.map((v) => `<option value="${v}">${esc(T(NAMES[v]))}</option>`).join("")}</select>` : ""}</div>`;
   }
 
   /** One "add screen" list: every TV Home Assistant knows (integration chosen from it), and Raspberry Pi. */
@@ -4423,7 +4340,8 @@ class BildschemaPanel extends HTMLElement {
     return `<select data-addscreen="1" class="addscr">
       <option value="">+ ${esc(T("Lägg till skärm …"))}</option>
       ${opts ? `<optgroup label="${esc(T(this._standalone ? "Tv-apparater" : "Tv-apparater i Home Assistant"))}">${opts}</optgroup>` : ""}
-      <optgroup label="${esc(T("Annat"))}">${this._standalone && !list.some((x) => x.type === "local") ? `<option value="local">${esc(T("HDMI ut (den här datorns skärm)"))}</option>` : ""}<option value="pi">Raspberry Pi (SSH)</option></optgroup>
+      <optgroup label="${esc(T("Annat"))}">${this._standalone && !list.some((x) => x.type === "local") ? `<option value="local">${esc(T("HDMI ut (den här datorns skärm)"))}</option>` : ""}<option value="pi">Raspberry Pi (SSH)</option>
+        <option value="web">${esc(T("Webbsida (öppnas i valfri webbläsare)"))}</option><option value="https">${esc(T("Https-sida (för inbäddning, t.ex. i DAKboard)"))}</option></optgroup>
     </select>
     ${opts ? "" : `<span class="muted">${esc(T(this._standalone ? "Inga fler tv-apparater. Lägg till tv:n under Inställningar → Enheter först." : "Inga fler tv-apparater hittades. Lägg till tv:n i Home Assistant först (LG webOS TV, Android TV Remote/Android Debug Bridge eller Samsung Smart TV)."))}</span>`}`;
   }
@@ -4431,13 +4349,15 @@ class BildschemaPanel extends HTMLElement {
   _addScreen(value) {
     const TYPES = { webostv: "webos", androidtv: "android", androidtv_remote: "android", samsungtv: "samsung" };
     let sc;
-    if (value === "local") sc = { id: uid(), type: "local", name: T("HDMI ut"), enabled: true, routines: [], minutes_before: 2, turn_off: true };
-    else if (value === "pi") sc = { id: uid(), type: "pi", name: "Raspberry Pi", enabled: true, routines: [], minutes_before: 2, turn_off: true, host: "", port: 22, username: "pi", auth: "key", password: "", cec: true, screen_power: true };
+    if (value === "local") sc = { id: uid(), type: "local", name: T("HDMI ut"), enabled: true, minutes_before: 2, turn_off: true };
+    else if (value === "pi") sc = { id: uid(), type: "pi", name: "Raspberry Pi", enabled: true, minutes_before: 2, turn_off: true, host: "", port: 22, username: "pi", auth: "key", password: "", cec: true, screen_power: true };
+    else if (PAGE_TYPES.includes(value)) sc = { id: uid(), type: value, name: T(SCREEN_NAMES[value]), enabled: true, minutes_before: 0, turn_off: false, clear: value === "https" };
     else {
       const entity = value.slice(3), st = this._hass.states[entity];
-      sc = { id: uid(), type: TYPES[this._hass.entities?.[entity]?.platform] || "webos", name: st?.attributes.friendly_name || T("Tv"), enabled: true, routines: [],
+      sc = { id: uid(), type: TYPES[this._hass.entities?.[entity]?.platform] || "webos", name: st?.attributes.friendly_name || T("Tv"), enabled: true,
         minutes_before: 2, turn_off: true, entity, mac: "", press_ok: true, volume: null };
     }
+    sc.views = [];
     (this._settings.screens ||= []).push(sc);
     (this._scrOpen ||= new Set()).add(sc.id);
     this._render();
@@ -4467,10 +4387,11 @@ class BildschemaPanel extends HTMLElement {
   _screenChange(t, rerender) {
     const sc = this._settings.screens[Number(t.dataset.scr)], k = t.dataset.k;
     if (!sc) return;
-    if (k === "routine") {
-      const set = new Set(sc.routines || []);
-      t.checked ? set.add(t.value) : set.delete(t.value);
-      sc.routines = [...set];
+    if (k === "addview") {
+      if (t.value) sc.views = [...(sc.views || []), t.value];
+    } else if (k === "board") {
+      sc.board = t.value || null;
+      if (!sc.board) sc.board_night = false;
     } else if (k === "volume_on") sc.volume = t.checked ? Math.round((this._hass.states[sc.entity]?.attributes.volume_level ?? 0.2) * 100) : null;
     else if (k === "volume") {
       sc.volume = Number(t.value);
@@ -4511,7 +4432,7 @@ class BildschemaPanel extends HTMLElement {
       })),
       screens: Array.isArray(r.screens) ? r.screens : null,
       display: this._routineDisplay(r),
-      ...(r.agenda ? { list_only: null, touch: !!r.touch, remote_users: r.remote_users ?? null } : {}),
+      ...(r.agenda ? { touch: !!r.touch, remote_users: r.remote_users || [] } : {}),
       scale: cleanScale(r.scale), scale_split: cleanScale(r.scale_split),
       light: r.light && (r.light.on || r.light.lights?.length || r.light.dim?.on) ? cleanRoutineLight(r.light) : null,
       sound: r.sound ? {
@@ -4599,7 +4520,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _settingsPayload(s) {
-    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, agenda_list_only: !!s.agenda_list_only, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, remote_screens: s.remote_screens ?? null, remote_pinned: s.remote_pinned || [], show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, linger_minutes: Number(s.linger_minutes) || 0,
+    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, remote_screens: s.remote_screens ?? null, remote_pinned: s.remote_pinned || [], show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
   }
 
@@ -5116,7 +5037,10 @@ const sameMonth = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() 
 /** Colours of the extra calendars, in the order they were turned on. */
 const XCOLORS = ["#8e24aa", "#f4511e", "#0b8043", "#3f51b5", "#d81b60", "#795548", "#039be5", "#7cb342"];
 // The calendar beside the routine editor only when both fit (list + editor ~1000 px, calendar ~700 px).
-const WIDE_PX = 1190;
+const WIDE_PX = 1080;
+/** Screen types (the server's SCREEN_TYPES): names. Pages ("web", "https") are only an address – nothing to turn on. */
+const SCREEN_NAMES = { webos: "LG webOS", android: "Android TV", samsung: "Samsung", pi: "Raspberry Pi", local: "Den här datorn", web: "Webbsida", https: "Https-sida" };
+const PAGE_TYPES = ["web", "https"];
 const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", progress: "Läxor", photos: "Fotovisare", web: "Webbsida", split: "Delad skärm", aquarium: "Akvarium" };
 const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫", aquarium: "🐠" };
 const FISH_KINDS = [["tetra", "Stimfisk"], ["angel", "Skalär"], ["guppy", "Guppy"], ["discus", "Diskus"], ["sword", "Svärdbärare"], ["eel", "Ål"], ["catfish", "Mal"], ["crayfish", "Kräfta"]];
@@ -5160,10 +5084,10 @@ function sunbarCss(l) {
   }
   return `background: linear-gradient(90deg, ${stops.join(", ")})`;
 }
-/** A step's wake-up light as the server takes it. */
 /** A classic loudspeaker with sound waves (follows the text colour). */
-const THEMES = [["dark", "Mörkt"], ["light", "Ljust"], ["rand", "80-tal: regnbågsrand"], ["texttv", "80-tal: text-tv"],
-  ["win95", "90-tal: Windows 95"], ["win98", "90-tal: Windows 98 mörk"], ["pastel", "90-tal: pastellklotter"], ["pasteldark", "90-tal: pastellklotter mörkt"]];
+/** Theme names; which themes exist (and their order) comes from the server (`lists.themes`). */
+const THEME_NAMES = { dark: "Mörkt", light: "Ljust", rand: "80-tal: regnbågsrand", texttv: "80-tal: text-tv",
+  win95: "90-tal: Windows 95", win98: "90-tal: Windows 98 mörk", pastel: "90-tal: pastellklotter", pasteldark: "90-tal: pastellklotter mörkt" };
 const TEXT_SIZES = ["Normal (som förut)", "Större", "Stor", "Störst"];
 /** The steps' title column: as wide as the longest title (at least room for "Rubrik"), so short names leave no gap. */
 function titleWidth(r) {
@@ -5197,7 +5121,6 @@ function webUrl(u) {
   return u && !/^[a-z][a-z0-9+.-]*:/i.test(u) && !u.startsWith("/") ? `https://${u}` : u;
 }
 /** How much of the screen something uses: {w, h} in % (null = all of it). 0.0.111 had three steps ("size"). */
-function oldSize(n) { return { 2: { w: 80, h: 80 }, 3: { w: 60, h: 60 } }[Number(n)] || null; }
 function cleanScale(s) {
   if (!s || !s.w) return null;
   const c = (v) => Math.min(100, Math.max(30, Math.round(Number(v) || 100)));
@@ -5214,12 +5137,22 @@ function scaleInputs(key, v, attrs, labels = ["Bredd", "Höjd"]) {
   };
   return `<div class="scl">${sl("w", labels[0])}${sl("h", labels[1])}</div>`;
 }
+/** The "Sound" section's summary: which sounds are on, and where they play. */
+function soundSummary(snd, kinds, labels) {
+  const on = kinds.filter((k) => ["sound", "tts"].includes(snd.cues[k].mode)).map((k) => T(labels[k]).toLowerCase());
+  const where = [...(snd.browser ? [T("skärmarnas sidor")] : []), ...(snd.players.length ? [T("{0} högtalare", snd.players.length)] : [])];
+  return on.length ? `${on.join(", ")}${where.length ? " · " + where.join(", ") : ""}` : T("av");
+}
+/** The head of a folded section: a button with the title and a short summary of what is inside. */
+function foldHead(key, title, summary, open) {
+  return `<button class="collapse" data-act="fold" data-key="${key}"><span class="chev">${open ? "▾" : "▸"}</span> <b>${esc(title)}</b> <span class="muted">${esc(summary)}</span></button>`;
+}
 /** The section "Size" (closed until opened): on its own and as half of a split screen. */
 function scaleRows(item, attrs, open) {
-  const a = (k) => item[k] ?? oldSize(item[k === "scale" ? "size" : "size_split"]);
+  const a = (k) => item[k];
   const pct = (x) => (x && x.w ? `${snapScale(x.w)} × ${snapScale(x.h || 100)} %` : T("hela skärmen"));
   const summary = `${T("ensam")}: ${pct(a("scale"))} · ${T("delad")}: ${pct(a("scale_split"))}`;
-  const head = `<button class="collapse" data-act="togglesize"><span class="chev">${open ? "▾" : "▸"}</span> <b>${esc(T("Storlek"))}</b> <span class="muted">${esc(summary)}</span></button>`;
+  const head = foldHead("size", T("Storlek"), summary, open);
   if (!open) return head;
   return `${head}<div style="margin:6px 0 0 4px">
     ${scaleInputs("scale", a("scale"), attrs, ["Bredd ensam", "Höjd ensam"])}
@@ -5231,17 +5164,18 @@ function scaleRows(item, attrs, open) {
 function cleanBoard(b) {
   const out = { id: b.id, type: b.type, title: b.title || "" };
   if (b.type !== "split") out.sound = cleanEvSound(b.sound, evKinds(b));
-  if (b.type !== "split") Object.assign(out, { scale: cleanScale(b.scale ?? oldSize(b.size)), scale_split: cleanScale(b.scale_split ?? oldSize(b.size_split)) });
+  if (b.type !== "split") Object.assign(out, { scale: cleanScale(b.scale), scale_split: cleanScale(b.scale_split) });
+  out.screens = b.screens ?? null;  // by the calendar: on these screens (null = all)
   if (b.type === "highscore") Object.assign(out, { unit: b.unit || "", order: b.order || "desc", top: Number(b.top) || 10, sep: b.sep ?? ".",
     rows: (b.rows || []).filter((r) => (r.name || "").trim()).map((r) => ({ id: r.id, name: r.name.trim(), score: Number(r.score) || 0 })) });
-  if (b.type === "checklist") Object.assign(out, { reset: b.reset || "daily", reset_time: b.reset_time || "03:00", touch: b.touch !== false, remote_users: b.remote_users ?? null,
+  if (b.type === "checklist") Object.assign(out, { reset: b.reset || "daily", reset_time: b.reset_time || "03:00", touch: b.touch !== false, remote_users: b.remote_users || [],
     items: (b.items || []).filter((x) => (x.text || "").trim()).map((x) => ({ id: x.id, text: x.text.trim(), image: x.image || null })) });
   if (b.type === "photos") Object.assign(out, { images: b.images || [], folder: b.folder || null, subfolders: b.subfolders !== false,
     seconds: Math.max(4, Number(b.seconds) || 12), kenburns: b.kenburns !== false, shuffle: !!b.shuffle });
-  if (b.type === "progress") Object.assign(out, { remote_users: b.remote_users ?? null,
+  if (b.type === "progress") Object.assign(out, { remote_users: b.remote_users || [],
     rows: (b.rows || []).filter((r) => (r.name || "").trim()).map((r) => ({ id: r.id, name: r.name.trim(), parts: Math.min(50, Math.max(1, Number(r.parts) || 1)),
       reset_day: r.reset_day == null ? null : Number(r.reset_day), reset_time: r.reset_time || "03:00" })) });
-  if (b.type === "split") Object.assign(out, { left_scale: cleanScale(b.left_scale ?? oldSize(b.left_size)), right_scale: cleanScale(b.right_scale ?? oldSize(b.right_size)),
+  if (b.type === "split") Object.assign(out, { left_scale: cleanScale(b.left_scale), right_scale: cleanScale(b.right_scale),
     left: b.left || null, right: b.right || null, ratio: [30, 40, 50, 60, 70].includes(Number(b.ratio)) ? Number(b.ratio) : 50 });
   if (b.type === "aquarium") for (const [k, v] of Object.entries(AQ_DEFAULTS)) out[k] = b[k] ?? v;
   if (b.type === "web") Object.assign(out, { url: webUrl(b.url) || null, zoom: Math.min(400, Math.max(25, Number(b.zoom) || 100)),
@@ -5256,7 +5190,7 @@ function loadPrefs() {
   // Calendars turned on before colours were kept per calendar keep the colour they had.
   const extra = Array.isArray(p.calExtra) ? p.calExtra.filter((x) => typeof x === "string") : [];
   extra.forEach((c, i) => { if (colors[c] === undefined) colors[c] = i; });
-  return { calView: p.calView === "month" ? "month" : "week", calExtra: extra, calColors: colors, clearBg: !!p.clearBg };
+  return { calView: p.calView === "month" ? "month" : "week", calExtra: extra, calColors: colors };
 }
 function savePrefs(p) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (_e) { /* not kept, fine */ } }
 function mondayOf(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }

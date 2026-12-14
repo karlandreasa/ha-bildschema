@@ -122,8 +122,15 @@ class Calendars:
     def backup(self) -> dict[str, Any]:
         return {"accounts": self.accounts, "calendars": self.calendars}
 
-    async def async_restore(self, data: dict[str, Any]) -> None:
-        self.accounts, self.calendars = data.get("accounts", []), data.get("calendars", [])
+    async def async_restore(self, data: dict[str, Any], merge: bool = True) -> None:
+        """From a backup: the logins here stay and the file's new ones are added (not `merge`: exactly the file's)."""
+        if merge:
+            have_a = {a.get("account") for a in self.accounts}
+            have_c = {c.get("entity") for c in self.calendars}
+            self.accounts = self.accounts + [a for a in data.get("accounts", []) if a.get("account") not in have_a]
+            self.calendars = self.calendars + [c for c in data.get("calendars", []) if c.get("account") not in have_a and c.get("entity") not in have_c]
+        else:
+            self.accounts, self.calendars = data.get("accounts", []), data.get("calendars", [])
         self._tokens.clear()
         self._masters.clear()
         await self._save()

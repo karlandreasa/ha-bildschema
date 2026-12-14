@@ -10,7 +10,7 @@ M.time.time = lambda: NOW[0].timestamp()  # the test runs on its own clock
 EXPECTED = {"glass", "remote_sound", "remote_record", "board_aquarium", "remote_accounts", "remote_show", "remote_close_all", "replace_entities", "board_progress", "remote_progress", "backup_info", "backup_undo", "agenda", "agenda_check", "agenda_close", "get", "save_routines", "save_settings",
             "new_key", "upload_image", "delete_image", "start_now", "stop_now", "delete_sound", "test_sound", "light_test",
             "test_screen", "import_media", "frame", "preview_state", "ssh_key", "tls_status", "tls_setup", "save_boards",
-            "board_check", "board_reset", "media_folders", "preview_board", "boards", "board_show", "board_stop",
+            "board_check", "board_reset", "media_folders", "boards", "board_show", "board_stop",
             "remote", "remote_check", "users", "user_save", "user_delete"}
 names = {t.split("/", 1)[1] for t in api.COMMANDS}
 assert names == EXPECTED, (names ^ EXPECTED)
@@ -34,10 +34,10 @@ async def main():
     sc = Screens(P, m)
     P.objects.update(manager=m, boards=b, screens=sc, server=Server())
     admin = api.Caller(admin=True, token="t1", sign=lambda path, ttl: f"{path}?authSig=x")
-    user = api.Caller(admin=False, token="t2", sign=lambda path, ttl: f"{path}?authSig=y")
+    user = api.Caller(admin=False, token="t2", sign=lambda path, ttl: f"{path}?authSig=y", user="u1")
     run = lambda c, msg: api.run(P, c, msg)  # noqa: E731
     data = await run(admin, {"type": "bildschema/get"}); print("get:", sorted(data)[:6], "version", data["version"])
-    msg = {"type": "bildschema/save_routines", "routines": [{"name": "Lördag", "agenda": True, "steps": [{"title": "Städa", "minutes": 0}]}]}
+    msg = {"type": "bildschema/save_routines", "routines": [{"name": "Lördag", "agenda": True, "remote_users": ["u1"], "steps": [{"title": "Städa", "minutes": 0}]}]}
     data = await run(admin, msg); print("saved:", [r["name"] for r in data["routines"]])
     await run(admin, {"type": "bildschema/save_settings", "settings": {"lead_minutes": 5}}); print("server applied:", Server.applied)
     try: await run(user, {"type": "bildschema/get"})

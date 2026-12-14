@@ -3,7 +3,7 @@ started first on the left; at most one routine; off per screen. Each half asks w
 import asyncio, sys, datetime as dt, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from fakeplatform import FakePlatform, NOW
-import bildschema_core.manager as M, bildschema_core.boards as B
+import bildschema_core.manager as M, bildschema_core.boards as B, bildschema_core.showing as SH
 
 NOW[0] = dt.datetime(2026, 12, 5, 7, 5, tzinfo=dt.timezone.utc)
 M.time.time = lambda: NOW[0].timestamp()
@@ -28,12 +28,9 @@ async def main():
         {"name": "Handla", "agenda": True, "steps": [{"title": "Mjölk"}]}])
     rid = {r["name"]: r["id"] for r in m.routines}
 
-    async def state(screen=None, part=None, key="http:full"):
+    async def state(screen=None, part=None):
         m._events_at = float("-inf")
-        st = await m.async_display_state(lambda i: i, screen_id=screen,
-                                         routine_only=None if part is None else (part[2:] if part.startswith("r:") else ""))
-        await b.async_apply(st, key, lambda i: i, lambda *a: "", part=part, screen_id=screen)
-        return st
+        return await SH.of(P).async_state(screen, lambda i: i, lambda *a: "", part=part)
 
     # Only one thing: no split.
     P.events = [ev("Morgon", 7, 0, 30)]
@@ -53,19 +50,19 @@ async def main():
     # Two agendas: the earlier on the left.
     P.events = [ev("Handla", 7, 4, 60), ev("Städa", 6, 50, 60)]
     assert (await state())["split"]["parts"] == [f"r:{rid['Städa']}", f"r:{rid['Handla']}"]
-    # An agenda + boards on a schedule (from 07:00): the boards on the left; "when no routine" boards don't split.
-    await b.async_set([{"type": "checklist", "title": "Hem", "items": [{"text": "Jacka"}]},
-                       {"type": "split", "title": "Delad", "left": f"r:{rid['Städa']}", "right": "b:x", "ratio": 60, "right_size": 2}],
-                      {"screen:tv": {"mode": "schedule", "boards": [], "schedule": [{"days": [], "from": "07:00", "to": "09:00"}]}}, {})
+    # An agenda + a board by the calendar (from 07:00): the board on the left; the screen's own board doesn't split.
+    await b.async_set([{"type": "checklist", "title": "Hem", "items": [{"text": "Jacka"}], "screens": ["tv"]},
+                       {"type": "split", "title": "Delad", "left": f"r:{rid['Städa']}", "right": "b:x", "ratio": 60, "right_scale": {"w": 80, "h": 80}}], {})
     cl, sp = b.boards
-    b.places["screen:tv"]["boards"] = [cl["id"]]
-    P.events = [ev("Handla", 7, 4, 60)]
-    st = await state("tv", key="screen:tv")
+    P.events = [ev("Handla", 7, 4, 60), ev("Hem", 7, 0, 120)]
+    st = await state("tv")
     assert st["split"]["parts"] == ["boards", f"r:{rid['Handla']}"], st.get("split")
-    half = await state("tv", "boards", key="screen:tv")
+    half = await state("tv", "boards")
     assert half["routine"] is None and half["board"]["list"][0]["title"] == "Hem", half
-    b.places["screen:tv"]["mode"] = "idle"
-    assert "split" not in await state("tv", key="screen:tv")
+    assert "split" not in await state("pi") and (await state("pi"))["routine"]["name"] == "Handla"  # (the board isn't on "pi")
+    P.events = [ev("Handla", 7, 4, 60)]
+    next(x for x in m.settings["screens"] if x["id"] == "tv")["board"] = cl["id"]
+    assert "split" not in await state("tv")
     # The split board.
     j = await b._board_json(sp, lambda i: i, lambda *a: "")
     assert j == {"id": sp["id"], "type": "split", "title": "Delad", "parts": [f"r:{rid['Städa']}", "b:x"], "names": ["Städa", ""], "ratio": 60,

@@ -18,7 +18,7 @@ from typing import Any
 import voluptuous as vol
 
 from . import backup, control
-from .const import CUES, VERSION
+from .const import BOARD_TYPES, CUES, SCREEN_TYPES, THEMES, VERSION, VIEWS
 from .errors import BildschemaError, error
 from .i18n import tr
 from .platform import Platform
@@ -54,7 +54,7 @@ BOARD_SOUND = vol.Schema(
 BOARD = vol.Schema(
     {
         vol.Optional("id"): vol.Any(None, str),
-        vol.Required("type"): vol.In(["highscore", "checklist", "photos", "web", "progress", "split", "aquarium"]),
+        vol.Required("type"): vol.In(BOARD_TYPES),
         vol.Optional("title", default=""): vol.All(str, vol.Length(max=120)),
         # high score
         vol.Optional("unit"): vol.All(str, vol.Length(max=30)),
@@ -90,17 +90,13 @@ BOARD = vol.Schema(
         vol.Optional("left"): vol.Any(None, vol.All(str, vol.Length(max=80))),
         vol.Optional("right"): vol.Any(None, vol.All(str, vol.Length(max=80))),
         vol.Optional("ratio"): vol.In([30, 40, 50, 60, 70]),
-        # Size: 1 = the whole width (as before), 2 = medium, 3 = small – full screen and in a split screen
-        vol.Optional("size"): vol.In([1, 2, 3]),
-        vol.Optional("size_split"): vol.In([1, 2, 3]),
-        # split: the sides' sizes (None = the board's own "in a split screen")
-        vol.Optional("left_size"): vol.Any(None, vol.In([1, 2, 3])),  # 0.0.111 (replaced by left_scale)
-        vol.Optional("right_size"): vol.Any(None, vol.In([1, 2, 3])),
         vol.Optional("scale"): SCALE,  # on its own
         vol.Optional("scale_split"): SCALE,  # as half of a split screen
         vol.Optional("left_scale"): SCALE,  # split: the sides (None = the thing's own "in a split screen")
         vol.Optional("right_scale"): SCALE,
-        vol.Optional("remote_users"): vol.Any(None, [vol.All(str, vol.Length(max=80))]),  # checklists, progress
+        vol.Optional("remote_users"): [vol.All(str, vol.Length(max=80))],  # checklists, progress
+        # Shown while a calendar event with its name is on, on these screens (None = every screen), like a routine.
+        vol.Optional("screens"): vol.Any(None, [str]),
         # aquarium (the fish and the layout are the server's: board_aquarium)
         vol.Optional("feed"): vol.All(vol.Coerce(int), vol.Range(min=0, max=240)),
         vol.Optional("chase"): vol.In(["off", "some", "often"]),
@@ -117,18 +113,6 @@ BOARD = vol.Schema(
         vol.Optional("eel_speed"): vol.In(["slow", "normal", "fast"]),
         vol.Optional("catfish_speed"): vol.In(["slow", "normal", "fast"]),
         vol.Optional("algae"): vol.In(["off", "little", "normal", "much"]),
-    },
-    extra=vol.REMOVE_EXTRA,
-)
-PLACE = vol.Schema(
-    {
-        vol.Optional("boards", default=[]): [str],
-        vol.Optional("mode", default="off"): vol.In(["off", "idle", "calendar", "schedule"]),
-        vol.Optional("schedule", default=[]): [vol.Schema({vol.Optional("days", default=[]): [vol.All(vol.Coerce(int), vol.Range(min=0, max=6))],
-                                                          vol.Required("from"): HM, vol.Required("to"): HM}, extra=vol.REMOVE_EXTRA)],
-        vol.Optional("night", default=False): bool,
-        vol.Optional("turn_on", default=False): bool,
-        vol.Optional("rotate", default=30): vol.All(vol.Coerce(int), vol.Range(min=5, max=3600)),
     },
     extra=vol.REMOVE_EXTRA,
 )
@@ -209,25 +193,28 @@ ROUTINE = vol.Schema(
         # Shown on a screen this many minutes before it starts (screen id -> minutes); not listed = not before.
         vol.Optional("show_before"): vol.Any(None, {str: vol.All(vol.Coerce(float), vol.Range(min=0.5, max=120))}),
         vol.Optional("light"): vol.Any(None, ROUTINE_LIGHT),
-        vol.Optional("keep_light"): bool,  # before 0.0.100 (ignored)
         vol.Optional("agenda", default=False): bool,
-        vol.Optional("list_only"): vol.Any(None, bool),  # before 0.0.140: agendas only the list (None = as under Appearance)
         vol.Optional("display"): vol.Any(None, "both", "list", "now"),  # the display page: both parts / all steps / current step
         vol.Optional("touch"): bool,  # agendas: tick off by tapping the display (off unless chosen)
         vol.Optional("scale"): SCALE,  # how much of the screen it uses, on its own
         vol.Optional("scale_split"): SCALE,  # … and as half of a split screen
-        # agendas: the accounts that may tick off from the remote control (None = everyone, as before 0.0.108)
-        vol.Optional("remote_users"): vol.Any(None, [vol.All(str, vol.Length(max=80))]),
+        # agendas: the accounts that may tick off from the remote control
+        vol.Optional("remote_users"): [vol.All(str, vol.Length(max=80))],
     }
 )
-THEMES = ["dark", "light", "rand", "texttv", "win95", "win98", "pastel", "pasteldark"]  # the display page's themes (80s, 90s)
 SCREEN = vol.Schema(
     {
         vol.Required("id"): str,
         vol.Optional("name", default=""): str,
-        vol.Required("type"): vol.In(["webos", "android", "samsung", "pi", "local"]),
+        vol.Required("type"): vol.In(SCREEN_TYPES),
         vol.Optional("enabled", default=True): bool,
-        vol.Optional("routines", default=[]): [str],
+        # The page's addresses besides the whole page (only the timeline / only the current step).
+        vol.Optional("views", default=[]): [vol.In(VIEWS)],
+        vol.Optional("clear"): bool,  # no background (for showing inside other pages)
+        # The board shown when nothing else is (None = none) – a screen that can be turned on is kept on for it.
+        vol.Optional("board"): vol.Any(None, str),
+        vol.Optional("board_night"): bool,  # … also at night
+        vol.Optional("legacy"): vol.Any(None, vol.In(["http", "https"])),  # the full-screen page's old address is this screen
         vol.Optional("minutes_before", default=2): vol.All(vol.Coerce(float), vol.Range(min=0, max=120)),
         vol.Optional("turn_off", default=False): bool,
         vol.Optional("theme"): vol.Any(None, vol.In(THEMES)),  # None = the one under Appearance
@@ -263,7 +250,6 @@ SETTINGS = vol.Schema(
         vol.Optional("require_key"): bool,
         vol.Optional("theme"): vol.In(THEMES),
         vol.Optional("show_seconds"): bool,
-        vol.Optional("agenda_list_only"): bool,
         # The remote control: the screens an administrator's choices are shown on (None = all), and the boards
         # (checklists, homework) that are always there ("b:<id>") – otherwise only what is shown right now.
         vol.Optional("remote_screens"): vol.Any(None, [str]),
@@ -278,10 +264,15 @@ SETTINGS = vol.Schema(
         vol.Optional("dim_done"): bool,
         vol.Optional("animate_row"): bool,
         vol.Optional("blur_bg"): bool,
-        vol.Optional("lead_minutes"): vol.All(vol.Coerce(float), vol.Range(min=0, max=24 * 60)),
         vol.Optional("linger_minutes"): vol.All(vol.Coerce(float), vol.Range(min=0, max=24 * 60)),
     }
 )
+
+
+def showing_of(p):
+    """What every screen shows (`showing.of`; imported here when needed – showing imports this module's neighbours)."""
+    from .showing import of  # noqa: PLC0415
+    return of(p)
 
 
 @dataclass
@@ -298,11 +289,10 @@ class Caller:
 
 def remote_ok(caller: Caller, item: dict[str, Any] | None) -> bool:
     """May this caller tick off / fill in this agenda or board from the remote control? Administrators always;
-    others if their account is chosen. Without a choice (from before 0.0.108) everyone, as before."""
+    others if their account is chosen."""
     if item is None:
         return False
-    users = item.get("remote_users")
-    return caller.admin or users is None or (caller.user is not None and caller.user in users)
+    return caller.admin or (caller.user is not None and caller.user in (item.get("remote_users") or []))
 
 
 @dataclass
@@ -364,26 +354,14 @@ def payload(p: Platform, caller: Caller) -> dict[str, Any]:
     data["screen_seen"] = dict(screens.seen)
     data["ssh_public_key"] = screens.public_key
     data["version"] = VERSION
+    # What exists (the panel has only the names): themes, screen types, board types.
+    data["lists"] = {"themes": list(THEMES), "screen_types": list(SCREEN_TYPES), "board_types": list(BOARD_TYPES)}
     return data
 
 
-# The same signed address is reused for a while, so the preview doesn't redraw every second.
-_signed: dict[tuple[Any, str], tuple[str, float]] = {}
-
-
 def _signed_cached(caller: Caller) -> Callable[[str], str]:
-    now = time.monotonic()
-
-    def signed(path: str) -> str:
-        key = (caller.token, path)
-        hit = _signed.get(key)
-        if hit and now - hit[1] < 1800:
-            return hit[0]
-        url = caller.sign(path, timedelta(hours=1))
-        _signed[key] = (url, now)
-        return url
-
-    return signed
+    """Signs paths for this caller (the same link for an hour, see `_signed`)."""
+    return lambda path: _signed(caller, path)
 
 
 # ---------------------------------------------------------------- panel data, routines, settings
@@ -534,47 +512,35 @@ async def frame(p, caller, msg):
 
 
 @command("bildschema/preview_state", {
-    vol.Optional("routine"): vol.Any(None, str),
+    vol.Optional("screen"): vol.Any(None, str),
+    vol.Optional("view"): vol.Any(None, vol.In(VIEWS)),  # one of the screen's other addresses
+    vol.Optional("routine"): vol.Any(None, str),  # try a routine (as if started `position` s ago) …
     vol.Optional("position", default=0): vol.Coerce(float),
-    vol.Optional("place"): vol.Any(None, str),
+    vol.Optional("board"): vol.Any(None, str),  # … or a board – shown here only, the screens don't change
 })
 async def preview_state(p, caller, msg):
-    """The display page's state for the panel's preview; pictures as signed addresses."""
+    """The panel's preview: exactly what the screen's page shows now (asked the same way), or something tried out."""
     signed = _signed_cached(caller)
-    preview = {"routine": msg.get("routine"), "position": msg["position"]} if msg.get("routine") else None
-    state = await _mgr(p).async_display_state(
-        lambda image_id: signed(f"{IMAGE_API}/{image_id}"),
-        None,
-        lambda image_id, frame: signed(f"{STILL_API}/{image_id}/{frame}"),
-        preview=preview,
-    )
-    if not preview and (boards := p.objects.get("boards")):
-        # "As the screens show it now": with that place's boards (or night), like the real page.
-        place = msg.get("place") or "http:full"
-        await boards.async_apply(
-            state, place,
-            lambda image_id: signed(f"{IMAGE_API}/{image_id}"), lambda board_id, key: signed(f"{PHOTO_API}/{board_id}/{key}"),
-            screen_id=place[7:] if place.startswith("screen:") else None,
-        )
+    preview = ({"routine": msg["routine"], "position": msg["position"]} if msg.get("routine")
+               else {"board": msg["board"]} if msg.get("board") else None)
+    state = await _preview(p, signed, msg.get("screen"), preview=preview, url_view=msg.get("view"))
+    halves = (state.get("split") or {}).get("parts") or next(
+        (b.get("parts") for b in (state.get("board") or {}).get("list") or [] if b.get("type") == "split"), None)
+    if halves:
+        out = [await _preview(p, signed, msg.get("screen"), part=ref) if ref else None for ref in halves]
         if state.get("split"):
-            state["split"]["halves"] = await _half_states(p, signed, state["split"]["parts"], place)
+            state["split"]["halves"] = out
+        else:
+            for b in state["board"]["list"]:
+                if b.get("type") == "split":
+                    b["halves"] = out
     return state
 
 
-async def _half_states(p: Platform, signed, parts: list[str], place: str = "http:full") -> list[dict[str, Any]]:
-    """The preview of a split screen: what each half shows (the real page shows each half in a frame of its own)."""
-    out = []
-    for ref in parts:
-        st = await _mgr(p).async_display_state(
-            lambda image_id: signed(f"{IMAGE_API}/{image_id}"), None,
-            lambda image_id, frame: signed(f"{STILL_API}/{image_id}/{frame}"),
-            routine_only=ref[2:] if ref.startswith("r:") else "",
-        )
-        if ref:
-            await _boards(p).async_apply(st, place, lambda image_id: signed(f"{IMAGE_API}/{image_id}"),
-                                         lambda board_id, key: signed(f"{PHOTO_API}/{board_id}/{key}"), part=ref)
-        out.append(st)
-    return out
+async def _preview(p: Platform, signed, screen: str | None, part: str | None = None, preview=None, url_view=None) -> dict[str, Any]:
+    return await showing_of(p).async_state(
+        screen, lambda image_id: signed(f"{IMAGE_API}/{image_id}"), lambda board_id, key: signed(f"{PHOTO_API}/{board_id}/{key}"),
+        None, lambda image_id, frame: signed(f"{STILL_API}/{image_id}/{frame}"), part=part, preview=preview, url_view=url_view)
 
 
 @command("bildschema/ssh_key")
@@ -609,9 +575,9 @@ async def tls_setup(p, caller, msg):
 
 
 # ---------------------------------------------------------------- boards
-@command("bildschema/save_boards", {vol.Required("boards"): [BOARD], vol.Required("places"): {str: PLACE}, vol.Required("night"): NIGHT})
+@command("bildschema/save_boards", {vol.Required("boards"): [BOARD], vol.Required("night"): NIGHT})
 async def save_boards(p, caller, msg):
-    await _boards(p).async_set(msg["boards"], msg["places"], msg["night"])
+    await _boards(p).async_set(msg["boards"], msg["night"])
     return _boards(p).export()
 
 
@@ -667,24 +633,6 @@ async def media_folders(p, caller, msg):
     return {"folders": await _boards(p).async_media_folders()}
 
 
-@command("bildschema/preview_board", {vol.Required("boards"): [str], vol.Optional("rotate", default=30): vol.Coerce(int)})
-async def preview_board(p, caller, msg):
-    """The display state with these boards, for the preview in the panel (signed addresses)."""
-    signed = _signed_cached(caller)
-    state = await _mgr(p).async_display_state(lambda image_id: signed(f"{IMAGE_API}/{image_id}"))
-    state["routine"] = None
-    state["board"] = await _boards(p).async_board_state(
-        {"rotate": msg["rotate"]},
-        lambda image_id: signed(f"{IMAGE_API}/{image_id}"),
-        lambda board_id, key: signed(f"{PHOTO_API}/{board_id}/{key}"),
-        force=msg["boards"],
-    )
-    for b in (state["board"] or {}).get("list") or []:
-        if b.get("type") == "split":
-            b["halves"] = await _half_states(p, signed, b.get("parts") or [])
-    return state
-
-
 @command("bildschema/boards")
 async def boards_get(p, caller, msg):
     return _boards(p).export()
@@ -692,7 +640,7 @@ async def boards_get(p, caller, msg):
 
 @command("bildschema/board_show", {vol.Required("board"): str, vol.Required("place"): str})
 async def board_show(p, caller, msg):
-    """Show a board now on one address or screen (a screen that is off is turned on)."""
+    """Show a board now on a screen ("screen:<id>"; one that is off is turned on)."""
     await control.async_show(p, msg["place"], msg["board"])
     return _boards(p).export()
 
@@ -786,7 +734,7 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
     shown on a screen now or pinned under Settings. Administrators also get everything that can be shown."""
     bm = p.objects.get("boards")
     pinned = {x[2:] for x in (_mgr(p).settings.get("remote_pinned") or []) if x.startswith("b:")}
-    near = (bm.shown_ids() if bm else set()) | pinned
+    near = showing_of(p).shown_ids() | pinned
     checklists = []
     for b in (bm.boards if bm else []):
         if b.get("type") != "checklist" or not remote_ok(caller, b) or b["id"] not in near:
@@ -809,9 +757,9 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
             "agendas": [{"ref": f"r:{r['id']}", "name": r.get("name", "")} for r in mgr.routines if r.get("agenda")],
             "boards": [{"ref": f"b:{b['id']}", "name": b.get("title") or "", "type": b["type"]} for b in (bm.boards if bm else []) if b["type"] != "split"],
             "splits": [{"ref": f"b:{b['id']}", "name": b.get("title") or "", "type": "split"} for b in (bm.boards if bm else []) if b["type"] == "split"],
-            "on": ([f"r:{mgr.override['routine']}"] if mgr.override else []) + sorted({f"b:{v}" for v in (bm.overrides.values() if bm else [])}),
+            "on": sorted({f"r:{m['routine']}" for m in mgr.manual}) + sorted({f"b:{v}" for v in (bm.overrides.values() if bm else [])}),
             # Something on a screen now (a routine or agenda running, a board shown): "Close everything" is offered.
-            "busy": bool(mgr.override or (bm and bm.shown_ids()) or await mgr.async_running()),
+            "busy": bool(mgr.manual or showing_of(p).shown_ids() or await mgr.async_running()),
             # Sound effects to play now, and the TVs/speakers that are on.
             "sounds": [{"id": s["id"], "name": s["name"]} for s in mgr.sound_list()],
             # (never TVs or the screens' own media players: a sound there would take the page out of full screen;
@@ -823,7 +771,7 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
 
 
 def _remote_places(p: Platform) -> list[str]:
-    """Where an administrator's choice in the remote control is shown: the chosen screens (all if none chosen)."""
+    """Where an administrator's board from the remote control is shown: the chosen screens (all if none chosen)."""
     ids = [s["id"] for s in _mgr(p).settings.get("screens") or [] if s.get("enabled", True) is not False]
     chosen = _mgr(p).settings.get("remote_screens")
     return [f"screen:{i}" for i in ids if chosen is None or i in chosen]
@@ -943,13 +891,17 @@ async def remote_check(p, caller, msg):
 
 @command("bildschema/remote_accounts")
 async def remote_accounts(p, caller, msg):
+    return {"accounts": await accounts(p)}
+
+
+async def accounts(p: Platform) -> list[dict[str, Any]]:
     """Who can be chosen per agenda/board for the remote control: the remote web page's accounts (not
     administrators, who may always) and, in Home Assistant, its users who aren't administrators."""
     users = p.objects.get("users")
     own = [{"id": u["id"], "name": u.get("name") or u.get("username") or "", "kind": "bildschema"}
            for u in (users.export() if users else []) if u.get("role") != "admin"]
     other = getattr(p, "async_other_users", None)
-    return {"accounts": own + (await other() if other else [])}
+    return own + (await other() if other else [])
 
 
 # ---------------------------------------------------------------- users of the remote control web page

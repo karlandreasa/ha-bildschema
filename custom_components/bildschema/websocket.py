@@ -3,7 +3,6 @@ and the addresses that give the panel its pictures."""
 
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import Any
 
 from aiohttp import web
@@ -16,9 +15,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS
 
 from .const import DOMAIN
-from .core import api
+from .core import api, files
 from .core.api import (  # noqa: F401 – the schemas are also used elsewhere in the integration
-    BOARD, CUE, IMAGE_API, LIGHT, NIGHT, PHOTO_API, PLACE, ROUTINE, SCREEN, SETTINGS, STEP, STILL_API,
+    BOARD, CUE, IMAGE_API, LIGHT, NIGHT, PHOTO_API, ROUTINE, SCREEN, SETTINGS, STEP, STILL_API,
 )
 from .platform_ha import HaPlatform
 
@@ -74,12 +73,7 @@ class ImageView(HomeAssistantView):
     requires_auth = True
 
     async def get(self, request: web.Request, image_id: str) -> web.StreamResponse:
-        hass = request.app[KEY_HASS]
-        mgr = hass.data.get(DOMAIN, {}).get("manager")
-        path = mgr.image_path(image_id) if mgr else None
-        if path is None or not await hass.async_add_executor_job(path.is_file):
-            raise web.HTTPNotFound()
-        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+        return await files.image(HaPlatform.of(request.app[KEY_HASS]), image_id)
 
 
 class StillView(HomeAssistantView):
@@ -90,34 +84,7 @@ class StillView(HomeAssistantView):
     requires_auth = True
 
     async def get(self, request: web.Request, image_id: str, frame: str) -> web.StreamResponse:
-        hass = request.app[KEY_HASS]
-        mgr = hass.data.get(DOMAIN, {}).get("manager")
-        try:
-            path = await mgr.async_still_path(image_id, int(frame)) if mgr else None
-        except ValueError:
-            path = None
-        if path is None:
-            raise web.HTTPNotFound()
-        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
-
-
-class StillView(HomeAssistantView):
-    """Still frames of moving pictures, for the panel's preview (logged-in users, or a signed path)."""
-
-    url = STILL_API + "/{image_id}/{frame}"
-    name = "api:bildschema:still"
-    requires_auth = True
-
-    async def get(self, request: web.Request, image_id: str, frame: str) -> web.StreamResponse:
-        hass = request.app[KEY_HASS]
-        mgr = hass.data.get(DOMAIN, {}).get("manager")
-        try:
-            path = await mgr.async_still_path(image_id, int(frame)) if mgr else None
-        except ValueError:
-            path = None
-        if path is None:
-            raise web.HTTPNotFound()
-        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+        return await files.still(HaPlatform.of(request.app[KEY_HASS]), image_id, frame)
 
 
 class PhotoView(HomeAssistantView):
@@ -128,9 +95,4 @@ class PhotoView(HomeAssistantView):
     requires_auth = True
 
     async def get(self, request: web.Request, board_id: str, key: str) -> web.StreamResponse:
-        hass = request.app[KEY_HASS]
-        boards = hass.data.get(DOMAIN, {}).get("boards")
-        path = await boards.async_photo(board_id, key) if boards else None
-        if path is None:
-            raise web.HTTPNotFound()
-        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+        return await files.photo(HaPlatform.of(request.app[KEY_HASS]), board_id, key)

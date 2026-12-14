@@ -2,6 +2,7 @@
 import asyncio, sys, datetime as dt, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from fakeplatform import FakePlatform, NOW
+import bildschema_core.showing as SH
 import bildschema_core.manager as M, bildschema_core.boards as B, bildschema_core.screens as S, bildschema_core.sound as SO
 
 NOW[0] = dt.datetime(2026, 12, 5, 6, 50, tzinfo=dt.timezone.utc)
@@ -59,7 +60,7 @@ async def main():
         await sc._plan(); await so._plan()
         await fire_due(P)
         for where in ("tv", "pi", None):
-            st = await m.async_display_state(lambda i: i, screen_id=where)
+            st = await SH.of(P).async_state(where, lambda i: i, lambda b, k: k)
             if st["routine"]:
                 shown.setdefault(where, NOW[0].strftime("%H:%M"))
     print("screens:", runs)
@@ -69,7 +70,7 @@ async def main():
     # A screen with a theme of its own (the rest follow Appearance).
     m.settings["theme"] = "light"
     next(x for x in m.settings["screens"] if x["id"] == "pi")["theme"] = "texttv"
-    themes = [(await m.async_display_state(lambda i: i, screen_id=w))["theme"] for w in ("pi", "tv", None)]
+    themes = [(await SH.of(P).async_state(w, lambda i: i, lambda b, k: k))["theme"] for w in ("pi", "tv", None)]
     assert themes == ["texttv", "light", "light"], themes
 
 asyncio.run(main())

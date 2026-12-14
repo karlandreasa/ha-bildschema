@@ -7,7 +7,6 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from .core import control as _c
-from .core.control import VIEW_NAMES  # noqa: F401
 from .platform_ha import HaPlatform
 
 

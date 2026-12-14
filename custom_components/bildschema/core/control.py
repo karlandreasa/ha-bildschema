@@ -8,33 +8,22 @@ from .errors import error
 from .i18n import tr
 from .platform import Platform
 
-VIEW_NAMES = {"full": "Hela sidan", "timeline": "Bara tidslinjen", "now": "Bara aktuellt moment"}
-
-
 def _d(p: Platform) -> dict[str, Any]:
     return p.objects
 
 
 def places(p: Platform) -> list[tuple[str, str]]:
-    """Every place a board can be shown: (key, name). The addresses that are on, then the screens."""
-    s = _d(p)["manager"].settings
-    out: list[tuple[str, str]] = []
-    if s.get("http", True):
-        out += [(f"http:{v}", f"{tr(p.language, 'Helskärmssidan')} · {tr(p.language, n)}") for v, n in VIEW_NAMES.items()]
-    if s.get("https"):
-        out += [(f"https:{v}", f"DAKboard (https) · {tr(p.language, n)}") for v, n in VIEW_NAMES.items()]
-    for sc in s.get("screens") or []:
-        out.append((f"screen:{sc['id']}", sc.get("name") or sc.get("type") or sc["id"]))
-    return out
+    """Where a board can be shown now: every screen ("screen:<id>", name)."""
+    return [(f"screen:{sc['id']}", sc.get("name") or sc.get("type") or sc["id"]) for sc in _d(p)["manager"].settings.get("screens") or []]
 
 
 def find_place(p: Platform, wanted: str) -> str:
-    """A place by key ("http:full", "screen:abc") or by name (a screen's name, any case)."""
+    """A screen by key ("screen:abc"), id or name (any case)."""
     low = (wanted or "").strip().lower()
     for key, name in places(p):
         if wanted == key or name.strip().lower() == low or key.split(":", 1)[1] == wanted:
             return key
-    raise error(tr(p.language, "Platsen finns inte: {name}", name=wanted))
+    raise error(tr(p.language, "Skärmen finns inte: {name}", name=wanted))
 
 
 def screen(p: Platform, screen_id: str) -> dict[str, Any] | None:
@@ -50,7 +39,7 @@ def find_screen(p: Platform, wanted: str) -> dict[str, Any]:
 
 
 async def async_show(p: Platform, place: str, board_id: str) -> None:
-    """Show a board now on one address or screen (a screen that is off is turned on)."""
+    """Show a board now on a screen (one that is off is turned on)."""
     d = _d(p)
     await d["boards"].async_show(place, board_id)
     if place.startswith("screen:"):

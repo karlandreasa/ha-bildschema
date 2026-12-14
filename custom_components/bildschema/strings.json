@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Visual schedule",
-        "description": "Adds a **Visual schedule** tab to the sidebar. There you create routines, choose a calendar and find the address of the full-screen page."
+        "description": "Adds a **Visual schedule** tab to the sidebar. There you create routines, choose a calendar and find the screens' addresses."
       }
     },
     "abort": {
@@ -100,7 +100,7 @@
         },
         "place": {
           "name": "Where",
-          "description": "The screen's name, or an address: http:full, http:timeline, http:now, https:full, https:timeline, https:now."
+          "description": "The screen's name or id (every screen has one board shown at a time)."
         }
       }
     },
@@ -110,7 +110,7 @@
       "fields": {
         "place": {
           "name": "Where",
-          "description": "The screen's name, or an address: http:full, http:timeline, http:now, https:full, https:timeline, https:now."
+          "description": "The screen's name or id (every screen has one board shown at a time)."
         }
       }
     },

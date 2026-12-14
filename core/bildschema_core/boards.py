@@ -1,9 +1,8 @@
-"""Boards: things the display shows besides routines – high scores, checklists and a photo frame.
+"""Boards: things the display shows besides routines – high scores, checklists, photos, an aquarium …
 
-Where they are shown is chosen per "place": each of the display page's addresses (full page,
-timeline, current step; over HTTP and over HTTPS for DAKboard) and each screen (TV/Pi).
-A place shows its boards either whenever no routine is running, or on a schedule. Routines
-always win, and at night the boards are hidden (unless a place overrides that).
+Each screen can have one board for when nothing else is shown (its setting "board"); a board is also shown while a
+calendar event with its name is on, on its screens (like a routine), and any board can be shown now by hand. What a
+screen shows in the end is decided in `showing`.
 """
 
 from __future__ import annotations
@@ -23,14 +22,21 @@ from .clock import callback, dt_util
 from .errors import error
 from .platform import Platform
 
+from .const import BOARD_TYPES
 from .i18n import tr
-from . import aquarium
+from . import aquarium, migrate
 
 _LOGGER = logging.getLogger(__name__)
 
-TYPES = ("highscore", "checklist", "photos", "web", "progress", "split", "aquarium")
+
+def showing_of(p):
+    """What every screen shows (`showing.of`; imported here when needed – showing imports this module's neighbours)."""
+    from .showing import of  # noqa: PLC0415
+    return of(p)
+
+
+TYPES = BOARD_TYPES
 SPLIT_RATIOS = (30, 40, 50, 60, 70)
-VIEWS = ("full", "timeline", "now")
 PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 PHOTO_MAX = 1920
 FOLDER_CACHE_SECONDS = 300
@@ -49,15 +55,6 @@ def _web_url(url: str | None) -> str:
     if url and not re.match(r"^[a-z][a-z0-9+.-]*:", url, re.I) and not url.startswith("/"):
         url = "https://" + url
     return url
-
-
-def _old_size(size: int | None) -> dict[str, int] | None:
-    """0.0.111's three steps as width/height."""
-    return {2: {"w": 80, "h": 80}, 3: {"w": 60, "h": 60}}.get(int(size or 1))
-
-
-def _scale(item: dict[str, Any], key: str, old: str) -> dict[str, int] | None:
-    return item.get(key) or _old_size(item.get(old))
 
 
 def _hm(value: str | None, default: str) -> dtime:
@@ -123,9 +120,8 @@ class BoardManager:
         self.manager = manager
         self._store = platform.store("bildschema.boards", 1)
         self.boards: list[dict[str, Any]] = []
-        self.places: dict[str, dict[str, Any]] = {}
         self.night: dict[str, Any] = {"enabled": False, "from": "22:00", "to": "06:00"}
-        # "Show now": place -> board id, until stopped, the screen is turned off or a routine is shown there.
+        # "Show now": "screen:<id>" -> board id, until stopped, the screen is turned off or a routine starts there.
         self.overrides: dict[str, str] = {}
         self.override_at: dict[str, int] = {}  # place -> when "show now" was pressed (ms): a routine that began later ends it
         self._shown_prev: set[str] | None = None  # for the boards' "when it starts showing" sound
@@ -139,18 +135,25 @@ class BoardManager:
     # ------------------------------------------------------------------ storage
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
+        if self.manager.settings.get("format") != migrate.FORMAT:
+            # 0.0.148's data (boards per address/screen, …) into today's form, once.
+            names = {"page": tr(self.p.language, "Helskärmssidan"), "https": tr(self.p.language, "Https-sida")}
+            notes = migrate.migrate(self.p, self.manager.settings, self.manager.routines, data, names)
+            await self.manager.async_save()
+            await self._store.async_save(data)
+            if notes:
+                self.p.notify(tr(self.p.language, "Bildschema visar nu en tavla per skärm när inget annat pågår. De här skärmarna växlade mellan flera tavlor och visar nu den första: {names}. Välj en annan under Inställningar → Skärmar, eller gör en Delad skärm-tavla.",
+                                 names=", ".join(notes)), title="Bildschema", notification_id="bildschema_boards")
         self.boards = data.get("boards", [])
-        self.places = data.get("places", {})
         self.night = {**self.night, **(data.get("night") or {})}
         self.overrides = data.get("overrides") or {}
         self.override_at = {k: v for k, v in (data.get("override_at") or {}).items() if k in self.overrides}
-        if any(aquarium.migrate(b) for b in self.boards if b.get("type") == "aquarium"):
-            await self.async_save()
 
     def start(self) -> None:
         self._unsub.append(self.p.every(timedelta(minutes=1), self._tick))
         self._unsub.append(self.manager.async_add_listener(self.notify))
         self.p.create_task(self._tick())
+        self.p.create_task(migrate.async_accounts(self.p))
 
     def stop(self) -> None:
         for unsub in self._unsub:
@@ -160,7 +163,7 @@ class BoardManager:
 
     async def async_save(self) -> None:
         self.override_at = {k: v for k, v in self.override_at.items() if k in self.overrides}
-        await self._store.async_save({"boards": self.boards, "places": self.places, "night": self.night, "overrides": self.overrides,
+        await self._store.async_save({"boards": self.boards, "night": self.night, "overrides": self.overrides,
                                       "override_at": self.override_at})
         self._check_shown()
         self.notify()
@@ -190,7 +193,7 @@ class BoardManager:
             pass
 
     def export(self) -> dict[str, Any]:
-        return {"boards": self.boards, "places": self.places, "night": self.night, "overrides": self.overrides}
+        return {"boards": self.boards, "night": self.night, "overrides": self.overrides}
 
     def board(self, board_id: str) -> dict[str, Any]:
         b = next((x for x in self.boards if x["id"] == board_id), None)
@@ -206,7 +209,7 @@ class BoardManager:
                 return b
         raise error(tr(self.p.language, "Tavlan finns inte"))
 
-    async def async_set(self, boards: list[dict[str, Any]], places: dict[str, Any], night: dict[str, Any]) -> None:
+    async def async_set(self, boards: list[dict[str, Any]], night: dict[str, Any]) -> None:
         old = {b["id"]: b for b in self.boards}
         for b in boards:
             b["id"] = b.get("id") or _new_id()
@@ -248,7 +251,6 @@ class BoardManager:
         self.boards = boards
         ids = {b["id"] for b in boards}
         self.overrides = {k: v for k, v in self.overrides.items() if v in ids}
-        self.places = places
         self.night = night
         await self.async_save()
 
@@ -260,7 +262,7 @@ class BoardManager:
     def _check_shown(self) -> None:
         """A board that starts being shown somewhere plays its "start" sound (once, however many screens).
         An aquarium that is shown gets the fish that are waiting for it (20 s later)."""
-        now = self.shown_ids()
+        now = self.showing.shown_ids()
         if self._shown_prev is not None:
             for b in self.boards:
                 if b["id"] in now and b["id"] not in self._shown_prev:
@@ -272,7 +274,7 @@ class BoardManager:
     # ------------------------------------------------------------------ the aquarium
     def _aquarium_reward(self) -> None:
         """A "Full pott!" on a homework board: a new fish in the aquarium (at most one a week)."""
-        shown = self.shown_ids()
+        shown = self.showing.shown_ids()
         for b in self.boards:
             if b["type"] == "aquarium":
                 aquarium.reward(b, dt_util.now(), b["id"] in shown)
@@ -420,6 +422,11 @@ class BoardManager:
         else:
             self._check_shown()
             self.notify()  # schedules and night are minute-based: displays re-check
+        try:
+            if "manager" in self.p.objects:
+                await self.showing.tidy()  # "show now" a routine took over, routines started by hand that are over
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Bildschema: tidying what is shown failed")
 
     # ------------------------------------------------------------------ high scores
     async def async_score(self, board_id: str, name: str, points: float, mode: str) -> dict[str, Any]:
@@ -465,90 +472,9 @@ class BoardManager:
                 out.append((b["id"], ev["start"], ev["end"]))
         return out
 
-    def place_boards(self, place: dict[str, Any] | None, now: datetime | None = None) -> list[str] | None:
-        """The boards a place shows right now (None: none, so it is black or shows the clock)."""
-        if not place or not place.get("boards") or place.get("mode", "off") == "off":
-            return None
-        now = now or dt_util.now()
-        if self.night_now(now) and not place.get("night"):
-            return None
-        if place["mode"] == "idle":
-            return list(place["boards"])
-        if place["mode"] == "calendar":
-            on = {bid for bid, s, e in self.board_events() if s <= now < e}
-            ids = [bid for bid in place["boards"] if bid in on]
-            return ids or None
-        if any(in_window(now, _hm(w.get("from"), "15:00"), _hm(w.get("to"), "18:00"), w.get("days")) for w in place.get("schedule") or []):
-            return list(place["boards"])
-        return None
-
-    def place_active(self, place: dict[str, Any] | None, now: datetime | None = None) -> bool:
-        return self.place_boards(place, now) is not None
-
-    def screen_windows(self, screen_id: str, ahead: timedelta) -> list[tuple[datetime, datetime]]:
-        """When a screen should be on for its boards (scheduled places with "turn the screen on")."""
-        place = self.places.get(f"screen:{screen_id}")
-        if not place or place.get("mode") not in ("schedule", "calendar", "idle") or not place.get("boards"):
-            return []
-        # "When no routine is running": the screen is kept on (off at night unless "also at night").
-        if place.get("mode") != "idle" and not place.get("turn_on"):
-            return []
-        now = dt_util.now()
-        out = []
-        if place["mode"] == "idle":
-            # All the time – except the night, if the boards are hidden at night. Whole days, so the
-            # windows stay the same from one check to the next.
-            if self.night.get("enabled") and not place.get("night"):
-                return [(dt_util.as_utc(s), dt_util.as_utc(e)) for s, e in
-                        window_times(now, _hm(self.night.get("to"), "06:00"), _hm(self.night.get("from"), "22:00"), None, ahead)]
-            day = datetime.combine(now.date(), dtime(0), now.tzinfo)
-            return [(dt_util.as_utc(day + timedelta(days=n)), dt_util.as_utc(day + timedelta(days=n + 1))) for n in range(-1, ahead.days + 2)]
-        if place["mode"] == "calendar":
-            spans = [(dt_util.as_local(s), dt_util.as_local(e)) for bid, s, e in self.board_events() if bid in place["boards"]]
-        else:
-            spans = [
-                se for w in place.get("schedule") or []
-                for se in window_times(now, _hm(w.get("from"), "15:00"), _hm(w.get("to"), "18:00"), w.get("days"), ahead)
-            ]
-        for s, e in spans:
-            if not place.get("night") and self.night.get("enabled"):
-                # Cut the window where the night starts.
-                for ns, ne in window_times(now, _hm(self.night.get("from"), "22:00"), _hm(self.night.get("to"), "06:00"), None, ahead):
-                    if s < ns < e:
-                        e = ns
-                    if s < ne < e and ns <= s:
-                        s = ne
-            if e > s:
-                out.append((dt_util.as_utc(s), dt_util.as_utc(e)))
-        return out
-
-    def place_key(self, scheme: str, view: str, screen_id: str | None) -> str:
-        """Which place a display is: its screen (if that has boards or "show now"), else its address."""
-        if screen_id:
-            key = f"screen:{screen_id}"
-            if key in self.overrides or self.places.get(key, {}).get("mode", "off") != "off":
-                return key
-        return f"{scheme}:{view if view in VIEWS else 'full'}"
-
-    def place_for(self, scheme: str, view: str, screen_id: str | None) -> dict[str, Any] | None:
-        return self.places.get(self.place_key(scheme, view, screen_id))
-
-    def shown_ids(self) -> set[str]:
-        """The boards on a screen or address now (shown by hand, or by their place's schedule), with the boards
-        inside split screens."""
-        ids = set(self.overrides.values())
-        for key, place in self.places.items():
-            ids.update(self.place_boards(place) or [])
-        for b in self.boards:
-            if b["id"] in ids and b["type"] == "split":
-                ids.update(x[2:] for x in (b.get("left"), b.get("right")) if (x or "").startswith("b:"))
-        return ids
-
-    def boards_for_key(self, key: str) -> list[str] | None:
-        """What a place shows now: a board shown with "show now", or its own boards."""
-        if (bid := self.overrides.get(key)) and any(b["id"] == bid for b in self.boards):
-            return [bid]
-        return self.place_boards(self.places.get(key))
+    @property
+    def showing(self):
+        return showing_of(self.p)
 
     async def async_show(self, key: str, board_id: str) -> None:
         self.board(board_id)
@@ -563,85 +489,6 @@ class BoardManager:
         return True
 
     # ------------------------------------------------------------------ for the display
-    async def async_apply(self, state: dict[str, Any], key: str, image_url, photo_url, part: str | None = None,
-                          screen_id: str | None = None) -> None:
-        """Put this place's boards (or night) into a display state. Routines come first; a routine
-        that is over shows "✓ Done" for a minute, then the boards take over. Two things at once (a routine and an
-        agenda, two agendas, or one of them and boards on a schedule): a split screen (state["split"]).
-        `part`: this page is one half of a split screen – "r:<routine>" (the state already has only that one),
-        "b:<board>" or "boards" (this place's boards)."""
-        state["rev"] = self.rev
-        if part:
-            if part.startswith("r:"):
-                return
-            ids = self.boards_for_key(key) if part == "boards" else [part[2:]]
-            board = await self.async_board_state(self.places.get(key) if part == "boards" else None, image_url, photo_url, force=ids or [])
-            state["routine"] = None
-            if board:
-                state["board"] = board
-            return
-        if key in self.overrides:
-            # "Show now" wins over what was already running here; a routine that begins later ends it.
-            routine = state.get("routine")
-            if routine and routine["start"] > self.override_at.get(key, 0):
-                self.p.create_task(self.async_stop_showing(key))
-            elif board := await self.async_board_state(self.places.get(key) or {"rotate": 30}, image_url, photo_url, force=self.boards_for_key(key) or []):
-                state["board"] = board
-                state["routine"] = None
-                return
-        if split := await self.async_auto_split(key, screen_id):
-            state["split"] = split
-            state["routine"] = None
-            return
-        routine = state.get("routine")
-        over = bool(routine) and state["now"] > routine["start"] + sum(st["minutes"] for st in routine["steps"]) * 60000 + DONE_SHOWN_MS
-        if routine and not over:
-            if key in self.overrides:
-                # Something else is shown here now: "show now" is over.
-                self.p.create_task(self.async_stop_showing(key))
-            return
-        place = self.places.get(key) or ({"rotate": 30} if key in self.overrides else None)
-        if (ids := self.boards_for_key(key)) is not None:
-            board = await self.async_board_state(place, image_url, photo_url, force=ids)
-            if board:
-                state["board"] = board
-                state["routine"] = None
-        elif self.night_now() and not routine:
-            state["night"] = True
-
-
-    async def async_auto_split(self, key: str, screen_id: str | None) -> dict[str, Any] | None:
-        """Two things to show at the same time: [left, right] (the one that started first on the left).
-        At most one routine (the one the display would show) – agendas and scheduled boards beside it."""
-        sc = next((x for x in self.manager.settings.get("screens") or [] if screen_id and x.get("id") == screen_id), None)
-        if sc is not None and sc.get("split") is False:
-            return None
-        running = await self.manager.async_running()
-        routines = [i for i in running if not i["routine"].get("agenda")]
-        items = [(i["start"], f"r:{i['routine']['id']}") for i in
-                 ([max(routines, key=lambda i: (i["manual"], i["start"]))] if routines else []) + [i for i in running if i["routine"].get("agenda")]]
-        place = self.places.get(key)
-        if place and place.get("mode") in ("schedule", "calendar") and key not in self.overrides and self.place_boards(place):
-            items.append((self._place_since(place), "boards"))
-        if len(items) < 2:
-            return None
-        items.sort(key=lambda x: x[0])
-        return {"parts": [p for _, p in items[:2]], "ratio": 50}
-
-    def _place_since(self, place: dict[str, Any]) -> datetime:
-        """When a place's scheduled boards began showing (for left/right in a split screen)."""
-        now = dt_util.now()
-        if place.get("mode") == "calendar":
-            starts = [s for bid, s, e in self.board_events() if bid in place.get("boards", []) and s <= now < e]
-            if starts:
-                return dt_util.as_utc(min(starts))
-        for w in place.get("schedule") or []:
-            start = _hm(w.get("from"), "15:00")
-            if in_window(now, start, _hm(w.get("to"), "18:00"), w.get("days")):
-                at = datetime.combine(now.date(), start, tzinfo=now.tzinfo)
-                return dt_util.as_utc(at if at <= now else at - timedelta(days=1))
-        return dt_util.as_utc(now)
-
     async def async_board_state(
         self, place: dict[str, Any] | None, image_url: Callable[[str], str], photo_url: Callable[[str, str], str], force: list[str] | None = None
     ) -> dict[str, Any] | None:
@@ -658,7 +505,7 @@ class BoardManager:
     async def _board_json(self, b: dict[str, Any], image_url, photo_url) -> dict[str, Any]:
         base = {"id": b["id"], "type": b["type"], "title": b.get("title") or "",
                 # How much of the screen it uses ({"w", "h"} in %): on its own, and as half of a split screen
-                "scale": _scale(b, "scale", "size"), "scale_split": _scale(b, "scale_split", "size_split")}
+                "scale": b.get("scale"), "scale_split": b.get("scale_split")}
         if b["type"] == "highscore":
             rows = sorted(b.get("rows") or [], key=lambda r: float(r.get("score") or 0), reverse=b.get("order", "desc") == "desc")
             return {**base, "unit": b.get("unit") or "", "sep": b.get("sep", "."), "rows": [{"name": r.get("name", ""), "score": r.get("score", 0)} for r in rows[: int(b.get("top") or 10)]]}
@@ -686,7 +533,7 @@ class BoardManager:
                 return ""
             return {**base, "parts": [b.get("left") or "", b.get("right") or ""], "names": [name(b.get("left")), name(b.get("right"))],
                     "ratio": int(b.get("ratio") or 50),
-                    "scales": [b.get("left_scale") or _old_size(b.get("left_size")), b.get("right_scale") or _old_size(b.get("right_size"))]}
+                    "scales": [b.get("left_scale"), b.get("right_scale")]}
         if b["type"] == "aquarium":
             return {**base, **aquarium.board_json(b)}
         if b["type"] == "web":

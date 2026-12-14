@@ -22,11 +22,19 @@ from .errors import BildschemaError
 from .platform import Platform
 from .users import SESSION_DAYS
 
-from .const import DOMAIN, SOUND_MIME, VERSION
+from . import files
+from .const import VERSION
 from .i18n import is_swedish, tr
 from .manager import BildschemaManager
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def showing_of(p):
+    """What every screen shows (`showing.of`; imported here when needed – showing imports this module's neighbours)."""
+    from .showing import of  # noqa: PLC0415
+    return of(p)
+
 
 CERT_CHECK_SECONDS = 60
 LONG_POLL_SECONDS = 20
@@ -314,21 +322,12 @@ class DisplayServer:
     async def _remote_image(self, request: web.Request) -> web.StreamResponse:
         if self._remote_user(request) is None:
             raise web.HTTPUnauthorized()
-        path = self.manager.image_path(request.match_info["image_id"])
-        if path is None or not await self.p.run(path.is_file):
-            raise web.HTTPNotFound()
-        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+        return await files.image(self.p, request.match_info["image_id"])
 
     async def _remote_still(self, request: web.Request) -> web.StreamResponse:
         if self._remote_user(request) is None:
             raise web.HTTPUnauthorized()
-        try:
-            path = await self.manager.async_still_path(request.match_info["image_id"], int(request.match_info["frame"]))
-        except ValueError:
-            path = None
-        if path is None:
-            raise web.HTTPNotFound()
-        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+        return await files.still(self.p, request.match_info["image_id"], request.match_info["frame"])
 
     async def _manifest(self, request: web.Request) -> web.Response:
         """Lets phones add the page to the home screen; it then opens without the browser's bars."""
@@ -362,13 +361,16 @@ class DisplayServer:
         # changes (a tick, a new score, a change in the panel) – or after a while anyway.
         if boards and (wait := request.query.get("wait")) and wait == str(boards.rev):
             await boards.async_wait(boards.rev, LONG_POLL_SECONDS)
-        state = await self.manager.async_display_state(
+        part = request.query.get("part") or ""
+        showing = showing_of(self.p)
+        sid = showing.page(request.query.get("screen") or None, "https" if request.secure else "http")
+        state = await showing.async_state(
+            sid,
             lambda image_id: f"image/{image_id}{suffix}",
+            lambda board_id, k: f"photo/{board_id}/{k}{suffix}",
             lambda sound_id: f"sound/{sound_id}{suffix}",
             lambda image_id, frame: f"still/{image_id}/{frame}{suffix}",
-            screen_id=request.query.get("screen") or None,
-            # One half of a split screen: only that routine, or none (a board is shown there).
-            routine_only=(part[2:] if part.startswith("r:") else "") if (part := request.query.get("part") or "") else None,
+            part=part or None, url_view=request.query.get("view"),
         )
         state["version"] = VERSION
         state["boot"] = self.boot
@@ -384,11 +386,6 @@ class DisplayServer:
                     "agent": (request.headers.get("User-Agent") or "")[:200],
                 }
                 screens.page_report(screen_id[:40])
-        if boards:
-            scheme = "https" if request.secure else "http"
-            key = boards.place_key(scheme, request.query.get("view") or "full", request.query.get("screen"))
-            await boards.async_apply(state, key, lambda image_id: f"image/{image_id}{suffix}", lambda board_id, k: f"photo/{board_id}/{k}{suffix}",
-                                     part=part or None, screen_id=request.query.get("screen") or None)
         # Sounds for events (an untimed routine or a board shown here: started, all ticked off …).
         sounds = self.p.objects.get("sounds")
         if sounds:
@@ -398,7 +395,6 @@ class DisplayServer:
                 refs.add("*")  # a sound from the remote control: the whole page plays it (not each half again)
             if state.get("split"):
                 refs = {"*"}
-            sid = request.query.get("screen")
             tv = next((sc.get("entity") for sc in self.manager.settings.get("screens") or [] if sid and sc.get("id") == sid), None)
             state["live_cues"] = sounds.live_cues(refs, tv, lambda sound_id: f"sound/{sound_id}{suffix}") if refs else []
         return web.json_response(state, headers={"Cache-Control": "no-store"})
@@ -435,32 +431,17 @@ class DisplayServer:
     async def _photo(self, request: web.Request) -> web.StreamResponse:
         if not self._allowed(request):
             return self._forbidden()
-        boards = self.p.objects.get("boards")
-        path = await boards.async_photo(request.match_info["board_id"], request.match_info["key"]) if boards else None
-        if path is None:
-            raise web.HTTPNotFound()
-        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=86400"})
+        return await files.photo(self.p, request.match_info["board_id"], request.match_info["key"], files.PUBLIC)
 
     async def _image(self, request: web.Request) -> web.StreamResponse:
         if not self._allowed(request):
             return self._forbidden()
-        path = self.manager.image_path(request.match_info["image_id"])
-        if path is None or not await self.p.run(path.is_file):
-            raise web.HTTPNotFound()
-        # Picture ids never change content, so they can be cached for a long time.
-        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=604800, immutable"})
+        return await files.image(self.p, request.match_info["image_id"], files.IMMUTABLE)
 
     async def _still(self, request: web.Request) -> web.StreamResponse:
         if not self._allowed(request):
             return self._forbidden()
-        try:
-            frame = int(request.match_info["frame"])
-        except ValueError as err:
-            raise web.HTTPNotFound() from err
-        path = await self.manager.async_still_path(request.match_info["image_id"], frame)
-        if path is None:
-            raise web.HTTPNotFound()
-        return web.FileResponse(path, headers={"Cache-Control": "public, max-age=604800, immutable"})
+        return await files.still(self.p, request.match_info["image_id"], request.match_info["frame"], files.IMMUTABLE)
 
     async def _glass(self, request: web.Request) -> web.Response:
         """The blurred "glass" behind a picture, made here (see manager._make_glass)."""
@@ -486,11 +467,7 @@ class DisplayServer:
     async def _sound(self, request: web.Request) -> web.StreamResponse:
         if not self._allowed(request):
             return self._forbidden()
-        path = self.manager.sound_path(request.match_info["sound_id"])
-        if path is None or not await self.p.run(path.is_file):
-            raise web.HTTPNotFound()
-        mime = SOUND_MIME.get(path.suffix.lstrip("."), "application/octet-stream")
-        return web.FileResponse(path, headers={"Content-Type": mime, "Cache-Control": "public, max-age=86400"})
+        return await files.sound(self.p, request.match_info["sound_id"])
 
 
 def _stamp(cert: str, key: str) -> tuple | None:

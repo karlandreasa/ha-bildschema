@@ -27,6 +27,7 @@ from .core.users import Users
 from .platform_ha import HaPlatform
 
 PLATFORMS = ["select", "switch"]
+from .core.showing import Showing
 from .sound import SoundScheduler, SoundView, UploadImageView, UploadSoundView
 
 
@@ -45,7 +46,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     users = Users(HaPlatform.of(hass))
     await users.async_load()
     hass.data[DOMAIN] = {"manager": manager, "server": server, "sounds": sounds, "screens": screens, "tls": tls, "boards": boards,
-                         "wakelight": wakelight, "users": users}
+                         "wakelight": wakelight, "users": users, "showing": Showing(HaPlatform.of(hass))}
 
     await _async_register_panel(hass)
     websocket.async_register(hass)

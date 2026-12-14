@@ -11,10 +11,10 @@ Turns the events in a calendar (e.g. Google Calendar) into a picture timeline sh
    - **Week or month** (with week numbers; click one to open that week), and **other calendars** (work, holidays …) can be shown alongside in their own colours. They are only shown; only the chosen calendar drives the screens. The choices are remembered, but the calendar always opens on today.
    - On a **very wide screen** (e.g. ultrawide) the calendar sits beside the routine editor instead of on its own tab: change a step's minutes and the end times in the calendar follow at once.
    - On a **phone** the tabs sit at the bottom of the screen.
-3. **Preview**: see what the screens show right now, or play a routine in any screen format without affecting the screens.
-4. **Settings** (⚙ top right): the full-screen page has its **own small web server** (default `http://<HA address>:8124/`) and needs no Home Assistant login. HTTPS (for DAKboard, set up automatically) and an access key are optional. Sound, appearance and screens are here too.
+3. **Preview**: see exactly what a screen's page shows right now (also when the TV is off), or play a routine or board on that screen in any screen format without affecting the screens.
+4. **Settings** (⚙ top right): every **screen** has its own page on Bildschema's **own small web server** (default `http://<HA address>:8124/`), which needs no Home Assistant login. HTTPS (for https pages, set up automatically) and an access key are optional. Sound, appearance and screens are here too.
 
-## The full-screen page
+## A screen's page
 
 - Large digital clock at the top.
 - One box per step, its width in proportion to the time (20 min = 4 × the width of 5 min), with a faded picture as background and the total time at the bottom.
@@ -41,13 +41,13 @@ Under **Routines**, below the routines, you make **boards** – things to show w
 - **High score**: names and scores, sorted, with a unit (points, pages, minutes …). Highest or lowest first. Points are given in the panel (+1/−1) or from automations.
 - **Checklist**, e.g. "When we get home": items are ticked off by tapping the screen (touch screens), in the panel or from automations. Unticked again every day at a chosen time, or only by hand.
 - **Photo frame**: pictures fade into each other with a slow zoom and pan (Ken Burns). Upload pictures, and/or choose a folder in HA's *Media* (subfolders too; pictures are shrunk for the screen automatically).
-- **Web page**: any web page full screen, with zoom, reload and a corner clock if you like. Some websites don't allow being shown inside another page; in DAKboard (https) only https pages work.
+- **Web page**: any web page full screen, with zoom, reload and a corner clock if you like. Some websites don't allow being shown inside another page; on https pages only https web pages work.
 
-Under *Settings → Boards – where they are shown* you choose, for each of the display's addresses (whole page, timeline, current step – over http, and https for DAKboard) and each screen (TV/Pi), which boards it shows: **when no routine is running** (a screen is turned on and kept on – at night it is turned off, unless *At night too* is ticked), or **by the calendar** – while an event with the board's name is on, just like a routine (the screen can be turned on for it, and is put back afterwards). Boards can be put in the calendar from the panel too, with an end time of your choice. Several boards take turns. A minute after a routine is done, the boards take over.
+Each screen has **one board for when nothing else is shown** (*Settings → Screens*, default none; at night it is put out unless *Also at night* is ticked). A TV or Raspberry Pi with a board is kept on. Boards can also run **by the calendar**: while an event with the board's name is on, the board is shown on the screens chosen under the board, just like a routine (the screen is turned on, and if a routine runs at the same time the screen is split). Boards can be put in the calendar from the panel too, with an end time of your choice.
 
-**Show now**: on a board's page, pick an address or screen and press *Show now* (a screen that is off is turned on). It is shown until you press *Stop showing*, the screen is turned off or a routine starts there – each address and screen on its own, so different boards can be shown in different places at the same time. **At night** the boards can be turned off (black, or transparent in DAKboard); routines are always shown, and an address can be exempted. Changes show up on the displays at once.
+**Show now**: on a board's page, pick a screen and press *Show now* (a screen that is off is turned on). It is shown until you press *Stop showing* or a routine begins on that screen – each screen on its own. **At night** the boards can be turned off (black, or see-through on a page with a transparent background); routines are always shown. Changes show up on the displays at once. The order on a screen is: *Show now* → split screen → routine → board by the calendar → the screen's own board → night.
 
-**From the rest of Home Assistant**: each address and screen gets a select (`select.bildschema_…`) for which board is shown now, and each screen a switch (`switch.bildschema_…`): on = the page is opened (the TV is turned on), off = the screen is put back. Use them on dashboards and in automations.
+**From the rest of Home Assistant**: each screen gets a select (`select.bildschema_…`) for which board is shown now, and each TV/Pi a switch (`switch.bildschema_…`): on = the page is opened (the TV is turned on), off = the screen is put back. Use them on dashboards and in automations.
 
 High score lists with many names are laid out in two columns, and if they are still too long the list scrolls slowly.
 
@@ -62,35 +62,36 @@ Each routine can play a sound or read text aloud **when a step starts**, **any n
 There are built-in sounds, and you can upload your own clips, even from video files. With ffmpeg (included in Home Assistant OS) they are converted to mp3 with an even loudness. The clips are kept in `config/bildschema_sounds/`, so they don't show up among your music in HA's media library.
 
 - **Home Assistant speakers**: Sonos works directly. AirPlay 2 works through Music Assistant (open source) or the Apple TV integration (HomePod). Music Assistant also handles Chromecast, Snapcast and Squeezebox. Speakers that support *announce* (e.g. Sonos and Music Assistant) pause the music and resume it after the sound. HA plays the sounds, so they are heard even when no display is on. Reading aloud on speakers needs a TTS engine (chosen under *Settings*).
-- **In the browser**: the sounds can also play on the full-screen page, where the browser's own speech synthesis reads the text aloud. Browsers only play sound after a tap on the screen. Chromium in kiosk mode can be started with `--autoplay-policy=no-user-gesture-required`.
+- **In the browser**: the sounds can also play on the screens' pages, where the browser's own speech synthesis reads the text aloud. Browsers only play sound after a tap on the screen. Chromium in kiosk mode can be started with `--autoplay-policy=no-user-gesture-required`.
 
-## Part pages for embedding (e.g. DAKboard)
+## Web pages and https pages (e.g. for DAKboard)
 
-- `http://<HA address>:8124/?view=timeline` shows only the timeline (the boxes and bars), without the clock and the big box.
-- `http://<HA address>:8124/?view=now` shows only the big box with its title, time and bar.
-- Add `&bg=transparent` for a transparent background.
+Besides TVs and Raspberry Pis, *Settings → Screens* has two kinds of screens that are only a page:
 
-The addresses are ready to copy under *Settings*. DAKboard uses https and can therefore only embed the page if it uses https too – see below.
+- **Web page**: opened in any browser (tablet, phone, TV). The first one is called *Full-screen page* and keeps the old address `http://<HA address>:8124/`.
+- **Https page**: the same page over https, for services that only embed https pages (e.g. DAKboard: add a *Website* block and paste the address). With *Transparent background* the service's own background shows through.
 
-## HTTPS for DAKboard, with nothing reachable from the internet
+Every screen has the whole page as its address; with *+ Add address* it also gets *Only the timeline* (`view=timeline`, without the clock and the big box) and *Only the current step* (`view=now`). All the addresses are ready to copy under the screen.
 
-*Settings → HTTPS for DAKboard* sets it all up with a free name from [DuckDNS](https://www.duckdns.org) that points at Home Assistant's **local** address. You sign in at DuckDNS, add a name and paste the name and token into Bildschema. Then Bildschema, on its own:
+## HTTPS with DuckDNS, with nothing reachable from the internet
+
+*Settings → HTTPS with DuckDNS* sets it all up with a free name from [DuckDNS](https://www.duckdns.org) that points at Home Assistant's **local** address. You sign in at DuckDNS, add a name and paste the name and token into Bildschema. Then Bildschema, on its own:
 
 1. checks the name and token and points the name at HA's local address (e.g. `192.168.1.50`),
 2. installs and configures the official **Duck DNS** app, which fetches a Let's Encrypt certificate through DNS (no open ports) into `/ssl/bildschema-fullchain.pem` / `bildschema-privkey.pem`, so files HA itself may use are left alone,
-3. starts HTTPS on port **8125** next to plain HTTP on 8124, and shows ready https addresses for DAKboard,
+3. starts HTTPS on port **8125** next to plain HTTP on 8124, (the addresses are under *Settings → Screens* → your https page),
 4. keeps it working: renewed certificates are loaded without a restart, and if HA's local address changes, DuckDNS is updated.
 
 A checklist shows that the app is running, that the name points at HA, the certificate's expiry, that HTTPS is running and that your browser reaches the address.
 
 - **Nothing is reachable from outside**: no ports are opened. What is public is only that the name exists and that it points at a local address.
-- **Only DAKboard depends on DuckDNS**: the TV, the Raspberry Pi and everything else keep using plain http. If DuckDNS is down, a local DNS entry in the router (`<name>.duckdns.org → <HA address>`) keeps DAKboard working too.
+- **Only the https pages depend on DuckDNS**: the TV, the Raspberry Pi and everything else keep using plain http. If DuckDNS is down, a local DNS entry in the router (`<name>.duckdns.org → <HA address>`) keeps the https pages working too.
 - Some routers block names that point at local addresses ("DNS rebind protection"); add the name as an exception, or add the local DNS entry above.
 - Needs Home Assistant OS (or Supervised). On other installations, point *Settings → Web server → HTTPS* at certificate files of your own.
 
-## Screens that start automatically
+## Screens: TVs and Raspberry Pi
 
-Under *Settings* you add screens that are turned on and given the full-screen page any number of minutes before a routine, and that can be turned off when the routine is done. Which screens a routine starts is chosen under the routine (*Routines → Screens*). The default is set under *Settings*, and from the start it is all screens.
+Under *Settings → Screens* you add TVs and Raspberry Pis, which are turned on and given their page any number of minutes before a routine (or while their board or a board by the calendar is shown), and that can be turned off when the routine is done. Which screens show a routine is chosen under the routine (*Routines → Screens*). The default is set under *Settings*, and from the start it is all screens.
 
 - **Smart TVs**: the TV is woken (with Wake-on-LAN too if you fill in the MAC address) and the page opens in the TV's browser. Once it has opened, HA presses OK, so the page goes full screen without the browser's bar (and sound is allowed in the browser).
   - **Before switching**, the TV's input and volume are noted. Optionally the volume is set with a slider for the routine.
@@ -105,7 +106,7 @@ When no routine is shown, the page is completely black (can be turned off under 
 
 ## Built to stay on around the clock
 
-The full-screen page works on old smart TVs, phones and a Raspberry Pi in kiosk mode. It reloads itself when HA or the integration has restarted, after a longer outage, every six hours when no routine is shown, and if something went wrong in the page. It only reloads when the server answers, so it never gets stuck on an error page. Example for a Raspberry Pi:
+The screens' pages work on old smart TVs, phones and a Raspberry Pi in kiosk mode. It reloads itself when HA or the integration has restarted, after a longer outage, every six hours when no routine is shown, and if something went wrong in the page. It only reloads when the server answers, so it never gets stuck on an error page. Example for a Raspberry Pi:
 
 ```
 chromium-browser --kiosk --noerrdialogs --autoplay-policy=no-user-gesture-required http://<HA address>:8124/
@@ -113,7 +114,7 @@ chromium-browser --kiosk --noerrdialogs --autoplay-policy=no-user-gesture-requir
 
 ## Backup
 
-*Settings → Backup*: **Download** saves everything in Bildschema in one zip file – routines (timed and untimed), boards (with scores and ticks), settings, uploaded pictures and sound clips, the remote control's users, the key in the display addresses and the SSH key for Raspberry Pi (keep the file safe). **Restore from file** replaces everything with the file's contents; what was there is saved first (the three latest in `config/bildschema_backups/`) so **Undo the last restore** can bring it back. The https certificate and DuckDNS token are not included – they belong to the DuckDNS app. With a **password** the file is encrypted (AES-256); the password is needed to restore it and can't be recovered. In the standalone version the logins to the calendars are only included in a password protected backup.
+*Settings → Backup*: **Download** saves routines (timed and untimed), boards (with scores and ticks), settings, uploaded pictures and sound clips in one zip file. With **Include user accounts and logins** (and a password, typed twice) the file is encrypted (AES-256) and also holds the remote control's accounts, the key in the display addresses, the SSH key for Raspberry Pi and, in the standalone version, the calendar logins and paired devices; the password is needed to restore it and can't be recovered. **Restore from file** replaces routines, boards, settings, pictures and sounds; accounts, logins and keys that are already here are kept (same name: the one here wins) and new ones in the file are added. What was there is saved first (the three latest in `config/bildschema_backups/`) so **Undo the last restore** can bring it back exactly. The https certificate and DuckDNS token are not included – they belong to the DuckDNS app.
 
 ## Installation
 

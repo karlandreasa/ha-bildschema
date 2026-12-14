@@ -77,9 +77,14 @@ class Devices:
     def backup(self) -> dict[str, Any]:
         return {"devices": self.devices, "dacp": self.dacp}
 
-    async def async_restore(self, data: dict[str, Any]) -> None:
+    async def async_restore(self, data: dict[str, Any], merge: bool = True) -> None:
+        """From a backup: the devices paired here stay and the file's new ones are added (not `merge`: exactly the file's)."""
         await self.async_stop()
-        self.devices, self.dacp = data.get("devices", []), data.get("dacp") or self.dacp
+        if merge:
+            have = {d.get("entity") for d in self.devices}
+            self.devices = self.devices + [d for d in data.get("devices", []) if d.get("entity") not in have]
+        else:
+            self.devices, self.dacp = data.get("devices", []), data.get("dacp") or self.dacp
         await self._save()
 
     # ------------------------------------------------------------------ lookups

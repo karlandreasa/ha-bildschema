@@ -56,7 +56,7 @@ async def main():
     played.clear()
     await b.async_set([{"type": "checklist", "title": "Hem", "items": [{"text": "Jacka"}, {"text": "Skor"}], "sound": snd(start="builtin:gong", done="builtin:klart")},
                        {"type": "progress", "title": "Läxor", "rows": [{"name": "Matte", "parts": 1}, {"name": "Svenska", "parts": 1}],
-                        "sound": snd(row="builtin:dubbelpling", done="builtin:klart")}], {}, {})
+                        "sound": snd(row="builtin:dubbelpling", done="builtin:klart")}], {})
     cl, pg = b.boards
     await settle()
     assert played == [], played  # nothing was shown before

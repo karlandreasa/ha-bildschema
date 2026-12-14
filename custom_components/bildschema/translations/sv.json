@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Bildschema",
-        "description": "Lägger till fliken **Bildschema** i sidomenyn. Där skapar du rutiner, väljer kalender och hittar adressen till helskärmssidan."
+        "description": "Lägger till fliken **Bildschema** i sidomenyn. Där skapar du rutiner, väljer kalender och hittar skärmarnas adresser."
       }
     },
     "abort": {
@@ -100,7 +100,7 @@
         },
         "place": {
           "name": "Var",
-          "description": "Skärmens namn, eller en adress: http:full, http:timeline, http:now, https:full, https:timeline, https:now."
+          "description": "Skärmens namn eller id (varje skärm visar en tavla åt gången)."
         }
       }
     },
@@ -110,7 +110,7 @@
       "fields": {
         "place": {
           "name": "Var",
-          "description": "Skärmens namn, eller en adress: http:full, http:timeline, http:now, https:full, https:timeline, https:now."
+          "description": "Skärmens namn eller id (varje skärm visar en tavla åt gången)."
         }
       }
     },

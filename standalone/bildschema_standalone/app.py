@@ -13,19 +13,19 @@ import socket
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 from aiohttp import web
 
-from bildschema_core import api
+from bildschema_core import api, files
 from bildschema_core.backup import MAX_RESTORE_BYTES, async_make_zip, async_restore, password_header
 from bildschema_core.boards import BoardManager
-from bildschema_core.const import SOUND_MIME, VERSION
-from bildschema_core.errors import BildschemaError, error
+from bildschema_core.const import VERSION
+from bildschema_core.errors import BildschemaError
 from bildschema_core.i18n import tr
 from bildschema_core.manager import BildschemaManager
 from bildschema_core.server import DisplayServer
+from bildschema_core.showing import Showing
 from bildschema_core.users import SESSION_DAYS, Users
 
 from . import kiosk, remote_access, system  # noqa: F401 – their panel commands
@@ -41,8 +41,6 @@ _LOGGER = logging.getLogger("bildschema")
 CORE_WEB = Path(api.__file__).parent / "web"
 OWN_WEB = Path(__file__).parent / "web"
 COOKIE = "bildschema_session"
-MAX_UPLOAD = 50 * 1024 * 1024
-MAX_IMAGE_UPLOAD = 30 * 1024 * 1024
 STATIC_NAME = re.compile(r"^[\w.-]+\.(js|png|svg|css|json)$")
 
 
@@ -220,89 +218,30 @@ class Server(DisplayServer):
     async def _api_image(self, request: web.Request) -> web.StreamResponse:
         if not self._user(request):
             raise web.HTTPUnauthorized()
-        path = self.manager.image_path(request.match_info["image_id"])
-        if path is None or not await self.p.run(path.is_file):
-            raise web.HTTPNotFound()
-        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+        return await files.image(self.p, request.match_info["image_id"])
 
     async def _api_still(self, request: web.Request) -> web.StreamResponse:
         if not self._user(request):
             raise web.HTTPUnauthorized()
-        try:
-            path = await self.manager.async_still_path(request.match_info["image_id"], int(request.match_info["frame"]))
-        except ValueError:
-            path = None
-        if path is None:
-            raise web.HTTPNotFound()
-        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+        return await files.still(self.p, request.match_info["image_id"], request.match_info["frame"])
 
     async def _api_photo(self, request: web.Request) -> web.StreamResponse:
         if not self._user(request):
             raise web.HTTPUnauthorized()
-        boards = self.p.objects.get("boards")
-        path = await boards.async_photo(request.match_info["board_id"], request.match_info["key"]) if boards else None
-        if path is None:
-            raise web.HTTPNotFound()
-        return web.FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+        return await files.photo(self.p, request.match_info["board_id"], request.match_info["key"])
 
     async def _api_sound(self, request: web.Request) -> web.StreamResponse:
-        # No login, as in Home Assistant: speakers can't log in, and the files are not private.
-        path = self.manager.sound_path(request.match_info["sound_id"])
-        if path is None or not await self.p.run(path.is_file):
-            raise web.HTTPNotFound()
-        mime = SOUND_MIME.get(path.suffix.lstrip("."), "application/octet-stream")
-        return web.FileResponse(path, headers={"Content-Type": mime, "Cache-Control": "public, max-age=86400"})
-
-    async def _file_field(self, request: web.Request):
-        reader = await request.multipart()
-        field = await reader.next()
-        while field is not None and field.name != "file":
-            field = await reader.next()
-        return field
+        return await files.sound(self.p, request.match_info["sound_id"])
 
     async def _upload_image(self, request: web.Request) -> web.Response:
         if not self._admin(request):
             return web.json_response({"message": "Admin only"}, status=403)
-        field = await self._file_field(request)
-        if field is None:
-            return web.json_response({"message": "No file"}, status=400)
-        chunks, size = [], 0
-        while chunk := await field.read_chunk(256 * 1024):
-            size += len(chunk)
-            if size > MAX_IMAGE_UPLOAD:
-                return web.json_response({"message": tr(self.p.language, "Filen är för stor (max {mb} MB)", mb=MAX_IMAGE_UPLOAD // 1048576)}, status=413)
-            chunks.append(chunk)
-        try:
-            image = await self.manager.async_add_image_bytes(b"".join(chunks), Path(field.filename or "").stem, photo=request.query.get("photo") == "1")
-        except BildschemaError as err:
-            return web.json_response({"message": str(err)}, status=400)
-        return web.json_response({"image": image})
+        return await files.upload_image(self.p, request)
 
     async def _upload_sound(self, request: web.Request) -> web.Response:
         if not self._admin(request):
             return web.json_response({"message": "Admin only"}, status=403)
-        field = await self._file_field(request)
-        if field is None:
-            return web.json_response({"message": "No file"}, status=400)
-        mgr = self.manager
-        await self.p.run(lambda: mgr.sound_dir.mkdir(parents=True, exist_ok=True))
-        suffix = Path(field.filename or "").suffix.lower()[:8]
-        tmp = Path(await self.p.run(lambda: tempfile.mkstemp(suffix=suffix, dir=mgr.sound_dir)[1]))
-        size = 0
-        try:
-            with tmp.open("wb") as out:  # noqa: ASYNC230 – small writes
-                while chunk := await field.read_chunk(256 * 1024):
-                    size += len(chunk)
-                    if size > MAX_UPLOAD:
-                        return web.json_response({"message": tr(self.p.language, "Filen är för stor (max {mb} MB)", mb=MAX_UPLOAD // 1048576)}, status=413)
-                    out.write(chunk)
-            try:
-                sound = await mgr.async_import_sound(tmp, Path(field.filename or "clip").stem)
-            except BildschemaError as err:
-                return web.json_response({"message": str(err)}, status=400)
-        finally:
-            await self.p.run(lambda: tmp.unlink(missing_ok=True))
-        return web.json_response({"sound": sound})
+        return await files.upload_sound(self.p, request)
 
     async def _qr(self, request: web.Request) -> web.Response:
         """A QR code (SVG) of ?d=… – for the Tailscale login link and the address on the local screen."""
@@ -412,7 +351,7 @@ class App:
         await devices.async_load()
         p.objects.clear()
         p.objects.update(manager=manager, server=server, sounds=sounds, screens=screens, boards=boards, users=users, rescue=rescue, calendars=calendars,
-                         devices=devices)
+                         devices=devices, showing=Showing(p))
         await server.async_apply()
         sounds.start()
         boards.start()

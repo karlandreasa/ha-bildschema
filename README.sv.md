@@ -11,10 +11,10 @@ Gör händelserna i en kalender (t.ex. Google Kalender) till en bild-tidslinje s
    - **Vecka eller månad** (med veckonummer – klicka på ett för att öppna veckan), och **andra kalendrar** (jobb, helgdagar …) kan visas bredvid i egna färger. De visas bara – det är bara den valda kalendern som styr skärmarna. Valen kommer ihåg, men kalendern öppnar alltid på idag.
    - På en **mycket bred skärm** (t.ex. ultrawide) ligger kalendern bredvid rutineditorn i stället för på en egen flik: ändra ett moments minuter så följer sluttiderna i kalendern med direkt.
    - På **mobilen** ligger flikarna längst ner på skärmen.
-3. **Förhandsvisning**: se hur skärmarna ser ut just nu, eller spela upp en rutin i valfritt skärmformat utan att skärmarna påverkas.
-4. **Inställningar** (⚙ uppe till höger): helskärmssidan har en **egen liten webbserver** (standard `http://<HA-adress>:8124/`) och kräver ingen inloggning i Home Assistant. HTTPS (för DAKboard, ställs in automatiskt) och åtkomstnyckel är valbart. Här finns också ljud, utseende och skärmar.
+3. **Förhandsvisning**: se exakt vad en skärms sida visar just nu (även när tv:n är avstängd), eller spela upp en rutin eller tavla på den skärmen i valfritt skärmformat utan att skärmarna påverkas.
+4. **Inställningar** (⚙ uppe till höger): varje **skärm** har en egen sida i Bildschemas **egna lilla webbserver** (standard `http://<HA-adress>:8124/`), som inte kräver någon inloggning i Home Assistant. HTTPS (för https-sidor, ställs in automatiskt) och åtkomstnyckel är valbart. Här finns också ljud, utseende och skärmar.
 
-## Helskärmssidan
+## Skärmens sida
 
 - Stor digital klocka överst.
 - En ruta per moment, bredd i proportion till tiden (20 min = 4 × bredden av 5 min). Halvblekt bild som bakgrund och total tid nedtill.
@@ -41,13 +41,13 @@ Under **Rutiner**, nedanför rutinerna, gör du **tavlor** – saker att visa n�
 - **Highscore**: namn och poäng, sorterade, med enhet (poäng, sidor, minuter …). Högst eller lägst först. Poäng ges i panelen (+1/−1) eller från automationer.
 - **Checklista**, t.ex. "När vi kommer hem": punkterna bockas av genom att trycka på skärmen (pekskärmar), i panelen eller från automationer. De bockas ur varje dag vid vald tid, eller bara för hand.
 - **Fotovisare**: bilderna tonar över i varandra med långsam zoom och panorering (Ken Burns). Ladda upp bilder och/eller välj en mapp i HA:s *Media* (även undermappar; bilderna förminskas automatiskt för skärmen).
-- **Webbsida**: valfri webbsida i helskärm, med förstoring, omladdning och klocka i hörnet om du vill. Vissa webbplatser tillåter inte att de visas inuti en annan sida; i DAKboard (https) fungerar bara https-sidor.
+- **Webbsida**: valfri webbsida i helskärm, med förstoring, omladdning och klocka i hörnet om du vill. Vissa webbplatser tillåter inte att de visas inuti en annan sida; på https-sidor fungerar bara webbsidor med https.
 
-Under *Inställningar → Tavlor – var de visas* väljer du för var och en av helskärmssidans adresser (hela sidan, tidslinjen, aktuellt moment – över http, och https för DAKboard) och varje skärm (tv/Pi) vilka tavlor den visar: **när ingen rutin pågår** (en skärm slås på och hålls på – på natten släcks den, om inte *Även på natten* är ikryssat), eller **enligt kalendern** – medan en händelse med tavlans namn pågår, precis som en rutin (skärmen kan slås på för den och ställs tillbaka efteråt). Tavlor kan också läggas in i kalendern från panelen, med valfri sluttid. Flera tavlor turas om. En minut efter att en rutin är klar tar tavlorna över.
+Varje skärm har **en tavla för när inget annat visas** (*Inställningar → Skärmar*, förval ingen; på natten släcks den om inte *Även på natten* är ikryssat). En tv eller Raspberry Pi med tavla hålls på. Tavlor kan också gå **enligt kalendern**: medan en händelse med tavlans namn pågår visas tavlan på skärmarna som är valda under tavlan, precis som en rutin (skärmen slås på, och pågår en rutin samtidigt delas skärmen). Tavlor kan också läggas in i kalendern från panelen, med valfri sluttid.
 
-**Visa nu**: på en tavlas sida väljer du adress eller skärm och trycker *Visa nu* (en avstängd skärm slås på). Den visas tills du trycker *Sluta visa*, skärmen stängs av eller en rutin börjar där – varje adress och skärm för sig, så olika tavlor kan visas på olika ställen samtidigt. **På natten** kan tavlorna släckas (svart, eller genomskinligt i DAKboard); rutiner visas alltid, och en adress kan undantas. Ändringar syns på skärmarna direkt.
+**Visa nu**: på en tavlas sida väljer du skärm och trycker *Visa nu* (en avstängd skärm slås på). Den visas tills du trycker *Sluta visa* eller en rutin börjar på skärmen – varje skärm för sig. **På natten** kan tavlorna släckas (svart, eller genomskinligt på en sida med genomskinlig bakgrund); rutiner visas alltid. Ändringar syns på skärmarna direkt. Ordningen på en skärm: *Visa nu* → delad skärm → rutin → tavla enligt kalendern → skärmens egen tavla → natt.
 
-**Från resten av Home Assistant**: varje adress och skärm får en väljare (`select.bildschema_tavla_pa_…`) för vilken tavla som visas nu, och varje skärm en strömbrytare (`switch.bildschema_…`): på = sidan öppnas (tv:n slås på), av = skärmen återställs. De kan läggas på instrumentpaneler och användas i automationer.
+**Från resten av Home Assistant**: varje skärm får en väljare (`select.bildschema_tavla_pa_…`) för vilken tavla som visas nu, och varje tv/Pi en strömbrytare (`switch.bildschema_…`): på = sidan öppnas (tv:n slås på), av = skärmen återställs. De kan läggas på instrumentpaneler och användas i automationer.
 
 Highscore-listor med många namn läggs i två kolumner, och blir de ändå för långa rullar listan långsamt.
 
@@ -62,35 +62,36 @@ Varje rutin kan spela ljud eller läsa upp text **när ett moment börjar**, **e
 Det finns inbyggda ljud, och du kan ladda upp egna klipp, även ur videofiler. Med ffmpeg (finns i Home Assistant OS) konverteras de till mp3 med jämn ljudnivå. Klippen sparas i `config/bildschema_sounds/` och syns alltså inte bland din musik i HA:s mediabibliotek.
 
 - **Högtalare i Home Assistant**: Sonos fungerar direkt. AirPlay 2 fungerar via Music Assistant (öppen källkod) eller Apple TV-integrationen (HomePod). Music Assistant hanterar även Chromecast, Snapcast och Squeezebox. Högtalare med stöd för *utrop* (t.ex. Sonos och Music Assistant) pausar musiken och fortsätter efter ljudet. Ljuden spelas av HA, så de hörs även när ingen skärm är på. Uppläsning på högtalare kräver en TTS-tjänst (väljs under *Inställningar*).
-- **I webbläsaren**: ljuden kan också spelas på helskärmssidan, och uppläsning görs då av webbläsarens egen talsyntes. Webbläsare spelar bara ljud efter ett tryck på skärmen. Chromium i kioskläge kan startas med `--autoplay-policy=no-user-gesture-required`.
+- **I webbläsaren**: ljuden kan också spelas på skärmarnas sidor, och uppläsning görs då av webbläsarens egen talsyntes. Webbläsare spelar bara ljud efter ett tryck på skärmen. Chromium i kioskläge kan startas med `--autoplay-policy=no-user-gesture-required`.
 
-## Delsidor för inbäddning (t.ex. DAKboard)
+## Webbsidor och https-sidor (t.ex. för DAKboard)
 
-- `http://<HA-adress>:8124/?view=timeline` visar bara tidslinjen (rutorna och staplarna), utan klocka och stor ruta.
-- `http://<HA-adress>:8124/?view=now` visar bara den stora rutan med rubrik, tid och stapel.
-- Lägg till `&bg=transparent` för genomskinlig bakgrund.
+Förutom tv-apparater och Raspberry Pi finns två sorters skärmar under *Inställningar → Skärmar* som bara är en sida:
 
-Adresserna finns färdiga att kopiera under *Inställningar*. DAKboard använder https och kan därför bara bädda in sidan om den också använder https – se nedan.
+- **Webbsida**: öppnas i valfri webbläsare (surfplatta, mobil, tv). Den första heter *Helskärmssidan* och har kvar den gamla adressen `http://<HA-adress>:8124/`.
+- **Https-sida**: samma sida över https, för tjänster som bara bäddar in https-sidor (t.ex. DAKboard: lägg till ett block av typen *Website* och klistra in adressen). Med *Genomskinlig bakgrund* syns tjänstens egen bakgrund igenom.
 
-## HTTPS för DAKboard, utan att något syns från internet
+Varje skärm har hela sidan som adress; med *+ Lägg till adress* får den också *Bara tidslinjen* (`view=timeline`, utan klocka och stor ruta) och *Bara aktuellt moment* (`view=now`). Alla adresser finns färdiga att kopiera under skärmen.
 
-*Inställningar → HTTPS för DAKboard* ställer in allt med ett gratis namn från [DuckDNS](https://www.duckdns.org) som pekar på Home Assistants **lokala** adress. Du loggar in hos DuckDNS, lägger till ett namn och klistrar in namnet och din token i Bildschema. Sedan gör Bildschema själv följande:
+## HTTPS med DuckDNS, utan att något syns från internet
+
+*Inställningar → HTTPS med DuckDNS* ställer in allt med ett gratis namn från [DuckDNS](https://www.duckdns.org) som pekar på Home Assistants **lokala** adress. Du loggar in hos DuckDNS, lägger till ett namn och klistrar in namnet och din token i Bildschema. Sedan gör Bildschema själv följande:
 
 1. kontrollerar namn och token och pekar namnet på HA:s lokala adress (t.ex. `192.168.1.50`),
 2. installerar och ställer in den officiella appen **Duck DNS**, som hämtar ett certifikat från Let's Encrypt via DNS (inga öppna portar) till `/ssl/bildschema-fullchain.pem` / `bildschema-privkey.pem`, så att filer som HA själv kan använda lämnas orörda,
-3. startar HTTPS på port **8125** bredvid vanlig http på 8124 och visar färdiga https-adresser för DAKboard,
+3. startar HTTPS på port **8125** bredvid vanlig http på 8124 (adresserna finns under *Inställningar → Skärmar* → din https-sida),
 4. håller det igång: förnyade certifikat läses in utan omstart, och om HA:s lokala adress ändras uppdateras DuckDNS.
 
 En checklista visar att appen är igång, att namnet pekar på HA, när certifikatet går ut, att HTTPS är igång och att din webbläsare når adressen.
 
 - **Ingenting går att nå utifrån**: inga portar öppnas. Det enda som syns offentligt är att namnet finns och att det pekar på en lokal adress.
-- **Bara DAKboard är beroende av DuckDNS**: tv:n, Raspberry Pi:n och allt annat fortsätter använda vanlig http. Om DuckDNS ligger nere håller en lokal DNS-post i routern (`<namn>.duckdns.org → <HA-adress>`) även DAKboard igång.
+- **Bara https-sidorna är beroende av DuckDNS**: tv:n, Raspberry Pi:n och allt annat fortsätter använda vanlig http. Om DuckDNS ligger nere håller en lokal DNS-post i routern (`<namn>.duckdns.org → <HA-adress>`) även https-sidorna igång.
 - Vissa routrar spärrar namn som pekar på lokala adresser ("DNS rebind-skydd"). Lägg då till namnet som undantag, eller lägg in den lokala DNS-posten ovan.
 - Kräver Home Assistant OS (eller Supervised). På andra installationer kan du peka *Inställningar → Webbserver → HTTPS* på egna certifikatfiler.
 
-## Skärmar som startas automatiskt
+## Skärmar: tv-apparater och Raspberry Pi
 
-Under *Inställningar* lägger du till skärmar som slås på och får helskärmssidan ett valfritt antal minuter före en rutin, och som kan stängas av när rutinen är klar. Vilka skärmar en rutin startar väljer du under rutinen (*Rutiner → Skärmar*). Förvalet ställer du in under *Inställningar*, och från början gäller alla skärmar.
+Under *Inställningar → Skärmar* lägger du till tv-apparater och Raspberry Pi, som slås på och får sin sida ett valfritt antal minuter före en rutin (eller medan deras tavla eller en tavla enligt kalendern visas), och som kan stängas av när rutinen är klar. Vilka skärmar som visar en rutin väljer du under rutinen (*Rutiner → Skärmar*). Förvalet ställer du in under *Inställningar*, och från början gäller alla skärmar.
 
 - **Smart-tv**: tv:n väcks (även med Wake-on-LAN om du fyller i MAC-adressen) och sidan öppnas i tv:ns webbläsare. När den har öppnats trycker HA på OK, så att sidan går till helskärm utan webbläsarens list (och ljud tillåts i webbläsaren).
   - **Innan tv:n byter** noteras ingång och volym. Volymen kan också ställas in med ett reglage för rutinen.
@@ -105,7 +106,7 @@ När ingen rutin visas är sidan helt svart (kan stängas av under *Inställning
 
 ## Tålig för att stå på dygnet runt
 
-Helskärmssidan fungerar i gamla smart-tv-apparater, telefoner och Raspberry Pi i kioskläge. Den laddar om sig själv när HA eller integrationen startats om, efter ett längre avbrott, var sjätte timme när ingen rutin visas och om något gått fel i sidan. Den laddar bara om när servern svarar, så den fastnar aldrig på en felsida. Exempel för Raspberry Pi:
+Skärmarnas sidor fungerar i gamla smart-tv-apparater, telefoner och Raspberry Pi i kioskläge. Den laddar om sig själv när HA eller integrationen startats om, efter ett längre avbrott, var sjätte timme när ingen rutin visas och om något gått fel i sidan. Den laddar bara om när servern svarar, så den fastnar aldrig på en felsida. Exempel för Raspberry Pi:
 
 ```
 chromium-browser --kiosk --noerrdialogs --autoplay-policy=no-user-gesture-required http://<HA-adress>:8124/
@@ -113,7 +114,7 @@ chromium-browser --kiosk --noerrdialogs --autoplay-policy=no-user-gesture-requir
 
 ## Säkerhetskopia
 
-*Inställningar → Säkerhetskopia*: **Ladda ner** sparar allt i Bildschema i en zip-fil – rutiner (med och utan tid), tavlor (med poäng och avbockningar), inställningar, uppladdade bilder och ljudklipp, fjärrkontrollens användare, nyckeln i visningsadresserna och SSH-nyckeln för Raspberry Pi (förvara filen säkert). **Återställ från fil** ersätter allt med filens innehåll; det som fanns innan sparas först (de tre senaste i `config/bildschema_backups/`) så att **Ångra senaste återställning** kan ta tillbaka det. Https-certifikatet och DuckDNS-token ingår inte – de ägs av DuckDNS-appen. Med ett **lösenord** krypteras filen (AES-256); lösenordet behövs vid återställning och går inte att få tillbaka. I den fristående versionen följer inloggningarna till kalendrarna bara med i en lösenordsskyddad säkerhetskopia.
+*Inställningar → Säkerhetskopia*: **Ladda ner** sparar rutiner (med och utan tid), tavlor (med poäng och avbockningar), inställningar, uppladdade bilder och ljudklipp i en zip-fil. Med **Inkludera användarkonton och inloggningar** (och ett lösenord, skrivet två gånger) krypteras filen (AES-256) och innehåller också fjärrkontrollens konton, nyckeln i visningsadresserna, SSH-nyckeln för Raspberry Pi och, i den fristående versionen, inloggningarna till kalendrarna och parkopplade enheter; lösenordet behövs vid återställning och går inte att få tillbaka. **Återställ från fil** ersätter rutiner, tavlor, inställningar, bilder och ljud; konton, inloggningar och nycklar som redan finns behålls (samma namn: det som finns vinner) och nya i filen läggs till. Det som fanns innan sparas först (de tre senaste i `config/bildschema_backups/`) så att **Ångra senaste återställning** kan ta tillbaka exakt det. Https-certifikatet och DuckDNS-token ingår inte – de ägs av DuckDNS-appen.
 
 ## Installation
 

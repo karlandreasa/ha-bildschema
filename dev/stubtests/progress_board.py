@@ -13,12 +13,12 @@ async def main():
     m = BildschemaManager(P); await m.async_load()
     b = Boards(P, m); await b.async_load()
     P.objects.update(manager=m, boards=b)
-    user = api.Caller(admin=False, token="t2", sign=lambda path, ttl: path)
+    user = api.Caller(admin=False, token="t2", sign=lambda path, ttl: path, user="u1")
     admin = api.Caller(admin=True, token="t1", sign=lambda path, ttl: path)
     run = lambda c, msg: api.run(P, c, msg)  # noqa: E731
     # Thursday 2026-12-10, 12:00 (UTC); maths resets on Fridays at 03:00, Swedish has no weekday.
     NOW[0] = dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.timezone.utc)
-    await run(admin, {"type": "bildschema/save_boards", "places": {}, "night": {}, "boards": [{"type": "progress", "title": "Läxor", "rows": [
+    await run(admin, {"type": "bildschema/save_boards", "night": {}, "boards": [{"type": "progress", "title": "Läxor", "remote_users": ["u1"], "rows": [
         {"name": "Matte", "parts": 3, "reset_day": 4, "reset_time": "03:00"}, {"name": "Svenska", "parts": 2, "reset_day": None}]}]})
     bd = b.boards[0]; ma, sv = bd["rows"]
     m.settings["remote_pinned"] = [f"b:{bd['id']}"]

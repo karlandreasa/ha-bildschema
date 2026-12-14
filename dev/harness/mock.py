@@ -1,4 +1,4 @@
-import json, os, sys, time, http.server, pathlib
+import json, os, sys, time, http.server, pathlib, urllib.parse
 REPO = pathlib.Path(__file__).resolve().parents[2]
 HTML_PATH = REPO / "core/bildschema_core/web/display.html"
 BOOTID = ["b1"]
@@ -100,6 +100,8 @@ class H(http.server.BaseHTTPRequestHandler):
         if MODE.startswith("agenda"):
             done = {"agenda": set(), "agenda2": {"Klä på dig","Borsta tänderna"}, "agendaall": {t for t,_,_ in steps}}[MODE]
             r = {"id":"a1","name":"Lördag","agenda":True,"start":now-3600000,"end":now+3600000,"manual":False,
-                 "steps":[{"id":i,"title":t,"minutes":1,"done":t in done,"image":(f"image/{i}" if i!="walk" else None),"still":None,"transparent":(i in ("wake","teeth","coat")),"view":None} for t,i,m in steps],"cues":None,"list_only":os.environ.get("LISTONLY")=="1","display":os.environ.get("DISP"),"touch":os.environ.get("TOUCH")=="1","key":"r1|x","scale":({"w":int(os.environ["RW"]),"h":int(os.environ.get("RH","100"))} if os.environ.get("RW") else None)}
-        self.send(json.dumps({"now":now,"time_zone":"Europe/Stockholm","routine":r,"next":{"name":"Kvällsrutin","start":now+3*3600000},"theme":os.environ.get("THEME","dark"),"show_seconds":True,"text_size":int(os.environ.get("TS","1")),"text_sizes":json.loads(os.environ.get("TSZ","{}")),"show_total":False,"dim_done":False,"blur_bg":True,"error":None,"utc_offset":3600,"version":"t","boot":BOOTID[0],"board":board,"rev":None}), "application/json")
+                 "steps":[{"id":i,"title":t,"minutes":1,"done":t in done,"image":(f"image/{i}" if i!="walk" else None),"still":None,"transparent":(i in ("wake","teeth","coat")),"view":None} for t,i,m in steps],"cues":None,"display":os.environ.get("DISP"),"touch":os.environ.get("TOUCH")=="1","key":"r1|x","scale":({"w":int(os.environ["RW"]),"h":int(os.environ.get("RH","100"))} if os.environ.get("RW") else None)}
+        self.send(json.dumps({"now":now,"time_zone":"Europe/Stockholm","routine":r,"next":{"name":"Kvällsrutin","start":now+3*3600000},"theme":os.environ.get("THEME","dark"),"show_seconds":True,"text_size":int(os.environ.get("TS","1")),"text_sizes":json.loads(os.environ.get("TSZ","{}")),"show_total":False,"dim_done":False,"blur_bg":True,"error":None,"utc_offset":3600,"version":"t","boot":BOOTID[0],"board":board,"rev":None,
+            # how the page is laid out (the engine: the address's view=, else the routine's choice)
+            "layout":(__import__("urllib.parse").parse.parse_qs(__import__("urllib.parse").parse.urlparse(self.path).query).get("view") or [{"list":"timeline","now":"now"}.get(os.environ.get("DISP") or "", "full")])[0]}), "application/json")
 http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[2])), H).serve_forever()

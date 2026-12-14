@@ -7,23 +7,18 @@ so they sound even when no display is open.
 from __future__ import annotations
 
 import logging
-import tempfile
-from pathlib import Path
-from datetime import datetime, timedelta
-from typing import Any, Callable
+from typing import Any
 
 from aiohttp import web
 
 from homeassistant.components.http import HomeAssistantView
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.event import async_track_point_in_utc_time, async_track_time_interval
 from homeassistant.helpers.http import KEY_HASS
 from homeassistant.helpers.network import NoURLAvailableError, get_url
-from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, SOUND_MIME
-from .i18n import is_swedish, tr
+from .i18n import tr
+from .core import files
 from .core.sound import SoundScheduler as _CoreSounds
 from .core.sound_cues import fill
 from .platform_ha import HaPlatform
@@ -31,8 +26,6 @@ from .platform_ha import HaPlatform
 _LOGGER = logging.getLogger(__name__)
 
 SOUND_API = "/api/bildschema/sound"
-MAX_UPLOAD = 50 * 1024 * 1024
-MAX_IMAGE_UPLOAD = 30 * 1024 * 1024
 MEDIA_ANNOUNCE = 1048576             # MediaPlayerEntityFeature.MEDIA_ANNOUNCE
 
 
@@ -84,13 +77,12 @@ class SoundView(HomeAssistantView):
     requires_auth = False
 
     async def get(self, request: web.Request, sound_id: str) -> web.StreamResponse:
-        hass = request.app[KEY_HASS]
-        mgr = hass.data.get(DOMAIN, {}).get("manager")
-        path = mgr.sound_path(sound_id) if mgr else None
-        if path is None or not await hass.async_add_executor_job(path.is_file):
-            raise web.HTTPNotFound()
-        mime = SOUND_MIME.get(path.suffix.lstrip("."), "application/octet-stream")
-        return web.FileResponse(path, headers={"Content-Type": mime, "Cache-Control": "public, max-age=86400"})
+        return await files.sound(HaPlatform.of(request.app[KEY_HASS]), sound_id)
+
+
+def _admin(request: web.Request) -> bool:
+    user = request.get("hass_user")
+    return user is not None and user.is_admin
 
 
 class UploadSoundView(HomeAssistantView):
@@ -101,37 +93,9 @@ class UploadSoundView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
-        hass = request.app[KEY_HASS]
-        user = request.get("hass_user")
-        if user is None or not user.is_admin:
+        if not _admin(request):
             return self.json_message("Admin only", status_code=403)
-        mgr = hass.data.get(DOMAIN, {}).get("manager")
-        if mgr is None:
-            return self.json_message("Not loaded", status_code=503)
-        reader = await request.multipart()
-        field = await reader.next()
-        while field is not None and field.name != "file":
-            field = await reader.next()
-        if field is None:
-            return self.json_message("No file", status_code=400)
-        name = Path(field.filename or "clip").stem
-        suffix = Path(field.filename or "").suffix.lower()[:8]
-        tmp = Path(await hass.async_add_executor_job(lambda: tempfile.mkstemp(suffix=suffix, dir=mgr.sound_dir)[1]))
-        size = 0
-        try:
-            with await hass.async_add_executor_job(tmp.open, "wb") as out:
-                while chunk := await field.read_chunk(256 * 1024):
-                    size += len(chunk)
-                    if size > MAX_UPLOAD:
-                        return self.json_message(tr(hass, "Filen är för stor (max {mb} MB)", mb=MAX_UPLOAD // 1048576), status_code=413)
-                    await hass.async_add_executor_job(out.write, chunk)
-            try:
-                sound = await mgr.async_import_sound(tmp, name)
-            except HomeAssistantError as err:
-                return self.json_message(str(err), status_code=400)
-        finally:
-            await hass.async_add_executor_job(lambda: tmp.unlink(missing_ok=True))
-        return self.json({"sound": sound})
+        return await files.upload_sound(HaPlatform.of(request.app[KEY_HASS]), request)
 
 
 class UploadImageView(HomeAssistantView):
@@ -142,27 +106,6 @@ class UploadImageView(HomeAssistantView):
     requires_auth = True
 
     async def post(self, request: web.Request) -> web.Response:
-        hass = request.app[KEY_HASS]
-        user = request.get("hass_user")
-        if user is None or not user.is_admin:
+        if not _admin(request):
             return self.json_message("Admin only", status_code=403)
-        mgr = hass.data.get(DOMAIN, {}).get("manager")
-        if mgr is None:
-            return self.json_message("Not loaded", status_code=503)
-        reader = await request.multipart()
-        field = await reader.next()
-        while field is not None and field.name != "file":
-            field = await reader.next()
-        if field is None:
-            return self.json_message("No file", status_code=400)
-        chunks, size = [], 0
-        while chunk := await field.read_chunk(256 * 1024):
-            size += len(chunk)
-            if size > MAX_IMAGE_UPLOAD:
-                return self.json_message(tr(hass, "Filen är för stor (max {mb} MB)", mb=MAX_IMAGE_UPLOAD // 1048576), status_code=413)
-            chunks.append(chunk)
-        try:
-            image = await mgr.async_add_image_bytes(b"".join(chunks), Path(field.filename or "").stem, photo=request.query.get("photo") == "1")
-        except HomeAssistantError as err:
-            return self.json_message(str(err), status_code=400)
-        return self.json({"image": image})
+        return await files.upload_image(HaPlatform.of(request.app[KEY_HASS]), request)

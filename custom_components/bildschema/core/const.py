@@ -1,7 +1,7 @@
 """Constants for the Bildschema integration."""
 
 DOMAIN = "bildschema"
-VERSION = "0.0.148"
+VERSION = "0.0.149"
 
 STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1
@@ -13,6 +13,8 @@ IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "i
 
 # Uploaded sounds are kept here (not in /media, so they don't show up among your music); built-in sounds ship in the integration's "sounds" folder.
 SOUND_DIR = "bildschema_sounds"
+MAX_UPLOAD = 50 * 1024 * 1024  # a sound clip
+MAX_IMAGE_UPLOAD = 30 * 1024 * 1024  # a picture (before it is made smaller)
 SOUND_MIME = {"mp3": "audio/mpeg", "wav": "audio/wav", "ogg": "audio/ogg", "m4a": "audio/mp4", "aac": "audio/aac", "flac": "audio/flac"}
 # id -> (Swedish name, English name, file)
 BUILTIN_SOUNDS = {
@@ -51,6 +53,15 @@ EVENT_CACHE_SECONDS = 60
 DISPLAY_LOOKBACK_HOURS = 12
 DISPLAY_LOOKAHEAD_HOURS = 72
 
+# The lists everything else uses (the panel has the same ids with their names).
+TV_TYPES = ("webos", "android", "samsung")  # TVs, reached through their integration / driver
+PI_LIKE = ("pi", "local")  # a Raspberry Pi over SSH, or this computer's own HDMI output
+PAGE_TYPES = ("web", "https")  # only a page (any browser; over https for other services, e.g. DAKboard)
+SCREEN_TYPES = TV_TYPES + PI_LIKE + PAGE_TYPES
+BOARD_TYPES = ("highscore", "checklist", "progress", "photos", "web", "split", "aquarium")  # (in the panel's order)
+THEMES = ("dark", "light", "rand", "texttv", "win95", "win98", "pastel", "pasteldark")  # the display page's themes
+VIEWS = ("timeline", "now")  # a screen's extra addresses besides the whole page: only the timeline / the current step
+
 DEFAULT_SETTINGS = {
     "calendar": None,
     "tts_engine": None,
@@ -69,7 +80,6 @@ DEFAULT_SETTINGS = {
     "key": "",
     "theme": "dark",
     "show_seconds": True,
-    "agenda_list_only": False,  # agendas: only the list on the display (each agenda can choose otherwise)
     "text_size": 1,  # 1–4: 100/115/130/150 % (text on the display page; pictures keep their size)
     "text_size_embedded": 1,  # the same for pages embedded in e.g. DAKboard
     "show_total": False,

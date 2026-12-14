@@ -273,6 +273,9 @@
   }
 
   /* ---------------------------------------------------------- the crayfish */
+  // The crayfish crawls a bit down in the sand (not on its back edge), where the items stand too – so the mound it
+  // digs and the sand it whirls up are on the bottom, not above it.
+  var CRAWL = 0.022;
   /** The crayfish facing right; the origin is the ground under its body, S its length. step: the legs and antennae,
       curl: the tail folded under (0 … 1, the hop backwards), open: the claws. */
   function paintCrayfish(ctx, lk, S, step, curl, open) {
@@ -1068,12 +1071,12 @@
   /** The crayfish's own moves: a hop backwards, digging itself down, lying buried (a mound), coming up again.
       Returns true while one of them is going on (no ordinary steering then). */
   Tank.prototype._crayfish = function (s, now, dt, W, sand) {
-    var g = sand(clamp(s.x, 0, 1)) - 0.004, t;
+    var g = sand(clamp(s.x, 0, 1)) + CRAWL, t;
     if (s.mode === "hop") {
       t = (now - s.hopT) / 800;
       if (t >= 1) { s.mode = "wander"; s.until = 0; s.curl = 0; s.y = g; this._puff(s.x, g + 0.004, 10, s.L); return true; }
       s.x = s.hx0 + (s.hx1 - s.hx0) * (1 - (1 - t) * (1 - t));
-      s.y = sand(clamp(s.x, 0, 1)) - 0.004 - Math.sin(Math.PI * t) * 0.07;
+      s.y = sand(clamp(s.x, 0, 1)) + CRAWL - Math.sin(Math.PI * t) * 0.07;
       s.curl = Math.sin(Math.PI * Math.min(1, t * 1.6)); s.vx = s.vy = 0; s.speed = 0;
       return true;
     }
@@ -1344,7 +1347,7 @@
       s.x += s.vx * dt / W; s.y += s.vy * dt / H;
       if (s.nibAt) { s.x += (tx - s.x) * Math.min(1, dt * 2); s.y += (ty - s.y) * Math.min(1, dt * 2); s.vx = s.vy = 0; }  // nose to the bite, level
       // Stay in the water: below the surface, above the sand (bottom fish close to it).
-      var bottom = sand(clamp(s.x, 0, 1)) - (k.crawl ? 0.004 : k.bottom ? 0.03 : 0.06) - (s.inCave ? -0.1 : 0);
+      var bottom = sand(clamp(s.x, 0, 1)) - (k.crawl ? -CRAWL : k.bottom ? 0.03 : 0.06) - (s.inCave ? -0.1 : 0);
       if (s.mode === "nibble" && this.bunG) bottom = Math.max(bottom, this.bunG.by / H + 0.01);
       // On the way into the cap, shoe or castle it may go as low as the opening (the castle's gate is by the sand).
       if ((s.mode === "visit" || s.mode === "leave") && s.cave) bottom = Math.max(bottom, s.cave.hy / H + 0.01);

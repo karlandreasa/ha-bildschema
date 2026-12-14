@@ -12,12 +12,14 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import control
 from .const import DOMAIN
+from .core.const import PAGE_TYPES
 from .entity import BildschemaEntity, track_new
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, add: AddEntitiesCallback) -> None:
     def keys() -> list[str]:
-        return [s["id"] for s in hass.data[DOMAIN]["manager"].settings.get("screens") or []]
+        # (not the screens that are only a page: there is nothing to turn on)
+        return [s["id"] for s in hass.data[DOMAIN]["manager"].settings.get("screens") or [] if s.get("type") not in PAGE_TYPES]
 
     track_new(hass, entry, keys, lambda k: ScreenSwitch(hass, k), add)
 

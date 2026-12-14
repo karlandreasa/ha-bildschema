@@ -50,7 +50,9 @@ Samsung, Raspberry Pi) slås på/återställs automatiskt, ljud spelas i högtal
 `core/bildschema_core/` (kärnan, utan HA): `platform.py` (gränssnittet kärnan använder: lagring, klocka/timers,
 sökvägar, språk, notiser, kalender, media, ffmpeg, omstart), `clock.py` (`dt_util` – plattformen installerar
 sin tidsmodul; `callback`), `errors.py` (`raise error(text)` – i HA blir det HomeAssistantError),
-`manager.py`, `boards.py`, `server.py` (visningsserver), `backup.py`, `screens.py`/`sound.py`/`wakelight.py`
+`manager.py`, `boards.py`, `showing.py` (**motorn: vad en skärm visar** – sidan, förhandsvisningen, fjärrkontrollen,
+skärmstyrningen och HA:s entiteter frågar den), `migrate.py` (data från 0.0.148 → 0.0.149, en gång), `files.py` (bilder/
+stillbilder/foton/ljud som HTTP-svar + uppladdning – alla skal använder den), `server.py` (visningsserver), `backup.py`, `screens.py`/`sound.py`/`wakelight.py`
 (planeringen – när; `screens.py` har även tv-stegen och Pi/SSH – samma i båda – och når tv:n via `TvLink` från
 `_tv_link`; ljud/ljus är abstrakta metoder: `_deliver`, `_light*`),
 `control.py` (visa/sluta visa tavla, skärm på/av), `users.py` (fjärrkontrollens konton: hashade lösenord, sessioner 90 dagar, spärr vid felförsök), `api.py` (**panelens alla kommandon**: `@command(namn, schema,
@@ -411,6 +413,26 @@ Ordning (HA-versionen ska fungera efter varje steg):
    (`caveGeom` → `base`; nya sorter behöver bara sin storlek där).
    0.0.148: "Script error." utan fil och rad (inte från Bildschemas egna skript – troligen tv:ns webbläsare) räknas
    inte längre som fel som laddar om visningssidan; sparas som "~…" i `bsLastError`, panelen förklarar det.
+   0.0.149: (även: kräftan kryper en bit ner i sanden, `CRAWL` – högen och sanden den gräver upp ligger på botten.)
+   STORSTÄDNINGEN (se avsnittet nedan). Motorn `showing.py`: ordningen Visa nu → delad skärm → rutin →
+   tavla enligt kalendern → skärmens egen tavla → natt; `async_state(sid, …, part, url_view, preview)` ger sidans svar
+   (även `layout` = full|timeline|now och `clear`), förhandsvisningen (`preview_state {screen, view, routine|board}`)
+   får exakt samma svar; `windows()`/`needed()` styr skärmarna, `tidy()` (timer) städar. "Visa nu" (`overrides`/
+   `override_at` med nycklarna "screen:<id>") gäller tills en rutin för skärmen BÖRJAR. Rutiner startade för hand:
+   `manager.manual` (lista med `screens`), ersätter bara på de skärmar den nya visas. Helskärmssidan är borta: skärmtyperna
+   `web` (Webbsida) och `https` (Https-sida, f.d. DAKboard); den flyttade webbsidan har `legacy: "http"` (gamla adressen
+   utan `screen=`), https-sidan `legacy: "https"`. `screen["views"]` = extra adresser (timeline/now), `screen["board"]`
+   + `board_night` = EN tavla när inget annat visas (styrbar skärm hålls på), `screen["clear"]`. Tavlor enligt kalendern:
+   `board["screens"]` (None = alla). Ingen rotation, inga "places". Flytten (`migrate.py`, `settings["format"] = 149`).
+   Bort: places, keep_light, lead_minutes, size/oldSize, list_only/agenda_list_only, sc.routines, https-only, image
+   checked, aquarium.migrate, kiosknamn 0.0.92, säkerhetskopior före 0.0.69, `preview_board`, `remote_users` None (= alla).
+   Säkerhetskopia: utan "Inkludera användarkonton och inloggningar" inga konton/inloggningar/nycklar (adressnyckel, SSH)
+   och ingen kryptering; med = två lösenord. Återställning slår ihop konton/inloggningar/nycklar (befintligt vinner), ångra
+   = exakt (`merge=False`). Buggen bakom "förhandsvisningen visar bara klockan": två saker hette `_signed` i api.py (nu en
+   signering). Panelen: ett kort per skärm (adresser, "+ Lägg till adress", tavla, natt, genomskinlig), natten under
+   Utseende, tavlans "Var tavlan visas" (kalenderskärmar), förhandsvisningen väljer skärm/adress, en hopfällningsmekanism
+   (`data-act="fold"`, `_isOpen`), `lists` (teman, skärmtyper, tavelsorter) från kärnan. Kalendern bredvid från 1080 px
+   (kalenderkolumnen minst 290 px). Tester: `migration.py`, `day_scenario.py` (sida == förhandsvisning en hel dag).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
@@ -453,6 +475,45 @@ B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid pus
 - Tidszon från Imagers inställning, annars slås den upp vid första starten. unattended-upgrades på.
 - Källpaket för allt i avbildningen publiceras vid varje release och sparas minst 3 år (GPL). Firmware
   (Broadcom/Cypress) får spridas binärt, oförändrat, för Raspberry Pi – licenstexterna ska ligga kvar.
+
+## Storstädning av vad som visas (beslutad 2026-12-14; release 1 = 0.0.149 ✅)
+Kvar: (release 2) allt via två kommandon "visa"/"sluta visa" + skärmstyrningen som önskat läge per skärm med kö (ett steg
+i taget); bildutsnittet (zoomsidan, nedan – fråga om det oklara först). Agenda-kortet och fjärrkontrollen använder redan
+samma kommandon (agenda_check/agenda_close).
+- **Motor** `showing.py`: EN funktion avgör vad en skärm visar (tv-sida, förhandsgranskning, fjärrkontroll, skärmstyrning,
+  HA-entiteter använder den). Inga sidoeffekter vid läsning; utgånget städas av en timer (`tidy`).
+  Ordning: Visa nu → delad skärm → rutin → skärmens tavla → natt.
+- **Regler:** "Visa nu" gäller tills en rutin för skärmen BÖRJAR (inte under nedräkning). En rutin visas bara på sina
+  valda skärmar (är skärmen vald och visar annat: Visa nu vinner / delad skärm som i dag). Rutin startad för hand
+  ersätter en tidigare manuell bara på de skärmar där den nya visas.
+- **Skärmar = sidor.** Helskärmssidan försvinner: typerna `web` (Webbsida) och `https` (Https-sida, f.d. "DAKboard" –
+  byt namn i text och kod, DAKboard bara som exempel). Gamla adressen utan `screen=` = Webbsida-skärmen "Helskärmssidan";
+  DAKboard-adressen behålls (blir Https-sidan). Varje skärm ett kort med allt: adresser (Hela sidan från början,
+  "+ Lägg till adress" för Bara tidslinjen / Bara aktuellt moment), tavla, tema, delad skärm, väckning m.m.
+- **Tavlor:** skärmen har EN tavla för när inget annat visas (rullgardin, förval Ingen) + "Även på natten". Styrbar
+  skärm med tavla hålls på (ingen "slå på"-inställning, inget "aldrig"). Kalendertavlor fungerar som rutiner: händelse
+  med tavlans namn visar den på tavlans skärmar (lista som rutiner, alla förvalda), väcker skärmen, delas med rutin.
+  Ingen rotation mellan flera tavlor. Kortet "Tavlor – var de visas" försvinner (natten under Utseende).
+- **Visningsläge** (hela/lista/aktuellt) i motorn: adressens view, rutinens val när hela sidan.
+- **Förhandsgranskningen** = exakt samma svar som skärmens sida (även när tv:n är av).
+- **Knappar:** allt via två kommandon "visa"/"sluta visa". Skärmstyrning som önskat läge per skärm + kö (ett steg i taget).
+- **Flytt (bara från 0.0.148, inget äldre behövs):** places → skärmarnas tavla (tv som bara visade Helskärmssidans
+  tavlor får Ingen; flera tavlor → första, avisering), kalenderläge → tavlans skärmar (övriga tavlor tom lista);
+  `remote_users` None → dagens konton; gamla HA-väljare "Tavla på …" tas bort ur entitetsregistret (avisering).
+  Sedan bort med alla gamla läsvägar: keep_light, lead_minutes, size/left_size/oldSize, list_only/agenda_list_only,
+  sc.routines, https-only 0.0.29, image checked, aquarium.migrate, kiosk-namn 0.0.92, backup före 0.0.69, `_count_frames`.
+- **Dubbletter att städa:** StillView två gånger (websocket.py), upload ljud/bild (HA sound.py), bild/ljud-vyer i tre
+  skal → kärnan, momentens JSON två gånger (manager), ny bild två vägar, momentkolumner två gånger (display.html),
+  listor (skärmtyper, fiskarter, teman, tavelsorter) bara i kärnan → panelen får dem, agenda-kortet = fjärrkontrollens
+  avbockning, tv-test på ett ställe, tre ljudinställnings-UI → en, hopfällda avdelningar → en mekanism, signering på ett
+  ställe, ~70 oanvända + 6 dubbla översättningar.
+- **Bildutsnittet (zoomsidan):** bort med "hela bilden"/"fyll rutan" – ett reglage zoomar både ut och in (även nyp på
+  touch och styrplattans zoom). "Centrera i sidled" ersätts: håll ctrl = centrerad i höjdled, shift = i sidled (mobil: två
+  knappar att hålla), ingen = fri flytt. Alla stillbilder (i och utanför zoomrutan) visar vald gif-bildruta. Förhandsgranskningen
+  får en större ruta under med rätt proportioner: bilden man håller musen över visas där, animerad; de övre följer inställningarna.
+- **Säkerhetskopia:** kryssruta "Inkludera användarkonton och inloggningar" → två lösenordsfält (lika, krävs). Utan: ingen
+  kryptering, inga konton/inloggningar/nycklar (adressnyckel, SSH-nyckel). Återställning: konton/inloggningar/nycklar som
+  finns behålls (samma namn: befintligt vinner), nya i filen läggs till; övrigt ersätts som i dag.
 
 ## Plan framåt: wifi och hotspot (fristående, inte påbörjat)
 - Wifi-flik i inställningarna: wifi-klient (söka nät, ansluta, glömma) ELLER hotspot – aldrig båda samtidigt.
