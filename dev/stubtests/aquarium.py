@@ -83,6 +83,13 @@ async def main():
     # The week key.
     assert aquarium.week_key(datetime(2026, 12, 11, tzinfo=timezone.utc)) == "2026-W50"
     # The fish keep their kinds/patterns valid whatever is sent.
+    # From a file (Download in the panel): the fish with their age, the look and the things' places.
+    aq = b.boards[0]
+    saved = {"fish": [{**aq["fish"][0], "born": 123}, {**aq["fish"][0], "born": 456}], "seed": 777, "moves": {"cap": 2, "bad": 1}, "planted": 999}
+    await run({"type": "bildschema/board_aquarium_restore", "board": aq["id"], "data": saved})
+    aq = b.boards[0]
+    assert [f["born"] for f in aq["fish"]] == [123, 456] and len({f["id"] for f in aq["fish"]}) == 2, aq["fish"]
+    assert aq["seed"] == 777 and aq["moves"] == {"cap": 2} and aq["planted"] == 999
     f = aquarium.clean_fish({"kind": "shark", "pattern": 99, "c1": "red", "size": 9})
     assert f["kind"] == "tetra" and f["pattern"] == 7 and f["c1"] == "#d08030" and f["size"] == 1.4
     print("ok")

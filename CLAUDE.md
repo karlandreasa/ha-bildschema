@@ -471,6 +471,13 @@ Ordning (HA-versionen ska fungera efter varje steg):
    förhandsvisningens valda skärm); "Förhandsvisa →" borta. Förhandsvisningsfliken listar rutiner utan tid (ingen
    tidsreglage). Fristående: `/bildschema_static/` släppte inte igenom .html – förhandsvisningen var alltid svart där.
    Test `dev/stubtests/start_on.py`.
+   0.0.155: Akvariet. Sanden (och kullarna bakom) går ända ut till båda kanterna (punkterna räknas med index, inte
+   x += W/n). Föremålens sand är en egen bild (`g.sand`) som ritas EFTER fiskarna inne i föremålet – de är bakom den;
+   sanden har kräftans mjuka gradient (`mound(ctx, w, h, S)`), lägre runt kepsen. Vändning: så länge `face` inte är ±1
+   ritas fisken via en egen canvas (`_turnCv`): minst 20 % bred, 7 % högre, skuggad rund (mörka kanter, ljus mitt), utan
+   snedställning (inte i `low`). Säkerhetskopia av akvariet: "⬇ Ladda ner" (den sparade tavlan som JSON
+   `{bildschema_aquarium: 1, aquarium}`) och "⬆ Återställ från fil …" (visas direkt, skickas vid Spara som
+   `board_aquarium_restore {board, data: {fish, seed, moves, planted}}`; inställningarna följer tavlan).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

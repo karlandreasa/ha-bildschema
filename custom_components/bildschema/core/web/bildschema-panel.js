@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.154";
+const VERSION = "0.0.155";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -783,6 +783,11 @@ const EN = {
   "Rutinens skärmar": "The routine's screens",
   "Alla skärmar": "All screens",
   "Startar rutinen nu. En skärm som är avstängd slås på.": "Starts the routine now. A screen that is off is turned on.",
+  "Den sparade versionen laddades ner (osparade ändringar ingår inte).": "The saved version was downloaded (unsaved changes are not in it).",
+  "Ersätta akvariet (fiskar, utseende och inställningar) med det i \"{0}\"? Det sparas när du trycker Spara.": "Replace the aquarium (fish, look and settings) with the one in \"{0}\"? It is saved when you press Save.",
+  "Filen är ingen säkerhetskopia av ett akvarium.": "The file is not a backup of an aquarium.",
+  "Ladda ner": "Download",
+  "Säkerhetskopia av akvariet:": "Backup of the aquarium:",
 };
 function T(sv, ...args) {
   const s = LANG === "sv" ? sv : (EN[sv] ?? sv);
@@ -2294,6 +2299,9 @@ class BildschemaPanel extends HTMLElement {
         <div class="row" style="flex-wrap:wrap;gap:4px 14px">${chk("cap", "Keps")}${chk("shoe", "Gymnastiksko")}${chk("castle", "Sandslott")}${chk("bun", "Kanelbulle")}${chk("diver", "Dykare (och haj)")}${chk("corals", "Koraller")}${chk("stones", "Stenar")}</div>
         ${[["castle", "Sandslott"], ["cap", "Keps"], ["shoe", "Gymnastiksko"], ["bun", "Kanelbulle"]].some(([k]) => b[k] !== false) ? `<div class="row" style="flex-wrap:wrap;gap:4px 8px;align-items:center"><span class="muted">${esc(T("Ny plats:"))}</span>
           ${[["castle", "Sandslott"], ["cap", "Keps"], ["shoe", "Gymnastiksko"], ["bun", "Kanelbulle"]].filter(([k]) => b[k] !== false).map(([k, n]) => `<button class="btn" data-act="bdaqmove" data-b="${i}" data-item="${k}">🎲 ${esc(T(n))}</button>`).join("")}</div>` : ""}
+        <div class="row" style="flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:6px"><span class="muted">${esc(T("Säkerhetskopia av akvariet:"))}</span>
+          <button class="btn" data-act="bdaqdl" data-b="${i}">⬇ ${esc(T("Ladda ner"))}</button>
+          <label class="btn">⬆ ${esc(T("Återställ från fil …"))}<input type="file" accept=".json,application/json" data-aqfile="${i}" style="display:none"></label></div>
         <div class="grid2">
           ${sel("plants", "Växter", [["few", "Få"], ["normal", "Normalt"], ["many", "Många"]])}
           ${sel("pump", "Filter (pump)", [["left", "Vänster"], ["right", "Höger"], ["off", "Ingen"]])}
@@ -2539,6 +2547,7 @@ class BildschemaPanel extends HTMLElement {
       }
       case "bdfishrandom": { const f = b.fish[r]; Object.assign(f, randomFishLooks()); this._render(); this._aqDo(b, "update", f); return; }
       case "bdaqmove": this._aqDo(b, "move", null, el.dataset.item); return;
+      case "bdaqdl": this._aqDownload(b); return;
       case "bdaqnew":
         if (!confirm(T("Nytt utseende på akvariet (växter, stenar, keps, sko, slott)? Fiskarna är kvar."))) return;
         this._aqDo(b, "new_tank", null); return;
@@ -2643,10 +2652,41 @@ class BildschemaPanel extends HTMLElement {
     this._bdChanged(action !== "update");
   }
 
+  /** The aquarium as a file (as it is saved): its settings, fish (with their age), look and the things' places. */
+  _aqDownload(b) {
+    const sb = (this._data.boards?.boards || []).find((x) => x.id === b.id);
+    if (!sb) { this._toast(T("Spara tavlan först."), true); return; }
+    const { id, title, screens, sound, scale, scale_split, remote_users, last_week, ...aq } = sb;  // eslint-disable-line no-unused-vars
+    const blob = new Blob([JSON.stringify({ bildschema_aquarium: 1, version: VERSION, saved: new Date().toISOString(), aquarium: aq }, null, 1)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `akvarium-${new Date().toISOString().slice(0, 10)}.json`;
+    this.shadowRoot.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    if (this._bdUnsaved) this._toast(T("Den sparade versionen laddades ner (osparade ändringar ingår inte)."));
+  }
+
+  /** An aquarium from a file: shown here at once, sent when Save is pressed (Undo changes forgets it). */
+  async _aqRestore(b, file) {
+    let data;
+    try { data = JSON.parse(await file.text()); } catch (_e) { data = null; }
+    const aq = data?.bildschema_aquarium ? data.aquarium : null;
+    if (!aq || !Array.isArray(aq.fish)) { this._toast(T("Filen är ingen säkerhetskopia av ett akvarium."), true); return; }
+    if (!confirm(T("Ersätta akvariet (fiskar, utseende och inställningar) med det i \"{0}\"? Det sparas när du trycker Spara.", file.name))) return;
+    for (const [k, v] of Object.entries(aq)) if (k !== "type") b[k] = v;
+    b.fish = aq.fish.map((f) => ({ ...f }));
+    b._restore = { planted: aq.planted };
+    b._removed = []; b._newTank = false;
+    this._bdChanged(true);
+  }
+
   /** On Save: the aquarium's changes as board_aquarium commands – what differs from the server's board. */
   async _aqSend(b) {
     const sb = (this._data.boards?.boards || []).find((x) => x.id === b.id);
     if (!sb || b.type !== "aquarium") return;
+    if (b._restore) {  // from a file: all of it at once (with what was changed here after)
+      await this._ws("board_aquarium_restore", { board: b.id, data: { fish: (b.fish || []).map(({ _new, ...f }) => f), seed: b.seed, moves: b.moves || {}, planted: b._restore.planted } });  // eslint-disable-line no-unused-vars
+      return;
+    }
     const send = (action, fish, item) => this._ws("board_aquarium", { board: b.id, action, item: item || null, fish: fish ? { id: fish.id, kind: fish.kind,
       pattern: Number(fish.pattern), c1: fish.c1, c2: fish.c2, c3: fish.c3, name: fish.name || "", size: Number(fish.size) || 1, count: Number(fish.count) || 1 } : null });
     const KEYS = ["kind", "pattern", "c1", "c2", "c3", "name", "size", "count"];
@@ -3952,6 +3992,7 @@ class BildschemaPanel extends HTMLElement {
       this._ws("cal_toggle", { entity_id: t.dataset.calon, enabled: t.checked }).then((res) => this._calsChanged(res), (err) => this._toast(errText(err), true));
       return;
     }
+    if (t.dataset.aqfile != null) { const file = t.files[0], b = this._bdData().boards[Number(t.dataset.aqfile)]; t.value = ""; if (file && b) this._aqRestore(b, file); return; }
     if (t.dataset.f === "restorefile") { const f = t.files[0]; t.value = ""; this._backupRestore(f, false); return; }
     if (t.dataset.f === "bksecrets") { this._bkSecrets = t.checked; this._render(); return; }
     if (t.dataset.bdup !== undefined) { this._bdUpload(t); return; }

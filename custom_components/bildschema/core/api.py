@@ -636,6 +636,14 @@ async def board_aquarium(p, caller, msg):
     return b.export()
 
 
+@command("bildschema/board_aquarium_restore", {vol.Required("board"): str, vol.Required("data"): dict})
+async def board_aquarium_restore(p, caller, msg):
+    """An aquarium from a file (fish, look, plants' age); the panel sends it when Save is pressed."""
+    b = _boards(p)
+    await b.async_aquarium_restore(msg["board"], msg["data"])
+    return b.export()
+
+
 @command("bildschema/fish_proposal", {vol.Optional("taken", default=list): [dict], vol.Optional("tank", default=False): bool})
 async def fish_proposal(p, caller, msg):
     """A new fish with random looks for the panel – or a new tank's fish (`tank`). Nothing is saved: they are added

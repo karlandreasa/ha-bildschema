@@ -550,7 +550,7 @@
     // Far-away hills of sand and dark water at the back.
     ctx.fillStyle = lamp ? hsl(hue, 40, 22, 0.5) : hsl(hue, 30, 8, 0.6);
     ctx.beginPath(); ctx.moveTo(0, H);
-    for (x = 0; x <= W; x += W / 24) ctx.lineTo(x, H * (0.78 + 0.03 * Math.sin(x / W * 9 + L.s2)));
+    for (i = 0; i <= 24; i++) { x = W * i / 24; ctx.lineTo(x, H * (0.78 + 0.03 * Math.sin(x / W * 9 + L.s2))); }
     ctx.lineTo(W, H); ctx.fill();
     // Corals and stones at the back.
     for (i = 0; i < L.corals.length; i++) paintCoral(ctx, L.corals[i], W, H, L, lamp);
@@ -559,7 +559,7 @@
     if (lamp) { sg.addColorStop(0, "#d8c28e"); sg.addColorStop(1, "#8c7550"); } else { sg.addColorStop(0, "#3a3528"); sg.addColorStop(1, "#1c1912"); }
     ctx.fillStyle = sg;
     ctx.beginPath(); ctx.moveTo(0, H);
-    for (x = 0; x <= W; x += W / 60) ctx.lineTo(x, sandY(L, x, W, H));
+    for (i = 0; i <= 60; i++) { x = W * i / 60; ctx.lineTo(x, sandY(L, x, W, H)); }  // (to the very edge on both sides)
     ctx.lineTo(W, H); ctx.fill();
     r = rng((b.seed || 1) + 3);
     for (i = 0; i < 260; i++) {  // grains
@@ -712,9 +712,14 @@
      (the way in); the dark inside is part of the still background, so a fish that swims in is seen through the hole. */
   var DARK = "rgba(15,12,10,0.94)";
   function lgrad(ctx, x0, y0, x1, y1, a, b) { var g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; }
-  function mound(ctx, w) {
-    ctx.beginPath(); ctx.moveTo(-w, 6); ctx.quadraticCurveTo(-w * 0.6, -w * 0.09, 0, -w * 0.06); ctx.quadraticCurveTo(w * 0.6, -w * 0.1, w, 6); ctx.closePath();
-    ctx.fillStyle = lgrad(ctx, 0, -w * 0.1, 0, 6, "#e2cc98", "#cdb47e"); ctx.fill();
+  /** The sand heaped round an object's foot: the same soft gradient as the crayfish's mound (light on top, darker
+      down into the sand), with a few grains. h: how high (a part of w). */
+  function mound(ctx, w, h, S) {
+    var top = w * h, bot = S * 0.03;
+    ctx.beginPath(); ctx.moveTo(-w, bot); ctx.bezierCurveTo(-w * 0.7, -top * 1.2, w * 0.7, -top * 1.25, w, bot); ctx.closePath();
+    ctx.fillStyle = lgrad(ctx, 0, -top, 0, bot, "#e2cc98", "#c4a874"); ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,0.12)";
+    for (var i = 0; i < 18; i++) ctx.fillRect(-w * 0.8 + ((i * 37) % 18) / 18 * w * 1.6, -top * 0.7 + ((i * 53) % 9) / 9 * top * 0.9, Math.max(1, S * 0.01), Math.max(1, S * 0.01));
   }
   // Each: the way it is placed (offset and tilt) and its hole, in its own coordinates (size S, standing on y = 0).
   var DECOR = {
@@ -829,7 +834,8 @@
     g.d.holePath(ctx, g.S); ctx.fillStyle = DARK; ctx.fill(); ctx.restore();
   }
 
-  /** The object as a small picture (with the hole see-through), and its dark inside painted into the background. */
+  /** The object as a small picture (with the hole see-through), and the sand round its foot as another (drawn over a
+      fish inside, which is behind that sand). */
   function makeDecor(g, still, lamp) {
     var d = g.d, S = g.S, pad = S * 0.15, w = Math.ceil(S * d.w * 2 + pad * 2), h = Math.ceil(S * d.h + S * 0.25);
     var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
@@ -838,9 +844,15 @@
     ctx.save(); place(ctx); d.body(ctx, S, g.it.hue, g.it.seed); ctx.restore();
     ctx.save(); place(ctx); ctx.globalCompositeOperation = "destination-out"; d.holePath(ctx, S); ctx.fillStyle = "#000"; ctx.fill(); ctx.restore();
     ctx.save(); place(ctx); d.over(ctx, S, g.it.hue); ctx.restore();
-    ctx.save(); ctx.translate(ax, ay); mound(ctx, S * (g.it.type === "castle" ? 0.85 : g.it.type === "cap" ? 0.6 : 0.7)); ctx.restore();
-    if (!lamp) { ctx.globalCompositeOperation = "source-atop"; ctx.fillStyle = "rgba(4,10,22,0.68)"; ctx.fillRect(0, 0, w, h); }
-    g.img = cv; g.ix = g.x - ax; g.iy = g.y - ay;
+    var mc = document.createElement("canvas"); mc.width = w; mc.height = h;
+    var m2 = mc.getContext("2d");
+    // (lower round the cap, so the strap and buckle show clear of it)
+    m2.save(); m2.translate(ax, ay); mound(m2, S * (g.it.type === "castle" ? 0.85 : g.it.type === "cap" ? 0.6 : 0.7), g.it.type === "cap" ? 0.04 : 0.09, S); m2.restore();
+    if (!lamp) {
+      ctx.globalCompositeOperation = m2.globalCompositeOperation = "source-atop"; ctx.fillStyle = m2.fillStyle = "rgba(4,10,22,0.68)";
+      ctx.fillRect(0, 0, w, h); m2.fillRect(0, 0, w, h);
+    }
+    g.img = cv; g.sand = mc; g.ix = g.x - ax; g.iy = g.y - ay;
   }
 
   /** Plants sway; they grow from small to full size over the weeks. */
@@ -1404,13 +1416,33 @@
       ctx.save();
       ctx.translate(s2.x * W, s2.y * H);
       var pitch = clamp(Math.atan2(s2.vy, Math.abs(s2.vx) + 1e-3), -0.5, 0.5);
-      ctx.scale(s2.face, 1);
-      ctx.rotate(pitch * (s2.face < 0 ? -1 : 1) * Math.abs(s2.face));
-      if (s2.z < 0.3 && !s2.inCave) ctx.globalAlpha = 0.85;
       var swim = (s2.speed || 0) / (self._unit() * 0.1), flap = Math.sin(s2.ph * 1.3);
       if (s2.k.whiskers) s2.lk.chew = (Math.sin(now / 280 + s2.ph) + 1) / 2;
       s2.lk.mouth = s2.mo || 0;
-      paintFish(ctx, s2.lk, s2.L, s2.ph, s2.k.wave * (0.4 + Math.min(1, swim)), flap, self.low);
+      if (s2.z < 0.3 && !s2.inCave) ctx.globalAlpha = 0.85;
+      var turn = 1 - Math.abs(s2.face), side = s2.face < 0 ? -1 : 1;
+      if (turn > 0.03 && !self.low) {
+        // Turning round: never flat as paper – at its thinnest a fifth as wide, a little taller, shaded round
+        // (dark at the edges, light down the middle), so it has form and thickness for a moment.
+        var Lf = s2.L, cw = Math.ceil(Lf * 3.4), chh = Math.ceil(Lf * 2.4);
+        var oc = self._turnCv || (self._turnCv = document.createElement("canvas"));
+        if (oc.width < cw || oc.height < chh) { oc.width = Math.max(oc.width, cw); oc.height = Math.max(oc.height, chh); }
+        var o = oc.getContext("2d");
+        o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = "source-over"; o.clearRect(0, 0, oc.width, oc.height);
+        o.translate(oc.width / 2, oc.height / 2);
+        paintFish(o, s2.lk, Lf, s2.ph, s2.k.wave * (0.4 + Math.min(1, swim)), flap, false);
+        o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = "source-atop";
+        var sh = o.createLinearGradient(oc.width / 2 - Lf * 0.9, 0, oc.width / 2 + Lf * 0.9, 0);
+        sh.addColorStop(0, "rgba(0,0,0," + 0.55 * turn + ")"); sh.addColorStop(0.5, "rgba(255,255,255," + 0.14 * turn + ")"); sh.addColorStop(1, "rgba(0,0,0," + 0.55 * turn + ")");
+        o.fillStyle = sh; o.fillRect(0, 0, oc.width, oc.height);
+        ctx.scale(side * Math.max(Math.abs(s2.face), 0.2), 1 + 0.07 * turn);
+        ctx.rotate(pitch * side * Math.abs(s2.face));  // (as below: the tilt fades out while it turns)
+        ctx.drawImage(oc, 0, 0, oc.width, oc.height, -oc.width / 2, -oc.height / 2, oc.width, oc.height);
+      } else {
+        ctx.scale(s2.face, 1);
+        ctx.rotate(pitch * side * Math.abs(s2.face));
+        paintFish(ctx, s2.lk, s2.L, s2.ph, s2.k.wave * (0.4 + Math.min(1, swim)), flap, self.low);
+      }
       ctx.restore();
     };
     for (i = 0; i < list.length; i++) if (list[i].z < 0.4 && !(list[i].inCave && list[i].cave)) drawOne(list[i]);
@@ -1427,6 +1459,7 @@
         ctx.save(); ctx.translate(cg.x + cg.d.tx * cg.S, cg.y + cg.d.ty * cg.S); ctx.rotate(cg.d.rot); cg.d.holePath(ctx, cg.S); ctx.restore();
         ctx.save(); ctx.clip(); drawOne(list[f2]); ctx.restore();
       }
+      ctx.drawImage(cg.sand, cg.ix, cg.iy);  // its sand: in front of a fish inside
     }
     for (i = 0; i < list.length; i++) if (list[i].z >= 0.4 && !(list[i].inCave && list[i].cave)) drawOne(list[i]);
     // Sand whirled up by the crayfish.

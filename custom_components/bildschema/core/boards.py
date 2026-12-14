@@ -304,6 +304,26 @@ class BoardManager:
             moves[item] = int(moves.get(item) or 0) + 1
         await self.async_save()
 
+    async def async_aquarium_restore(self, board_id: str, data: dict[str, Any]) -> None:
+        """An aquarium from a file the panel saved (Download): its fish (with their age), its look (seed and the
+        things' places) and when the plants were planted. The settings come with the board itself (Save)."""
+        b = self.board(board_id)
+        if b["type"] != "aquarium":
+            raise error(tr(self.p.language, "Tavlan finns inte"))
+        fish = [aquarium.clean_fish({**f, "arrive": None}) for f in data.get("fish") or [] if isinstance(f, dict)]
+        ids: set[str] = set()
+        for f in fish:  # (ids unique, also if the file was edited by hand)
+            while f["id"] in ids:
+                f["id"] = aquarium.clean_fish({})["id"]
+            ids.add(f["id"])
+        b["fish"] = fish
+        if isinstance(data.get("seed"), int):
+            b["seed"] = data["seed"]
+        b["moves"] = {k: int(v) for k, v in (data.get("moves") or {}).items() if k in aquarium.MOVABLE and isinstance(v, int) and v >= 0}
+        if isinstance(data.get("planted"), int):
+            b["planted"] = data["planted"]
+        await self.async_save()
+
     async def async_check(self, board_id: str, item_id: str | None, done: bool | None) -> dict[str, Any]:
         b = self.board(board_id)
         items = b.get("items", [])
