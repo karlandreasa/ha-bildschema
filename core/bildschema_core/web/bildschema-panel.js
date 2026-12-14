@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.161";
+const VERSION = "0.0.162";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -78,6 +78,7 @@ const EN = {
   "Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera.": "Make a new key? Displays with the old address stop working.",
   "Utseende": "Appearance",
   "Ångra": "Undo",
+  "Moment {0} av {1}": "Step {0} of {1}",
   "Egen inställning": "Own setting",
   "Klocka och rubrik": "Clock and title",
   "Klocka och rubrik med rutiner och tavlor (förval – kan ändras per rutin och tavla)": "Clock and title with routines and boards (default – can be changed per routine and board)",
@@ -793,7 +794,6 @@ const EN = {
   "Så här visas tavlan på {0} (tv 16:9), med ändringarna som inte är sparade än. Det som ändras med egna knappar (t.ex. fiskar och pokaler) syns när du sparat.": "This is how the board is shown on {0} (16:9 TV), including changes not saved yet. What is changed with buttons of its own (e.g. fish and trophies) shows once you save.",
   "Så här visas rutinen på {0} (tv 16:9), med ändringarna som inte är sparade än. Peka på ett moment – här eller i listan ovan – för att se det som pågående.": "This is how the routine is shown on {0} (16:9 TV), including changes not saved yet. Point at a step – here or in the list above – to see it as the current one.",
   "Tavlan har inga skärmar – välj en skärm.": "The board has no screens – choose a screen.",
-  "Visar rutinen utan tid här (inget avbockat) utan att skärmarna påverkas.": "Shows the untimed routine here (nothing ticked off) without affecting the screens.",
   "skärmen": "the screen",
   "Tavlans skärmar": "The board's screens",
   "Rutinens skärmar": "The routine's screens",
@@ -1522,7 +1522,7 @@ class BildschemaPanel extends HTMLElement {
     this._afterCal(wkScroll);
     this._refocus(keep);
     lockScroll(this, !!this.shadowRoot.querySelector(".modal"));
-    if (this._boardOpen() || this._routineOpen()) { requestAnimationFrame(() => this._pvLayout()); this._edPreviewTick(); }  // (the editors' own preview)
+    if (this._boardOpen() || this._routineOpen()) { requestAnimationFrame(() => this._pvLayout()); if (this._routineOpen() && !this._pvTimer) this._startPreview(); }  // (the editors' own preview)
     if (this._isOpen("light") && this._tab === "routines") this._mountLightPickers();
     this._mountRemote();
     this._mountAgendaCard();
@@ -1617,6 +1617,7 @@ class BildschemaPanel extends HTMLElement {
           ${ag ? "" : `<span class="muted" id="total">${esc(T("Totalt {0}", dur(this._total(r))))}</span>`}</div>
         <h2 style="margin-top:20px">${esc(T("Förhandsvisning"))}</h2>
         <p class="muted" style="margin-top:0">${esc(T("Så här visas rutinen på {0} (tv 16:9), med ändringarna som inte är sparade än. Peka på ett moment – här eller i listan ovan – för att se det som pågående.", this._pvTarget()?.[1] || T("skärmen")))}</p>
+        ${this._pvSliderHtml()}
         ${this._pvFrameHtml()}
         ${this._routineViewHtml(r)}
         ${ag ? this._eventSoundHtml(r, ["start", "done"], { start: "När den börjar", done: "När allt är avbockat" }) : this._soundHtml(r)}
@@ -1670,9 +1671,58 @@ class BildschemaPanel extends HTMLElement {
       let acc = 0;
       for (const [n, w] of shown) { acc += w / total; i = n; if (f < acc) break; }
     }
-    if (i == null || (i === this._pvStep && this._pvStepFor === r)) return;
-    this._pvStep = i; this._pvStepFor = r;
+    if (i == null) return;
+    const v = this._pvStepPos(r, i);
+    if (v === this._pvCtx().st.position) return;
+    this._pvSetPos(v);
     this._pvSendSoon();
+  }
+
+  /** The routine the preview plays (the one being edited, or the one chosen in the preview tab) and where it is:
+      `st.position` = seconds for a timed routine, 0–1000 across the steps for an untimed one. */
+  _pvCtx() {
+    if (this._routineOpen()) {
+      const r = this._routine;
+      if (this._edPv?.r !== r) this._edPv = { r, position: 0, playing: false };
+      return { r, st: this._edPv };
+    }
+    const r = this._tab === "preview" && !this._settingsOpen && this._data.routines.find((x) => x.id === this._pv.routine);
+    return r ? { r, st: this._pv } : { r: null, st: {} };
+  }
+  _pvMax(r) { return r.agenda ? 1000 : Math.round(this._total(r) * 60); }
+  /** An untimed routine: the step at a place on the slider (two steps: the second from the middle). */
+  _pvStepAt(r, v) { return Math.max(0, Math.min(r.steps.length - 1, Math.floor(v * r.steps.length / 1000))); }
+  /** Where step i is on the slider: just after it begins (timed), the middle of its part (untimed). */
+  _pvStepPos(r, i) {
+    if (r.agenda) return Math.round((i + 0.5) * 1000 / Math.max(1, r.steps.length));
+    return Number(r.steps[i]?.minutes) > 0 ? r.steps.slice(0, i).reduce((a, s) => a + (Number(s.minutes) || 0), 0) * 60 + 1 : 0;
+  }
+  _pvLabel(r, v) {
+    if (r.agenda) return r.steps.length ? T("Moment {0} av {1}", this._pvStepAt(r, v) + 1, r.steps.length) : "";
+    const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`, max = this._pvMax(r);
+    return `${mmss(Math.min(v, max))} / ${mmss(max)}`;
+  }
+  /** The slider (▶ for timed routines) – the preview tab and the routine editors. */
+  _pvSliderHtml() {
+    const { r, st } = this._pvCtx();
+    if (!r) return "";
+    const max = this._pvMax(r), v = Math.min(st.position || 0, max);
+    return `<div class="row" style="margin-top:12px">
+        ${r.agenda ? "" : `<button class="btn small" data-act="pvplay">${st.playing ? "⏸" : "▶"}</button>`}
+        <input type="range" min="0" max="${max}" step="1" value="${v}" data-pv="position" style="flex:1;min-width:180px">
+        <span class="muted" id="pvtime" style="font-variant-numeric:tabular-nums">${esc(this._pvLabel(r, v))}</span>
+      </div>`;
+  }
+  /** A new place (slider, pointer, playing): stored and shown on the slider. */
+  _pvSetPos(v, playing = false) {
+    const { r, st } = this._pvCtx();
+    if (!r) return;
+    st.position = v; st.playing = playing;
+    const sl = this.shadowRoot.querySelector('[data-pv="position"]'), tl = this.shadowRoot.getElementById("pvtime");
+    const b = this.shadowRoot.querySelector('[data-act="pvplay"]');
+    if (sl) sl.value = Math.min(v, this._pvMax(r));
+    if (tl) tl.textContent = this._pvLabel(r, v);
+    if (b) b.textContent = playing ? "⏸" : "▶";
   }
 
   /** What the preview shows (its last answer is reused only for the same). */
@@ -2835,8 +2885,6 @@ class BildschemaPanel extends HTMLElement {
     const target = this._pvTarget();
     if (target) this._pv.place = target[0];
     const r = this._data.routines.find((x) => x.id === this._pv.routine);
-    const total = r ? Math.round(this._total(r) * 60) : 0;
-    const pos = Math.min(this._pv.position, total);
     const sizes = PREVIEW_SIZES.map(([k, label]) => `<option value="${k}" ${this._pv.size === k ? "selected" : ""}>${esc(T(label))}</option>`).join("");
     const opts = [`<option value="">${esc(T("Som det ser ut just nu"))}</option>`,
       `<optgroup label="${esc(T("Rutiner"))}">`, ...this._data.routines.filter((x) => !x.agenda && this._total(x) > 0).map((x) => `<option value="${x.id}" ${x.id === this._pv.routine ? "selected" : ""}>${esc(x.name)}</option>`), "</optgroup>",
@@ -2844,7 +2892,6 @@ class BildschemaPanel extends HTMLElement {
         ...this._data.routines.filter((x) => x.agenda && x.steps?.length).map((x) => `<option value="${x.id}" ${x.id === this._pv.routine ? "selected" : ""}>${esc(x.name)}</option>`), "</optgroup>"] : []),
       ...(this._bdData().boards.length ? [`<optgroup label="${esc(T("Tavlor"))}">`, ...this._bdData().boards.map((b) => `<option value="b:${b.id}" ${`b:${b.id}` === this._pv.routine ? "selected" : ""}>${esc(b.title || T(BOARD_NAMES[b.type]))}</option>`), "</optgroup>"] : [])].join("");
     const places = this._pvTargets().map(([k, label]) => `<option value="${esc(k)}" ${k === this._pv.place ? "selected" : ""}>${esc(label)}</option>`).join("");
-    const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
     if (!target) return `<div class="card muted">${esc(T("Lägg till en skärm under ⚙ Inställningar → Skärmar först."))}</div>`;
     const url = this._screenUrl(target[2], target[3]);
     return `<div class="card">
@@ -2855,11 +2902,7 @@ class BildschemaPanel extends HTMLElement {
         <span style="flex:1"></span>
         <a class="btn" href="${esc(url)}" target="_blank" rel="noreferrer">${esc(T("Öppna skärmens sida"))} ↗</a>
       </div>
-      ${r && !r.agenda ? `<div class="row" style="margin-top:12px">
-        <button class="btn small" data-act="pvplay">${this._pv.playing ? "⏸" : "▶"}</button>
-        <input type="range" min="0" max="${total}" step="1" value="${pos}" data-pv="position" style="flex:1;min-width:180px">
-        <span class="muted" id="pvtime" style="font-variant-numeric:tabular-nums">${mmss(pos)} / ${mmss(total)}</span>
-      </div>` : r ? `<p class="muted" style="margin-bottom:0">${esc(T("Visar rutinen utan tid här (inget avbockat) utan att skärmarna påverkas."))}</p>`
+      ${r ? this._pvSliderHtml()
         : pvBoard ? `<p class="muted" style="margin-bottom:0">${esc(T("Visar tavlan här utan att skärmarna påverkas."))}</p>`
         : `<p class="muted" style="margin-bottom:0">${esc(T("Visar exakt det som skärmens sida visar just nu (även när tv:n är avstängd) – rutin, tavla, delad skärm eller svart. Välj en rutin eller tavla för att prova den här utan att skärmarna påverkas."))}</p>`}
       ${this._pvFrameHtml()}
@@ -2892,48 +2935,37 @@ class BildschemaPanel extends HTMLElement {
       const bd = !pvb && this._boardOpen() && this._bdData().boards.find((x) => x.id === this._bdSel);
       if (bd?.id) msg.board_draft = cleanBoard(bd);
       else if (this._routineOpen()) Object.assign(msg, this._pvDraft());
-      else if (tab && this._pv.routine) Object.assign(msg, { routine: this._pv.routine, position: this._pv.position });
-      else if (!tab) return;
+      else if (tab && this._pv.routine) {
+        const { r } = this._pvCtx();
+        Object.assign(msg, { routine: this._pv.routine }, r?.agenda ? { step: this._pvStepAt(r, this._pv.position) } : { position: this._pv.position });
+      } else if (!tab) return;
       const state = await this._ws("preview_state", msg);
       this._pvLast = { key: this._pvKey(), state };
       fr.contentWindow.postMessage({ type: "bildschema-state", state }, location.origin);
     } catch (_e) { /* next tick tries again */ }
   }
 
-  /** The routine being edited (not saved), with the step pointed at as the current one: an untimed routine's
-      step, or a timed one as if started just before that step began. */
+  /** The routine being edited (not saved), where the slider is: an untimed routine's step shown as the current one,
+      or a timed one as if started that many seconds ago. */
   _pvDraft() {
-    const r = this._routine, i = this._pvStepFor === r ? Math.min(this._pvStep || 0, Math.max(0, r.steps.length - 1)) : 0;
+    const { r, st } = this._pvCtx();
     const draft = this._clean()[this._routines.indexOf(r)];
-    if (r.agenda) return { draft: { ...draft, name: draft.name || "…" }, step: i };
-    const before = r.steps.slice(0, i).reduce((a, s) => a + (Number(s.minutes) || 0), 0);
-    return { draft: { ...draft, name: draft.name || "…" }, position: Number(r.steps[i]?.minutes) > 0 ? before * 60 + 1 : 0 };
+    return { draft: { ...draft, name: draft.name || "…" }, ...(r.agenda ? { step: this._pvStepAt(r, st.position || 0) } : { position: st.position || 0 }) };
   }
 
-  /** The editors' preview: sent again now and then, so a timed routine stays at the step pointed at. */
-  _edPreviewTick() {
-    if (this._edTimer) return;
-    this._edTimer = setInterval(() => {
-      if (!this._routineOpen() && !this._boardOpen()) { clearInterval(this._edTimer); this._edTimer = null; return; }
-      if (this._routineOpen()) this._pvSend();
-    }, 15000);
-  }
-
+  /** Once a second while a preview with a routine is open: ▶ moves on; the preview tab asks every second (it can
+      show what the screen shows now), an editor every 15 s (so a timed routine stays where the slider is). */
   _startPreview() {
     this._stopPreview();
     requestAnimationFrame(() => this._pvLayout());
     this._pvSend();
+    let n = 0;
     this._pvTimer = setInterval(() => {
-      if (this._tab !== "preview" || this._settingsOpen) return;
-      const r = this._data.routines.find((x) => x.id === this._pv.routine);
-      if (r && this._pv.playing) {
-        const total = Math.round(this._total(r) * 60);
-        this._pv.position = Math.min(total + 30, this._pv.position + 1);
-        const sl = this.shadowRoot.querySelector('[data-pv="position"]'), tl = this.shadowRoot.getElementById("pvtime");
-        if (sl) sl.value = Math.min(this._pv.position, total);
-        if (tl) tl.textContent = `${Math.floor(Math.min(this._pv.position, total) / 60)}:${String(Math.min(this._pv.position, total) % 60).padStart(2, "0")} / ${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-      }
-      this._pvSend();
+      const tab = this._tab === "preview" && !this._settingsOpen;
+      if (!tab && !this._routineOpen()) { if (!this._boardOpen()) this._stopPreview(); return; }
+      const { r, st } = this._pvCtx();
+      if (r && st.playing && !r.agenda) this._pvSetPos(Math.min(this._pvMax(r) + 30, (st.position || 0) + 1), true);
+      if (tab || st.playing || ++n % 15 === 0) this._pvSend();
     }, 1000);
   }
 
@@ -3826,7 +3858,7 @@ class BildschemaPanel extends HTMLElement {
     if (/^(bd|pl)/.test(act)) { this._bdAction(act, el); return; }
     switch (act) {
       case "retryload": this._retries = 0; this._load(); break;
-      case "pvplay": this._pv.playing = !this._pv.playing; this._render(); this._startPreview(); break;
+      case "pvplay": { const { st } = this._pvCtx(); this._pvSetPos(st.position || 0, !st.playing); if (!this._pvTimer) this._startPreview(); break; }
       case "allplayers": this._allPlayers = !this._allPlayers; this._render(); break;
       case "backupdl": this._backupDownload(); break;
       case "logout": this._hass.logout(); break;
@@ -4057,11 +4089,7 @@ class BildschemaPanel extends HTMLElement {
     if (t.dataset.ck && t.type === "range") { this._clockInput(t); return; }
     if (t.dataset.fishK && t.tagName !== "SELECT") { this._fishInput(t); return; }
     if ((t.dataset.bd || t.dataset.nt) && t.type !== "checkbox" && t.tagName !== "SELECT") { this._bdInput(t, false); return; }
-    if (t.dataset.pv === "position") {
-      this._pv.position = Number(t.value); this._pv.playing = false;
-      const b = this.shadowRoot.querySelector('[data-act="pvplay"]'); if (b) b.textContent = "▶";
-      this._pvSend(); return;
-    }
+    if (t.dataset.pv === "position") { this._pvSetPos(Number(t.value)); this._pvSend(); return; }
     if (t.dataset.vsize) {
       const fill = Number(t.dataset.fill), kmax = Number(t.dataset.kmax);
       let k = SIZE_MIN * Math.pow(kmax / SIZE_MIN, Number(t.value) / 1000);
@@ -4166,7 +4194,11 @@ class BildschemaPanel extends HTMLElement {
     if (t.dataset.dim) { this._dimChange(t); return; }
     if (t.dataset.lt) { this._lightChange(t, t.type === "checkbox"); return; }
     if (t.dataset.vsize) { this._paintGlass(); return; }
-    if (t.dataset.pv === "routine") { this._pv.routine = t.value; this._pv.position = 0; this._pv.playing = !!t.value && !t.value.startsWith("b:"); this._render(); this._startPreview(); return; }
+    if (t.dataset.pv === "routine") {
+      this._pv.routine = t.value; this._pv.position = 0;
+      this._pv.playing = !!this._data.routines.find((x) => x.id === t.value && !x.agenda);
+      this._render(); this._startPreview(); return;
+    }
     if (t.dataset.pv === "place") { this._pv.place = t.value; this._render(); this._startPreview(); return; }
     if (t.dataset.pv === "size") { this._pv.size = t.value; this._render(); this._startPreview(); return; }
     if (t.dataset.f === "uploadsound") { this._uploadSounds([...t.files]); t.value = ""; return; }

@@ -508,6 +508,11 @@ Ordning (HA-versionen ska fungera efter varje steg):
    (`async_set` använder den): serverns delar (avbockningar, Läxornas fyllda/pokaler, akvariets fiskar/utseende) från
    den sparade. Det som skickas med egna kommandon vid Spara (fiskar, ny plats, pokaler) syns först efter Spara.
    `_board_json` har `clock_view` (webbsidan även `clock`), så `showing.clock_view` läser tavlan ur svaret (ingen uppslagning).
+   0.0.162: Förhandsvisningens reglage även för rutiner utan tid (0–1000 över momenten: två moment = byte vid mitten,
+   `_pvStepAt` → `step`) och ovanför förhandsvisningen i rutinredigerarna – samma kod (`_pvSliderHtml`, `_pvCtx` =
+   rutinen + läget: fliken `this._pv`, redigeraren `this._edPv`, `_pvSetPos`, `_pvStepPos` när man pekar på ett moment).
+   En timer (`_startPreview`) för fliken och redigeraren: ▶ flyttar fram, fliken frågar varje sekund, redigeraren var 15:e
+   (eller varje sekund när ▶ spelar); `_pvStep`/`_edPreviewTick` borta.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
