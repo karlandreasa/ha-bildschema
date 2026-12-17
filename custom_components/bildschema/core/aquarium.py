@@ -160,6 +160,17 @@ def arrive_pending(b: dict[str, Any]) -> bool:
     return changed
 
 
+def wait_again(b: dict[str, Any]) -> bool:
+    """The aquarium is no longer shown: fish that have not been dropped in yet wait for the next time."""
+    changed = False
+    now = int(time.time() * 1000)
+    for f in b.get("fish") or []:
+        if isinstance(f.get("arrive"), int) and f["arrive"] > now:
+            f["arrive"] = "pending"
+            changed = True
+    return changed
+
+
 def board_json(b: dict[str, Any]) -> dict[str, Any]:
     """What the display page needs (no times that change by themselves: the page works out ages from "born")."""
     out = {k: b.get(k, v) for k, v in DEFAULTS.items()}

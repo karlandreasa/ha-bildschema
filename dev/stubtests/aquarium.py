@@ -72,6 +72,15 @@ async def main():
     await asyncio.sleep(0)
     arr = aq["fish"][-1]["arrive"]
     assert isinstance(arr, int), arr
+    # Closed again before the 20 s: it waits for the next time (dropped in from above then).
+    del b.overrides["screen:tv"]
+    b._check_shown()
+    assert aq["fish"][-1]["arrive"] == "pending"
+    b.overrides["screen:tv"] = aq["id"]
+    b._check_shown()
+    await asyncio.sleep(0)
+    arr = aq["fish"][-1]["arrive"]
+    assert isinstance(arr, int), arr
     # The display gets the fish with born/arrive (no ages that change by themselves).
     js = await b._board_json(aq, lambda i: i, lambda a, c: c)
     assert js["type"] == "aquarium" and len(js["fish"]) == n + 1 and js["fish"][-1]["arrive"] == arr and "name" not in js["fish"][0]
@@ -80,6 +89,11 @@ async def main():
     await b.async_progress_reset(pg["id"], pg["rows"][0]["id"])
     await b.async_progress(pg["id"], pg["rows"][0]["id"], 1)
     assert len(aq["fish"]) == n + 2 and isinstance(aq["fish"][-1]["arrive"], int)
+    # Undo (the remote control, within two minutes): the fish goes again and the week's fish is free.
+    await b.async_progress_undo(pg["id"])
+    assert len(aq["fish"]) == n + 1 and aq["last_week"] == "2000-W01" and pg["pot"] == 2
+    await b.async_progress(pg["id"], pg["rows"][0]["id"], 1)
+    assert len(aq["fish"]) == n + 2
     # The week key.
     assert aquarium.week_key(datetime(2026, 12, 11, tzinfo=timezone.utc)) == "2026-W50"
     # The fish keep their kinds/patterns valid whatever is sent.

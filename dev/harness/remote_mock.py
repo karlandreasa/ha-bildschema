@@ -1,6 +1,6 @@
 """A stand-in for the remote control part of Bildschema's web server (for testing remote.html in a browser).
 Account: elsa / hemlig (user), admin / admin1 (administrator). Usage: python3 remote_mock.py <port>"""
-import http.server, json, os, pathlib, sys
+import http.server, json, os, pathlib, sys, time
 
 WEB = pathlib.Path(__file__).resolve().parents[2] / "core/bildschema_core/web"
 USERS = {"elsa": ("hemlig", {"name": "Elsa", "role": "user", "admin_url": None}),
@@ -59,9 +59,15 @@ class H(http.server.BaseHTTPRequestHandler):
             if t == "bildschema/agenda_check":
                 next(s for s in DATA["agendas"][0]["steps"] if s["id"] == body["step"])["done"] = body["done"]
                 return self.send(200, json.dumps({"agendas": DATA["agendas"]}))
-            if t == "bildschema/remote_progress":
-                r = next(r for r in DATA["progress"][0]["rows"] if r["id"] == body["row"])
+            pg = DATA["progress"][0]
+            if t == "bildschema/remote_progress" and not pg.get("done"):
+                r = next(r for r in pg["rows"] if r["id"] == body["row"])
                 r["filled"] = max(0, min(r["parts"], r["filled"] + body["delta"]))
+                if all(x["filled"] >= x["parts"] for x in pg["rows"]):
+                    pg.update(done=True, undo=int(time.time() * 1000) + 120000, pot=pg.get("pot", 0) + 1, last=r["id"])
+            if t == "bildschema/remote_progress_undo" and pg.get("done"):
+                next(r for r in pg["rows"] if r["id"] == pg["last"])["filled"] -= 1
+                pg.update(done=False, undo=0, pot=pg["pot"] - 1)
             if t == "bildschema/remote_check":
                 next(i for i in DATA["checklists"][0]["items"] if i["id"] == body["item"])["done"] = body["done"]
             out = dict(DATA)

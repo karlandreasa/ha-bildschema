@@ -69,14 +69,36 @@ async def main():
     assert (ma["filled"], ma["trophies"]) == (3, 4), ma
     st = await b._board_json(bd, lambda i: i, lambda *a: "")
     assert st["rows"][0] == {"id": ma["id"], "name": "Matte", "parts": 3, "filled": 3, "trophies": 4}, st
-    # "Full pott!": every row (also those without a weekday) full at once -> at once; again each time all become full.
-    assert bd.get("pot", 0) == 0
-    await b.async_progress(bd["id"], sv["id"], 1)  # Svenska 2/2, Matte already 3/3
-    assert bd["pot"] == 1 and sv["trophies"] == 2, bd
-    await b.async_progress(bd["id"], ma["id"], 1)  # past full: nothing
+    # "Full pott!": every row (also those without a weekday) full at once -> at once. Then the board is done:
+    # no +/− until new homework, only "Undo" for two minutes.
+    assert bd.get("pot", 0) == 0 and sv["filled"] == 1
+    t0 = sv["trophies"]
+    await b.async_progress(bd["id"], ma["id"], -1)  # a "−" on a full row takes its trophy back …
+    assert ma["trophies"] == 3 and ma["filled"] == 2
+    await b.async_progress(bd["id"], ma["id"], 1)  # … and full again gives it again
+    assert ma["trophies"] == 4
+    await b.async_progress(bd["id"], sv["id"], 1)  # Svenska 2/2, Matte 3/3
+    assert bd["pot"] == 1 and sv["trophies"] == t0 + 1 and bd["pot_undo"]["row"] == sv["id"], bd
+    res = await run(user, {"type": "bildschema/remote"})
+    assert res["progress"][0]["done"] and res["progress"][0]["undo"] > 0, res
+    await b.async_progress(bd["id"], ma["id"], -1)  # done: nothing
+    assert ma["filled"] == 3 and bd["pot"] == 1
+    # Undo: the last part, its trophy and the "Full pott!" back; +/− again, no undo.
+    res = await run(user, {"type": "bildschema/remote_progress_undo", "board": bd["id"]})
+    assert (sv["filled"], sv["trophies"], bd["pot"]) == (1, t0, 0) and not res["progress"][0]["done"] and "pot_undo" not in bd, bd
+    await b.async_progress(bd["id"], sv["id"], 1)
     assert bd["pot"] == 1
-    await b.async_progress(bd["id"], sv["id"], -1); await b.async_progress(bd["id"], sv["id"], 1)
-    assert bd["pot"] == 2 and sv["trophies"] == 3
+    # Too late after two minutes.
+    bd["pot_undo"]["at"] -= 121000
+    assert (await run(user, {"type": "bildschema/remote"}))["progress"][0]["undo"] == 0
+    try:
+        await run(user, {"type": "bildschema/remote_progress_undo", "board": bd["id"]}); raise AssertionError("too late")
+    except AssertionError:
+        raise
+    except Exception:  # noqa: BLE001
+        pass
+    assert bd["pot"] == 1
+    await b.async_pot(bd["id"], 1)  # (as before this test's next part)
     await run(admin, {"type": "bildschema/board_progress", "board": bd["id"], "row": sv["id"], "action": "reset"})
     for _ in range(2):
         await b.async_progress(bd["id"], sv["id"], 1)

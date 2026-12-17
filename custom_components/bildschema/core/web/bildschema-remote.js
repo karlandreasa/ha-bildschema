@@ -14,6 +14,7 @@
     checklists: "Checklistor",
     progress: "Läxor",
     fullPot: "Full pott!",
+    undo: "Ångra",
     show: "Visa",
     closeAll: "■ Stäng allt",
     routines: "Rutiner",
@@ -61,6 +62,7 @@
     checklists: "Checklists",
     progress: "Homework",
     fullPot: "Full house!",
+    undo: "Undo",
     show: "Show",
     closeAll: "■ Close everything",
     routines: "Routines",
@@ -298,6 +300,8 @@
       } else if (d.a === "closeall") {
         this._pop = null;
         this._send({ type: "bildschema/remote_close_all" }).then(() => this._flash(this._t.closed));
+      } else if (d.a === "pgundo") {
+        this._send({ type: "bildschema/remote_progress_undo", board: d.board });
       } else if (d.a === "pg") {
         const b = (this._data.progress || []).find((x) => x.id === d.board), r = b?.rows.find((x) => x.id === d.id), delta = Number(d.d);
         if (r) this._send({ type: "bildschema/remote_progress", board: b.id, row: r.id, delta },
@@ -381,12 +385,21 @@
           </section>`;
         }).join("");
         const progress = (d.progress || []).filter((b) => b.rows.length).map((b) => `<section><h2>${esc(b.title || t.progress)}${b.pot ? ` <span class="pot">👑 ${esc(t.fullPot)}${b.pot > 1 ? ` x${b.pot}` : ""}</span>` : ""}</h2>
-            ${b.rows.map((r) => `<div class="pgr">
+            ${b.rows.map((r) => {
+              // All done ("Full pott!"): no +/− until there is new homework – only "Undo" for a while.
+              const bar = `<span class="pgb ${r.filled >= r.parts ? "full" : ""}">${Array.from({ length: r.parts }, (_, k) => `<i class="${k < r.filled ? "f" : ""}"></i>`).join("")}</span>`;
+              return `<div class="pgr">
               <div class="pgh"><span class="pgn">${esc(r.name)}</span>${r.trophies ? `<span class="pgt">🏆${r.trophies > 1 ? ` x${r.trophies}` : ""}</span>` : ""}</div>
-              <div class="pgl"><button class="pm" data-a="pg" data-board="${esc(b.id)}" data-id="${esc(r.id)}" data-d="-1" title="${esc(t.less)}" ${r.filled ? "" : "disabled"}>−</button>
-                <span class="pgb ${r.filled >= r.parts ? "full" : ""}">${Array.from({ length: r.parts }, (_, k) => `<i class="${k < r.filled ? "f" : ""}"></i>`).join("")}</span>
-                <button class="pm" data-a="pg" data-board="${esc(b.id)}" data-id="${esc(r.id)}" data-d="1" title="${esc(t.more)}" ${r.filled < r.parts ? "" : "disabled"}>+</button></div>
-            </div>`).join("")}</section>`).join("");
+              <div class="pgl">${b.done ? bar : `<button class="pm" data-a="pg" data-board="${esc(b.id)}" data-id="${esc(r.id)}" data-d="-1" title="${esc(t.less)}" ${r.filled ? "" : "disabled"}>−</button>
+                ${bar}
+                <button class="pm" data-a="pg" data-board="${esc(b.id)}" data-id="${esc(r.id)}" data-d="1" title="${esc(t.more)}" ${r.filled < r.parts ? "" : "disabled"}>+</button>`}</div>
+            </div>`;
+            }).join("")}
+            ${b.done && b.undo > Date.now() ? `<button class="mi pgundo" data-a="pgundo" data-board="${esc(b.id)}">↶ ${esc(t.undo)}</button>` : ""}</section>`).join("");
+        // "Undo" disappears by itself when its time is up.
+        clearTimeout(this._undoTimer);
+        const until = Math.min(...(d.progress || []).filter((b) => b.done && b.undo > Date.now()).map((b) => b.undo));
+        if (until < Infinity) this._undoTimer = setTimeout(() => this._render(), until - Date.now() + 200);
         const menu = d.admin && d.menu ? this._menuHtml(d.menu) : "";
         body = menu + (this._note ? `<p class="note">${esc(this._note)}</p>` : "") + (agendas + lists + progress || `<p class="muted empty">${esc(t.empty)}</p>`);
       }

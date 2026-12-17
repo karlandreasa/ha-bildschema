@@ -564,6 +564,12 @@ Ordning (HA-versionen ska fungera efter varje steg):
    Tv:ar får aldrig ljud via mediaspelaren (skärmarnas mediaspelare + `speaker: False`); sidan spelar där den visas.
    En tv som stängts av mitt i lämnas av; fjärrkontrollen (admin) har "Avstängda skärmar → Slå på X igen" för skärmar
    som ska visa något nu men är av (`menu["screens_off"]`, `remote_screen_on`; Pi/lokal bara när `pi_on` är False). 47 kommandon.
+   0.0.171: Läxor: när Full pott! nås är tavlan klar – inga +/− i fjärrkontrollen (servern ignorerar dem) förrän det
+   kommer nya läxor (en rad töms, veckovis eller för hand); i stället "↶ Ångra" i 2 min (`POT_UNDO_SECONDS`,
+   `b["pot_undo"]` = {at, row, aquarium, fish, week}, `remote_progress_undo`, admin=False, `progress[...]["done"/"undo"]`
+   (undo = till när, ms)): sista delen, dess pokal, Full pott! och den nya fisken tillbaka (veckans fisk ledig igen).
+   "−" på en full rad tar tillbaka radens pokal. Akvariet: en fisk som inte hunnit släppas i (20 s) när akvariet slutar
+   visas väntar igen (`aquarium.wait_again`) och släpps i uppifrån nästa gång. 48 kommandon.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

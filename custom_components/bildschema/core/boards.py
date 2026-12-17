@@ -43,6 +43,7 @@ PHOTO_MAX = 1920
 FOLDER_CACHE_SECONDS = 300
 MAX_FOLDER_PHOTOS = 2000
 DONE_SHOWN_MS = 60000
+POT_UNDO_SECONDS = 120  # "Undo" after "Full pott!" in the remote control
 
 
 def _new_id() -> str:
@@ -241,6 +242,9 @@ class BoardManager:
             # "Full pott!": every row full at the same time (counted when the last one becomes full).
             b["pot"] = int(stored.get("pot") or 0)
             b.pop("pot_ready", None)  # (before 0.0.167)
+            b.pop("pot_undo", None)
+            if stored.get("pot_undo"):
+                b["pot_undo"] = stored["pot_undo"]
         elif b["type"] == "aquarium":
             # The fish, the layout and when the plants were planted are the server's (changed with
             # board_aquarium and by "Full pott!"); the panel sends the settings.
@@ -296,16 +300,26 @@ class BoardManager:
                 if b["id"] in now and b["id"] not in self._shown_prev:
                     self._event(b, "start")
         self._shown_prev = now
-        if any(b["type"] == "aquarium" and b["id"] in now and aquarium.arrive_pending(b) for b in self.boards):
+        changed = False
+        for b in self.boards:
+            if b["type"] == "aquarium":
+                # Shown: waiting fish are dropped in 20 s later. No longer shown before that: they wait again (and are
+                # dropped in from above next time, instead of just being there).
+                changed |= aquarium.arrive_pending(b) if b["id"] in now else aquarium.wait_again(b)
+        if changed:
             self.p.create_task(self.async_save())
 
     # ------------------------------------------------------------------ the aquarium
-    def _aquarium_reward(self) -> None:
-        """A "Full pott!" on a homework board: a new fish in the aquarium (at most one a week)."""
+    def _aquarium_reward(self) -> tuple[str, str, str | None] | None:
+        """A "Full pott!" on a homework board: a new fish in the aquarium (at most one a week).
+        (aquarium id, fish id, the week before) – for undoing it."""
         shown = self.showing.shown_ids()
         for b in self.boards:
             if b["type"] == "aquarium":
-                aquarium.reward(b, dt_util.now(), b["id"] in shown)
+                week = b.get("last_week")
+                if fish := aquarium.reward(b, dt_util.now(), b["id"] in shown):
+                    return b["id"], fish["id"], week
+        return None
 
     async def async_aquarium(self, board_id: str, action: str, fish: dict[str, Any] | None = None, item: str | None = None) -> None:
         b = self.board(board_id)
@@ -382,14 +396,19 @@ class BoardManager:
         return b, row
 
     async def async_progress(self, board_id: str, row_id: str, delta: int) -> None:
-        """One part more (or less) filled in. A row that becomes full earns a trophy at once; every row full at the
-        same time earns "Full pott!" (both again after not being full any more)."""
+        """One part more (or less) filled in. A row that becomes full earns a trophy at once (a "−" on a full row
+        takes it back); every row full at the same time earns "Full pott!". Then the board is done until there is
+        new homework (a row emptied): no more +/−, only "Undo" for POT_UNDO_SECONDS."""
         _b, row = self._progress_row(board_id, row_id)
+        if self._all_full(_b):
+            return  # done (the remote control shows no +/−)
         parts = max(1, int(row.get("parts") or 1))
-        before, all_before = int(row.get("filled") or 0), self._all_full(_b)
+        before = int(row.get("filled") or 0)
         row["filled"] = max(0, min(parts, before + delta))
         row_full = before < parts <= row["filled"]
-        pot = row_full and self._all_full(_b) and not all_before
+        if before >= parts > row["filled"]:
+            row["trophies"] = max(0, int(row.get("trophies") or 0) - 1)
+        pot = row_full and self._all_full(_b)
         if row_full:
             row["trophies"] = int(row.get("trophies") or 0) + 1
         if pot:
@@ -399,8 +418,36 @@ class BoardManager:
             self._event(_b, "row", {"step": row.get("name", "")})  # a subject full
         if pot:
             self._event(_b, "done")  # "Full pott!"
-            self._aquarium_reward()
+            undo = {"at": int(time.time() * 1000), "row": row["id"]}
+            if reward := self._aquarium_reward():
+                undo.update(aquarium=reward[0], fish=reward[1], week=reward[2])
+            _b["pot_undo"] = undo
             await self.async_save()
+
+    async def async_progress_undo(self, board_id: str) -> None:
+        """The remote control's "Undo" (within POT_UNDO_SECONDS of "Full pott!"): the last part is taken back – with
+        its trophy, the "Full pott!" and the new fish (the week's fish is free again)."""
+        b = self.board(board_id)
+        undo = b.pop("pot_undo", None)
+        if not undo or time.time() * 1000 - undo["at"] > POT_UNDO_SECONDS * 1000:
+            await self.async_save()
+            raise error(tr(self.p.language, "För sent att ångra"))
+        row = next((r for r in b.get("rows") or [] if r["id"] == undo["row"]), None)
+        if row:
+            row["filled"] = max(0, int(row.get("filled") or 0) - 1)
+            row["trophies"] = max(0, int(row.get("trophies") or 0) - 1)
+        b["pot"] = max(0, int(b.get("pot") or 0) - 1)
+        if undo.get("aquarium") and (aq := next((x for x in self.boards if x["id"] == undo["aquarium"]), None)):
+            aq["fish"] = [f for f in aq.get("fish") or [] if f["id"] != undo.get("fish")]
+            aq["last_week"] = undo.get("week")
+        await self.async_save()
+
+    @staticmethod
+    def pot_undo_until(b: dict[str, Any]) -> int:
+        """Until when (ms) the last "Full pott!" can be undone (0 = it can't)."""
+        undo = b.get("pot_undo")
+        until = undo["at"] + POT_UNDO_SECONDS * 1000 if undo else 0
+        return until if until > time.time() * 1000 else 0
 
     @staticmethod
     def _all_full(b: dict[str, Any]) -> bool:
@@ -413,9 +460,10 @@ class BoardManager:
         await self.async_save()
 
     async def async_progress_reset(self, board_id: str, row_id: str) -> None:
-        """Empty the row by hand (no trophy – trophies come only with the weekly reset)."""
+        """Empty the row by hand (the trophy it earned stays)."""
         b, row = self._progress_row(board_id, row_id)
         row["filled"] = 0
+        b.pop("pot_undo", None)  # new homework
         await self.async_save()
 
     async def async_trophies(self, board_id: str, row_id: str, delta: int) -> None:
@@ -434,7 +482,7 @@ class BoardManager:
         return due if due <= now else due - timedelta(days=7)
 
     async def _tick(self, _now=None) -> None:
-        """Every minute: daily resets of checklists, weekly resets of progress rows (a full row earns a trophy),
+        """Every minute: daily resets of checklists, weekly resets of progress rows (emptied),
         and a nudge to the displays when a schedule starts or ends."""
         now = dt_util.now()
         changed = False
@@ -449,6 +497,7 @@ class BoardManager:
                 if last is None or datetime.fromisoformat(last) < due:
                     if last is not None:
                         row["filled"] = 0  # (the trophy came when the row became full)
+                        b.pop("pot_undo", None)  # new homework
                     row["last_reset"] = due.isoformat()
                     changed = True
         for b in self.boards:

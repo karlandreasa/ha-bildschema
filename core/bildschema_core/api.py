@@ -812,7 +812,9 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
                   "image": _signed(caller, f"{IMAGE_API}/{it['image']}") if it.get("image") and mgr.image_path(it["image"]) else None}
                  for it in b.get("items", [])]
         checklists.append({"id": b["id"], "title": b.get("title", ""), "items": items})
+    # done = every row full ("Full pott!"): no +/− until there is new homework, only "Undo" for a while (until, ms).
     progress = [{"id": b["id"], "title": b.get("title", ""), "pot": int(b.get("pot") or 0),
+                 "done": _boards(p)._all_full(b), "undo": _boards(p).pot_undo_until(b),  # noqa: SLF001
                  "rows": [{"id": r["id"], "name": r.get("name", ""), "parts": max(1, int(r.get("parts") or 1)), "filled": int(r.get("filled") or 0),
                            "trophies": int(r.get("trophies") or 0)} for r in b.get("rows") or []]}
                 for b in (p.objects["boards"].boards if p.objects.get("boards") else []) if b.get("type") == "progress" and remote_ok(caller, b) and b["id"] in near]
@@ -971,6 +973,15 @@ async def remote_progress(p, caller, msg):
     if not remote_ok(caller, next((b for b in _boards(p).boards if b["id"] == msg["board"]), None)):
         raise error(tr(p.language, "Inte tillåtet"))
     await _boards(p).async_progress(msg["board"], msg["row"], msg["delta"])
+    return await remote_data(p, caller)
+
+
+@command("bildschema/remote_progress_undo", {vol.Required("board"): str}, admin=False)
+async def remote_progress_undo(p, caller, msg):
+    """Undo the part that gave "Full pott!" (for two minutes): its trophy, the "Full pott!" and the new fish."""
+    if not remote_ok(caller, next((b for b in _boards(p).boards if b["id"] == msg["board"]), None)):
+        raise error(tr(p.language, "Inte tillåtet"))
+    await _boards(p).async_progress_undo(msg["board"])
     return await remote_data(p, caller)
 
 
