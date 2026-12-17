@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.173";
+const VERSION = "0.0.174";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -1019,6 +1019,7 @@ main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 .pgrow .row { gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
 .newboard .btn { justify-content: flex-start; }
 .fishlist { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
+.aqsub { margin-left: 18px; }
 .aqitem { display: inline-flex; align-items: center; gap: 2px; } .aqitem .check { margin-top: 0; margin-bottom: 0; }
 .fishrow { display: flex; gap: 10px; align-items: flex-start; padding: 6px; border: 1px solid var(--divider-color); border-radius: 10px; }
 .fishpic { width: 120px; height: 64px; flex: 0 0 120px; border-radius: 8px; background: linear-gradient(#2d7fa0, #17465c); }
@@ -2354,9 +2355,9 @@ class BildschemaPanel extends HTMLElement {
       const item = (k, label) => `<span class="aqitem">${["castle", "cap", "shoe", "bun"].includes(k) && v(k) ? `<button class="icon" data-act="bdaqmove" data-b="${i}" data-item="${k}" title="${esc(T("Ny plats"))}">🎲</button>` : ""}${chk(k, label)}</span>`;
       body = `<p class="muted">${esc(T("Varje vecka med 👑 Full pott! på en Läxor-tavla kommer en ny fisk av en ny sort (högst en i veckan). Den släpps i 20 sekunder efter att akvariet börjat visas. Fiskar och växter börjar små och växer. Ingen fisk dör."))}</p>
         ${foldHead("aqfish", `🐟 ${T("Fiskar")}`, `${swim} / ${v("max_fish")}`, fishOpen)}
-        ${fishOpen ? `<div class="fishlist">${fish}</div>
-          <div class="actions" style="margin-top:6px"><button class="btn" data-act="bdfishadd" data-b="${i}">${esc(T("+ Lägg till fisk"))}</button></div>
-          ${this._freezerHtml(b, i)}` : ""}
+        ${fishOpen ? `<div class="aqsub">${this._freezerHtml(b, i)}</div>
+          <div class="fishlist">${fish}</div>
+          <div class="actions" style="margin-top:6px"><button class="btn" data-act="bdfishadd" data-b="${i}">${esc(T("+ Lägg till fisk"))}</button></div>` : ""}
         ${foldHead("aqset", `⚙ ${T("Akvariets inställningar")}`, "", setOpen)}
         ${setOpen ? `<div class="row" style="flex-wrap:wrap;gap:4px 14px;align-items:center">${item("cap", "Keps")}${item("shoe", "Gymnastiksko")}${item("castle", "Sandslott")}${item("bun", "Kanelbulle")}${item("diver", "Dykare (och haj)")}${item("corals", "Koraller")}${item("stones", "Stenar")}</div>
         <div class="actions" style="margin-top:6px"><button class="btn" data-act="bdaqnew" data-b="${i}">🎲 ${esc(T("Slumpa nytt akvarium"))}</button></div>

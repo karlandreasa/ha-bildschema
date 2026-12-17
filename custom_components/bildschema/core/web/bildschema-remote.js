@@ -26,7 +26,7 @@
     screensOff: "Avstängda skärmar",
     screenOn: "Slå på {0} igen",
     screenOnDone: "Slås på …",
-    closeIt: "Visas nu – tryck för att stänga",
+    closeIt: "Stäng",
     sound: "Ljud",
     soundPick: "Ljudeffekt",
     receivers: "Spela på",
@@ -74,7 +74,7 @@
     screensOff: "Screens turned off",
     screenOn: "Turn {0} on again",
     screenOnDone: "Turning on …",
-    closeIt: "Showing now – tap to close",
+    closeIt: "Close",
     sound: "Sound",
     soundPick: "Sound effect",
     receivers: "Play on",
@@ -293,7 +293,9 @@
         this._send({ type: "bildschema/remote_sound", sound: this._snd, players }).then(() => this._flash(this._t.played));
       } else if (d.a === "show") {
         this._pop = null;
-        this._send({ type: "bildschema/remote_show", ref: d.ref }).then(() => this._flash(d.on ? this._t.stopped : this._t.shown));
+        this._send({ type: "bildschema/remote_show", ref: d.ref }).then(() => this._flash(this._t.shown));
+      } else if (d.a === "unshow") {
+        this._send({ type: "bildschema/remote_show", ref: d.ref, close: true }).then(() => this._flash(this._t.stopped));
       } else if (d.a === "screenon") {
         this._pop = null;
         this._send({ type: "bildschema/remote_screen_on", screen: d.id }).then(() => this._flash(this._t.screenOnDone));
@@ -320,8 +322,9 @@
     _menuHtml(m) {
       const t = this._t, on = new Set(m.on || []), icon = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫" };
       const group = (title, list) => !list.length ? "" : `<div class="mg">${esc(title)}</div>${list.map((x) =>
-        `<button class="mi ${on.has(x.ref) ? "on" : ""}" data-a="show" data-ref="${esc(x.ref)}" data-on="${on.has(x.ref) ? 1 : ""}">${x.type ? `${icon[x.type] || ""} ` : ""}${esc(x.name || "–")}${
-          on.has(x.ref) ? `<span class="mx" title="${esc(t.closeIt)}">✕</span>` : ""}</button>`).join("")}`;
+        // Shown now: only its ✕ closes it (a tap on the rest does nothing).
+        `<button class="mi ${on.has(x.ref) ? "on" : ""}" data-a="${on.has(x.ref) ? "shown" : "show"}" data-ref="${esc(x.ref)}">${x.type ? `${icon[x.type] || ""} ` : ""}${esc(x.name || "–")}${
+          on.has(x.ref) ? `<span class="mx" data-a="unshow" data-ref="${esc(x.ref)}" title="${esc(t.closeIt)}">✕</span>` : ""}</button>`).join("")}`;
       // The display pages first (they play it themselves, without leaving full screen), then the speakers that are on.
       const pop = this._pop, rcv = this._rcv || new Set(), speakers = [{ id: "browser", name: t.pages }, ...(m.speakers || [])], sounds = m.sounds || [];
       if (!sounds.some((x) => x.id === this._snd)) this._snd = sounds[0]?.id || null;
@@ -451,7 +454,7 @@
         .mi { text-align: left; padding: 10px 12px; border-radius: 10px; font-size: 16px; border: 2px solid var(--divider-color, #ddd);
           background: var(--card-background-color, #fff); }
         .mi.on { border-color: var(--primary-color, #03a9f4); font-weight: 700; }
-        .mi .mx { float: right; color: #fff; background: #c62828; border-radius: 6px; padding: 0 7px; margin-left: 8px; font-weight: 700; }
+        .mi .mx { float: right; color: #fff; background: #c62828; border-radius: 6px; padding: 2px 10px; margin: -2px -4px -2px 8px; font-weight: 700; cursor: pointer; }
         .menuwrap { position: relative; display: flex; justify-content: flex-end; margin: 0 0 14px; }
         .menuwrap .menubtn { margin: 0; }
         /* Large screens (landscape): a box under the button instead of a menu from the side; it scrolls if needed. */

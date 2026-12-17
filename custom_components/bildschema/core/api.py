@@ -880,15 +880,16 @@ async def _remote_on(p: Platform) -> set[str]:
             | {f"b:{v}" for v in (bm.overrides.values() if bm else [])})
 
 
-@command("bildschema/remote_show", {vol.Required("ref"): REF})
+@command("bildschema/remote_show", {vol.Required("ref"): REF, vol.Optional("close", default=False): bool})
 async def remote_show(p, caller, msg):
-    """The remote control (administrators): what is shown already is closed (tapped again); anything else first closes
+    """The remote control (administrators): `close` (its ✕) closes what is shown; anything else first closes
     everything shown now – also a routine running by the calendar (this time) – and is then shown: a routine or agenda
     on its screens, a board (also a split screen) on its screens (all if it has none chosen) – as the panel's "Show now".
     Answers with the remote's data."""
     ref = msg["ref"]
-    if ref in await _remote_on(p):
-        await control.async_stop(p, ref)
+    if msg.get("close") or ref in await _remote_on(p):  # (shown already: tapping it again changes nothing)
+        if msg.get("close"):
+            await control.async_stop(p, ref)
         return await remote_data(p, caller)
     await control.async_stop(p, None)
     await control.async_show(p, ref, None)

@@ -72,7 +72,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 next(i for i in DATA["checklists"][0]["items"] if i["id"] == body["item"])["done"] = body["done"]
             out = dict(DATA)
             if self.user().get("role") == "admin":
-                if t == "bildschema/remote_show": ON[:] = [] if body["ref"] in ON else [body["ref"]]
+                if t == "bildschema/remote_show": ON[:] = ([] if body.get("close") else ON) if body["ref"] in ON else [body["ref"]]
                 if t == "bildschema/remote_close_all": ON[:] = []
                 out.update(admin=True, menu={"routines": [{"ref": "r:m", "name": "Morgonrutin"}], "agendas": [{"ref": "r:a", "name": "Lördag"}],
                                              "boards": [{"ref": "b:c", "name": "Hem", "type": "checklist"}, {"ref": "b:p", "name": "Läxor", "type": "progress"}],
