@@ -583,6 +583,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    0.0.174: Fjärrkontrollens Visa: det som visas stängs bara med sitt ✕ (`remote_show {ref, close: true}`); ett tryck på
    resten av rutan gör inget (`data-a="shown"`). Akvariet: Frysen är en egen hopfälld avdelning direkt efter "Fiskar"
    (0.0.175; inte inuti den).
+   0.0.176: Bugg: en borttagen tavla kom tillbaka – borttagningen väntade på Spara, som sitter i tavlans egen redigerare
+   (borta med tavlan). Nu tas den bort på servern direkt (`save_boards` med de sparade tavlorna utom den; andra osparade
+   ändringar förblir osparade). "+ Ny tavla" (som "+ Ny rutin") i stället för en liten knapp per sort → rutan
+   `_choose(text, [[värde, etikett]])` med sorterna.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

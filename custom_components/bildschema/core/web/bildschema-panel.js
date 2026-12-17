@@ -78,6 +78,8 @@ const EN = {
   "Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera.": "Make a new key? Displays with the old address stop working.",
   "Utseende": "Appearance",
   "Ångra": "Undo",
+  "Ny tavla": "New board",
+  "Vilken sorts tavla?": "Which kind of board?",
   "Akvariets inställningar": "Aquarium settings",
   "Ny plats": "New place",
   "Frysen": "The freezer",
@@ -337,7 +339,6 @@ const EN = {
   "Visas nu.": "Showing now.",
   "Visas inte längre.": "No longer shown.",
   "Klicka i kalendern för att lägga in {0} och välj hur länge den ska visas.": "Click in the calendar to add {0} and choose how long it is shown.",
-  "Ny tavla: {0}": "New board: {0}",
   "Skapa en tavla till vänster.": "Create a board on the left.",
   "Namnet används också i kalendern: en händelse som heter likadant visar tavlan.": "The name is used in the calendar too: an event with the same name shows the board.",
   "Ta bort tavla": "Delete board",
@@ -1014,10 +1015,8 @@ main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 .sclrow .scllab { flex: 0 0 11em; } .sclrow input[type=range] { flex: 1; } .sclrow .sclval { flex: 0 0 3.5em; text-align: right; }
 .tstab { border-collapse: collapse; margin: 4px 0; } .tstab td, .tstab th { padding: 3px 10px 3px 0; text-align: left; font-weight: 400; }
 .tstab th { font-size: 13px; color: var(--secondary-text-color); }
-.newboard { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .pgrow { padding: 10px 0 4px; border-bottom: 1px solid var(--divider-color, #e0e0e0); }
 .pgrow .row { gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
-.newboard .btn { justify-content: flex-start; }
 .fishlist { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
 .aqitem { display: inline-flex; align-items: center; gap: 2px; } .aqitem .check { margin-top: 0; margin-bottom: 0; }
 .fishrow { display: flex; gap: 10px; align-items: flex-start; padding: 6px; border: 1px solid var(--divider-color); border-radius: 10px; }
@@ -1631,7 +1630,7 @@ class BildschemaPanel extends HTMLElement {
       <div class="card list"><div class="sublabel lh">${esc(T("Rutiner"))}</div>${list}<div class="actions"><button class="btn" data-act="newroutine">+ ${esc(T("Ny rutin"))}</button></div>
         <div class="sublabel lh" style="margin-top:18px">${esc(T("Rutiner utan tid"))}</div>${agendas}<div class="actions"><button class="btn" data-act="newagenda">+ ${esc(T("Ny rutin utan tid"))}</button></div>
         <div class="sublabel lh" style="margin-top:18px">${esc(T("Tavlor"))}</div>${boards}
-        <div class="newboard">${this._list("board_types", Object.keys(BOARD_NAMES)).filter((t) => t !== "aquarium" || !this._bdData().boards.some((x) => x.type === "aquarium")).map((t) => `<button class="btn small" data-act="bdnew" data-type="${t}" title="${esc(T("Ny tavla: {0}", T(BOARD_NAMES[t])))}">+ ${icon[t]} ${esc(T(BOARD_NAMES[t]))}</button>`).join("")}</div></div>
+        <div class="actions"><button class="btn" data-act="bdnew">+ ${esc(T("Ny tavla"))}</button></div></div>
       <div>${editor}</div></div>`;
   }
 
@@ -2623,7 +2622,10 @@ class BildschemaPanel extends HTMLElement {
         this._render(); this._pvSend(); return;
       case "bdsel": this._bdSel = el.dataset.id; this._kind = "board"; this._render(); this._bdStart(); this._pvSend(); this._refreshCal(); return;
       case "bdnew": {
-        const type = el.dataset.type;
+        // Which kind: a box to choose in (one button only – the small ones per kind looked like boards).
+        const kinds = this._list("board_types", Object.keys(BOARD_NAMES)).filter((t) => t !== "aquarium" || !bd.boards.some((x) => x.type === "aquarium"));
+        const type = await this._choose(T("Vilken sorts tavla?"), kinds.map((t) => [t, `${BOARD_ICONS[t]} ${T(BOARD_NAMES[t])}`]));
+        if (!type) return;
         const nb = { id: uid(), type, title: "" };
         if (type === "highscore") Object.assign(nb, { unit: "p", order: "desc", top: 10, rows: [{ id: uid(), name: "", score: 0 }] });
         if (type === "checklist") Object.assign(nb, { items: [{ id: uid(), text: "", done: false }], reset: "daily", reset_time: "03:00", touch: true, remote_users: [] });
@@ -2641,10 +2643,20 @@ class BildschemaPanel extends HTMLElement {
         requestAnimationFrame(() => this.shadowRoot.querySelector('[data-bd="title"]')?.focus());
         return;
       }
-      case "bddel":
+      case "bddel": {
         if (!await this._ask(T("Ta bort tavlan?"), T("Ta bort"))) return;
+        // Removed on the server at once (Save sits in the board's own editor, which is gone with it); other unsaved
+        // changes stay unsaved.
+        const stored = this._data.boards?.boards || [];
+        if (stored.some((x) => x.id === b.id)) {
+          try {
+            this._data.boards = await this._ws("save_boards", { boards: stored.filter((x) => x.id !== b.id).map(cleanBoard), night: this._data.boards?.night || bd.night });
+          } catch (err) { this._toast(errText(err), true); return; }
+        }
         bd.boards.splice(bd.boards.indexOf(b), 1);
-        this._bdChanged(true); return;
+        if (this._bdSel === b.id) this._bdSel = bd.boards[0]?.id || null;
+        this._render(); this._pvSend(); return;
+      }
       case "bdaddrow":
         if (b.type === "progress") {
           b.rows.push({ id: uid(), name: "", parts: 5, filled: 0, trophies: 0, reset_day: null, reset_time: "03:00" });
@@ -3877,6 +3889,30 @@ class BildschemaPanel extends HTMLElement {
 
   // ------------------------------------------------------------ events
   /** A question with two buttons (the browser's own confirm() shows only OK in the phone app): true = the first. */
+  /** A box with one button per choice ([value, label]) and Cancel: the value chosen, or null. */
+  _choose(text, choices) {
+    return new Promise((done) => {
+      const box = document.createElement("div");
+      box.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px;font-family:var(--paper-font-body1_-_font-family,Roboto,system-ui,sans-serif)";
+      const btn = "display:block;width:100%;text-align:left;padding:12px 14px;margin:0 0 8px;border-radius:10px;border:2px solid var(--divider-color,#ddd);background:transparent;color:inherit;font-size:16px;cursor:pointer";
+      box.innerHTML = `<div style="background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);border-radius:14px;padding:20px;max-width:380px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,.35)">
+        <p style="margin:0 0 14px;font-size:16px;font-weight:600"></p><div data-list></div>
+        <div style="display:flex;justify-content:flex-end;margin-top:6px"><button data-no style="padding:10px 16px;border-radius:10px;border:2px solid var(--divider-color,#ddd);background:transparent;color:inherit;font-size:15px"></button></div></div>`;
+      box.querySelector("p").textContent = text;
+      box.querySelector("[data-no]").textContent = T("Avbryt");
+      for (const [value, label] of choices) {
+        const b = document.createElement("button");
+        b.style.cssText = btn; b.textContent = label; b.dataset.v = value;
+        box.querySelector("[data-list]").appendChild(b);
+      }
+      const end = (v) => { box.remove(); window.removeEventListener("keydown", key, true); done(v); };
+      const key = (ev) => { if (ev.key === "Escape") end(null); };
+      box.addEventListener("click", (ev) => { const t = ev.target.closest("button"); if (ev.target === box || t?.hasAttribute("data-no")) end(null); else if (t?.dataset.v) end(t.dataset.v); });
+      window.addEventListener("keydown", key, true);
+      document.body.appendChild(box);
+    });
+  }
+
   _ask(text, ok = T("OK"), cancel = T("Avbryt")) {
     return new Promise((done) => {
       const box = document.createElement("div");
