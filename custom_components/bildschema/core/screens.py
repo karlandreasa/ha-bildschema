@@ -140,6 +140,10 @@ class ScreenControl:
         self.pi_on: dict[str, bool] = {}
         self._idle_on: set[str] = set()  # screens kept on for their boards "when no routine is running"  # Raspberry Pi screens: did Bildschema last open the page (True) or close it (False)?
         self._listeners: list[Callable[[], None]] = []
+        # One step at a time per screen: what it is doing now and what it is to do next (screen id ->
+        # (screen, action, futures)); a worker per screen takes them in order.
+        self._doing: dict[str, tuple[dict[str, Any], str, list[asyncio.Future]]] = {}
+        self._next: dict[str, tuple[dict[str, Any], str, list[asyncio.Future]]] = {}
 
     @callback
     def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -310,13 +314,67 @@ class ScreenControl:
         showing = showing_of(self.p)
         return bool(showing) and showing.needed(screen)
 
-    async def _safe(self, screen: dict[str, Any], action: str) -> None:
+    # ---------------------------------------------------------------- the queue: one thing at a time per screen
+    def request(self, screen: dict[str, Any], action: str) -> asyncio.Future:
+        """Everything that switches a screen asks here: "on" (show the page), "end" (put back), "off" (turn off).
+        One worker per screen does them one at a time, so two things never steer the same TV at once. What is
+        waiting is replaced by a newer wish (the latest one wins); a wish equal to what is being done or waiting is
+        not done twice. The future gives (ok, text) when it is done (or replaced)."""
+        sid = screen["id"]
+        fut: asyncio.Future = asyncio.get_running_loop().create_future()
+        doing, waiting = self._doing.get(sid), self._next.get(sid)
+        if waiting and waiting[1] == action:
+            waiting[2].append(fut)
+            self._next[sid] = (screen, action, waiting[2])
+        elif not waiting and doing and doing[1] == action:
+            doing[2].append(fut)
+        else:
+            if waiting:
+                for f in waiting[2]:
+                    if not f.done():
+                        f.set_result((True, self._t("Ersatt av en nyare begäran")))
+            self._next[sid] = (screen, action, [fut])
+            if not doing:
+                self._doing[sid] = (screen, "", [])  # (taken by the worker at once)
+                self.p.create_task(self._work(sid))
+        self._changed()
+        return fut
+
+    async def _work(self, sid: str) -> None:
         try:
-            text = await self.async_run(screen, action)
-            self.last[screen["id"]] = {"at": dt_util.utcnow().isoformat(), "ok": True, "text": text}
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("Bildschema: screen %s (%s) failed: %s", screen.get("name"), action, err)
-            self.last[screen["id"]] = {"at": dt_util.utcnow().isoformat(), "ok": False, "text": str(err)}
+            while sid in self._next:
+                screen, action, futs = self._doing[sid] = self._next.pop(sid)
+                self._changed()
+                try:
+                    text, ok = await self.async_run(screen, action), True
+                except Exception as err:  # noqa: BLE001
+                    _LOGGER.warning("Bildschema: screen %s (%s) failed: %s", screen.get("name"), action, err)
+                    text, ok = str(err), False
+                self.last[sid] = {"at": dt_util.utcnow().isoformat(), "ok": ok, "text": text}
+                for f in futs:
+                    if not f.done():
+                        f.set_result((ok, text))
+        finally:
+            self._doing.pop(sid, None)
+            self._changed()
+
+    def doing(self, screen_id: str) -> str | None:
+        """What the screen is doing now ("on"/"end"/"off"), if anything."""
+        x = self._doing.get(screen_id)
+        return (x[1] or (self._next.get(screen_id) or (None, None))[1]) if x else None
+
+    async def async_do(self, screen: dict[str, Any], action: str) -> str:
+        """Do it in turn and wait: the text for the panel (errors are raised). "test" only asks, at once."""
+        if action == "test":
+            return await self.async_run(screen, action)
+        ok, text = await self.request(screen, action)
+        if not ok:
+            raise error(text)
+        return text
+
+    async def _safe(self, screen: dict[str, Any], action: str) -> None:
+        """In turn, without waiting for errors (they are in `last`, shown in the panel)."""
+        await self.request(screen, action)
 
     # ---------------------------------------------------------------- actions
     def display_url(self, screen_id: str | None = None) -> str:

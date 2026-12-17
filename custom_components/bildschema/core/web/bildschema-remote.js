@@ -22,6 +22,9 @@
     splits: "Delade skärmar",
     shown: "Visas nu.",
     stopped: "Stängt.",
+    screensOff: "Avstängda skärmar",
+    screenOn: "Slå på {0} igen",
+    screenOnDone: "Slås på …",
     closeIt: "Visas nu – tryck för att stänga",
     sound: "Ljud",
     soundPick: "Ljudeffekt",
@@ -66,6 +69,9 @@
     splits: "Split screens",
     shown: "Showing now.",
     stopped: "Closed.",
+    screensOff: "Screens turned off",
+    screenOn: "Turn {0} on again",
+    screenOnDone: "Turning on …",
     closeIt: "Showing now – tap to close",
     sound: "Sound",
     soundPick: "Sound effect",
@@ -286,6 +292,9 @@
       } else if (d.a === "show") {
         this._pop = null;
         this._send({ type: "bildschema/remote_show", ref: d.ref }).then(() => this._flash(d.on ? this._t.stopped : this._t.shown));
+      } else if (d.a === "screenon") {
+        this._pop = null;
+        this._send({ type: "bildschema/remote_screen_on", screen: d.id }).then(() => this._flash(this._t.screenOnDone));
       } else if (d.a === "closeall") {
         this._pop = null;
         this._send({ type: "bildschema/remote_close_all" }).then(() => this._flash(this._t.closed));
@@ -326,6 +335,8 @@
       return `<div class="menuwrap"><button class="menubtn alt" data-a="soundmenu">🔊 ${esc(t.sound)}</button><button class="menubtn" data-a="menu">☰ ${esc(t.show)}</button>
         <div class="scrim ${pop ? "open" : ""}" data-a="menu" data-close="1"></div>
         <nav class="drawer ${pop === "show" ? "open" : ""}">
+          ${(m.screens_off || []).length ? `<div class="mg">${esc(t.screensOff)}</div>${m.screens_off.map((x) =>
+            `<button class="mi" data-a="screenon" data-id="${esc(x.id)}">📺 ${esc(f(t.screenOn, x.name))}</button>`).join("")}` : ""}
           ${group(t.routines, m.routines)}${group(t.agendasM, m.agendas)}${group(t.boards, m.boards)}${group(t.splits, m.splits)}
           ${m.busy ? `<button class="mi close" data-a="closeall">${esc(t.closeAll)}</button>` : ""}
         </nav>

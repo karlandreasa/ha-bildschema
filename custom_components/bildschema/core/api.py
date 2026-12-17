@@ -308,7 +308,7 @@ class Caller:
 
 
 # Commands of the remote control's menu: administrators, and accounts chosen as "remote control admin" (in HA).
-REMOTE_ADMIN = {"bildschema/remote_show", "bildschema/remote_close_all", "bildschema/remote_sound", "bildschema/remote_record"}
+REMOTE_ADMIN = {"bildschema/remote_show", "bildschema/remote_screen_on", "bildschema/remote_close_all", "bildschema/remote_sound", "bildschema/remote_record"}
 
 
 def remote_ok(caller: Caller, item: dict[str, Any] | None) -> bool:
@@ -376,7 +376,10 @@ def payload(p: Platform, caller: Caller) -> dict[str, Any]:
     for sound in data["sounds"]:
         sound["url"] = f"{SOUND_API}/{sound['id']}"
     screens = p.objects["screens"]
-    data["screen_status"] = dict(screens.last)
+    data["screen_status"] = {sid: {**x, "doing": screens.doing(sid)} for sid, x in screens.last.items()}
+    for sc in _mgr(p).settings.get("screens") or []:
+        if (doing := screens.doing(sc["id"])) and sc["id"] not in data["screen_status"]:
+            data["screen_status"][sc["id"]] = {"doing": doing}
     data["screen_seen"] = dict(screens.seen)
     data["ssh_public_key"] = screens.public_key
     data["version"] = VERSION
@@ -523,7 +526,7 @@ async def light_test(p, caller, msg):
 @command("bildschema/test_screen", {vol.Required("screen"): SCREEN, vol.Required("action"): vol.In(["on", "off", "test"])})
 async def test_screen(p, caller, msg):
     try:
-        text = await p.objects["screens"].async_run(msg["screen"], msg["action"])
+        text = await p.objects["screens"].async_do(msg["screen"], msg["action"])
     except BildschemaError:
         raise
     except Exception as err:  # noqa: BLE001 – shown in the panel
@@ -823,6 +826,8 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
             "boards": [{"ref": f"b:{b['id']}", "name": b.get("title") or "", "type": b["type"]} for b in (bm.boards if bm else []) if b["type"] != "split"],
             "splits": [{"ref": f"b:{b['id']}", "name": b.get("title") or "", "type": "split"} for b in (bm.boards if bm else []) if b["type"] == "split"],
             "on": sorted(await _remote_on(p)),
+            # Screens that should show something now but are off (someone turned the TV off): turned on again by hand.
+            "screens_off": _screens_off(p),
             # Settings → Remote control: a tap on a sound plays it at once (no play button).
             "tap_play": bool(mgr.settings.get("remote_tap_play")),
             # Something on a screen now (a routine or agenda running, a board shown): "Close everything" is offered.
@@ -835,6 +840,32 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
                                  if x.get("on") and x.get("speaker", True) and x["id"] not in screen_entities]), key=lambda x: x["name"].lower()),
         }
     return out
+
+
+def _screens_off(p: Platform) -> list[dict[str, str]]:
+    from .const import PAGE_TYPES, TV_TYPES  # noqa: PLC0415
+    scr, sh = p.objects.get("screens"), showing_of(p)
+    if not scr or not sh:
+        return []
+    power = {x["id"]: x.get("on") for x in (getattr(p, "speakers", None) or (lambda: []))()}
+    out = []
+    for sc in _mgr(p).settings.get("screens") or []:
+        if sc.get("enabled", True) is False or sc.get("type") in PAGE_TYPES or scr.doing(sc["id"]) or not sh.needed(sc, timedelta(0)):
+            continue
+        off = power.get(sc.get("entity")) is False if sc.get("type") in TV_TYPES else scr.pi_on.get(sc["id"]) is False
+        if off:
+            out.append({"id": sc["id"], "name": sc.get("name") or sc["id"]})
+    return out
+
+
+@command("bildschema/remote_screen_on", {vol.Required("screen"): str})
+async def remote_screen_on(p, caller, msg):
+    """The remote control (administrators): turn a screen that was turned off on again, with what it shows now."""
+    sc = next((s for s in _mgr(p).settings.get("screens") or [] if s["id"] == msg["screen"]), None)
+    if not sc:
+        raise error(tr(p.language, "Skärmen finns inte: {name}", name=msg["screen"]))
+    p.objects["screens"].request(sc, "on")
+    return await remote_data(p, caller)
 
 
 async def _remote_on(p: Platform) -> set[str]:

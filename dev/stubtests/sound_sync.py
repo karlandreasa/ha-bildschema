@@ -36,11 +36,11 @@ async def main():
     so = Sounds(P, m)
     P.objects.update(manager=m, sounds=so)
     P.speakers = lambda: [{"id": "media_player.sonos", "on": True}, {"id": "media_player.kok", "on": True},
-                          {"id": "media_player.lgtv", "on": False, "speaker": False}]
+                          {"id": "media_player.lgtv", "on": True, "speaker": False}]
     m.settings.update(calendar="calendar.x", sound_delays={"media_player.sonos": 300},
                       screens=[{"id": "tv", "type": "webos", "entity": "media_player.lgtv", "sound_delay": 800}])
     assert so.delay("media_player.sonos") == 300 and so.delay("media_player.kok") == 0 and so.page_delay("tv") == 800
-    # Planned: to be heard at T – Sonos started 300 ms before, the kitchen at T. The TV (off) gets nothing.
+    # Planned: to be heard at T – Sonos started 300 ms before, the kitchen at T. The TV (on, but not showing the page) gets nothing.
     t = NOW[0].timestamp() + 10
     await so._async_play(["media_player.sonos", "media_player.kok", "media_player.lgtv"], {"mode": "sound", "sound": "builtin:pling"},
                          None, {}, raise_errors=False, at=t)

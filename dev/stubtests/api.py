@@ -7,7 +7,7 @@ from bildschema_core import api, manager as M, boards as B, screens as S
 from bildschema_core.errors import BildschemaError
 M.time.time = lambda: NOW[0].timestamp()  # the test runs on its own clock
 
-EXPECTED = {"glass", "sound_sync_test", "fish_proposal", "board_aquarium_restore", "remote_sound", "remote_record", "board_aquarium", "remote_accounts", "remote_show", "remote_close_all", "show", "stop", "replace_entities", "board_progress", "remote_progress", "backup_info", "backup_undo", "agenda", "agenda_check", "agenda_close", "get", "save_routines", "save_settings",
+EXPECTED = {"glass", "remote_screen_on", "sound_sync_test", "fish_proposal", "board_aquarium_restore", "remote_sound", "remote_record", "board_aquarium", "remote_accounts", "remote_show", "remote_close_all", "show", "stop", "replace_entities", "board_progress", "remote_progress", "backup_info", "backup_undo", "agenda", "agenda_check", "agenda_close", "get", "save_routines", "save_settings",
             "new_key", "upload_image", "delete_image", "delete_sound", "test_sound", "light_test",
             "test_screen", "import_media", "frame", "preview_state", "ssh_key", "tls_status", "tls_setup", "save_boards",
             "board_check", "board_reset", "media_folders", "boards",

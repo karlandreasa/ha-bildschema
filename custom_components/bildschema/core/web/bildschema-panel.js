@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.169";
+const VERSION = "0.0.170";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -78,6 +78,11 @@ const EN = {
   "Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera.": "Make a new key? Displays with the old address stop working.",
   "Utseende": "Appearance",
   "Ångra": "Undo",
+  "Slår på …": "Turning on …",
+  "Senast": "Last",
+  "Återställer …": "Putting back …",
+  "Stänger av …": "Turning off …",
+  "Arbetar …": "Working …",
   "Ljudsynk": "Sound sync",
   "Hur sent varje mottagare spelar ett ljud. Ljuden startas så mycket tidigare, så att de hörs samtidigt överallt. Tryck på Testa och ändra tills klicken hörs som ett.": "How late each receiver plays a sound. Sounds are started that much earlier, so they are heard at the same time everywhere. Press Test and adjust until the clicks sound as one.",
   "med i testet": "in the test",
@@ -216,7 +221,6 @@ const EN = {
   "Testa anslutning": "Test connection",
   "Slå på och visa sidan": "Turn on and show the page",
   "Stäng av": "Turn off",
-  "Senast automatiskt": "Last automatic run",
   "Ta bort skärmen?": "Remove the screen?",
   "Klart.": "Done.",
   "Från Home Assistant": "From Home Assistant",
@@ -4811,7 +4815,8 @@ class BildschemaPanel extends HTMLElement {
         return `<div class="scr folded">
           <button class="scrhead" data-act="scrtoggle" data-id="${esc(sc.id)}"><span class="chev">▸</span><b>${esc(sc.name || badge)}</b>
             <span class="badge no">${esc(badge)}</span>${sc.enabled === false ? `<span class="muted">${esc(T("inaktiv"))}</span>` : ""}
-            ${st ? `<span class="${st.ok ? "ok" : "err"}" style="font-size:13px;margin-left:auto">${esc(st.ok ? "✓" : "✗")} ${esc(new Date(st.at).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }))}</span>` : ""}</button>
+            ${st?.doing ? `<span class="muted" style="font-size:13px;margin-left:auto">⏳ ${esc(T(DOING[st.doing] || "Arbetar …"))}</span>`
+              : st?.at ? `<span class="${st.ok ? "ok" : "err"}" style="font-size:13px;margin-left:auto">${esc(st.ok ? "✓" : "✗")} ${esc(new Date(st.at).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }))}</span>` : ""}</button>
         </div>`;
       }
       return `<div class="scr">
@@ -4837,7 +4842,8 @@ class BildschemaPanel extends HTMLElement {
           <button class="btn" data-act="scr" data-a="off" data-i="${i}">${esc(T("Stäng av"))}</button>
         </div>`}
         ${this._seenHtml(sc)}
-        ${st ? `<p class="${st.ok ? "ok" : "err"}" style="margin-bottom:0">${esc(T("Senast automatiskt"))} ${esc(new Date(st.at).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }))}: ${esc(st.text)}</p>` : ""}
+        ${st?.doing ? `<p class="muted" style="margin-bottom:0">⏳ ${esc(T(DOING[st.doing] || "Arbetar …"))}</p>` : ""}
+        ${st?.at ? `<p class="${st.ok ? "ok" : "err"}" style="margin-bottom:0">${esc(T("Senast"))} ${esc(new Date(st.at).toLocaleString(LANG === "sv" ? "sv-SE" : undefined, { dateStyle: "short", timeStyle: "short" }))}: ${esc(st.text)}</p>` : ""}
       </div>`;
     }).join("");
     const srv = this._data.server || {};
@@ -5589,6 +5595,7 @@ const EDITOR_PX = 380;  // the editor's least width beside the calendar
 const CAL_PX = 290;  // the calendar's least width
 /** Screen types (the server's SCREEN_TYPES): names. Pages ("web", "https") are only an address – nothing to turn on. */
 const SCREEN_NAMES = { webos: "LG webOS", android: "Android TV", samsung: "Samsung", pi: "Raspberry Pi", local: "Den här datorn", web: "Webbsida", https: "Https-sida" };
+const DOING = { on: "Slår på …", end: "Återställer …", off: "Stänger av …" };
 const PAGE_TYPES = ["web", "https"];
 const BOARD_NAMES = { highscore: "Highscore", checklist: "Checklista", progress: "Läxor", photos: "Fotovisare", web: "Webbsida", split: "Delad skärm", aquarium: "Akvarium" };
 const BOARD_ICONS = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫", aquarium: "🐠" };

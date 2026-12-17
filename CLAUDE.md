@@ -556,6 +556,14 @@ Ordning (HA-versionen ska fungera efter varje steg):
    långsammaste + 400 ms (`LIVE_MARGIN_MS`, när sidor är med) – live cue `play` (ms) + `delay` (sidans). Testa-knappen
    (`sound_sync_test`, ljudet "tick") med värdena i fälten, osparade. Avstängd tv (skärmens mediaspelare / inte högtalare)
    får aldrig ljud (`_async_play`), sidan spelar där den visas. Klockan för `at`: `dt_util` (som sidornas `now`). Test `sound_sync.py`.
+   0.0.170: Storstädningen steg 2, del B: skärmarnas kö. Allt som styr en skärm (timrar, Visa nu/Sluta visa, rutin
+   stoppad, panelens Slå på/Stäng av, HA:s switch/tjänster, fjärrkontrollen) går via `screens.request(screen, action)`
+   → en arbetare per skärm (`_work`), en sak i taget; det som väntar ersätts av en nyare önskan, samma sak görs inte två
+   gånger. `_safe` = request + vänta, `async_do` (test_screen) väntar och kastar fel, "test" direkt. `doing(sid)` →
+   panelen ("⏳ Slår på …", `screen_status[...]["doing"]`). Tv-stegen oförändrade (`ha_screens.golden`). Test `screen_queue.py`.
+   Tv:ar får aldrig ljud via mediaspelaren (skärmarnas mediaspelare + `speaker: False`); sidan spelar där den visas.
+   En tv som stängts av mitt i lämnas av; fjärrkontrollen (admin) har "Avstängda skärmar → Slå på X igen" för skärmar
+   som ska visa något nu men är av (`menu["screens_off"]`, `remote_screen_on`; Pi/lokal bara när `pi_on` är False). 47 kommandon.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
@@ -600,8 +608,7 @@ B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid pus
   (Broadcom/Cypress) får spridas binärt, oförändrat, för Raspberry Pi – licenstexterna ska ligga kvar.
 
 ## Storstädning av vad som visas (beslutad 2026-12-14; release 1 = 0.0.149 ✅)
-Kvar: (release 2) ~~allt via två kommandon "visa"/"sluta visa"~~ ✅ 0.0.163 + skärmstyrningen som önskat läge per skärm med kö (ett steg
-i taget); bildutsnittet ✅ (0.0.150, 0.0.152). Agenda-kortet och fjärrkontrollen använder redan
+Kvar: (release 2) ~~allt via två kommandon "visa"/"sluta visa"~~ ✅ 0.0.163 + ~~skärmstyrningen med kö~~ ✅ 0.0.170; bildutsnittet ✅ (0.0.150, 0.0.152). Agenda-kortet och fjärrkontrollen använder redan
 samma kommandon (agenda_check/agenda_close).
 - **Motor** `showing.py`: EN funktion avgör vad en skärm visar (tv-sida, förhandsgranskning, fjärrkontroll, skärmstyrning,
   HA-entiteter använder den). Inga sidoeffekter vid läsning; utgånget städas av en timer (`tidy`).

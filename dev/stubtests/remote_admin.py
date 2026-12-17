@@ -10,7 +10,9 @@ from bildschema_core import api, control  # noqa: E402
 
 
 class Screens:
-    def __init__(self): self.calls = []
+    def __init__(self): self.calls = []; self.pi_on = {}
+    def doing(self, sid): return None
+    def request(self, sc, action): self.calls.append((sc["id"], action))
     def _screens(self): return [{"id": "tv", "name": "Tv"}, {"id": "pi", "name": "Pi"}]
     def is_showing(self, sc): return True
     def _needed_soon(self, sc): return True
@@ -80,6 +82,7 @@ async def main():
     played = []
     class Sounds:
         async def async_play_now(self, players, cue, pages): played.append((players, cue["sound"]))
+        def fire_event(self, *a): pass
     P.objects["sounds"] = Sounds()
     P.speakers = lambda: [{"id": "media_player.kok", "name": "Kök", "on": True}, {"id": "media_player.tv", "name": "Tv", "on": False}]
     menu = (await api.run(P, admin, {"type": "bildschema/remote"}))["menu"]
@@ -92,6 +95,13 @@ async def main():
         raise
     except Exception:  # noqa: BLE001
         pass
+    # A TV that should show something but was turned off: "turn on again" (in the screen's queue).
+    m.settings["screens"] = [{"id": "tv", "name": "Tv", "type": "webos", "entity": "media_player.tv"}, {"id": "pi", "name": "Pi", "type": "pi"}]
+    await api.run(P, admin, {"type": "bildschema/remote_show", "ref": f"b:{cl['id']}"})
+    menu = (await api.run(P, admin, {"type": "bildschema/remote"}))["menu"]
+    assert [x["id"] for x in menu["screens_off"]] == ["tv"], menu["screens_off"]  # (the Pi's power is not known: not listed)
+    await api.run(P, admin, {"type": "bildschema/remote_screen_on", "screen": "tv"})
+    assert ("tv", "on") in P.objects["screens"].calls
     print("remote admin ok")
 
 

@@ -17,6 +17,7 @@ async def main():
     b = BoardManager(P, m); await b.async_load()
     class Screens:
         last = {}; seen = {}; public_key = ""
+        def doing(self, sid): return None
         async def async_after_stop(self): pass
         def is_showing(self, sc): return True
         def _needed_soon(self, sc): return True

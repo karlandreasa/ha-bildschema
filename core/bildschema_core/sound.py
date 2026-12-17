@@ -217,11 +217,11 @@ class SoundScheduler:
             # A TV that shows the display page would open its media player on top of the page;
             # the page on that TV plays the sound itself instead (see the display state).
             players = [p for p in players if not screens.showing_on(p)]
-        # A TV that is off is never turned on for a sound (a display page plays it there when it is shown).
+        # TVs never get a sound through their media player: off, it would be turned on; on with something else,
+        # that would be interrupted. Where the display page is shown on it, the page plays the sound.
         tvs = {s.get("entity") for s in self.manager.settings.get("screens") or [] if s.get("entity")}
-        off = {x["id"] for x in (getattr(self.p, "speakers", None) or (lambda: []))()
-               if not x.get("on") and (not x.get("speaker", True) or x["id"] in tvs)}
-        players = [p for p in players if p not in off]
+        tvs |= {x["id"] for x in (getattr(self.p, "speakers", None) or (lambda: []))() if not x.get("speaker", True)}
+        players = [p for p in players if p not in tvs]
         if not players:
             return
         if at is None:

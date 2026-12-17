@@ -65,6 +65,7 @@ EN: dict[str, str] = {
     "Visa på datorns egen skärm är avstängt (Inställningar → Datorn)": "Showing on the computer's own screen is turned off (Settings → The computer)",
     "Påslagen": "On",
     "Visar redan sidan": "Already showing the page",
+    "Ersatt av en nyare begäran": "Replaced by a newer request",
     "Tv:n startade inte. Kontrollera att den går att slå på från Home Assistant, eller fyll i MAC-adressen.": "The TV did not start. Check that it can be turned on from Home Assistant, or fill in the MAC address.",
     "Återställd (tv:n var på innan)": "Put back (the TV was on before)",
     "Återställd": "Put back",
