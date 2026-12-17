@@ -79,7 +79,7 @@ async def main():
     # Sound effects: the speakers that are on, and playing one.
     played = []
     class Sounds:
-        async def async_test(self, players, cue, volume, name): played.append((players, cue["sound"]))
+        async def async_play_now(self, players, cue, pages): played.append((players, cue["sound"]))
     P.objects["sounds"] = Sounds()
     P.speakers = lambda: [{"id": "media_player.kok", "name": "Kök", "on": True}, {"id": "media_player.tv", "name": "Tv", "on": False}]
     menu = (await api.run(P, admin, {"type": "bildschema/remote"}))["menu"]

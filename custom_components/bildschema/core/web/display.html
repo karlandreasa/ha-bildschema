@@ -1342,12 +1342,19 @@
         prefetch(list[i].url);
       }
     }
+    // Sound sync: this screen's browser is this late (ms), so it starts that much earlier.
+    var early = (state && state.sound_delay) || 0;
     for (i = 0; i < list.length; i++) {
-      var k = key0 + list[i].key, at = r.start + list[i].at;
-      if (firedCues[k] || now < at) continue;
+      var k = key0 + list[i].key, at = r.start + list[i].at - early;
+      if (firedCues[k] || now < at - 600) continue;
       firedCues[k] = 1;
-      if (now - at < 5000) playCue(list[i]);
+      if (now - at < 5000) playAt(list[i], at - now);
     }
+  }
+
+  /** Plays a cue in `wait` ms (the page checks every half second; this hits the millisecond). */
+  function playAt(cue, wait) {
+    if (wait > 15) setTimeout(function () { playCue(cue); }, wait); else playCue(cue);
   }
 
   /** Sounds for events (an untimed routine or a board here started, all ticked off …): each played once, and only
@@ -1359,7 +1366,8 @@
       var c = list[i];
       if (firedLive[c.key]) continue;
       firedLive[c.key] = 1;
-      if (liveInit && now - c.at < 15000) playCue(c);
+      // c.play = when it is heard everywhere; this page's browser is c.delay late.
+      if (liveInit && now - c.at < 15000) playAt(c, (c.play || now) - (c.delay || 0) - now);
     }
     liveInit = true;
   }

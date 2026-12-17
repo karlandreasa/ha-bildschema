@@ -16,8 +16,9 @@ async def main():
     played = []
 
     class Sounds:
-        async def async_test(self, players, cue, volume, name): played.append((players, cue["sound"]))
-        def fire_event(self, *a): played.append(("browser", a[0]["sound"]["cues"]["start"]["sound"]))
+        async def async_play_now(self, players, cue, pages):
+            if pages: played.append(("browser", cue["sound"]))
+            if players: played.append((players, cue["sound"]))
     P.objects.update(manager=m, sounds=Sounds())
     P.speakers = lambda: [{"id": "media_player.kok", "name": "Kök", "on": True}]
     admin = api.Caller(admin=True, token="t", sign=lambda p, t: p, user="a")

@@ -214,6 +214,7 @@ ROUTINE = vol.Schema(
         vol.Optional("remote_users"): [vol.All(str, vol.Length(max=80))],
     }
 )
+SOUND_DELAY = vol.All(vol.Coerce(int), vol.Range(min=0, max=5000))
 SCREEN = vol.Schema(
     {
         vol.Required("id"): str,
@@ -230,6 +231,7 @@ SCREEN = vol.Schema(
         vol.Optional("minutes_before", default=2): vol.All(vol.Coerce(float), vol.Range(min=0, max=120)),
         vol.Optional("turn_off", default=False): bool,
         vol.Optional("theme"): vol.Any(None, vol.In(THEMES)),  # None = the one under Appearance
+        vol.Optional("sound_delay"): SOUND_DELAY,  # how late the page's browser plays a sound (ms; sound sync)
         vol.Optional("split"): bool,  # split the screen when two things are to be shown at once (on unless off)
         vol.Optional("entity", default=""): vol.Any(None, str),
         vol.Optional("mac", default=""): vol.Any(None, str),
@@ -253,6 +255,7 @@ SETTINGS = vol.Schema(
         vol.Optional("screens"): [SCREEN],
         vol.Optional("default_screens"): vol.Any(None, [str]),
         vol.Optional("idle_black"): bool,
+        vol.Optional("sound_delays"): {str: SOUND_DELAY},  # sound sync: how late each speaker is (ms)
         vol.Optional("port"): vol.All(vol.Coerce(int), vol.Range(min=1024, max=65535)),
         vol.Optional("http"): bool,
         vol.Optional("https"): bool,
@@ -476,6 +479,22 @@ async def stop(p, caller, msg):
 @command("bildschema/delete_sound", {vol.Required("sound_id"): str})
 async def delete_sound(p, caller, msg):
     await _mgr(p).async_delete_sound(msg["sound_id"])
+
+
+@command("bildschema/sound_sync_test", {
+    vol.Required("players"): [str],
+    vol.Optional("delays", default={}): {str: SOUND_DELAY},
+    vol.Optional("screens", default={}): {str: SOUND_DELAY},
+})
+async def sound_sync_test(p, caller, msg):
+    """Settings → Sound sync: a tick everywhere at once with the delays being tried."""
+    try:
+        await p.objects["sounds"].async_sync_test(msg["players"], msg["delays"], msg["screens"])
+    except BildschemaError:
+        raise
+    except Exception as err:  # noqa: BLE001
+        raise error(str(err)) from err
+    return {"ok": True}
 
 
 @command("bildschema/test_sound", {
@@ -850,12 +869,9 @@ async def remote_sound(p, caller, msg):
     players = [x for x in msg["players"] if x != "browser"]
     if not msg["players"]:
         raise error(tr(p.language, "Välj minst en högtalare"))
-    if "browser" in msg["players"]:
-        # The display pages (all that are open, each plays it once).
-        p.objects["sounds"].fire_event({"sound": {"browser": True, "cues": {"start": {"mode": "sound", "sound": msg["sound"]}}}}, "start", "*", {})
     try:
-        if players:
-            await p.objects["sounds"].async_test(players, {"mode": "sound", "sound": msg["sound"]}, None, "")
+        # ("browser" = the display pages: all that are open, each plays it once)
+        await p.objects["sounds"].async_play_now(players, {"mode": "sound", "sound": msg["sound"]}, "browser" in msg["players"])
     except BildschemaError:
         raise
     except Exception as err:  # noqa: BLE001 – e.g. a speaker that refuses the URL

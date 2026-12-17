@@ -396,7 +396,9 @@ class DisplayServer:
             if state.get("split"):
                 refs = {"*"}
             tv = next((sc.get("entity") for sc in self.manager.settings.get("screens") or [] if sid and sc.get("id") == sid), None)
-            state["live_cues"] = sounds.live_cues(refs, tv, lambda sound_id: f"sound/{sound_id}{suffix}") if refs else []
+            state["live_cues"] = sounds.live_cues(refs, tv, lambda sound_id: f"sound/{sound_id}{suffix}", sid) if refs else []
+            # How late this screen's browser plays a sound: the routine's cues are started that much earlier.
+            state["sound_delay"] = sounds.page_delay(sid)
         return web.json_response(state, headers={"Cache-Control": "no-store"})
 
     async def _check(self, request: web.Request) -> web.Response:

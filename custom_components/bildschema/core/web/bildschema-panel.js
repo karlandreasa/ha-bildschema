@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.168";
+const VERSION = "0.0.169";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -78,6 +78,11 @@ const EN = {
   "Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera.": "Make a new key? Displays with the old address stop working.",
   "Utseende": "Appearance",
   "Ångra": "Undo",
+  "Ljudsynk": "Sound sync",
+  "Hur sent varje mottagare spelar ett ljud. Ljuden startas så mycket tidigare, så att de hörs samtidigt överallt. Tryck på Testa och ändra tills klicken hörs som ett.": "How late each receiver plays a sound. Sounds are started that much earlier, so they are heard at the same time everywhere. Press Test and adjust until the clicks sound as one.",
+  "med i testet": "in the test",
+  "Testa – klick överallt samtidigt": "Test – a click everywhere at once",
+  "Testet spelar på alla skärmars sidor som är öppna och på de högtalare som är med i testet. Spara inställningarna när det låter rätt.": "The test plays on every screen's page that is open and on the speakers in the test. Save the settings when it sounds right.",
   "Ljud spelas direkt när man trycker på dem (ingen spela-knapp)": "Sounds play as soon as they are tapped (no play button)",
   "Admin-fjärrkontroll": "Remote control admin",
   "Får visa och stänga rutiner och tavlor och spela ljud i Fjärrkontrollen, som en administratör – men inte ändra något i panelen.": "May show and close routines and boards and play sounds in the remote control, like an administrator – but not change anything in the panel.",
@@ -3320,6 +3325,29 @@ class BildschemaPanel extends HTMLElement {
    *  in Home Assistant all are users and Home Assistant's own accounts decide who administers Bildschema. */
   get _webAdmins() { return this._standalone; }
 
+  /** Settings → Sound: sound sync – how late each screen's page (its browser) and each speaker plays a sound.
+   *  Sounds are started that much earlier, so all are heard at once. The test ticks everywhere with the values
+   *  in the fields (not yet saved). */
+  _soundSyncHtml() {
+    const s = this._settings, delays = s.sound_delays || {};
+    const screens = (s.screens || []).filter((x) => x.enabled !== false && x.type !== "local");
+    const tvs = new Set(screens.map((x) => x.entity).filter(Boolean));
+    const speakers = Object.values(this._hass.states).filter((st) => st.entity_id.startsWith("media_player.")
+        && !tvs.has(st.entity_id) && (this._isSpeaker(st) || delays[st.entity_id] != null))
+      .sort((a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id));
+    const test = this._syncTest || (this._syncTest = new Set());
+    const ms = (attrs, v) => `<input type="number" min="0" max="5000" step="10" ${attrs} value="${Number(v) || 0}" style="width:6em"> ms`;
+    return `<div class="sublabel" style="margin-top:12px">${esc(T("Ljudsynk"))}</div>
+      <p class="muted">${esc(T("Hur sent varje mottagare spelar ett ljud. Ljuden startas så mycket tidigare, så att de hörs samtidigt överallt. Tryck på Testa och ändra tills klicken hörs som ett."))}</p>
+      <table class="tstab">
+        ${screens.map((x) => `<tr><td>🖥 ${esc(x.name || x.id)}</td><td>${ms(`data-sync="screen" data-id="${esc(x.id)}"`, x.sound_delay)}</td><td></td></tr>`).join("")}
+        ${speakers.map((st) => `<tr><td>🔊 ${esc(st.attributes.friendly_name || st.entity_id)}</td><td>${ms(`data-sync="player" data-id="${esc(st.entity_id)}"`, delays[st.entity_id])}</td>
+          <td><label class="check inl2"><input type="checkbox" data-sync="test" value="${esc(st.entity_id)}" ${test.has(st.entity_id) ? "checked" : ""}>${esc(T("med i testet"))}</label></td></tr>`).join("")}
+      </table>
+      <div class="actions"><button class="btn" data-act="synctest">🔊 ${esc(T("Testa – klick överallt samtidigt"))}</button></div>
+      <p class="muted">${esc(T("Testet spelar på alla skärmars sidor som är öppna och på de högtalare som är med i testet. Spara inställningarna när det låter rätt."))}</p>`;
+  }
+
   /** What the remote control shows: boards always listed, and whether sounds play when tapped. */
   _remoteSettingsHtml() {
     const s = this._settings, pinned = new Set(s.remote_pinned || []);
@@ -3730,6 +3758,7 @@ class BildschemaPanel extends HTMLElement {
         <div class="soundlist">${this._data.sounds.map((x) => `<div class="row snd"><button class="icon" data-act="playsound" data-id="${esc(x.id)}">▶</button><span style="flex:1">${esc(x.name)}</span>
           ${x.builtin ? `<span class="muted">${esc(T("inbyggt"))}</span>` : `<button class="icon" data-act="delsound" data-id="${esc(x.id)}" title="${esc(T("Ta bort"))}">✕</button>`}</div>`).join("")}</div>
         <div class="actions"><label class="btn">⤒ ${esc(this._uploading === "lib" ? T("Laddar upp …") : T("Ladda upp ljudklipp"))}<input type="file" accept="audio/*,video/*" multiple data-f="uploadsound" style="display:none"></label></div>
+        ${this._soundSyncHtml()}
         <p class="muted">${esc(T("AirPlay 2: använd Music Assistant (öppen källkod) eller Apple TV-integrationen för HomePod. Sonos fungerar direkt. Music Assistant hanterar även Chromecast, Snapcast och Squeezebox."))}</p>
       </div>
       <div class="card"><h2>${esc(T("Utseende"))}</h2>
@@ -4019,6 +4048,13 @@ class BildschemaPanel extends HTMLElement {
         break;
       }
       case "resetstep": { const st = r.steps[this._stepModal]; if (st) { st.sound = null; this._dirty = true; } this._render(); break; }
+      case "synctest": {
+        const s = this._settings, players = [...(this._syncTest || [])];
+        const screens = Object.fromEntries((s.screens || []).filter((x) => x.enabled !== false).map((x) => [x.id, Number(x.sound_delay) || 0]));
+        const delays = Object.fromEntries(players.map((id) => [id, Number((s.sound_delays || {})[id]) || 0]));
+        try { await this._ws("sound_sync_test", { players, delays, screens }); } catch (err) { this._toast(errText(err), true); }
+        break;
+      }
       case "playsound": { const x = this._data.sounds.find((y) => y.id === el.dataset.id); if (x) try { new Audio(x.url).play(); } catch (_e) {} break; }
       case "testcue": this._testCue(el.dataset.scope, el.dataset.cue); break;
       case "scrtoggle": { const set = (this._scrOpen ||= new Set()); set.has(el.dataset.id) ? set.delete(el.dataset.id) : set.add(el.dataset.id); this._render(); break; }
@@ -4214,6 +4250,13 @@ class BildschemaPanel extends HTMLElement {
       f[t.dataset.tls] = t.type === "checkbox" ? t.checked : t.value;
       const btn = this.shadowRoot.querySelector('[data-act="tlssetup"]');
       if (btn) btn.disabled = !this._tlsReady();
+      return;
+    }
+    if (t.dataset.sync) {  // Settings → Sound sync
+      const v = Math.max(0, Math.min(5000, Math.round(Number(t.value) || 0)));
+      if (t.dataset.sync === "test") t.checked ? this._syncTest.add(t.value) : this._syncTest.delete(t.value);
+      else if (t.dataset.sync === "screen") { const sc = (this._settings.screens || []).find((x) => x.id === t.dataset.id); if (sc) sc.sound_delay = v; }
+      else this._settings.sound_delays = { ...(this._settings.sound_delays || {}), [t.dataset.id]: v };
       return;
     }
     if (t.dataset.rmt) {  // Settings → Remote control: what is shown (not data-rs: that is a routine's screens)
@@ -5025,7 +5068,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _settingsPayload(s) {
-    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, remote_pinned: s.remote_pinned || [], remote_admins: s.remote_admins || [], remote_tap_play: !!s.remote_tap_play, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, clock_view: cleanClock(s.clock_view), linger_minutes: Number(s.linger_minutes) || 0,
+    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, remote_pinned: s.remote_pinned || [], remote_admins: s.remote_admins || [], remote_tap_play: !!s.remote_tap_play, sound_delays: s.sound_delays || {}, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, clock_view: cleanClock(s.clock_view), linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
   }
 

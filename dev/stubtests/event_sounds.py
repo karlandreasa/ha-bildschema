@@ -8,6 +8,7 @@ import bildschema_core.manager as M, bildschema_core.boards as B, bildschema_cor
 NOW[0] = dt.datetime(2026, 12, 5, 6, 59, 58, tzinfo=dt.timezone.utc)
 M.time.time = lambda: NOW[0].timestamp()
 played = []
+SO.LIVE_MARGIN_MS = 0  # (no waiting for display pages here)
 
 
 class Sounds(SO.SoundScheduler):

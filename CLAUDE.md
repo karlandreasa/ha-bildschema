@@ -549,6 +549,13 @@ Ordning (HA-versionen ska fungera efter varje steg):
    veckotömningen ger ingen pokal, `pot_ready` borta. HA: högtalarna startas samtidigt (`asyncio.gather` i `_deliver`).
    0.0.168: Fjärrkontrollen visar en tavla på tavlans egna skärmar (som panelens Visa nu; inga valda = alla) –
    skärmvalet `remote_screens` under "Fjärrkontroll – vad som visas" är borta (schemat tar emot det, `save_settings` tar bort det).
+   0.0.169: Ljudsynk (Inställningar → Ljud): `screen["sound_delay"]` (hur sent sidans webbläsare spelar, ms) och
+   `settings["sound_delays"]` {högtalare: ms}. Planerade ljud: varje mottagare startas sin fördröjning tidigare
+   (`_plan` startar timern den långsammastes tid före, `_async_play(at=)` väntar per grupp; sidan spelar `at - sound_delay`,
+   `state["sound_delay"]`, setTimeout på ms). Ljud nu (händelser, fjärrkontrollen = `async_play_now`): hörs efter den
+   långsammaste + 400 ms (`LIVE_MARGIN_MS`, när sidor är med) – live cue `play` (ms) + `delay` (sidans). Testa-knappen
+   (`sound_sync_test`, ljudet "tick") med värdena i fälten, osparade. Avstängd tv (skärmens mediaspelare / inte högtalare)
+   får aldrig ljud (`_async_play`), sidan spelar där den visas. Klockan för `at`: `dt_util` (som sidornas `now`). Test `sound_sync.py`.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
