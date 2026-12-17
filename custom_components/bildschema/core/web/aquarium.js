@@ -440,7 +440,7 @@
   }
 
   /** The shark facing right (centre at the origin, S its length), the jaws open (0 … 1) with lots of teeth. */
-  function paintShark(ctx, S, jaw, wag) {
+  function paintShark(ctx, S, jaw, wag, hat) {
     var top = "#6d7f8f", bot = "#e9eef2", i;
     // The open mouth is see-through: everything of the shark is drawn around it (a hole in the clip –
     // the triangle runs the other way round from the big rectangle, so the default rule leaves it out).
@@ -464,6 +464,7 @@
     for (i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(S * (0.24 - i * 0.025), -S * 0.03); ctx.quadraticCurveTo(S * (0.23 - i * 0.025), S * 0.01, S * (0.24 - i * 0.025), S * 0.045); ctx.stroke(); }
     ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(S * 0.4, -S * 0.035, S * 0.012, 0, TAU); ctx.fill();
     ctx.restore();
+    if (hat) paintSantaHat(ctx, S, wag);
     // The jaws: the lower one swings down from the corner of the mouth; rows of white teeth (see-through between them).
     ctx.fillStyle = "#fff";
     var tooth = function (x0, y0, x1, y1, n, nx, ny) {  // a row of teeth from (x0, y0) to (x1, y1), pointing (nx, ny)
@@ -484,6 +485,39 @@
     ctx.beginPath(); ctx.moveTo(S * 0.045, 0); ctx.lineTo(ll + S * 0.012, 0); ctx.quadraticCurveTo(ll + S * 0.01, S * 0.018, ll * 0.7, S * 0.024);
     ctx.quadraticCurveTo(ll * 0.35, S * 0.028, S * 0.06, S * 0.02); ctx.quadraticCurveTo(S * 0.03, S * 0.014, S * 0.045, 0); ctx.closePath(); ctx.fill();  // rounded at the back
     ctx.fillStyle = "#fff"; tooth(S * 0.05, 0, ll, 0, 7, 0, -1);
+    ctx.restore();
+  }
+
+  /** A Santa hat on the shark's head (behind the eye), pulled down a little at the front, its tip and bobble flopping
+      back in the water. */
+  function paintSantaHat(ctx, S, wag) {
+    var flap = wag * S * 0.012;
+    ctx.save();
+    // the red cap: up the front from the brim, a round crown, the tip flopping back and down, back to the brim
+    ctx.fillStyle = lgrad(ctx, S * 0.12, -S * 0.25, S * 0.4, -S * 0.08, "#b3131c", "#e0262b");
+    ctx.beginPath(); ctx.moveTo(S * 0.38, -S * 0.075);
+    ctx.bezierCurveTo(S * 0.37, -S * 0.15, S * 0.34, -S * 0.205, S * 0.28, -S * 0.215);   // up the front to the crown
+    ctx.bezierCurveTo(S * 0.22, -S * 0.225, S * 0.16, -S * 0.21, S * 0.11, -S * 0.165 + flap);  // over and back to the tip
+    ctx.bezierCurveTo(S * 0.15, -S * 0.175, S * 0.19, -S * 0.17, S * 0.215, -S * 0.15);   // under the tip, back to the cap
+    ctx.bezierCurveTo(S * 0.205, -S * 0.13, S * 0.205, -S * 0.115, S * 0.21, -S * 0.098);  // down the back to the brim
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(90,0,0,0.35)"; ctx.lineWidth = Math.max(1, S * 0.004); ctx.stroke();
+    // a fold where the tip bends over
+    ctx.strokeStyle = "rgba(90,0,0,0.3)"; ctx.beginPath(); ctx.moveTo(S * 0.3, -S * 0.2); ctx.quadraticCurveTo(S * 0.25, -S * 0.19, S * 0.215, -S * 0.15); ctx.stroke();
+    // the white fur brim, lying on the head (sloping down to the front)
+    ctx.fillStyle = "#f4f1ea";
+    ctx.beginPath(); ctx.moveTo(S * 0.198, -S * 0.118);
+    ctx.quadraticCurveTo(S * 0.3, -S * 0.12, S * 0.395, -S * 0.086);
+    ctx.quadraticCurveTo(S * 0.408, -S * 0.066, S * 0.392, -S * 0.054);
+    ctx.quadraticCurveTo(S * 0.3, -S * 0.086, S * 0.2, -S * 0.088);
+    ctx.quadraticCurveTo(S * 0.186, -S * 0.103, S * 0.198, -S * 0.118); ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,0.08)";
+    for (var i = 0; i < 6; i++) { var fx = 0.225 + i * 0.03; ctx.beginPath(); ctx.arc(S * fx, -S * (0.104 - (fx - 0.2) * 0.22 + (i % 2) * 0.005), S * 0.006, 0, TAU); ctx.fill(); }
+    // the bobble
+    var bx = S * 0.1, by = -S * 0.158 + flap;
+    var g = ctx.createRadialGradient(bx - S * 0.008, by - S * 0.008, 0, bx, by, S * 0.028);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#dcd8cf");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, S * 0.026, 0, TAU); ctx.fill();
     ctx.restore();
   }
 
@@ -794,7 +828,7 @@
       hole: function (S) { return { x: 0, y: -S * 0.1, rx: S * 0.1, ry: S * 0.12 }; },
       holePath: function (ctx, S) { ctx.beginPath(); ctx.moveTo(-S * 0.1, 0); ctx.lineTo(-S * 0.1, -S * 0.14); ctx.arc(0, -S * 0.14, S * 0.1, Math.PI, 0); ctx.lineTo(S * 0.1, 0); ctx.closePath(); },
       body: function (ctx, S, hue, seed, it) {
-        var sand1 = "#d9be86", sand2 = "#b99a62", r = rng(seed || 5), i, lights = it && it.xmas ? castleLights(S) : null;
+        var sand1 = "#d9be86", sand2 = "#b99a62", r = rng(seed || 5), i;
         function crenels(x0, top, w, n) { var cw = w / (n * 2 - 1); for (var j = 0; j < n; j++) ctx.fillRect(x0 + j * 2 * cw, top - cw * 0.9, cw, cw * 0.9 + 1); }
         function tower(tx, w, h, cone) {
           var top = -h;
@@ -809,11 +843,9 @@
           }
         }
         for (i = 0; i < 3; i++) tower(CASTLE_TOWERS[i][0] * S, CASTLE_TOWERS[i][1] * S, CASTLE_TOWERS[i][2] * S, CASTLE_TOWERS[i][3]);
-        if (lights) paintWires(ctx, lights, 0);  // (the back towers' string, behind the wall)
         ctx.fillStyle = lgrad(ctx, -S * 0.6, 0, S * 0.6, 0, sand1, sand2); ctx.fillRect(-S * 0.6, -S * 0.36, S * 1.2, S * 0.36);
         ctx.fillStyle = sand1; crenels(-S * 0.6, -S * 0.36, S * 1.2, 9);
         for (i = 3; i < CASTLE_TOWERS.length; i++) tower(CASTLE_TOWERS[i][0] * S, CASTLE_TOWERS[i][1] * S, CASTLE_TOWERS[i][2] * S, CASTLE_TOWERS[i][3]);
-        if (lights) paintWires(ctx, lights, 1);
         ctx.fillStyle = "rgba(120,90,50,0.35)";
         for (i = 0; i < 220; i++) ctx.fillRect(-S * 0.75 + r() * S * 1.5, -r() * S * 0.95, Math.max(1, S * 0.01), Math.max(1, S * 0.01));
         ctx.fillStyle = "#f3e2d0"; ctx.beginPath(); ctx.arc(-S * 0.3, -S * 0.4, S * 0.025, Math.PI, 0); ctx.fill(); ctx.beginPath(); ctx.arc(S * 0.4, -S * 0.39, S * 0.02, Math.PI, 0); ctx.fill();
@@ -822,46 +854,66 @@
     }
   };
 
-  /* The Christmas lights on the sand castle (b.xmas): a string winding round every tower, up its cone. The wire is
-     part of the castle's picture (the back towers' behind the wall); the warm white bulbs are drawn on every frame –
-     twinkling softly, and lit also when the tank's light is off. */
+  /* The Christmas lights on the sand castle (b.xmas), hung up by someone: ONE string from the left tower to the right,
+     sagging in swags from corner to corner – across the battlements and the roofs of the towers at the back, down
+     behind a tower to the wall, and along the towers and the gate in front. Where it runs behind something it does not
+     show. The sags are a little different on every castle (its seed); it sways slowly in the water. Warm white bulbs,
+     lit also when the tank's light is off. */
   // The towers: [x, width, height, cone] (shares of S); the first three stand behind the wall.
   var CASTLE_TOWERS = [[-0.42, 0.2, 0.6, true], [0.45, 0.18, 0.55, true], [0.05, 0.22, 0.85, true],
                        [-0.66, 0.24, 0.55, false], [0.66, 0.24, 0.5, false], [-0.22, 0.16, 0.48, true], [0.28, 0.16, 0.44, true]];
-  var WALL_TOP = 0.39;  // (with the crenels)
 
-  function castleLights(S) {
-    var out = { segs: [], bulbs: [] }, r = rng(77), t;
-    for (t = 0; t < CASTLE_TOWERS.length; t++) {
-      var tw = CASTLE_TOWERS[t], tx = tw[0] * S, w = tw[1] * S, h = tw[2] * S, cone = tw[3], back = t < 3 ? 0 : 1;
-      var y0 = back ? -S * 0.05 : -S * (WALL_TOP - 0.02), coneH = cone ? w * 1.1 : 0, y1 = -h - coneH * 0.82;
-      var turns = Math.max(2, Math.round((y0 - y1) / (w * 0.95))), n = turns * 40, prev = null, k, ph = r() * TAU;
-      for (k = 0; k <= n; k++) {
-        var u = k / n, y = y0 + (y1 - y0) * u, a = ph + u * turns * TAU;
-        // round the tower; up its cone the string draws in (the flat tops: it ends under the battlements)
-        var rad = y < -h ? w * 0.62 * Math.max(0.08, 1 - (-h - y) / coneH) : w * 0.53;
-        var x = tx + Math.sin(a) * rad, front = Math.cos(a), sag = Math.sin(a * 2) * w * 0.02;
-        var p = { x: x, y: y + sag, front: front };
-        if (prev) out.segs.push({ a: prev, b: p, back: back, show: front > -0.05 && prev.front > -0.05 });
-        prev = p;
-        if (k % 7 === 3 && front > 0.12 && (back || y < -S * WALL_TOP)) {
-          out.bulbs.push({ x: p.x, y: p.y, s: 0.75 + front * 0.35, ph: r() * TAU, sp: 0.0006 + r() * 0.0012, tw: r() });
-        }
-      }
+  /** A hook on a tower: a lower corner of its roof, or a corner of its battlements (side -1 / 1). */
+  function towerHook(t, S, side) {
+    var tw = CASTLE_TOWERS[t], tx = tw[0] * S, w = tw[1] * S, h = tw[2] * S;
+    return tw[3] ? { x: tx + side * w * 0.6, y: -h } : { x: tx + side * w * 0.58, y: -h - w * 0.08 };
+  }
+
+  /** Is (x, y) behind the wall or one of the front towers (for a string at the back)? */
+  function castleFront(x, y, S) {
+    if (x > -S * 0.6 && x < S * 0.6 && y > -S * 0.36) return true;
+    var cw = S * 1.2 / 17;
+    if (y > -S * 0.36 - cw * 0.9 && x > -S * 0.6 && x < S * 0.6 && Math.floor((x + S * 0.6) / cw) % 2 === 0) return true;
+    for (var i = 3; i < CASTLE_TOWERS.length; i++) {
+      var tw = CASTLE_TOWERS[i], tx = tw[0] * S, w = tw[1] * S, h = tw[2] * S, dx = Math.abs(x - tx);
+      if (dx < w / 2 && y > -h) return true;
+      if (tw[3]) { if (y > -h - w * 1.1 && dx < w * 0.62 * (1 - (-h - y) / (w * 1.1))) return true; }
+      else if (dx < w * 0.6 && y > -h - w * 0.08 - w * 0.1) return true;
+    }
+    return false;
+  }
+
+  function castleLights(S, seed) {
+    var r = rng((seed || 1) + 4242), out = [], i, H = function (t, s) { return towerHook(t, S, s); };
+    // The string's way, hook to hook (back = runs at the back, hidden where something is in front of it).
+    var way = [
+      [H(3, -1)], [H(3, 1)], [H(0, -1), 1], [H(0, 1), 1], [H(2, -1), 1], [H(2, 1), 1], [H(1, -1), 1], [H(1, 1), 1],
+      [H(4, -1), 1], [H(4, 1)],
+      [{ x: S * 0.5, y: -S * 0.39 }, 1],  // down behind the right tower to the wall
+      [H(6, 1)], [H(6, -1)], [{ x: S * 0.15, y: -S * 0.37 }], [{ x: -S * 0.15, y: -S * 0.37 }], [H(5, 1)], [H(5, -1)]
+    ];
+    for (i = 1; i < way.length; i++) {
+      var a = way[i - 1][0], b = way[i][0], span = Math.hypot(b.x - a.x, b.y - a.y), back = !!way[i][1];
+      // (the drop behind the tower hangs almost straight)
+      var sag = i === 10 ? S * 0.01 : Math.max(S * 0.03, span * (0.18 + r() * 0.22));
+      out.push({ a: a, b: b, sag: sag, back: back, ph: r() * TAU, sp: 0.0005 + r() * 0.0006 });
+    }
+    // The bulbs along it, evenly spaced (each its own breath).
+    for (i = 0; i < out.length; i++) {
+      var st = out[i], len = Math.hypot(st.b.x - st.a.x, st.b.y - st.a.y) + st.sag, n = Math.max(2, Math.round(len / (S * 0.045)));
+      st.bulbs = [];
+      for (var k = 1; k < n; k++) st.bulbs.push({ u: k / n, ph: r() * TAU, sp: 0.0006 + r() * 0.0012, tw: r(), s: 0.85 + r() * 0.3 });
+      if (i < out.length - 1) st.bulbs.push({ u: 1, ph: r() * TAU, sp: 0.0006 + r() * 0.0012, tw: r(), s: 0.85 + r() * 0.3 });  // one on each hook
     }
     return out;
   }
 
-  /** The wire (the part in front of each tower), dark green – the back towers' (layer 0) or the front ones' (1). */
-  function paintWires(ctx, L, layer) {
-    ctx.save(); ctx.strokeStyle = "#1f3a1a"; ctx.lineCap = "round";
-    for (var i = 0; i < L.segs.length; i++) {
-      var s = L.segs[i];
-      if (s.back !== layer || !s.show) continue;  // (behind the tower: hidden; the back towers' low part: the wall covers it)
-      ctx.lineWidth = 1.2 + s.b.front * 0.6;
-      ctx.beginPath(); ctx.moveTo(s.a.x, s.a.y); ctx.lineTo(s.b.x, s.b.y); ctx.stroke();
-    }
-    ctx.restore();
+  /** A point on a string at u (0–1): a sagging curve between its hooks (a loose end: hanging, curling a little),
+      swaying with the water – most in the middle (the end, for a loose end). */
+  function strandAt(st, u, now) {
+    var sw = Math.sin(now * st.sp + st.ph), m = 4 * u * (1 - u);
+    return { x: st.a.x + (st.b.x - st.a.x) * u + sw * st.sag * 0.25 * m,
+             y: st.a.y + (st.b.y - st.a.y) * u + st.sag * (0.9 + 0.1 * Math.cos(now * st.sp * 1.3 + st.ph)) * m };
   }
 
   var glowSprite = null;
@@ -880,30 +932,67 @@
   function paintBulbs(ctx, g, now, lamp, low) {
     var L = g.lights;
     if (!g.bulbCv) {
-      var pad = g.S * 0.12;
+      var pad = g.S * 0.3;
       g.bulbCv = document.createElement("canvas"); g.bulbBox = { x: g.ix - pad, y: g.iy - pad };
       g.bulbCv.width = Math.ceil(g.img.width + pad * 2); g.bulbCv.height = Math.ceil(g.img.height + pad * 2);
     }
-    if (!g.bulbAt || now - g.bulbAt > 120 || g.bulbLamp !== lamp) {
+    if (!g.bulbAt || now - g.bulbAt > 90 || g.bulbLamp !== lamp) {
       g.bulbAt = now; g.bulbLamp = lamp;
       var c = g.bulbCv.getContext("2d");
       c.clearRect(0, 0, g.bulbCv.width, g.bulbCv.height);
       c.save(); c.translate(-g.bulbBox.x, -g.bulbBox.y); drawBulbs(c, g, L, now, lamp, low); c.restore();
     }
+    // The castle lit up by the string: a warm light laid over the castle only (made once, from where the bulbs hang).
+    if (!g.litCv) g.litCv = castleGlow(g);
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = lamp ? 0.22 : 0.42;
+    ctx.drawImage(g.litCv, g.ix, g.iy); ctx.restore();
     ctx.drawImage(g.bulbCv, g.bulbBox.x, g.bulbBox.y);
   }
 
+  /** The string's light on the castle: soft warm pools round the bulbs that show, cut to the castle's shape. */
+  function castleGlow(g) {
+    var c = document.createElement("canvas"); c.width = g.img.width; c.height = g.img.height;
+    var x = c.getContext("2d"), S = g.S, ox = g.lx - g.ix, oy = g.ly - g.iy, R = S * 0.32, i, k;
+    x.globalCompositeOperation = "lighter";
+    for (i = 0; i < g.lights.length; i++) for (k = 0; k < g.lights[i].bulbs.length; k++) {
+      var q = strandAt(g.lights[i], g.lights[i].bulbs[k].u, 0);
+      if (g.lights[i].back && castleFront(q.x, q.y + S * 0.01, S)) continue;
+      var gr = x.createRadialGradient(ox + q.x, oy + q.y, 0, ox + q.x, oy + q.y, R);
+      gr.addColorStop(0, "rgba(255,190,110,0.22)"); gr.addColorStop(0.45, "rgba(255,170,90,0.09)"); gr.addColorStop(1, "rgba(255,160,80,0)");
+      x.fillStyle = gr; x.fillRect(ox + q.x - R, oy + q.y - R, R * 2, R * 2);
+    }
+    x.globalCompositeOperation = "destination-in"; x.drawImage(g.img, 0, 0);
+    return c;
+  }
+
   function drawBulbs(ctx, g, L, now, lamp, low) {
-    var spr = bulbGlow(), S = g.S, i;
-    ctx.save();
-    for (i = 0; i < L.bulbs.length; i++) {
-      var b = L.bulbs[i], br = 0.78 + 0.22 * Math.sin(now * b.sp + b.ph);
-      if (b.tw > 0.85) br *= 0.85 + 0.15 * Math.max(0, Math.sin(now * 0.004 + b.ph * 3));  // a few twinkle quicker
-      var x = g.lx + b.x, y = g.ly + b.y, core = S * 0.011 * b.s, glow = core * (lamp ? 4.5 : 7);
-      if (!low) { ctx.globalAlpha = br * (lamp ? 0.75 : 1); ctx.drawImage(spr, x - glow, y - glow, glow * 2, glow * 2); }
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = "rgba(255," + Math.round(238 + 14 * br) + "," + Math.round(200 + 40 * br) + "," + (0.75 + 0.25 * br) + ")";
-      ctx.beginPath(); ctx.arc(x, y, core, 0, TAU); ctx.fill();
+    var spr = bulbGlow(), S = g.S, i, k;
+    ctx.save(); ctx.translate(g.lx, g.ly);
+    // The wires (dark green, thin), then the bulbs on them.
+    ctx.strokeStyle = lamp ? "#203c1c" : "#0e1a0c"; ctx.lineWidth = Math.max(1, S * 0.006); ctx.lineCap = "round";
+    for (i = 0; i < L.length; i++) {
+      ctx.beginPath();
+      var pen = false;
+      for (k = 0; k <= 24; k++) {
+        var p = strandAt(L[i], k / 24, now);
+        if (L[i].back && castleFront(p.x, p.y, S)) { pen = false; continue; }
+        if (pen) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
+        pen = true;
+      }
+      ctx.stroke();
+    }
+    for (i = 0; i < L.length; i++) {
+      for (k = 0; k < L[i].bulbs.length; k++) {
+        var b = L[i].bulbs[k], q = strandAt(L[i], b.u, now);
+        if (L[i].back && castleFront(q.x, q.y + S * 0.01, S)) continue;
+        var br = 0.78 + 0.22 * Math.sin(now * b.sp + b.ph);
+        if (b.tw > 0.85) br *= 0.85 + 0.15 * Math.max(0, Math.sin(now * 0.004 + b.ph * 3));  // a few twinkle quicker
+        var core = S * 0.011 * b.s, glow = core * (lamp ? 4.5 : 7);
+        if (!low) { ctx.globalAlpha = br * (lamp ? 0.75 : 1); ctx.drawImage(spr, q.x - glow, q.y - glow, glow * 2, glow * 2); }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "rgba(255," + Math.round(238 + 14 * br) + "," + Math.round(200 + 40 * br) + "," + (0.75 + 0.25 * br) + ")";
+        ctx.beginPath(); ctx.arc(q.x, q.y + core * 0.6, core, 0, TAU); ctx.fill();  // (hanging just under the wire)
+      }
     }
     ctx.restore();
   }
@@ -929,7 +1018,7 @@
     var ctx = cv.getContext("2d"), ax = w / 2, ay = h - S * 0.12;
     function place(c2) { c2.translate(ax + d.tx * S, ay + d.ty * S); c2.rotate(d.rot); }
     ctx.save(); place(ctx); d.body(ctx, S, g.it.hue, g.it.seed, g.it); ctx.restore();
-    if (g.it.xmas) { g.lights = castleLights(S); g.lx = g.x + d.tx * S; g.ly = g.y + d.ty * S; }
+    if (g.it.xmas) { g.lights = castleLights(S, g.it.seed); g.lx = g.x + d.tx * S; g.ly = g.y + d.ty * S; }
     ctx.save(); place(ctx); ctx.globalCompositeOperation = "destination-out"; d.holePath(ctx, S); ctx.fillStyle = "#000"; ctx.fill(); ctx.restore();
     ctx.save(); place(ctx); d.over(ctx, S, g.it.hue); ctx.restore();
     var mc = document.createElement("canvas"); mc.width = w; mc.height = h;
@@ -1571,7 +1660,7 @@
     // The diver (and the shark behind him), in front of the fish.
     var dv = this.diver;
     if (dv) {
-      if (dv.shark) { ctx.save(); ctx.translate(dv.shark.x, dv.shark.y); ctx.scale(dv.dir, 1); paintShark(ctx, dv.shark.S, dv.shark.jaw || 0, Math.sin(now / 150)); ctx.restore(); }
+      if (dv.shark) { ctx.save(); ctx.translate(dv.shark.x, dv.shark.y); ctx.scale(dv.dir, 1); paintShark(ctx, dv.shark.S, dv.shark.jaw || 0, Math.sin(now / 150), this.b.santa_hat); ctx.restore(); }
       ctx.save(); ctx.translate(dv.x, dv.y); ctx.scale(dv.dir, 1); paintDiver(ctx, dv.S, dv.kick); ctx.restore();
     }
     ctx.strokeStyle = lamp ? "rgba(255,255,255,0.75)" : "rgba(200,220,230,0.35)"; ctx.lineWidth = Math.max(1, H * 0.0025);
