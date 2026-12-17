@@ -587,6 +587,10 @@ Ordning (HA-versionen ska fungera efter varje steg):
    (borta med tavlan). Nu tas den bort på servern direkt (`save_boards` med de sparade tavlorna utom den; andra osparade
    ändringar förblir osparade). "+ Ny tavla" (som "+ Ny rutin") i stället för en liten knapp per sort → rutan
    `_choose(text, [[värde, etikett]])` med sorterna.
+   0.0.177: (0.0.176 pushades med inaktuell kärnkopia – releasen skapades inte; kör testerna med `> logg; grep FAIL`,
+   inte `| tail` före `&&`.) Fjärrkontrollens Visa stängde av tv:n vid byte tavla → tavla: det gamla stängdes först
+   (skärmen behövdes inte → "end"). Nu visas det nya först och sedan stängs det andra (`before - {ref}`, ett i taget).
+   Test `remote_switch.py`.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
