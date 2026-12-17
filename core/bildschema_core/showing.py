@@ -237,7 +237,9 @@ class Showing:
             state["night"] = True
         sc = screen_of(self.m.settings, screen_id) or {}
         state["layout"] = self.layout(url_view, state.get("routine"))
-        state["clock_view"] = self.clock_view(state, url_view)
+        state["clock_view"] = cv = self.clock_view(state, url_view)
+        if cv and (url_view if url_view in ("timeline", "now") else "full") in (sc.get("no_clock") or []):
+            cv["clock"] = {**cv["clock"], "on": False}  # (this address of the screen: never the clock)
         state["clear"] = bool(sc.get("clear"))
         return state
 

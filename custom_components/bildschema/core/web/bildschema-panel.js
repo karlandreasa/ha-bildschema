@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.178";
+const VERSION = "0.0.179";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -78,6 +78,7 @@ const EN = {
   "Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera.": "Make a new key? Displays with the old address stop working.",
   "Utseende": "Appearance",
   "Ångra": "Undo",
+  "Utan klocka": "Without the clock",
   "Ny tavla": "New board",
   "Vilken sorts tavla?": "Which kind of board?",
   "Akvariets inställningar": "Aquarium settings",
@@ -4126,7 +4127,7 @@ class BildschemaPanel extends HTMLElement {
       case "delev": this._deleteEvent(el.dataset.range); break;
       case "moveev": this._moveEvent(el.dataset.range); break;
       case "copy": this._copy(el.dataset.url); break;
-      case "scrdelview": { const sc = this._settings.screens[i]; if (sc) { sc.views = (sc.views || []).filter((v) => v !== el.dataset.addr); this._render(); } break; }
+      case "scrdelview": { const sc = this._settings.screens[i]; if (sc) { sc.views = (sc.views || []).filter((v) => v !== el.dataset.addr); sc.no_clock = (sc.no_clock || []).filter((v) => v !== el.dataset.addr); this._render(); } break; }
       case "tlssetup": this._tlsSetup(); break;
       case "tlsprobe": this._tlsProbe(true); break;
       case "tlsredo": this._tlsRedo = !this._tlsRedo; this._render(); break;
@@ -4974,7 +4975,8 @@ class BildschemaPanel extends HTMLElement {
         <div class="row" style="flex-wrap:nowrap"><div class="url small" style="flex:1">${esc(u)}</div>
           <a class="btn small" href="${esc(u)}" target="_blank" rel="noreferrer" title="${esc(T("Öppna"))}">↗</a>
           <button class="btn small" data-act="copy" data-url="${esc(u)}" title="${esc(T("Kopiera adress"))}">⧉</button>
-          ${view ? `<button class="icon" data-act="scrdelview" data-i="${i}" data-addr="${view}" title="${esc(T("Ta bort"))}">✕</button>` : ""}</div>`;
+          ${view ? `<button class="icon" data-act="scrdelview" data-i="${i}" data-addr="${view}" title="${esc(T("Ta bort"))}">✕</button>` : ""}</div>
+        <label class="check" style="margin-top:2px"><input type="checkbox" data-scr="${i}" data-k="noclock" value="${view || "full"}" ${(sc.no_clock || []).includes(view || "full") ? "checked" : ""}>${esc(T("Utan klocka"))}</label>`;
     };
     const views = (sc.views || []).filter((v) => NAMES[v]);
     const more = ["timeline", "now"].filter((v) => !views.includes(v));
@@ -5049,6 +5051,11 @@ class BildschemaPanel extends HTMLElement {
     if (!sc) return;
     if (k === "addview") {
       if (t.value) sc.views = [...(sc.views || []), t.value];
+    } else if (k === "noclock") {
+      const set = new Set(sc.no_clock || []);
+      t.checked ? set.add(t.value) : set.delete(t.value);
+      sc.no_clock = [...set];
+      return;
     } else if (k === "board") {
       sc.board = t.value || null;
       if (!sc.board) sc.board_night = false;

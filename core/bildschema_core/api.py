@@ -224,6 +224,7 @@ SCREEN = vol.Schema(
         vol.Optional("enabled", default=True): bool,
         # The page's addresses besides the whole page (only the timeline / only the current step).
         vol.Optional("views", default=[]): [vol.In(VIEWS)],
+        vol.Optional("no_clock"): [vol.In(("full",) + tuple(VIEWS))],  # addresses of the screen without the clock
         vol.Optional("clear"): bool,  # no background (for showing inside other pages)
         # The board shown when nothing else is (None = none) – a screen that can be turned on is kept on for it.
         vol.Optional("board"): vol.Any(None, str),
