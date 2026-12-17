@@ -79,7 +79,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if not hasattr(self.server, "aq"):
                 tank = {"id": "aq1", "type": "aquarium", **aqm.new_tank()}
                 aqm.clean_settings(tank)
-                tank["feed"] = int(os.environ.get("FEED", "1")); tank["chase"] = "often"; tank["lamp"] = os.environ.get("LAMP", "1") == "1"
+                tank["feed"] = int(os.environ.get("FEED", "1")); tank["chase"] = "often"; tank["lamp"] = os.environ.get("LAMP", "1") == "1"; tank["xmas"] = os.environ.get("XMAS") == "1"
                 tank["max_visible"] = int(os.environ.get("MAXV", "12")); tank["planted"] = now - 30 * 864e5
                 for f in tank["fish"]: f["born"] = now - 30 * 864e5
                 for i in range(int(os.environ.get("EXTRA", "0"))): tank["fish"].append(aqm.new_fish(taken=tank["fish"]))

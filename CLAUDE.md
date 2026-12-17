@@ -602,6 +602,11 @@ Ordning (HA-versionen ska fungera efter varje steg):
    ljudelementet som förut. Uppläst text oförändrad. Ingen automatisk `outputLatency`-kompensation (ljudsynken kalibreras för hand).
    0.0.182: Pumpens text slutar alltid före de två sista springorna (som går ända upp) – förut berodde antalet på textens
    bredd, alltså på vilka typsnitt webbläsaren har (tv:n: en). Bredare text pressas ihop (`textLayout`).
+   0.0.183: Akvariet – julslinga på sandslottet (`xmas`, förval av, kryssruta bredvid Sandslott): en slinga som slingrar
+   sig i spiral runt varje torn och upp i spirorna (`CASTLE_TOWERS`, `castleLights(S)`); tråden (mörkgrön, bara framsidan)
+   bakas in i slottets bild i rätt lager (de bakre tornens bakom muren, `paintWires`), varmvita lampor med sken
+   (`bulbGlow`-sprite) ritas i en egen bild ~8 ggr/s (`paintBulbs` → `g.bulbCv`) som läggs över slottet varje bild;
+   långsam andning, några blinkar snabbare; lyser även med lampan av (större sken). Mock `XMAS=1`.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

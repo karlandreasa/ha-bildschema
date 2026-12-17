@@ -27,6 +27,7 @@ DEFAULTS = {
     "pump_label": "",     # (custom: up to 6 characters)
     "cap": True, "shoe": True, "castle": True, "corals": True, "stones": True,
     "bun": True,
+    "xmas": False,       # Christmas lights winding round the castle's towers (lit also with the light off)
     "diver": True,       # a diver swims past now and then (half the time with a shark close behind)         # a half-eaten cinnamon bun on the bottom that the fish nibble at
     "plants": "normal",  # "few" | "normal" | "many"
     "water": 195,        # hue of the water
@@ -135,6 +136,7 @@ def clean_settings(b: dict[str, Any]) -> None:
             b[k] = DEFAULTS[k]
     for k in ("cap", "shoe", "castle", "corals", "stones", "bun", "diver", "lamp"):
         b[k] = b[k] is not False
+    b["xmas"] = b["xmas"] is True
 
 
 def week_key(now) -> str:
