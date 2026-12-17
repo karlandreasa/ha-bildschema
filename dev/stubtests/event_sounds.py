@@ -72,7 +72,7 @@ async def main():
     await b.async_progress(pg["id"], pg["rows"][0]["id"], 1); await settle()
     assert played == [(("media_player.kok",), "builtin:dubbelpling", "Matte")], played
     await b.async_progress(pg["id"], pg["rows"][1]["id"], 1); await settle()
-    assert [x[1] for x in played] == ["builtin:dubbelpling", "builtin:dubbelpling", "builtin:klart"], played
+    assert [x[1] for x in played] == ["builtin:dubbelpling", "builtin:klart"], played  # (Full pott!: not the row's too)
     print("event sounds ok")
 
 

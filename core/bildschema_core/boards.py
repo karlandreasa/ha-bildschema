@@ -425,7 +425,7 @@ class BoardManager:
         if pot:
             _b["pot"] = int(_b.get("pot") or 0) + 1
         await self.async_save()
-        if row_full:
+        if row_full and not pot:  # (with "Full pott!" only its sound – it would cut the row's off anyway)
             self._event(_b, "row", {"step": row.get("name", "")})  # a subject full
         if pot:
             self._event(_b, "done")  # "Full pott!"
