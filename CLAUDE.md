@@ -541,6 +541,12 @@ Ordning (HA-versionen ska fungera efter varje steg):
    dykaren försvunnit (uppdaterades bara medan han fanns). Fjärrkontrollen: menyerna behåller sin rullning vid omritning,
    och ingen omritning medan inspelningens namn skrivs (tangentbordet stängdes). Fiskens 🎲 först på övre raden.
    Bildutsnittets "↶ Ångra" till höger om Klar.
+   0.0.167: Fjärrkontrollens Visa (admin): det som visas har ett rött ✕ och stängs vid tryck; allt annat stänger först
+   allt som visas (även rutiner enligt kalendern, den här gången – `control.async_stop(p, None)`) och visas sedan
+   (`api._remote_on`: manuella + pågående rutiner + "visa nu"-tavlor). Ljudrutan: Spela-knappen ovanför mottagarna;
+   `settings["remote_tap_play"]` (Inställningar → Fjärrkontroll) = ljuden spelas vid tryck, gråa tills en mottagare är
+   vald. Läxor: pokal direkt när en rad blir full, Full pott! när den sista raden gör alla fulla (igen varje gång);
+   veckotömningen ger ingen pokal, `pot_ready` borta. HA: högtalarna startas samtidigt (`asyncio.gather` i `_deliver`).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

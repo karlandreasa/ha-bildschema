@@ -57,6 +57,14 @@ async def main():
     # A routine: started now.
     await api.run(P, admin, {"type": "bildschema/remote_show", "ref": f"r:{m.routines[0]['id']}"})
     assert m.manual and m.manual[0]["routine"] == m.routines[0]["id"], m.manual
+    # ... which closed what was shown before (the split screen).
+    assert b.overrides == {}, b.overrides
+    # A tap on what is shown closes it; another item closes the one before.
+    res = await api.run(P, admin, {"type": "bildschema/remote_show", "ref": f"r:{m.routines[0]['id']}"})
+    assert m.manual == [] and f"r:{m.routines[0]['id']}" not in res["menu"]["on"], m.manual
+    await api.run(P, admin, {"type": "bildschema/remote_show", "ref": f"b:{cl['id']}"})
+    await api.run(P, admin, {"type": "bildschema/remote_show", "ref": f"r:{m.routines[0]['id']}"})
+    assert b.overrides == {} and m.manual
     # Close everything.
     await api.run(P, admin, {"type": "bildschema/remote_close_all"})
     assert m.manual == [] and b.overrides == {}, (m.manual, b.overrides)

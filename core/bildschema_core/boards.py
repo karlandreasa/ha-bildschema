@@ -238,9 +238,9 @@ class BoardManager:
                 # A new reset day or time starts afresh (nothing is reset or awarded right away).
                 same = (was.get("reset_day"), was.get("reset_time")) == (row.get("reset_day"), row.get("reset_time"))
                 row["last_reset"] = was.get("last_reset") if same else None
-            # "Full pott!": every row full at the same time (counted once until a row is emptied again).
+            # "Full pott!": every row full at the same time (counted when the last one becomes full).
             b["pot"] = int(stored.get("pot") or 0)
-            b["pot_ready"] = stored.get("pot_ready", True) is not False
+            b.pop("pot_ready", None)  # (before 0.0.167)
         elif b["type"] == "aquarium":
             # The fish, the layout and when the plants were planted are the server's (changed with
             # board_aquarium and by "Full pott!"); the panel sends the settings.
@@ -382,27 +382,30 @@ class BoardManager:
         return b, row
 
     async def async_progress(self, board_id: str, row_id: str, delta: int) -> None:
-        """One part more (or less) filled in."""
+        """One part more (or less) filled in. A row that becomes full earns a trophy at once; every row full at the
+        same time earns "Full pott!" (both again after not being full any more)."""
         _b, row = self._progress_row(board_id, row_id)
         parts = max(1, int(row.get("parts") or 1))
-        before, pot = int(row.get("filled") or 0), int(_b.get("pot") or 0)
+        before, all_before = int(row.get("filled") or 0), self._all_full(_b)
         row["filled"] = max(0, min(parts, before + delta))
-        self._full_pot(_b)
+        row_full = before < parts <= row["filled"]
+        pot = row_full and self._all_full(_b) and not all_before
+        if row_full:
+            row["trophies"] = int(row.get("trophies") or 0) + 1
+        if pot:
+            _b["pot"] = int(_b.get("pot") or 0) + 1
         await self.async_save()
-        if before < parts <= row["filled"]:
+        if row_full:
             self._event(_b, "row", {"step": row.get("name", "")})  # a subject full
-        if int(_b.get("pot") or 0) > pot:
+        if pot:
             self._event(_b, "done")  # "Full pott!"
             self._aquarium_reward()
             await self.async_save()
 
     @staticmethod
-    def _full_pot(b: dict[str, Any]) -> None:
-        """Every row full at once: one "Full pott!" – the next one only after a row has been emptied (reset)."""
+    def _all_full(b: dict[str, Any]) -> bool:
         rows = b.get("rows") or []
-        if rows and b.get("pot_ready", True) is not False and all(int(r.get("filled") or 0) >= max(1, int(r.get("parts") or 1)) for r in rows):
-            b["pot"] = int(b.get("pot") or 0) + 1
-            b["pot_ready"] = False
+        return bool(rows) and all(int(r.get("filled") or 0) >= max(1, int(r.get("parts") or 1)) for r in rows)
 
     async def async_pot(self, board_id: str, delta: int) -> None:
         b = self.board(board_id)
@@ -413,7 +416,6 @@ class BoardManager:
         """Empty the row by hand (no trophy – trophies come only with the weekly reset)."""
         b, row = self._progress_row(board_id, row_id)
         row["filled"] = 0
-        b["pot_ready"] = True
         await self.async_save()
 
     async def async_trophies(self, board_id: str, row_id: str, delta: int) -> None:
@@ -446,10 +448,7 @@ class BoardManager:
                 last = row.get("last_reset")
                 if last is None or datetime.fromisoformat(last) < due:
                     if last is not None:
-                        if int(row.get("filled") or 0) >= max(1, int(row.get("parts") or 1)):
-                            row["trophies"] = int(row.get("trophies") or 0) + 1
-                        row["filled"] = 0
-                        b["pot_ready"] = True
+                        row["filled"] = 0  # (the trophy came when the row became full)
                     row["last_reset"] = due.isoformat()
                     changed = True
         for b in self.boards:

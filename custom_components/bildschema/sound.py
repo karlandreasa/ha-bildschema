@@ -6,6 +6,8 @@ so they sound even when no display is open.
 
 from __future__ import annotations
 
+import asyncio
+
 import logging
 from typing import Any
 
@@ -57,7 +59,7 @@ class SoundScheduler(_CoreSounds):
             url = self.sound_url(cue["sound"])
         except NoURLAvailableError as err:
             raise HomeAssistantError("Home Assistant has no internal URL (Settings → System → Network)") from err
-        for player in players:
+        async def one(player: str) -> None:
             state = self.hass.states.get(player)
             features = int(state.attributes.get("supported_features", 0)) if state else 0
             data: dict[str, Any] = {"entity_id": player, "media_content_id": url, "media_content_type": "music"}
@@ -67,6 +69,13 @@ class SoundScheduler(_CoreSounds):
                 if volume:
                     data["extra"] = {"volume": max(0.0, min(1.0, float(volume) / 100))}
             await self.hass.services.async_call("media_player", "play_media", data, blocking=raise_errors)
+
+        # All at once (one after the other, each speaker's start-up added up).
+        results = await asyncio.gather(*(one(pl) for pl in players), return_exceptions=True)
+        if raise_errors:
+            for res in results:
+                if isinstance(res, BaseException):
+                    raise res
 
 
 class SoundView(HomeAssistantView):

@@ -267,6 +267,7 @@ SETTINGS = vol.Schema(
         vol.Optional("remote_screens"): vol.Any(None, [str]),
         vol.Optional("remote_pinned"): vol.Any(None, [str]),
         vol.Optional("remote_admins"): vol.Any(None, [str]),  # HA: users/accounts with the remote control's menu
+        vol.Optional("remote_tap_play"): bool,  # the remote control's sounds play when tapped
         vol.Optional("text_size"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
         vol.Optional("text_size_embedded"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
         # Per kind (routine, agenda, highscore, checklist, progress): [on screens, embedded]; missing = as above
@@ -801,7 +802,9 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
             "agendas": [{"ref": f"r:{r['id']}", "name": r.get("name", "")} for r in mgr.routines if r.get("agenda")],
             "boards": [{"ref": f"b:{b['id']}", "name": b.get("title") or "", "type": b["type"]} for b in (bm.boards if bm else []) if b["type"] != "split"],
             "splits": [{"ref": f"b:{b['id']}", "name": b.get("title") or "", "type": "split"} for b in (bm.boards if bm else []) if b["type"] == "split"],
-            "on": sorted({f"r:{m['routine']}" for m in mgr.manual}) + sorted({f"b:{v}" for v in (bm.overrides.values() if bm else [])}),
+            "on": sorted(await _remote_on(p)),
+            # Settings → Remote control: a tap on a sound plays it at once (no play button).
+            "tap_play": bool(mgr.settings.get("remote_tap_play")),
             # Something on a screen now (a routine or agenda running, a board shown): "Close everything" is offered.
             "busy": bool(mgr.manual or showing_of(p).shown_ids() or await mgr.async_running()),
             # Sound effects to play now, and the TVs/speakers that are on.
@@ -814,13 +817,28 @@ async def remote_data(p: Platform, caller: Caller) -> dict[str, Any]:
     return out
 
 
+async def _remote_on(p: Platform) -> set[str]:
+    """What the remote control's menu marks as shown now: running routines/agendas (by hand or the calendar) and boards
+    shown now."""
+    bm, mgr = p.objects.get("boards"), _mgr(p)
+    return ({f"r:{m['routine']}" for m in mgr.manual} | {f"r:{i['routine']['id']}" for i in await mgr.async_running()}
+            | {f"b:{v}" for v in (bm.overrides.values() if bm else [])})
+
+
 @command("bildschema/remote_show", {vol.Required("ref"): REF})
 async def remote_show(p, caller, msg):
-    """The remote control (administrators): show a routine or agenda now (on its screens), or a board (also a split
-    screen) on the screens chosen for the remote control (all if none chosen). Answers with the remote's data."""
+    """The remote control (administrators): what is shown already is closed (tapped again); anything else first closes
+    everything shown now – also a routine running by the calendar (this time) – and is then shown: a routine or agenda
+    on its screens, a board (also a split screen) on the screens chosen for the remote control (all if none chosen).
+    Answers with the remote's data."""
+    ref = msg["ref"]
+    if ref in await _remote_on(p):
+        await control.async_stop(p, ref)
+        return await remote_data(p, caller)
+    await control.async_stop(p, None)
     ids = [s["id"] for s in _mgr(p).settings.get("screens") or [] if s.get("enabled", True) is not False]
     chosen = _mgr(p).settings.get("remote_screens")
-    await control.async_show(p, msg["ref"], None if msg["ref"].startswith("r:") else [i for i in ids if chosen is None or i in chosen])
+    await control.async_show(p, ref, None if ref.startswith("r:") else [i for i in ids if chosen is None or i in chosen])
     return await remote_data(p, caller)
 
 

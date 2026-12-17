@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.166";
+const VERSION = "0.0.167";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -78,6 +78,7 @@ const EN = {
   "Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera.": "Make a new key? Displays with the old address stop working.",
   "Utseende": "Appearance",
   "Ångra": "Undo",
+  "Ljud spelas direkt när man trycker på dem (ingen spela-knapp)": "Sounds play as soon as they are tapped (no play button)",
   "Admin-fjärrkontroll": "Remote control admin",
   "Får visa och stänga rutiner och tavlor och spela ljud i Fjärrkontrollen, som en administratör – men inte ändra något i panelen.": "May show and close routines and boards and play sounds in the remote control, like an administrator – but not change anything in the panel.",
   "OK": "OK",
@@ -3335,7 +3336,8 @@ class BildschemaPanel extends HTMLElement {
       <div class="sublabel">${esc(T("Alltid i Fjärrkontrollen"))}</div>
       ${boards.length ? `<div class="row" style="flex-wrap:wrap">${boards.map((b) => `<label class="check inl2"><input type="checkbox" data-rmt="pin" value="b:${esc(b.id)}" ${pinned.has(`b:${b.id}`) ? "checked" : ""}>${BOARD_ICONS[b.type]} ${esc(b.title || T(BOARD_NAMES[b.type]))}</label>`).join("")}</div>`
         : `<p class="muted">${esc(T("Inga checklistor eller läxtavlor ännu."))}</p>`}
-      <p class="muted" style="margin:4px 0 0">${esc(T("Annars visar Fjärrkontrollen bara det som visas på en skärm just nu (rutiner utan tid som pågår, checklistor och läxor som visas)."))}</p></div>`;
+      <p class="muted" style="margin:4px 0 0">${esc(T("Annars visar Fjärrkontrollen bara det som visas på en skärm just nu (rutiner utan tid som pågår, checklistor och läxor som visas)."))}</p>
+      <label class="check" style="margin-top:12px"><input type="checkbox" data-rmt="tap" ${s.remote_tap_play ? "checked" : ""}>${esc(T("Ljud spelas direkt när man trycker på dem (ingen spela-knapp)"))}</label></div>`;
   }
 
   _usersHtml() {
@@ -4223,7 +4225,9 @@ class BildschemaPanel extends HTMLElement {
       return;
     }
     if (t.dataset.rmt) {  // Settings → Remote control: what is shown (not data-rs: that is a routine's screens)
-      if (t.dataset.rmt === "admin") {
+      if (t.dataset.rmt === "tap") {
+        this._settings.remote_tap_play = t.checked;
+      } else if (t.dataset.rmt === "admin") {
         const set = new Set(this._settings.remote_admins || []);
         t.checked ? set.add(t.value) : set.delete(t.value);
         this._settings.remote_admins = [...set];
@@ -5034,7 +5038,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _settingsPayload(s) {
-    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, remote_screens: s.remote_screens ?? null, remote_pinned: s.remote_pinned || [], remote_admins: s.remote_admins || [], show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, clock_view: cleanClock(s.clock_view), linger_minutes: Number(s.linger_minutes) || 0,
+    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, remote_screens: s.remote_screens ?? null, remote_pinned: s.remote_pinned || [], remote_admins: s.remote_admins || [], remote_tap_play: !!s.remote_tap_play, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, clock_view: cleanClock(s.clock_view), linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
   }
 

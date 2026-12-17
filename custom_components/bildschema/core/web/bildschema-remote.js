@@ -21,6 +21,8 @@
     boards: "Tavlor",
     splits: "Delade skärmar",
     shown: "Visas nu.",
+    stopped: "Stängt.",
+    closeIt: "Visas nu – tryck för att stänga",
     sound: "Ljud",
     soundPick: "Ljudeffekt",
     receivers: "Spela på",
@@ -63,6 +65,8 @@
     boards: "Boards",
     splits: "Split screens",
     shown: "Showing now.",
+    stopped: "Closed.",
+    closeIt: "Showing now – tap to close",
     sound: "Sound",
     soundPick: "Sound effect",
     receivers: "Play on",
@@ -274,13 +278,14 @@
         this._recDrop(); this._render();
       } else if (d.a === "recsend") {
         this._recSend(d.save === "1", d.play === "1");
-      } else if (d.a === "play") {
+      } else if (d.a === "play" || d.a === "tapplay") {
+        if (d.a === "tapplay") this._snd = d.id;
         const players = this._players();
         if (!this._snd || !players.length) return;
         this._send({ type: "bildschema/remote_sound", sound: this._snd, players }).then(() => this._flash(this._t.played));
       } else if (d.a === "show") {
         this._pop = null;
-        this._send({ type: "bildschema/remote_show", ref: d.ref }).then(() => this._flash(this._t.shown));
+        this._send({ type: "bildschema/remote_show", ref: d.ref }).then(() => this._flash(d.on ? this._t.stopped : this._t.shown));
       } else if (d.a === "closeall") {
         this._pop = null;
         this._send({ type: "bildschema/remote_close_all" }).then(() => this._flash(this._t.closed));
@@ -302,7 +307,8 @@
     _menuHtml(m) {
       const t = this._t, on = new Set(m.on || []), icon = { highscore: "🏆", checklist: "☑️", progress: "📚", photos: "🖼️", web: "🌐", split: "◫" };
       const group = (title, list) => !list.length ? "" : `<div class="mg">${esc(title)}</div>${list.map((x) =>
-        `<button class="mi ${on.has(x.ref) ? "on" : ""}" data-a="show" data-ref="${esc(x.ref)}">${x.type ? `${icon[x.type] || ""} ` : ""}${esc(x.name || "–")}</button>`).join("")}`;
+        `<button class="mi ${on.has(x.ref) ? "on" : ""}" data-a="show" data-ref="${esc(x.ref)}" data-on="${on.has(x.ref) ? 1 : ""}">${x.type ? `${icon[x.type] || ""} ` : ""}${esc(x.name || "–")}${
+          on.has(x.ref) ? `<span class="mx" title="${esc(t.closeIt)}">✕</span>` : ""}</button>`).join("")}`;
       // The display pages first (they play it themselves, without leaving full screen), then the speakers that are on.
       const pop = this._pop, rcv = this._rcv || new Set(), speakers = [{ id: "browser", name: t.pages }, ...(m.speakers || [])], sounds = m.sounds || [];
       if (!sounds.some((x) => x.id === this._snd)) this._snd = sounds[0]?.id || null;
@@ -326,11 +332,13 @@
         <nav class="drawer ${pop === "sound" ? "open" : ""}">
           <div class="mg">${esc(t.recHead)}</div>${recHtml}
           <div class="mg">${esc(t.soundPick)}</div>
-          ${sounds.map((x) => `<button class="mi ${x.id === this._snd ? "on" : ""}" data-a="pick" data-id="${esc(x.id)}">${x.id === this._snd ? "● " : ""}${esc(x.name)}</button>`).join("")}
+          ${sounds.map((x) => m.tap_play  // (tap = play: greyed until a receiver is chosen)
+            ? `<button class="mi" data-a="tapplay" data-id="${esc(x.id)}" ${anyRcv ? "" : "disabled"}>▶ ${esc(x.name)}</button>`
+            : `<button class="mi ${x.id === this._snd ? "on" : ""}" data-a="pick" data-id="${esc(x.id)}">${x.id === this._snd ? "● " : ""}${esc(x.name)}</button>`).join("")}
+          ${m.tap_play ? "" : `<button class="mi play" data-a="play" ${canPlay ? "" : "disabled"}>▶ ${esc(t.play)}</button>`}
           <div class="mg">${esc(t.receivers)}</div>
           ${speakers.length ? speakers.map((x) => `<label class="mi chk"><input type="checkbox" data-rcv="${esc(x.id)}" ${rcv.has(x.id) ? "checked" : ""}> ${esc(x.name)}</label>`).join("")
             : `<p class="muted" style="margin:4px 0">${esc(t.noSpeakers)}</p>`}
-          <button class="mi play" data-a="play" ${canPlay ? "" : "disabled"}>▶ ${esc(t.play)}</button>
         </nav></div>`;
     }
 
@@ -419,6 +427,7 @@
         .mi { text-align: left; padding: 10px 12px; border-radius: 10px; font-size: 16px; border: 2px solid var(--divider-color, #ddd);
           background: var(--card-background-color, #fff); }
         .mi.on { border-color: var(--primary-color, #03a9f4); font-weight: 700; }
+        .mi .mx { float: right; color: #fff; background: #c62828; border-radius: 6px; padding: 0 7px; margin-left: 8px; font-weight: 700; }
         .menuwrap { position: relative; display: flex; justify-content: flex-end; margin: 0 0 14px; }
         .menuwrap .menubtn { margin: 0; }
         /* Large screens (landscape): a box under the button instead of a menu from the side; it scrolls if needed. */

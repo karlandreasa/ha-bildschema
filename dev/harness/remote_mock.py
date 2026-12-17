@@ -1,6 +1,6 @@
 """A stand-in for the remote control part of Bildschema's web server (for testing remote.html in a browser).
 Account: elsa / hemlig (user), admin / admin1 (administrator). Usage: python3 remote_mock.py <port>"""
-import http.server, json, pathlib, sys
+import http.server, json, os, pathlib, sys
 
 WEB = pathlib.Path(__file__).resolve().parents[2] / "core/bildschema_core/web"
 USERS = {"elsa": ("hemlig", {"name": "Elsa", "role": "user", "admin_url": None}),
@@ -66,11 +66,11 @@ class H(http.server.BaseHTTPRequestHandler):
                 next(i for i in DATA["checklists"][0]["items"] if i["id"] == body["item"])["done"] = body["done"]
             out = dict(DATA)
             if self.user().get("role") == "admin":
-                if t == "bildschema/remote_show": ON[:] = [body["ref"]]
+                if t == "bildschema/remote_show": ON[:] = [] if body["ref"] in ON else [body["ref"]]
                 if t == "bildschema/remote_close_all": ON[:] = []
                 out.update(admin=True, menu={"routines": [{"ref": "r:m", "name": "Morgonrutin"}], "agendas": [{"ref": "r:a", "name": "Lördag"}],
                                              "boards": [{"ref": "b:c", "name": "Hem", "type": "checklist"}, {"ref": "b:p", "name": "Läxor", "type": "progress"}],
-                                             "splits": [{"ref": "b:s", "name": "Morgon + läxor", "type": "split"}], "on": list(ON), "busy": bool(ON),
+                                             "splits": [{"ref": "b:s", "name": "Morgon + läxor", "type": "split"}], "on": list(ON), "busy": bool(ON), "tap_play": os.environ.get("TAP") == "1",
                                              "sounds": [{"id": "builtin:pling", "name": "Pling"}, {"id": "builtin:gong", "name": "Gonggong"}, {"id": "s1", "name": "Fanfar"}] + SAVED,
                                              "speakers": [{"id": "media_player.kok", "name": "Kök"}, {"id": "media_player.tv", "name": "Vardagsrum tv"}]})
                 if t == "bildschema/remote_sound": PLAYED.append((body["sound"], body["players"]))
