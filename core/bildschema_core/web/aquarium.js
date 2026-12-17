@@ -635,7 +635,10 @@
   /** How the red text sits: its font (bold if it fits), squeeze, width, and which slots it covers. The text is
       centred between the filter's left edge and the first slot to the right of it. */
   function textLayout(ctx, g, txt) {
-    var max = g.w * 0.82, bold = "900 " + Math.round(g.th) + "px \"Arial Black\", \"Arial\", Helvetica, sans-serif";
+    // The text always ends before the last two slots (they go all the way up – the same on every screen, whatever
+    // fonts the browser has): a wider text is squeezed.
+    var n = 7, sw = g.w * 0.07, gap = (g.w * 0.84 - n * sw) / (n - 1), right = g.x + g.w * 0.08 + (n - 2) * (sw + gap);
+    var max = right - g.x - g.w * 0.06, bold = "900 " + Math.round(g.th) + "px \"Arial Black\", \"Arial\", Helvetica, sans-serif";
     ctx.save();
     if ("letterSpacing" in ctx) ctx.letterSpacing = -Math.round(g.th * 0.06) + "px";
     ctx.font = bold;
@@ -643,10 +646,7 @@
     if (!isBold) { ctx.font = "400 " + Math.round(g.th) + "px Arial, Helvetica, sans-serif"; tw = ctx.measureText(txt).width; }
     var font = ctx.font;
     ctx.restore();
-    var sq = tw > max ? max / tw : 1, width = tw * sq + g.th * 0.2;  // (+ the slant)
-    // The slots: the first one that starts right of the text is the text's right border.
-    var n = 7, sw = g.w * 0.07, gap = (g.w * 0.84 - n * sw) / (n - 1), right = g.x + g.w, i;
-    for (i = 0; i < n; i++) { var sx = g.x + g.w * 0.08 + i * (sw + gap); if (sx > g.x + g.w * 0.08 + width) { right = sx; break; } }
+    var slant = g.th * 0.2, sq = tw + slant > max ? Math.max(0.1, (max - slant) / tw) : 1, width = tw * sq + slant;
     return { font: font, bold: isBold, sq: sq, width: width, right: right, left: g.x + (right - g.x - width) / 2 };
   }
 

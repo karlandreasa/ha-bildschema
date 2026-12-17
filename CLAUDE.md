@@ -600,6 +600,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    upp till 1,5 s före; en senare cue stoppar den förra), ett ljud som inte hämtats än (fjärrkontrollen) hämtas först och
    bokas på resten av väntetiden. Upplåsning: `resume()` + en tyst buffert. Utan Web Audio / ej upplåst / ej avkodat:
    ljudelementet som förut. Uppläst text oförändrad. Ingen automatisk `outputLatency`-kompensation (ljudsynken kalibreras för hand).
+   0.0.182: Pumpens text slutar alltid före de två sista springorna (som går ända upp) – förut berodde antalet på textens
+   bredd, alltså på vilka typsnitt webbläsaren har (tv:n: en). Bredare text pressas ihop (`textLayout`).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
