@@ -2,13 +2,15 @@
 first, then the old one closed – the screen is needed, so it is not put back in between)."""
 import asyncio, sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from fakeplatform import FakePlatform  # noqa: E402
+from fakeplatform import FakePlatform, NOW  # noqa: E402
+import bildschema_core.manager as M  # noqa: E402
 from bildschema_core.manager import BildschemaManager  # noqa: E402
 from bildschema_core.boards import BoardManager  # noqa: E402
 from bildschema_core.screens import ScreenControl  # noqa: E402
 from bildschema_core import api  # noqa: E402
 
 asked = []
+M.time.time = lambda: NOW[0].timestamp()  # (routines started by hand: the same clock as the test's)
 
 
 class Screens(ScreenControl):
@@ -46,6 +48,19 @@ async def main():
     for _ in range(5):
         await asyncio.sleep(0)
     assert asked[-1] == ("tv", "end") and b.overrides == {}, asked
+    # Routines too: board -> routine -> another routine -> board, the TV stays on all the way.
+    m.settings["calendar"] = "calendar.x"
+    await m.async_set_routines([{"name": "R1", "screens": ["tv"], "steps": [{"title": "A", "minutes": 5}]},
+                                {"name": "R2", "screens": ["tv"], "steps": [{"title": "B", "minutes": 5}]}])
+    r1, r2 = m.routines
+    asked.clear()
+    for ref in (f"b:{one['id']}", f"r:{r1['id']}", f"r:{r2['id']}", f"b:{two['id']}"):
+        await api.run(P, admin, {"type": "bildschema/remote_show", "ref": ref})
+        for _ in range(5):
+            await asyncio.sleep(0)
+        await asyncio.sleep(1.1)  # (after_stop waits a second)
+    assert ("tv", "end") not in asked, asked
+    assert b.overrides == {"screen:tv": two["id"]} and m.manual == [], (b.overrides, m.manual)
     print("remote switch ok")
 
 
