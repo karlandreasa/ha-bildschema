@@ -547,6 +547,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    `settings["remote_tap_play"]` (Inställningar → Fjärrkontroll) = ljuden spelas vid tryck, gråa tills en mottagare är
    vald. Läxor: pokal direkt när en rad blir full, Full pott! när den sista raden gör alla fulla (igen varje gång);
    veckotömningen ger ingen pokal, `pot_ready` borta. HA: högtalarna startas samtidigt (`asyncio.gather` i `_deliver`).
+   0.0.168: Fjärrkontrollen visar en tavla på tavlans egna skärmar (som panelens Visa nu; inga valda = alla) –
+   skärmvalet `remote_screens` under "Fjärrkontroll – vad som visas" är borta (schemat tar emot det, `save_settings` tar bort det).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

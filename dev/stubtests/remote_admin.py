@@ -45,8 +45,8 @@ async def main():
     # Pinned: always there.
     m.settings["remote_pinned"] = [f"b:{pg['id']}"]
     assert titles(await api.run(P, user, {"type": "bildschema/remote"})) == ["Läxor"]
-    # The admin shows the checklist (on the chosen screen only) – now users see it too, once.
-    m.settings["remote_screens"] = ["tv"]
+    # The admin shows the checklist (on its own screens) – now users see it too, once.
+    cl["screens"] = ["tv"]
     res = await api.run(P, admin, {"type": "bildschema/remote_show", "ref": f"b:{cl['id']}"})
     assert b.overrides == {"screen:tv": cl["id"]} and f"b:{cl['id']}" in res["menu"]["on"] and res["menu"]["busy"], b.overrides
     assert titles(await api.run(P, user, {"type": "bildschema/remote"})) == ["Hem", "Läxor"]

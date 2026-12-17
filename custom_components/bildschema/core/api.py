@@ -262,8 +262,8 @@ SETTINGS = vol.Schema(
         vol.Optional("require_key"): bool,
         vol.Optional("theme"): vol.In(THEMES),
         vol.Optional("show_seconds"): bool,
-        # The remote control: the screens an administrator's choices are shown on (None = all), and the boards
-        # (checklists, homework) that are always there ("b:<id>") – otherwise only what is shown right now.
+        # The remote control: the boards (checklists, homework) that are always there ("b:<id>") – otherwise only
+        # what is shown right now. (remote_screens: before 0.0.168, ignored.)
         vol.Optional("remote_screens"): vol.Any(None, [str]),
         vol.Optional("remote_pinned"): vol.Any(None, [str]),
         vol.Optional("remote_admins"): vol.Any(None, [str]),  # HA: users/accounts with the remote control's menu
@@ -402,6 +402,7 @@ async def save_routines(p, caller, msg):
 async def save_settings(p, caller, msg):
     mgr = _mgr(p)
     mgr.settings.update(msg["settings"])
+    mgr.settings.pop("remote_screens", None)  # (before 0.0.168: the remote control's boards follow their own screens)
     await mgr.async_save()
     await p.objects["server"].async_apply()
 
@@ -829,16 +830,14 @@ async def _remote_on(p: Platform) -> set[str]:
 async def remote_show(p, caller, msg):
     """The remote control (administrators): what is shown already is closed (tapped again); anything else first closes
     everything shown now – also a routine running by the calendar (this time) – and is then shown: a routine or agenda
-    on its screens, a board (also a split screen) on the screens chosen for the remote control (all if none chosen).
+    on its screens, a board (also a split screen) on its screens (all if it has none chosen) – as the panel's "Show now".
     Answers with the remote's data."""
     ref = msg["ref"]
     if ref in await _remote_on(p):
         await control.async_stop(p, ref)
         return await remote_data(p, caller)
     await control.async_stop(p, None)
-    ids = [s["id"] for s in _mgr(p).settings.get("screens") or [] if s.get("enabled", True) is not False]
-    chosen = _mgr(p).settings.get("remote_screens")
-    await control.async_show(p, ref, None if ref.startswith("r:") else [i for i in ids if chosen is None or i in chosen])
+    await control.async_show(p, ref, None)
     return await remote_data(p, caller)
 
 

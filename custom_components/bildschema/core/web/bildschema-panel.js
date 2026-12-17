@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.167";
+const VERSION = "0.0.168";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -624,9 +624,6 @@ const EN = {
   "I uppläsningar kan du använda <code>{rutin}</code> (namnet) och <code>{moment}</code> (ämnet).": "In read-outs you can use <code>{rutin}</code> (the name) and <code>{moment}</code> (the subject).",
   "I uppläsningar kan du använda <code>{rutin}</code> (namnet).": "In read-outs you can use <code>{rutin}</code> (the name).",
   "Fjärrkontroll – vad som visas": "Remote control – what is shown",
-  "Administratörens val visas på": "An administrator's choices are shown on",
-  "Inga skärmar ännu.": "No screens yet.",
-  "Tavlor och delade skärmar som en administratör väljer i Fjärrkontrollens meny visas på de här skärmarna. Rutiner (med och utan tid) visas på sina egna skärmar.": "Boards and split screens an administrator chooses in the Remote control's menu are shown on these screens. Routines and untimed routines are shown on their own screens.",
   "Alltid i Fjärrkontrollen": "Always in the Remote control",
   "Inga checklistor eller läxtavlor ännu.": "No checklists or homework boards yet.",
   "Annars visar Fjärrkontrollen bara det som visas på en skärm just nu (rutiner utan tid som pågår, checklistor och läxor som visas).": "Otherwise the Remote control only shows what is on a screen right now (untimed routines that are on, checklists and homework being shown).",
@@ -3323,16 +3320,11 @@ class BildschemaPanel extends HTMLElement {
    *  in Home Assistant all are users and Home Assistant's own accounts decide who administers Bildschema. */
   get _webAdmins() { return this._standalone; }
 
-  /** What the remote control shows: the screens an administrator's choices go to, and boards always listed. */
+  /** What the remote control shows: boards always listed, and whether sounds play when tapped. */
   _remoteSettingsHtml() {
-    const s = this._settings, screens = (s.screens || []).filter((x) => x.enabled !== false);
-    const chosen = s.remote_screens, pinned = new Set(s.remote_pinned || []);
+    const s = this._settings, pinned = new Set(s.remote_pinned || []);
     const boards = (this._data.boards?.boards || []).filter((b) => b.type === "checklist" || b.type === "progress");
     return `<div class="card" id="remoteset"><h2>📱 ${esc(T("Fjärrkontroll – vad som visas"))}</h2>
-      <div class="sublabel">${esc(T("Administratörens val visas på"))}</div>
-      ${screens.length ? `<div class="row" style="flex-wrap:wrap">${screens.map((x) => `<label class="check inl2"><input type="checkbox" data-rmt="screen" value="${esc(x.id)}" ${chosen == null || chosen.includes(x.id) ? "checked" : ""}>${esc(x.name || x.id)}</label>`).join("")}</div>`
-        : `<p class="muted">${esc(T("Inga skärmar ännu."))}</p>`}
-      <p class="muted" style="margin:4px 0 12px">${esc(T("Tavlor och delade skärmar som en administratör väljer i Fjärrkontrollens meny visas på de här skärmarna. Rutiner (med och utan tid) visas på sina egna skärmar."))}</p>
       <div class="sublabel">${esc(T("Alltid i Fjärrkontrollen"))}</div>
       ${boards.length ? `<div class="row" style="flex-wrap:wrap">${boards.map((b) => `<label class="check inl2"><input type="checkbox" data-rmt="pin" value="b:${esc(b.id)}" ${pinned.has(`b:${b.id}`) ? "checked" : ""}>${BOARD_ICONS[b.type]} ${esc(b.title || T(BOARD_NAMES[b.type]))}</label>`).join("")}</div>`
         : `<p class="muted">${esc(T("Inga checklistor eller läxtavlor ännu."))}</p>`}
@@ -4231,11 +4223,6 @@ class BildschemaPanel extends HTMLElement {
         const set = new Set(this._settings.remote_admins || []);
         t.checked ? set.add(t.value) : set.delete(t.value);
         this._settings.remote_admins = [...set];
-      } else if (t.dataset.rmt === "screen") {
-        const all = (this._settings.screens || []).filter((x) => x.enabled !== false).map((x) => x.id);
-        const set = new Set(this._settings.remote_screens ?? all);
-        t.checked ? set.add(t.value) : set.delete(t.value);
-        this._settings.remote_screens = all.every((id) => set.has(id)) ? null : all.filter((id) => set.has(id));
       } else {
         const set = new Set(this._settings.remote_pinned || []);
         t.checked ? set.add(t.value) : set.delete(t.value);
@@ -5038,7 +5025,7 @@ class BildschemaPanel extends HTMLElement {
   }
 
   _settingsPayload(s) {
-    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, remote_screens: s.remote_screens ?? null, remote_pinned: s.remote_pinned || [], remote_admins: s.remote_admins || [], remote_tap_play: !!s.remote_tap_play, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, clock_view: cleanClock(s.clock_view), linger_minutes: Number(s.linger_minutes) || 0,
+    return { default_screens: s.default_screens ?? null, screens: (s.screens || []).map((x) => ({ ...x, minutes_before: Number(x.minutes_before) || 0, port: Number(x.port) || 22 })), idle_black: !!s.idle_black, tts_engine: s.tts_engine || null, theme: s.theme, show_seconds: !!s.show_seconds, text_size: Number(s.text_size) || 1, text_size_embedded: Number(s.text_size_embedded) || 1, text_sizes: s.text_sizes || {}, remote_pinned: s.remote_pinned || [], remote_admins: s.remote_admins || [], remote_tap_play: !!s.remote_tap_play, show_total: !!s.show_total, dim_done: s.dim_done !== false, animate_row: s.animate_row !== false, blur_bg: s.blur_bg !== false, clock_view: cleanClock(s.clock_view), linger_minutes: Number(s.linger_minutes) || 0,
       port: Number(s.port), http: s.http !== false, https: !!s.https, https_port: Number(s.https_port) || 8125, cert_file: s.cert_file || "", key_file: s.key_file || "", require_key: !!s.require_key };
   }
 
