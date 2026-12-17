@@ -570,6 +570,13 @@ Ordning (HA-versionen ska fungera efter varje steg):
    (undo = till när, ms)): sista delen, dess pokal, Full pott! och den nya fisken tillbaka (veckans fisk ledig igen).
    "−" på en full rad tar tillbaka radens pokal. Akvariet: en fisk som inte hunnit släppas i (20 s) när akvariet slutar
    visas väntar igen (`aquarium.wait_again`) och släpps i uppifrån nästa gång. 48 kommandon.
+   0.0.172: Akvariets frys. Fisk `frozen` (ms) = i frysen (behåller allt, ålder står still: `born` flyttas fram vid
+   återupplivning), `keep` = 🔒 fryses aldrig av sig själv. `max_fish` (förval 20, kopior räknas; `max_visible` oförändrad,
+   finns av prestandaskäl): fler → den äldsta (inte keep, inte den nya) fryses – vid "add" och Full pott! (`aquarium.enforce`;
+   ångra Full pott! tar ut dem igen, `pot_undo["frozen"]`). Återuppliva = släpps i uppifrån, max höjs om akvariet är fullt.
+   `board_aquarium` freeze/revive; panelen: ❄️/🔒 per fisk, hopfälld "❄️ Frysen" (Återuppliva, ✕, Avfrosta frysen = ta
+   bort alla frysta), skickas vid Spara (`_aqSend`). Visningssidan får en nyss fryst fisk i 90 s (`FROZEN_SHOWN_MS`) –
+   den simmar ut ur bild (`s.gone`). Test `aquarium_freezer.py`.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.171";
+const VERSION = "0.0.172";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -78,6 +78,19 @@ const EN = {
   "Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera.": "Make a new key? Displays with the old address stop working.",
   "Utseende": "Appearance",
   "Ångra": "Undo",
+  "Frysen": "The freezer",
+  "{0} fiskar": "{0} fish",
+  "{0} fisk": "{0} fish",
+  "tom": "empty",
+  "i frysen sedan {0}": "frozen since {0}",
+  "Återuppliva": "Revive",
+  "Avfrosta frysen": "Defrost the freezer",
+  "Frysen är tom.": "The freezer is empty.",
+  "Avfrosta frysen? De {0} fiskarna i den försvinner för gott.": "Defrost the freezer? The {0} fish in it are gone for good.",
+  "Lägg i frysen": "Put in the freezer",
+  "Behåll alltid": "Always keep",
+  "Behålls alltid (läggs aldrig i frysen av sig själv)": "Always kept (never put in the freezer by itself)",
+  "Högst så många fiskar i akvariet (fler: den äldsta läggs i frysen)": "At most this many fish in the aquarium (more: the oldest goes into the freezer)",
   "Slår på …": "Turning on …",
   "Senast": "Last",
   "Återställer …": "Putting back …",
@@ -2313,7 +2326,7 @@ class BildschemaPanel extends HTMLElement {
       const v = (k) => b[k] ?? AQ_DEFAULTS[k];
       const sel = (k, label, opts) => `<label class="field">${esc(T(label))}<select data-bd="${k}" data-b="${i}">${opts.map(([val, name]) => `<option value="${val}" ${String(v(k)) === String(val) ? "selected" : ""}>${esc(T(name))}</option>`).join("")}</select></label>`;
       const chk = (k, label) => `<label class="check"><input type="checkbox" data-bd="${k}" data-b="${i}" ${v(k) ? "checked" : ""}>${esc(T(label))}</label>`;
-      const fish = (b.fish || []).map((f, k) => `<div class="fishrow">
+      const fish = (b.fish || []).map((f, k) => f.frozen ? "" : `<div class="fishrow">
           <canvas class="fishpic" width="120" height="64" data-fish="${k}"></canvas>
           <div class="fishf">
             <div class="row" style="gap:6px;flex-wrap:wrap">
@@ -2327,14 +2340,17 @@ class BildschemaPanel extends HTMLElement {
               <label class="muted" style="font-size:13px">${esc(T("Storlek (%)"))} <input type="number" min="60" max="140" step="5" data-fish-k="size" data-r="${k}" value="${Math.round((Number(f.size) || 1) * 100)}" style="width:64px"></label>
               <label class="muted" style="font-size:13px">${esc(T("Antal"))} <input type="number" min="1" max="30" data-fish-k="count" data-r="${k}" value="${Number(f.count) || 1}" style="width:56px"></label>
               <span style="flex:1"></span>
+              <button class="icon ${f.keep ? "on" : ""}" data-act="bdfishkeep" data-b="${i}" data-r="${k}" title="${esc(T(f.keep ? "Behålls alltid (läggs aldrig i frysen av sig själv)" : "Behåll alltid"))}">${f.keep ? "🔒" : "🔓"}</button>
+              <button class="icon" data-act="bdfishfreeze" data-b="${i}" data-r="${k}" title="${esc(T("Lägg i frysen"))}">❄️</button>
               <button class="icon" data-act="bdfishdel" data-b="${i}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div>
             ${this._fishPal?.r === k ? `<div class="fishpal">${FISH_PALETTE.map((v) => `<button class="sw ${(f[this._fishPal.c] || "").toLowerCase() === v ? "on" : ""}" data-act="bdfishpick" data-b="${i}" data-r="${k}" data-v="${v}" style="background:${v}"></button>`).join("")}
               <label class="btn small">${esc(T("Annan färg …"))}<input type="color" data-fish-k="${this._fishPal.c}" data-r="${k}" value="${esc(f[this._fishPal.c] || "#888888")}" style="width:0;height:0;opacity:0;position:absolute"></label></div>` : ""}
             ${f.arrive === "pending" || (typeof f.arrive === "number" && f.arrive > Date.now()) ? `<div class="muted" style="font-size:13px">${esc(T("väntar – släpps i när akvariet visas"))}</div>` : ""}
           </div></div>`).join("");
       body = `<p class="muted">${esc(T("Varje vecka med 👑 Full pott! på en Läxor-tavla kommer en ny fisk av en ny sort (högst en i veckan). Den släpps i 20 sekunder efter att akvariet börjat visas. Fiskar och växter börjar små och växer. Ingen fisk dör."))}</p>
-        <div class="sublabel">${esc(T("Fiskar"))} (${(b.fish || []).reduce((a, f) => a + (Number(f.count) || 1), 0)})</div>
+        <div class="sublabel">${esc(T("Fiskar"))} (${(b.fish || []).reduce((a, f) => a + (f.frozen ? 0 : Number(f.count) || 1), 0)} / ${v("max_fish")})</div>
         <div class="fishlist">${fish}</div>
+        ${this._freezerHtml(b, i)}
         <div class="actions" style="margin-top:6px"><button class="btn" data-act="bdfishadd" data-b="${i}">${esc(T("+ Lägg till fisk"))}</button>
           <span style="flex:1"></span><button class="btn" data-act="bdaqnew" data-b="${i}">🎲 ${esc(T("Slumpa nytt akvarium"))}</button></div>
         <div class="sublabel" style="margin-top:14px">${esc(T("Akvariet"))}</div>
@@ -2352,6 +2368,7 @@ class BildschemaPanel extends HTMLElement {
           ${fld("feed", "Matning var … minut i snitt (0 = aldrig)", 'type="number" min="0" max="240"', v("feed"))}
           ${sel("chase", "Jakt", [["off", "Aldrig"], ["some", "Ibland"], ["often", "Ofta"]])}
           ${fld("grow_weeks", "Växer till full storlek på … veckor", 'type="number" min="0" max="12"', v("grow_weeks"))}
+          ${fld("max_fish", "Högst så många fiskar i akvariet (fler: den äldsta läggs i frysen)", 'type="number" min="1" max="200"', v("max_fish"))}
           ${fld("max_visible", "Högst så många fiskar syns samtidigt", 'type="number" min="1" max="40"', v("max_visible"))}
           <label class="field">${esc(T("Vattnets färgton"))}<input type="range" min="150" max="240" data-bd="water" data-b="${i}" value="${v("water")}" style="accent-color:hsl(${v("water")},60%,40%)"></label>
           ${sel("quality", "Kvalitet", [["auto", "Automatisk"], ["low", "Enklare (tv, Raspberry Pi)"], ["high", "Högsta"]])}</div>
@@ -2557,7 +2574,7 @@ class BildschemaPanel extends HTMLElement {
       this._ws("board_check", { board: b.id, item: b.items[r].id, done: t.checked }).then(() => this._pvSend(), (err) => this._toast(errText(err), true));
       return;
     } else if (["subfolders", "kenburns", "shuffle", "clock", "cap", "shoe", "castle", "bun", "diver", "corals", "stones", "lamp"].includes(k)) b[k] = t.checked;
-    else if (["feed", "grow_weeks", "max_visible", "water"].includes(k)) { if (t.value === "" || Number.isNaN(Number(t.value))) return; b[k] = Number(t.value); }
+    else if (["feed", "grow_weeks", "max_visible", "max_fish", "water"].includes(k)) { if (t.value === "" || Number.isNaN(Number(t.value))) return; b[k] = Number(t.value); }
     else if (k === "top" || k === "seconds" || k === "zoom" || k === "ratio") b[k] = Number(t.value) || undefined;
     else if (k === "reload") b[k] = Math.max(0, Number(t.value) || 0);
     else b[k] = t.value;
@@ -2579,6 +2596,15 @@ class BildschemaPanel extends HTMLElement {
         const f = b.fish[r];
         if (!await this._ask(T("Ta bort fisken {0}?", f.name || T("Fisk")), T("Ta bort"))) return;
         this._aqDo(b, "remove", { id: f.id }); return;
+      }
+      case "bdfishkeep": { const f = b.fish[r]; f.keep = !f.keep; this._render(); this._aqDo(b, "update", f); return; }
+      case "bdfishfreeze": this._aqDo(b, "freeze", b.fish[r]); return;
+      case "bdfishrevive": this._aqDo(b, "revive", b.fish[r]); return;
+      case "bdfishthaw": {
+        const n = (b.fish || []).filter((f) => f.frozen).length;
+        if (!await this._ask(T("Avfrosta frysen? De {0} fiskarna i den försvinner för gott.", n), T("Avfrosta frysen"))) return;
+        for (const f of (b.fish || []).filter((x) => x.frozen)) await this._aqDo(b, "remove", { id: f.id });
+        return;
       }
       case "bdfishrandom": { const f = b.fish[r]; Object.assign(f, randomFishLooks()); this._render(); this._aqDo(b, "update", f); return; }
       case "bdaqmove": this._aqDo(b, "move", null, el.dataset.item); return;
@@ -2665,13 +2691,43 @@ class BildschemaPanel extends HTMLElement {
     }
   }
 
+  /** The freezer: fish out of the aquarium (by hand, or the oldest when there are too many). Revived ones are
+   *  dropped in again (their age stood still); a full aquarium gets room for them (its maximum is raised). */
+  _freezerHtml(b, i) {
+    const frozen = (b.fish || []).map((f, k) => [f, k]).filter(([f]) => f.frozen);
+    const open = this._isOpen("freezer");
+    const head = foldHead("freezer", `❄️ ${T("Frysen")}`, frozen.length ? T(frozen.length === 1 ? "{0} fisk" : "{0} fiskar", frozen.length) : T("tom"), open);
+    if (!open) return head;
+    return head + `<div class="fishlist">${frozen.map(([f, k]) => `<div class="fishrow">
+        <canvas class="fishpic" width="120" height="64" data-fish="${k}"></canvas>
+        <div class="fishf"><div class="row" style="gap:6px;align-items:center"><b style="flex:1">${esc(f.name || T("Fisk"))}</b>
+          <span class="muted" style="font-size:13px">${esc(T("i frysen sedan {0}", new Date(f.frozen).toLocaleDateString(LANG === "sv" ? "sv-SE" : undefined)))}</span>
+          <button class="btn small" data-act="bdfishrevive" data-b="${i}" data-r="${k}">${esc(T("Återuppliva"))}</button>
+          <button class="icon" data-act="bdfishdel" data-b="${i}" data-r="${k}" title="${esc(T("Ta bort"))}">✕</button></div></div></div>`).join("")}</div>
+      ${frozen.length ? `<div class="actions"><button class="btn" data-act="bdfishthaw" data-b="${i}">${esc(T("Avfrosta frysen"))}</button></div>`
+        : `<p class="muted">${esc(T("Frysen är tom."))}</p>`}`;
+  }
+
   /** The aquarium's fish and layout change here and are sent when Save is pressed (see _aqSend). */
   async _aqDo(b, action, fish, item) {
+    const swimming = () => (b.fish || []).reduce((a, f) => a + (f.frozen ? 0 : Number(f.count) || 1), 0);
     if (action === "add") {
       try {
-        const res = await this._ws("fish_proposal", { taken: (b.fish || []).map((f) => ({ kind: f.kind, name: f.name })) });
-        (b.fish ||= []).push({ ...res.fish, _new: true });
+        const res = await this._ws("fish_proposal", { taken: (b.fish || []).filter((f) => !f.frozen).map((f) => ({ kind: f.kind, name: f.name })) });
+        const nf = { ...res.fish, _new: true };
+        (b.fish ||= []).push(nf);
+        // Too many: the oldest (not "keep", not the new one) into the freezer – as the server does.
+        const limit = Number(b.max_fish ?? AQ_DEFAULTS.max_fish);
+        for (const f of [...b.fish].sort((x, y) => (x.born || 0) - (y.born || 0))) {
+          if (swimming() <= limit) break;
+          if (!f.frozen && !f.keep && f !== nf) f.frozen = Date.now();
+        }
       } catch (err) { this._toast(errText(err), true); return; }
+    } else if (action === "freeze") {
+      fish.frozen = Date.now();
+    } else if (action === "revive") {
+      delete fish.frozen; fish.arrive = "pending";
+      b.max_fish = Math.max(Number(b.max_fish ?? AQ_DEFAULTS.max_fish), swimming());
     } else if (action === "remove") {
       const f = (b.fish || []).find((x) => x.id === fish.id);
       if (f && !f._new) (b._removed ||= []).push(f.id);
@@ -2720,8 +2776,8 @@ class BildschemaPanel extends HTMLElement {
       return;
     }
     const send = (action, fish, item) => this._ws("board_aquarium", { board: b.id, action, item: item || null, fish: fish ? { id: fish.id, kind: fish.kind,
-      pattern: Number(fish.pattern), c1: fish.c1, c2: fish.c2, c3: fish.c3, name: fish.name || "", size: Number(fish.size) || 1, count: Number(fish.count) || 1 } : null });
-    const KEYS = ["kind", "pattern", "c1", "c2", "c3", "name", "size", "count"];
+      pattern: Number(fish.pattern), c1: fish.c1, c2: fish.c2, c3: fish.c3, name: fish.name || "", size: Number(fish.size) || 1, count: Number(fish.count) || 1, keep: !!fish.keep } : null });
+    const KEYS = ["kind", "pattern", "c1", "c2", "c3", "name", "size", "count", "keep"];
     // A new tank: the server started it with fish of its own – the ones shown here take their place.
     const removed = [...(b._removed || []), ...(b._created ? (sb.fish || []).map((f) => f.id) : [])];
     for (const id of removed) await send("remove", { id });
@@ -2729,6 +2785,12 @@ class BildschemaPanel extends HTMLElement {
       if (f._new) { await send("add", f); continue; }
       const old = (sb.fish || []).find((x) => x.id === f.id);
       if (old && KEYS.some((k) => String(old[k] ?? "") !== String(f[k] ?? ""))) await send("update", f);
+    }
+    // The freezer (after the new fish: the server may already have frozen the same ones).
+    for (const f of b.fish || []) {
+      const old = (sb.fish || []).find((x) => x.id === f.id);
+      if (f.frozen && !old?.frozen) await send("freeze", f);
+      else if (!f.frozen && old?.frozen) await send("revive", f);
     }
     if (b._newTank) await send("new_tank");
     for (const [item, n] of Object.entries(b.moves || {})) {
@@ -5603,7 +5665,7 @@ const FISH_KINDS = [["tetra", "Stimfisk"], ["angel", "Skalär"], ["guppy", "Gupp
 const FISH_PALETTE = ["#e53935", "#ff7043", "#ffa726", "#ffd54f", "#fff176", "#9ccc65", "#43a047", "#1b5e20", "#26a69a", "#4fc3f7", "#1e88e5", "#283593",
   "#7e57c2", "#ab47bc", "#ec407a", "#f8bbd0", "#a1887f", "#6d4c41", "#4a3322", "#241810", "#000000", "#616161", "#bdbdbd", "#ffffff"];
 const FISH_PATTERNS = ["Enfärgad", "Ränder", "Längsrand", "Prickar", "Fläckar", "Toning", "Tigerränder", "Kantade fenor"];
-const AQ_DEFAULTS = { feed: 20, chase: "some", pump: "left", pump_text: "date", pump_label: "", cap: true, shoe: true, castle: true, bun: true, diver: true, corals: true, stones: true, plants: "normal", water: 195, lamp: true, grow_weeks: 3, max_visible: 12, quality: "auto", eel_speed: "normal", catfish_speed: "normal", algae: "normal" };
+const AQ_DEFAULTS = { feed: 20, chase: "some", pump: "left", pump_text: "date", pump_label: "", cap: true, shoe: true, castle: true, bun: true, diver: true, corals: true, stones: true, plants: "normal", water: 195, lamp: true, grow_weeks: 3, max_visible: 12, max_fish: 20, quality: "auto", eel_speed: "normal", catfish_speed: "normal", algae: "normal" };
 /** Random looks for a fish (like the server's): body, pattern and fins that go together. */
 function randomFishLooks() {
   const hex = (h, s, l) => { h = ((h % 1) + 1) % 1; const f = (n) => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); }; return `#${f(0)}${f(8)}${f(4)}`; };

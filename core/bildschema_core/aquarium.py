@@ -33,6 +33,7 @@ DEFAULTS = {
     "lamp": True,        # the light on (off: darker colours, simpler drawing – less work for the computer)
     "grow_weeks": 3,
     "max_visible": 12,   # the others hide (in the cap or the shoe, or out of sight) and take turns
+    "max_fish": 20,      # more than this (copies counted): the oldest (not "keep") goes into the freezer
     "quality": "auto",   # "auto" | "low" | "high"
     "eel_speed": "normal", "catfish_speed": "normal",  # "slow" | "normal" | "fast"
     "algae": "normal",   # the film on the glass that the catfish cleans: "off" | "little" | "normal" | "much"
@@ -93,6 +94,8 @@ def clean_fish(f: dict[str, Any]) -> dict[str, Any]:
         "count": max(1, min(30, int(f.get("count") or 1))),  # how many alike (a school)
         "born": int(f.get("born") or time.time() * 1000),
         "arrive": f.get("arrive") if f.get("arrive") == "pending" or isinstance(f.get("arrive"), int) else None,
+        **({"keep": True} if f.get("keep") else {}),  # never frozen by itself
+        **({"frozen": int(f["frozen"])} if isinstance(f.get("frozen"), (int, float)) and f["frozen"] else {}),  # in the freezer since (ms)
     }
 
 
@@ -122,6 +125,7 @@ def clean_settings(b: dict[str, Any]) -> None:
     b["feed"] = max(0, min(240, int(b["feed"])))
     b["grow_weeks"] = max(0, min(12, int(b["grow_weeks"])))
     b["max_visible"] = max(1, min(40, int(b["max_visible"])))
+    b["max_fish"] = max(1, min(200, int(b["max_fish"])))
     b["water"] = int(b["water"]) % 360
     b["pump_label"] = str(b["pump_label"] or "")[:6]
     for k, ok in (("chase", ("off", "some", "often")), ("pump", ("left", "right", "off")), ("pump_text", ("none", "date", "clock", "custom")), ("plants", ("few", "normal", "many")),
@@ -144,7 +148,7 @@ def reward(b: dict[str, Any], now, shown: bool) -> dict[str, Any] | None:
     if b.get("last_week") == week:
         return None
     b["last_week"] = week
-    fish = new_fish(taken=b.get("fish"))
+    fish = new_fish(taken=[f for f in b.get("fish") or [] if not f.get("frozen")])
     fish["arrive"] = int(time.time() * 1000) + ARRIVE_DELAY * 1000 if shown else "pending"
     b.setdefault("fish", []).append(fish)
     return fish
@@ -171,9 +175,50 @@ def wait_again(b: dict[str, Any]) -> bool:
     return changed
 
 
+# ---------------------------------------------------------------- the freezer
+FROZEN_SHOWN_MS = 90_000  # a fish just frozen still goes to the display pages (it swims out of sight there)
+
+
+def count(fish: list[dict[str, Any]]) -> int:
+    """How many fish swim (copies counted; not the frozen)."""
+    return sum(int(f.get("count") or 1) for f in fish if not f.get("frozen"))
+
+
+def freeze(f: dict[str, Any]) -> None:
+    f["frozen"] = int(time.time() * 1000)
+    f["arrive"] = None
+
+
+def revive(b: dict[str, Any], f: dict[str, Any], shown: bool) -> None:
+    """Out of the freezer: its age stood still meanwhile; dropped in from above (20 s after the aquarium is shown).
+    A full aquarium gets room for it (the maximum is raised)."""
+    now = int(time.time() * 1000)
+    f["born"] = int(f.get("born") or now) + max(0, now - int(f.pop("frozen", now)))
+    f["arrive"] = now + ARRIVE_DELAY * 1000 if shown else "pending"
+    b["max_fish"] = max(int(b.get("max_fish") or DEFAULTS["max_fish"]), count(b.get("fish") or []))
+
+
+def enforce(b: dict[str, Any], spare: str | None = None) -> list[str]:
+    """Too many fish: the oldest ones (not "keep", not `spare` – the one just added) go into the freezer.
+    The ids frozen."""
+    out = []
+    fish = b.get("fish") or []
+    limit = int(b.get("max_fish") or DEFAULTS["max_fish"])
+    for f in sorted(fish, key=lambda x: int(x.get("born") or 0)):
+        if count(fish) <= limit:
+            break
+        if not f.get("frozen") and not f.get("keep") and f["id"] != spare:
+            freeze(f)
+            out.append(f["id"])
+    return out
+
+
 def board_json(b: dict[str, Any]) -> dict[str, Any]:
-    """What the display page needs (no times that change by themselves: the page works out ages from "born")."""
+    """What the display page needs (no times that change by themselves: the page works out ages from "born").
+    Frozen fish only just after they were frozen (they swim out of sight)."""
     out = {k: b.get(k, v) for k, v in DEFAULTS.items()}
+    now = time.time() * 1000
     out.update(seed=int(b.get("seed") or 1), planted=int(b.get("planted") or 0), moves={k: int(v) for k, v in (b.get("moves") or {}).items() if k in MOVABLE},
-               fish=[{k: f.get(k) for k in ("id", "kind", "pattern", "c1", "c2", "c3", "size", "born", "arrive", "count")} for f in b.get("fish") or []])
+               fish=[{k: f.get(k) for k in ("id", "kind", "pattern", "c1", "c2", "c3", "size", "born", "arrive", "count", "frozen") if k != "frozen" or f.get(k)}
+                     for f in b.get("fish") or [] if not f.get("frozen") or now - f["frozen"] < FROZEN_SHOWN_MS])
     return out

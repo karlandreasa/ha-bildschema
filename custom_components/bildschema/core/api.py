@@ -119,6 +119,7 @@ BOARD = vol.Schema(
         vol.Optional("lamp"): bool,
         vol.Optional("grow_weeks"): vol.All(vol.Coerce(int), vol.Range(min=0, max=12)),
         vol.Optional("max_visible"): vol.All(vol.Coerce(int), vol.Range(min=1, max=40)),
+        vol.Optional("max_fish"): vol.All(vol.Coerce(int), vol.Range(min=1, max=200)),
         vol.Optional("quality"): vol.In(["auto", "low", "high"]),
         vol.Optional("eel_speed"): vol.In(["slow", "normal", "fast"]),
         vol.Optional("catfish_speed"): vol.In(["slow", "normal", "fast"]),
@@ -679,10 +680,11 @@ FISH = vol.Schema({
     vol.Optional("name"): vol.Any(None, vol.All(str, vol.Length(max=40))),
     vol.Optional("size"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0.6, max=1.4))),
     vol.Optional("count"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=1, max=30))),
+    vol.Optional("keep"): vol.Any(None, bool),  # never into the freezer by itself
 }, extra=vol.REMOVE_EXTRA)
 
 
-@command("bildschema/board_aquarium", {vol.Required("board"): str, vol.Required("action"): vol.In(["add", "update", "remove", "new_tank", "move"]),
+@command("bildschema/board_aquarium", {vol.Required("board"): str, vol.Required("action"): vol.In(["add", "update", "remove", "new_tank", "move", "freeze", "revive"]),
                                        vol.Optional("fish"): vol.Any(None, FISH), vol.Optional("item"): vol.Any(None, vol.In(["castle", "cap", "shoe", "bun"]))})
 async def board_aquarium(p, caller, msg):
     """The aquarium: add a fish (random looks for what is not given), change or remove one, or a new layout

@@ -949,6 +949,11 @@
     var k = KINDS[f.kind] || KINDS.tetra, z = (hash(f.id) % 1000) / 1000;
     var s = old || { x: 0.2 + Math.random() * 0.6, y: k.bottom ? 0.8 : 0.2 + Math.random() * 0.5, vx: 0, vy: 0, face: 1, ph: Math.random() * TAU,
       mode: "wander", until: 0, tx: 0.5, ty: 0.5 };
+    // Into the freezer: a fish on screen swims out of sight; one never seen here (or gone) stays away. Back out of
+    // it (a new arrive time): dropped in from above again.
+    if (old && old.f.arrive !== f.arrive) s.dropped = false;
+    s.gone = !!f.frozen && (!old || !!old.gone || !!old.waiting);
+    if (!f.frozen && old && old.gone) { s.gone = false; s.mode = "wander"; }
     s.f = f; s.k = k; s.lk = look(f); s.z = k.bottom ? 0.55 : z; s.key = JSON.stringify(f);
     return s;
   };
@@ -1029,6 +1034,11 @@
     var list = [], id, s, max = this.b.max_visible || 12, i;
     for (id in this.fish) {
       s = this.fish[id];
+      if (s.f.frozen) {
+        if (s.gone || s.mode === "away") { s.gone = s.waiting = true; continue; }
+        if (s.mode !== "leave") { this._leave(s, now); s.cave = null; s.tx = s.x < 0.5 ? -0.15 : 1.15; s.ty = s.y; }
+        s.waiting = false; list.push(s); continue;
+      }
       var arr = s.f.arrive;
       s.waiting = arr === "pending" || (typeof arr === "number" && now < arr);
       if (!s.waiting) list.push(s);

@@ -310,15 +310,15 @@ class BoardManager:
             self.p.create_task(self.async_save())
 
     # ------------------------------------------------------------------ the aquarium
-    def _aquarium_reward(self) -> tuple[str, str, str | None] | None:
-        """A "Full pott!" on a homework board: a new fish in the aquarium (at most one a week).
-        (aquarium id, fish id, the week before) – for undoing it."""
+    def _aquarium_reward(self) -> tuple[str, str, str | None, list[str]] | None:
+        """A "Full pott!" on a homework board: a new fish in the aquarium (at most one a week); too many fish: the
+        oldest goes into the freezer. (aquarium id, fish id, the week before, frozen ids) – for undoing it."""
         shown = self.showing.shown_ids()
         for b in self.boards:
             if b["type"] == "aquarium":
                 week = b.get("last_week")
                 if fish := aquarium.reward(b, dt_util.now(), b["id"] in shown):
-                    return b["id"], fish["id"], week
+                    return b["id"], fish["id"], week, aquarium.enforce(b, spare=fish["id"])
         return None
 
     async def async_aquarium(self, board_id: str, action: str, fish: dict[str, Any] | None = None, item: str | None = None) -> None:
@@ -328,16 +328,27 @@ class BoardManager:
         school = b.setdefault("fish", [])
         if action == "add":
             # Random looks for whatever is not given (a fish made in the panel gives everything).
-            given = {k: v for k, v in (fish or {}).items() if k in ("kind", "pattern", "c1", "c2", "c3", "name", "size", "count") and v not in (None, "")}
-            school.append(aquarium.new_fish(given.pop("kind", None), taken=school, **given))
+            given = {k: v for k, v in (fish or {}).items() if k in ("kind", "pattern", "c1", "c2", "c3", "name", "size", "count", "keep") and v not in (None, "")}
+            school.append(new := aquarium.new_fish(given.pop("kind", None), taken=[f for f in school if not f.get("frozen")], **given))
+            aquarium.enforce(b, spare=new["id"])
         elif action == "update":
             old = next((f for f in school if f["id"] == (fish or {}).get("id")), None)
             if old is None:
                 raise error(tr(self.p.language, "Fisken finns inte"))
-            keep = {k: old[k] for k in ("id", "born", "arrive")}
+            keep = {k: old[k] for k in ("id", "born", "arrive", "frozen") if k in old}
             old.update(aquarium.clean_fish({**old, **(fish or {}), **keep}))
+            if not (fish or {}).get("keep", old.get("keep")):
+                old.pop("keep", None)
         elif action == "remove":
             b["fish"] = [f for f in school if f["id"] != (fish or {}).get("id")]
+        elif action in ("freeze", "revive"):
+            f = next((x for x in school if x["id"] == (fish or {}).get("id")), None)
+            if f is None:
+                raise error(tr(self.p.language, "Fisken finns inte"))
+            if action == "freeze" and not f.get("frozen"):
+                aquarium.freeze(f)
+            elif action == "revive" and f.get("frozen"):
+                aquarium.revive(b, f, b["id"] in self.showing.shown_ids())
         elif action == "new_tank":
             b["seed"] = aquarium.new_tank()["seed"]  # a new layout; the fish and the plants' age stay
             b["moves"] = {}
@@ -420,7 +431,7 @@ class BoardManager:
             self._event(_b, "done")  # "Full pott!"
             undo = {"at": int(time.time() * 1000), "row": row["id"]}
             if reward := self._aquarium_reward():
-                undo.update(aquarium=reward[0], fish=reward[1], week=reward[2])
+                undo.update(aquarium=reward[0], fish=reward[1], week=reward[2], frozen=reward[3])
             _b["pot_undo"] = undo
             await self.async_save()
 
@@ -440,6 +451,9 @@ class BoardManager:
         if undo.get("aquarium") and (aq := next((x for x in self.boards if x["id"] == undo["aquarium"]), None)):
             aq["fish"] = [f for f in aq.get("fish") or [] if f["id"] != undo.get("fish")]
             aq["last_week"] = undo.get("week")
+            for f in aq["fish"]:  # back from the freezer (they never left the tank on the screen for long)
+                if f["id"] in (undo.get("frozen") or []):
+                    f.pop("frozen", None)
         await self.async_save()
 
     @staticmethod
