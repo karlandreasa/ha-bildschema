@@ -1026,6 +1026,7 @@
       ctx.fillRect(0, 0, w, h); m2.fillRect(0, 0, w, h);
     }
     g.img = cv; g.sand = mc; g.ix = g.x - ax; g.iy = g.y - ay;
+    ctx.globalCompositeOperation = m2.globalCompositeOperation = "source-over";  // (after the darkening above)
     if (g.lights) {
       // The string's light on the castle, baked into its picture (no extra layer each frame).
       var lit = castleGlow(g);

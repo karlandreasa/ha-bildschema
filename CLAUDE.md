@@ -615,6 +615,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    0.0.185: prestanda (tv:n): slingans sken på slottet bakas in i slottets bild (`makeDecor`, inget "lighter"-lager per
    bild); med enklare kvalitet (`low`, även lampan av) bakas också tråden och lamporna in, stilla (`g.baked`, ingen
    `paintBulbs`). Mock `QUALITY=low`.
+   0.0.186: bugg från 0.0.185: med lampan av saknades slingans delar utanför slottet (de upp till mitttornet) –
+   mörkläggningen lämnade "source-atop" kvar i `makeDecor`, så det inbakade ritades bara ovanpå slottet.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
