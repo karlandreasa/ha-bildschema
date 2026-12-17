@@ -594,6 +594,7 @@ Ordning (HA-versionen ska fungera efter varje steg):
    0.0.178: Läxor: vid Full pott! spelas bara Full pott!-ljudet (inte radens pokalljud, som ändå avbröts).
    0.0.179: "Utan klocka" per adress i skärmens kort (`screen["no_clock"]` = ["full"|"timeline"|"now"]): sidans klocka
    av på den adressen, även med tavla/delad skärm (efter `showing.clock_view` i `async_state`). Test `no_clock.py`.
+   0.0.180: "Utan klocka" gäller även när inget visas (vilosidan: `clock_view` None → klocka/rubrik av).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
