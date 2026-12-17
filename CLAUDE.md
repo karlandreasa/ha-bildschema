@@ -612,6 +612,9 @@ Ordning (HA-versionen ska fungera efter varje steg):
    (`castleLights` → `way`); delar bakom muren/främre torn syns inte (`back` + `castleFront`). Slingan lyser upp slottet
    (`castleGlow`: varma ljuspooler klippta till slottet, "lighter" ovanpå, starkare med lampan av). Tomteluva på hajen:
    egen kryssruta `santa_hat` (förval av, visas när Dykare är på; `paintSantaHat`). Mock `XMAS=1`, `HAT=1`.
+   0.0.185: prestanda (tv:n): slingans sken på slottet bakas in i slottets bild (`makeDecor`, inget "lighter"-lager per
+   bild); med enklare kvalitet (`low`, även lampan av) bakas också tråden och lamporna in, stilla (`g.baked`, ingen
+   `paintBulbs`). Mock `QUALITY=low`.
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

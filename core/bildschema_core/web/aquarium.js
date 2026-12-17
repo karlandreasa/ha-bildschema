@@ -942,10 +942,6 @@
       c.clearRect(0, 0, g.bulbCv.width, g.bulbCv.height);
       c.save(); c.translate(-g.bulbBox.x, -g.bulbBox.y); drawBulbs(c, g, L, now, lamp, low); c.restore();
     }
-    // The castle lit up by the string: a warm light laid over the castle only (made once, from where the bulbs hang).
-    if (!g.litCv) g.litCv = castleGlow(g);
-    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = lamp ? 0.22 : 0.42;
-    ctx.drawImage(g.litCv, g.ix, g.iy); ctx.restore();
     ctx.drawImage(g.bulbCv, g.bulbBox.x, g.bulbBox.y);
   }
 
@@ -1012,7 +1008,7 @@
 
   /** The object as a small picture (with the hole see-through), and the sand round its foot as another (drawn over a
       fish inside, which is behind that sand). */
-  function makeDecor(g, still, lamp) {
+  function makeDecor(g, still, lamp, low) {
     var d = g.d, S = g.S, pad = S * 0.15, w = Math.ceil(S * d.w * 2 + pad * 2), h = Math.ceil(S * d.h + S * 0.25);
     var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
     var ctx = cv.getContext("2d"), ax = w / 2, ay = h - S * 0.12;
@@ -1030,6 +1026,13 @@
       ctx.fillRect(0, 0, w, h); m2.fillRect(0, 0, w, h);
     }
     g.img = cv; g.sand = mc; g.ix = g.x - ax; g.iy = g.y - ay;
+    if (g.lights) {
+      // The string's light on the castle, baked into its picture (no extra layer each frame).
+      var lit = castleGlow(g);
+      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = lamp ? 0.22 : 0.42; ctx.drawImage(lit, 0, 0); ctx.restore();
+      // The simpler quality: the string and its bulbs too, still (nothing redrawn while the tank runs).
+      if (low) { ctx.save(); ctx.translate(-g.ix, -g.iy); drawBulbs(ctx, g, g.lights, 0, lamp, false); ctx.restore(); g.baked = true; }
+    }
   }
 
   /** Plants sway; they grow from small to full size over the weeks. */
@@ -1153,7 +1156,7 @@
     this.bunG = bunGeom(L, W, H);
     this.bunS = this.bunG ? makeBun(this.bunG, this.lamp) : null;  // in front of the plants at the back
     this.caves = [];
-    for (var i = 0; i < L.items.length; i++) { var cg = caveGeom(L.items[i], W, H, L); makeDecor(cg, this.still, this.lamp); cg.n = i; this.caves.push(cg); }
+    for (var i = 0; i < L.items.length; i++) { var cg = caveGeom(L.items[i], W, H, L); makeDecor(cg, this.still, this.lamp, this.low); cg.n = i; this.caves.push(cg); }
     // Drawn from the back to the front: the bigger kinds of things further back (the castle behind the cap, the cap
     // behind the shoe); a new kind just needs its size in caveGeom.
     this.caves.sort(function (a, c) { return (c.base - a.base) || (a.n - c.n); });
@@ -1642,7 +1645,7 @@
       var cg = this.caves[i];
       paintInside(ctx, cg);
       ctx.drawImage(cg.img, cg.ix, cg.iy);
-      if (cg.lights) paintBulbs(ctx, cg, now, lamp, this.low && this.lamp);
+      if (cg.lights && !cg.baked) paintBulbs(ctx, cg, now, lamp, this.low && this.lamp);
       for (var f2 = 0; f2 < list.length; f2++) {
         if (!(list[f2].inCave && list[f2].cave === cg)) continue;
         ctx.save(); ctx.translate(cg.x + cg.d.tx * cg.S, cg.y + cg.d.ty * cg.S); ctx.rotate(cg.d.rot); cg.d.holePath(ctx, cg.S); ctx.restore();
