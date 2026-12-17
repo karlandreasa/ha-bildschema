@@ -577,6 +577,9 @@ Ordning (HA-versionen ska fungera efter varje steg):
    `board_aquarium` freeze/revive; panelen: ❄️/🔒 per fisk, hopfälld "❄️ Frysen" (Återuppliva, ✕, Avfrosta frysen = ta
    bort alla frysta), skickas vid Spara (`_aqSend`). Visningssidan får en nyss fryst fisk i 90 s (`FROZEN_SHOWN_MS`) –
    den simmar ut ur bild (`s.gone`). Test `aquarium_freezer.py`.
+   0.0.173: Akvariets redigerare: två hopfällda avdelningar (`foldHead`): "🐟 Fiskar" (antal / max; listan, + Lägg till
+   fisk, Frysen) och "⚙ Akvariets inställningar" (föremålen med en 🎲 "Ny plats" framför varje påslaget – raden "Ny plats:"
+   borta –, Slumpa nytt akvarium, alla val, säkerhetskopian sist).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.

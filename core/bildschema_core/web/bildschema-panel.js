@@ -1,6 +1,6 @@
 /* Bildschema – sidebar panel for Home Assistant (plain web component, no build step). */
 
-const VERSION = "0.0.172";
+const VERSION = "0.0.173";
 
 /* ---------------------------------------------------------------- i18n
  * Swedish is the source language. T(swedishText, ...args) returns English
@@ -78,6 +78,8 @@ const EN = {
   "Skapa en ny nyckel? Skärmar med den gamla adressen slutar fungera.": "Make a new key? Displays with the old address stop working.",
   "Utseende": "Appearance",
   "Ångra": "Undo",
+  "Akvariets inställningar": "Aquarium settings",
+  "Ny plats": "New place",
   "Frysen": "The freezer",
   "{0} fiskar": "{0} fish",
   "{0} fisk": "{0} fish",
@@ -568,7 +570,6 @@ const EN = {
   "väntar – släpps i när akvariet visas": "waiting – dropped in when the aquarium is shown",
   "Slumpa nytt akvarium": "New random aquarium",
   "Nytt utseende på akvariet (växter, stenar, keps, sko, slott)? Fiskarna är kvar.": "A new look for the aquarium (plants, stones, cap, shoe, castle)? The fish stay.",
-  "Akvariet": "The aquarium",
   "Belysning": "Light",
   "Av: mörkare färger och enklare ritning – mindre jobb för datorn.": "Off: darker colours and simpler drawing – less work for the computer.",
   "Matning var … minut i snitt (0 = aldrig)": "Feeding every … minutes on average (0 = never)",
@@ -601,7 +602,6 @@ const EN = {
   "Gymnastiksko": "Trainer",
   "Sandslott": "Sand castle",
   "Kanelbulle": "Cinnamon bun",
-  "Ny plats:": "New place:",
   "Dykare (och haj)": "Diver (and shark)",
   "Kräfta": "Crayfish",
   "Koraller": "Corals",
@@ -1019,6 +1019,7 @@ main { padding: 16px; max-width: 1200px; margin: 0 auto; }
 .pgrow .row { gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
 .newboard .btn { justify-content: flex-start; }
 .fishlist { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
+.aqitem { display: inline-flex; align-items: center; gap: 2px; } .aqitem .check { margin-top: 0; margin-bottom: 0; }
 .fishrow { display: flex; gap: 10px; align-items: flex-start; padding: 6px; border: 1px solid var(--divider-color); border-radius: 10px; }
 .fishpic { width: 120px; height: 64px; flex: 0 0 120px; border-radius: 8px; background: linear-gradient(#2d7fa0, #17465c); }
 .fishf { flex: 1; min-width: 0; }
@@ -2347,19 +2348,18 @@ class BildschemaPanel extends HTMLElement {
               <label class="btn small">${esc(T("Annan färg …"))}<input type="color" data-fish-k="${this._fishPal.c}" data-r="${k}" value="${esc(f[this._fishPal.c] || "#888888")}" style="width:0;height:0;opacity:0;position:absolute"></label></div>` : ""}
             ${f.arrive === "pending" || (typeof f.arrive === "number" && f.arrive > Date.now()) ? `<div class="muted" style="font-size:13px">${esc(T("väntar – släpps i när akvariet visas"))}</div>` : ""}
           </div></div>`).join("");
+      const swim = (b.fish || []).reduce((a, f) => a + (f.frozen ? 0 : Number(f.count) || 1), 0);
+      const fishOpen = this._isOpen("aqfish"), setOpen = this._isOpen("aqset");
+      // The things on the bottom: a 🎲 (a new place) in front of each one that is on.
+      const item = (k, label) => `<span class="aqitem">${["castle", "cap", "shoe", "bun"].includes(k) && v(k) ? `<button class="icon" data-act="bdaqmove" data-b="${i}" data-item="${k}" title="${esc(T("Ny plats"))}">🎲</button>` : ""}${chk(k, label)}</span>`;
       body = `<p class="muted">${esc(T("Varje vecka med 👑 Full pott! på en Läxor-tavla kommer en ny fisk av en ny sort (högst en i veckan). Den släpps i 20 sekunder efter att akvariet börjat visas. Fiskar och växter börjar små och växer. Ingen fisk dör."))}</p>
-        <div class="sublabel">${esc(T("Fiskar"))} (${(b.fish || []).reduce((a, f) => a + (f.frozen ? 0 : Number(f.count) || 1), 0)} / ${v("max_fish")})</div>
-        <div class="fishlist">${fish}</div>
-        ${this._freezerHtml(b, i)}
-        <div class="actions" style="margin-top:6px"><button class="btn" data-act="bdfishadd" data-b="${i}">${esc(T("+ Lägg till fisk"))}</button>
-          <span style="flex:1"></span><button class="btn" data-act="bdaqnew" data-b="${i}">🎲 ${esc(T("Slumpa nytt akvarium"))}</button></div>
-        <div class="sublabel" style="margin-top:14px">${esc(T("Akvariet"))}</div>
-        <div class="row" style="flex-wrap:wrap;gap:4px 14px">${chk("cap", "Keps")}${chk("shoe", "Gymnastiksko")}${chk("castle", "Sandslott")}${chk("bun", "Kanelbulle")}${chk("diver", "Dykare (och haj)")}${chk("corals", "Koraller")}${chk("stones", "Stenar")}</div>
-        ${[["castle", "Sandslott"], ["cap", "Keps"], ["shoe", "Gymnastiksko"], ["bun", "Kanelbulle"]].some(([k]) => b[k] !== false) ? `<div class="row" style="flex-wrap:wrap;gap:4px 8px;align-items:center"><span class="muted">${esc(T("Ny plats:"))}</span>
-          ${[["castle", "Sandslott"], ["cap", "Keps"], ["shoe", "Gymnastiksko"], ["bun", "Kanelbulle"]].filter(([k]) => b[k] !== false).map(([k, n]) => `<button class="btn" data-act="bdaqmove" data-b="${i}" data-item="${k}">🎲 ${esc(T(n))}</button>`).join("")}</div>` : ""}
-        <div class="row" style="flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:6px"><span class="muted">${esc(T("Säkerhetskopia av akvariet:"))}</span>
-          <button class="btn" data-act="bdaqdl" data-b="${i}">⬇ ${esc(T("Ladda ner"))}</button>
-          <label class="btn">⬆ ${esc(T("Återställ från fil …"))}<input type="file" accept=".json,application/json" data-aqfile="${i}" style="display:none"></label></div>
+        ${foldHead("aqfish", `🐟 ${T("Fiskar")}`, `${swim} / ${v("max_fish")}`, fishOpen)}
+        ${fishOpen ? `<div class="fishlist">${fish}</div>
+          <div class="actions" style="margin-top:6px"><button class="btn" data-act="bdfishadd" data-b="${i}">${esc(T("+ Lägg till fisk"))}</button></div>
+          ${this._freezerHtml(b, i)}` : ""}
+        ${foldHead("aqset", `⚙ ${T("Akvariets inställningar")}`, "", setOpen)}
+        ${setOpen ? `<div class="row" style="flex-wrap:wrap;gap:4px 14px;align-items:center">${item("cap", "Keps")}${item("shoe", "Gymnastiksko")}${item("castle", "Sandslott")}${item("bun", "Kanelbulle")}${item("diver", "Dykare (och haj)")}${item("corals", "Koraller")}${item("stones", "Stenar")}</div>
+        <div class="actions" style="margin-top:6px"><button class="btn" data-act="bdaqnew" data-b="${i}">🎲 ${esc(T("Slumpa nytt akvarium"))}</button></div>
         <div class="grid2">
           ${sel("plants", "Växter", [["few", "Få"], ["normal", "Normalt"], ["many", "Många"]])}
           ${sel("pump", "Filter (pump)", [["left", "Vänster"], ["right", "Höger"], ["off", "Ingen"]])}
@@ -2378,7 +2378,10 @@ class BildschemaPanel extends HTMLElement {
           ${sel("eel_speed", "Ålens fart", [["slow", "Långsam"], ["normal", "Normal"], ["fast", "Snabb"]])}
           ${sel("catfish_speed", "Malens fart", [["slow", "Långsam"], ["normal", "Normal"], ["fast", "Snabb"]])}
           ${sel("algae", "Alger på rutan (malen putsar)", [["off", "Inga"], ["little", "Lite"], ["normal", "Normalt"], ["much", "Mycket"]])}</div>
-        ${chk("lamp", "Belysning")}<p class="muted" style="margin:2px 0 0 26px">${esc(T("Av: mörkare färger och enklare ritning – mindre jobb för datorn."))}</p>`;
+        ${chk("lamp", "Belysning")}<p class="muted" style="margin:2px 0 0 26px">${esc(T("Av: mörkare färger och enklare ritning – mindre jobb för datorn."))}</p>
+        <div class="row" style="flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:12px"><span class="muted">${esc(T("Säkerhetskopia av akvariet:"))}</span>
+          <button class="btn" data-act="bdaqdl" data-b="${i}">⬇ ${esc(T("Ladda ner"))}</button>
+          <label class="btn">⬆ ${esc(T("Återställ från fil …"))}<input type="file" accept=".json,application/json" data-aqfile="${i}" style="display:none"></label></div>` : ""}`;
     } else if (b.type === "web") {
       const mixed = /^http:/i.test(b.url || "") && this._data.settings.https;
       body = `${fld("url", "Webbadress", 'type="url" inputmode="url" placeholder="https://…" autocapitalize="off" spellcheck="false"')}
