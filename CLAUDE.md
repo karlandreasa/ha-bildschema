@@ -581,8 +581,8 @@ Ordning (HA-versionen ska fungera efter varje steg):
    fisk, Frysen) och "⚙ Akvariets inställningar" (föremålen med en 🎲 "Ny plats" framför varje påslaget – raden "Ny plats:"
    borta –, Slumpa nytt akvarium, alla val, säkerhetskopian sist).
    0.0.174: Fjärrkontrollens Visa: det som visas stängs bara med sitt ✕ (`remote_show {ref, close: true}`); ett tryck på
-   resten av rutan gör inget (`data-a="shown"`). Akvariet: Frysen är en infälld undermeny direkt under "Fiskar"-rubriken
-   (före fisklistan, `.aqsub`).
+   resten av rutan gör inget (`data-a="shown"`). Akvariet: Frysen är en egen hopfälld avdelning direkt efter "Fiskar"
+   (0.0.175; inte inuti den).
 B. Releaser på GitHub ✅ (0.0.82) – `.github/workflows/release.yml`: vid push till main skapas taggen + releasen
    `v<VERSION>` om den inte finns (kontrollerar att de tre versionsnumren stämmer, kärnans kopia, syntax).
    Versionshöjning = release; HACS erbjuder releaserna som uppdateringar. Releasetexten = commit-raderna sedan förra.
