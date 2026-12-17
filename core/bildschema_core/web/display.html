@@ -1302,11 +1302,58 @@
     for (var i = 0; i < n; i++) b += "\x80";  // 0.1 s of silence (8-bit, 8 kHz)
     return "data:audio/wav;base64," + btoa(b);
   }
-  /** Fetches a sound file ahead (into the browser's cache) without playing anything. */
-  function prefetch(url) {
+  /** Fetches a sound file ahead without playing anything: decoded into memory for Web Audio (below), or at least
+      into the browser's cache. */
+  function prefetch(url, done) {
+    if (done) (waiting[url] = waiting[url] || []).push(done);
     if (!url || fetched[url]) return;
     fetched[url] = 1;
-    try { var x = new XMLHttpRequest(); x.open("GET", url, true); x.send(); } catch (e) { /* fine */ }
+    var c = actx();
+    var finish = function () { var w = waiting[url] || []; delete waiting[url]; for (var i = 0; i < w.length; i++) w[i](); };
+    try {
+      var x = new XMLHttpRequest(); x.open("GET", url, true);
+      if (c) {
+        x.responseType = "arraybuffer";
+        x.onload = function () {
+          if (x.status !== 200) return finish();
+          var ok = function (b) { buffers[url] = b; finish(); }, bad = function () { finish(); /* the audio element plays it */ };
+          try { var p = c.decodeAudioData(x.response, ok, bad); if (p && p["catch"]) p["catch"](bad); } catch (e) { bad(); }
+        };
+        x.onerror = finish;
+      } else {
+        x.onloadend = finish;
+      }
+      x.send();
+    } catch (e) { finish(); }
+  }
+
+  /* Web Audio: every sound is decoded ahead and booked at its exact time in the audio system's own clock – the same
+     short delay every time, however busy the page is (the audio element loaded and decoded the file again for each
+     cue, and its timer could come late on a TV that is drawing). Unlocked with a silent buffer, so nothing real is
+     ever played ahead. Without Web Audio (or before a sound is decoded): the audio element as before. */
+  var audioCtx = null, buffers = {}, lastSrc = null, waiting = {};
+  function actx() {
+    if (audioCtx === null) {
+      var C = window.AudioContext || window.webkitAudioContext;
+      try { audioCtx = C ? new C() : false; } catch (e) { audioCtx = false; }
+    }
+    return audioCtx || null;
+  }
+  /** Books the sound `wait` ms from now; false if Web Audio can't (not unlocked, not decoded). */
+  function bookSound(url, wait) {
+    var c = actx(), b = buffers[url];
+    if (!c || !b || c.state !== "running") return false;
+    try {
+      var src = c.createBufferSource();
+      src.buffer = b;
+      src.connect(c.destination);
+      var when = c.currentTime + Math.max(0, wait) / 1000;
+      // Two cues at once: the later one cuts the earlier off (as the one audio element did).
+      if (lastSrc) { try { lastSrc.stop(when); } catch (e) { /* already over */ } }
+      src.start(when);
+      lastSrc = src;
+      return true;
+    } catch (e) { return false; }
   }
 
   function playCue(cue) {
@@ -1346,14 +1393,24 @@
     var early = (state && state.sound_delay) || 0;
     for (i = 0; i < list.length; i++) {
       var k = key0 + list[i].key, at = r.start + list[i].at - early;
-      if (firedCues[k] || now < at - 600) continue;
+      if (firedCues[k] || now < at - 1500) continue;  // (booked up to 1.5 s ahead)
       firedCues[k] = 1;
       if (now - at < 5000) playAt(list[i], at - now);
     }
   }
 
-  /** Plays a cue in `wait` ms (the page checks every half second; this hits the millisecond). */
+  /** Plays a cue in `wait` ms: booked in Web Audio when it can, else a timer (the page checks every half second;
+      this hits the millisecond). */
   function playAt(cue, wait) {
+    if (PREVIEW) return;
+    if (cue.mode === "sound" && bookSound(cue.url, wait)) return;
+    if (cue.mode === "sound" && !buffers[cue.url] && actx() && audioCtx.state === "running" && !fetched[cue.url]) {
+      // Not fetched yet (a sound played now, e.g. from the remote control): fetched and decoded first, then booked
+      // for what is left of the wait (or played at once if that is already over).
+      var t0 = Date.now();
+      prefetch(cue.url, function () { var left = wait - (Date.now() - t0); if (!bookSound(cue.url, left)) playCue(cue); });
+      return;
+    }
     if (wait > 15) setTimeout(function () { playCue(cue); }, wait); else playCue(cue);
   }
 
@@ -1380,6 +1437,12 @@
       // The one audio element plays a short silent clip now (allowed after a tap/key), so it may play later.
       var a = audioEl();
       if (a) { a.src = silentWav(); var p = a.play(); if (p && p["catch"]) p["catch"](function () { /* tried */ }); }
+      // Web Audio too: resumed, and a silent buffer played.
+      var c = actx();
+      if (c) {
+        if (c.state === "suspended" && c.resume) c.resume();
+        var s0 = c.createBufferSource(); s0.buffer = c.createBuffer(1, 1, 22050); s0.connect(c.destination); s0.start(0);
+      }
       if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
         var s = new SpeechSynthesisUtterance(" "); s.volume = 0; window.speechSynthesis.speak(s);
       }
